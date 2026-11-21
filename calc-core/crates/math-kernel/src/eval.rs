@@ -23,6 +23,12 @@ use crate::linalg::{
     mat_trace, mat_transpose, MatrixBig,
 };
 use crate::parser::{self, BinOp, Expr, ParseMode, PostfixOp, UnaryOp};
+use crate::stats::{
+    binomial_pmf, expreg, iqr as stats_iqr, linreg as stats_linreg, mean as stats_mean,
+    median as stats_median, mode as stats_mode, normal_cdf, normal_pdf, poisson_pmf,
+    polyreg as stats_polyreg, pop_stdev as stats_pop_stdev, quartiles as stats_quartiles,
+    sample_stdev as stats_stdev, sample_variance as stats_variance,
+};
 use crate::transcendental::{
     angle_to_radians, atan2_rad, atan_rad, cbrt_real, cosh_real, e_dbig, exp_real, fp_ctx, fp_div,
     fp_mul, fp_sub, gamma_real, ln_real, phi_dbig, pi_dbig, radians_to_angle, sin_cos_rad,
@@ -1591,10 +1597,165 @@ fn try_eval_builtin(
             };
             NumericValue::Matrix(mat_eigenvals(m, limits, cancel, steps)?)
         }
+        "mean" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_mean(&data, limits, cancel, steps)?)?
+        }
+        "median" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_median(&data, limits, cancel, steps)?)?
+        }
+        "mode" => {
+            let data = extract_f64_data(args)?;
+            let m = stats_mode(&data, limits, cancel, steps)?.ok_or(CalcError::DomainError)?;
+            f64_to_numeric(m)?
+        }
+        "variance" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_variance(&data, limits, cancel, steps)?)?
+        }
+        "stdev" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_stdev(&data, limits, cancel, steps)?)?
+        }
+        "pop_stdev" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_pop_stdev(&data, limits, cancel, steps)?)?
+        }
+        "quartiles" => {
+            let data = extract_f64_data(args)?;
+            let (q1, q2, q3) = stats_quartiles(&data, limits, cancel, steps)?;
+            let cells = vec![
+                f64_to_numeric(q1)?,
+                f64_to_numeric(q2)?,
+                f64_to_numeric(q3)?,
+            ];
+            NumericValue::Matrix(MatrixBig::new(1, 3, cells, limits)?)
+        }
+        "iqr" => {
+            let data = extract_f64_data(args)?;
+            f64_to_numeric(stats_iqr(&data, limits, cancel, steps)?)?
+        }
+        "linreg" => {
+            expect_arity(name, args, 2)?;
+            let xs = extract_f64_vector(&args[0])?;
+            let ys = extract_f64_vector(&args[1])?;
+            let reg = stats_linreg(&xs, &ys, limits, cancel, steps)?;
+            // Return [slope, intercept, R^2]
+            let cells = vec![
+                f64_to_numeric(reg.coefficients[1])?,
+                f64_to_numeric(reg.coefficients[0])?,
+                f64_to_numeric(reg.r_squared)?,
+            ];
+            NumericValue::Matrix(MatrixBig::new(1, 3, cells, limits)?)
+        }
+        "polyreg" => {
+            expect_arity(name, args, 3)?;
+            let xs = extract_f64_vector(&args[0])?;
+            let ys = extract_f64_vector(&args[1])?;
+            let deg = numeric_to_i64(&args[2])?;
+            if deg <= 0 {
+                return Err(CalcError::DomainError);
+            }
+            let reg = stats_polyreg(&xs, &ys, deg as usize, limits, cancel, steps)?;
+            let mut cells = Vec::with_capacity(reg.coefficients.len() + 1);
+            for c in reg.coefficients {
+                cells.push(f64_to_numeric(c)?);
+            }
+            cells.push(f64_to_numeric(reg.r_squared)?);
+            let cols = cells.len();
+            NumericValue::Matrix(MatrixBig::new(1, cols, cells, limits)?)
+        }
+        "expreg" => {
+            expect_arity(name, args, 2)?;
+            let xs = extract_f64_vector(&args[0])?;
+            let ys = extract_f64_vector(&args[1])?;
+            let reg = expreg(&xs, &ys, limits, cancel, steps)?;
+            let cells = vec![
+                f64_to_numeric(reg.coefficients[0])?,
+                f64_to_numeric(reg.coefficients[1])?,
+                f64_to_numeric(reg.r_squared)?,
+            ];
+            NumericValue::Matrix(MatrixBig::new(1, 3, cells, limits)?)
+        }
+        "normal_pdf" => {
+            let (x, mean, sd) = match args.len() {
+                1 => (numeric_to_f64(&args[0])?, 0.0, 1.0),
+                3 => (
+                    numeric_to_f64(&args[0])?,
+                    numeric_to_f64(&args[1])?,
+                    numeric_to_f64(&args[2])?,
+                ),
+                _ => {
+                    return Err(CalcError::WrongArgumentCount {
+                        name: name.to_string(),
+                        expected: 3,
+                        found: args.len(),
+                    })
+                }
+            };
+            f64_to_numeric(normal_pdf(x, mean, sd)?)?
+        }
+        "normal_cdf" => {
+            let (x, mean, sd) = match args.len() {
+                1 => (numeric_to_f64(&args[0])?, 0.0, 1.0),
+                3 => (
+                    numeric_to_f64(&args[0])?,
+                    numeric_to_f64(&args[1])?,
+                    numeric_to_f64(&args[2])?,
+                ),
+                _ => {
+                    return Err(CalcError::WrongArgumentCount {
+                        name: name.to_string(),
+                        expected: 3,
+                        found: args.len(),
+                    })
+                }
+            };
+            f64_to_numeric(normal_cdf(x, mean, sd)?)?
+        }
+        "binomial_pmf" => {
+            expect_arity(name, args, 3)?;
+            let k = numeric_to_i64(&args[0])?;
+            let n = numeric_to_i64(&args[1])?;
+            let p = numeric_to_f64(&args[2])?;
+            if k < 0 || n < 0 {
+                return Err(CalcError::DomainError);
+            }
+            f64_to_numeric(binomial_pmf(k as u64, n as u64, p)?)?
+        }
+        "poisson_pmf" => {
+            expect_arity(name, args, 2)?;
+            let k = numeric_to_i64(&args[0])?;
+            let lambda = numeric_to_f64(&args[1])?;
+            if k < 0 {
+                return Err(CalcError::DomainError);
+            }
+            f64_to_numeric(poisson_pmf(k as u64, lambda)?)?
+        }
         _ => return Ok(None),
     };
 
     Ok(Some(res))
+}
+
+fn extract_f64_vector(val: &NumericValue) -> Result<Vec<f64>, CalcError> {
+    match val {
+        NumericValue::Matrix(m) => m.data.iter().map(numeric_to_f64).collect(),
+        other => Ok(vec![numeric_to_f64(other)?]),
+    }
+}
+
+fn extract_f64_data(args: &[NumericValue]) -> Result<Vec<f64>, CalcError> {
+    if args.is_empty() {
+        return Err(CalcError::DomainError);
+    }
+    if args.len() == 1 {
+        if let NumericValue::Matrix(m) = &args[0] {
+            return m.data.iter().map(numeric_to_f64).collect();
+        }
+    }
+    args.iter().map(numeric_to_f64).collect()
 }
 
 fn eval_sqrt(

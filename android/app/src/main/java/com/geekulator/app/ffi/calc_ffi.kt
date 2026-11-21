@@ -679,6 +679,12 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_calc_ffi_checksum_method_calcengine_commit_expression(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_compute_descriptive_stats(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_compute_distribution(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_compute_regression(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_define_function(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_delete_function(
@@ -700,6 +706,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_list_variables(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_prime_factorize(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
     ): Int
@@ -741,6 +749,12 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_calc_ffi_fn_method_calcengine_commit_expression(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_compute_descriptive_stats(`ptr`: Long,`data`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_compute_distribution(`ptr`: Long,`kind`: RustBuffer.ByValue,`x`: Double,`param1`: Double,`param2`: Double,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_compute_regression(`ptr`: Long,`xs`: RustBuffer.ByValue,`ys`: RustBuffer.ByValue,`kind`: RustBuffer.ByValue,`degree`: Int,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_define_function(`ptr`: Long,`name`: RustBuffer.ByValue,`params`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_delete_function(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -762,6 +776,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_list_variables(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_prime_factorize(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -899,6 +915,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_commit_expression() and 0xFFFF) != 21410) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_compute_descriptive_stats() and 0xFFFF) != 16559) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_compute_distribution() and 0xFFFF) != 37940) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_compute_regression() and 0xFFFF) != 57806) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_define_function() and 0xFFFF) != 4678) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -930,6 +955,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_prime_factorize() and 0xFFFF) != 57144) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_sample_plots() and 0xFFFF) != 24230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
@@ -1133,6 +1161,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 /**
  * @suppress
  */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
@@ -1310,6 +1361,12 @@ public interface CalcEngineInterface {
     
     fun `commitExpression`(`input`: kotlin.String): EvalResult
     
+    fun `computeDescriptiveStats`(`data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiDescriptiveStatsResult
+    
+    fun `computeDistribution`(`kind`: FfiDistributionKind, `x`: kotlin.Double, `param1`: kotlin.Double, `param2`: kotlin.Double): FfiDistributionResult
+    
+    fun `computeRegression`(`xs`: List<kotlin.Double>, `ys`: List<kotlin.Double>, `kind`: FfiRegressionKind, `degree`: kotlin.UInt, `cancel`: CancelHandle): FfiRegressionResult
+    
     fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean
     
     fun `deleteFunction`(`name`: kotlin.String): kotlin.Boolean
@@ -1331,6 +1388,8 @@ public interface CalcEngineInterface {
     fun `listVariables`(): List<FfiSessionVariable>
     
     fun `primeFactorize`(`input`: kotlin.String, `cancel`: CancelHandle): kotlin.String?
+    
+    fun `samplePlots`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
     
     fun `setAngleMode`(`mode`: FfiAngleMode)
     
@@ -1456,6 +1515,56 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`input`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `computeDescriptiveStats`(`data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiDescriptiveStatsResult {
+            return FfiConverterTypeFfiDescriptiveStatsResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_compute_descriptive_stats(
+        it,
+        
+        FfiConverterSequenceDouble.lower(`data`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `computeDistribution`(`kind`: FfiDistributionKind, `x`: kotlin.Double, `param1`: kotlin.Double, `param2`: kotlin.Double): FfiDistributionResult {
+            return FfiConverterTypeFfiDistributionResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_compute_distribution(
+        it,
+        
+        FfiConverterTypeFfiDistributionKind.lower(`kind`),
+        FfiConverterDouble.lower(`x`),
+        FfiConverterDouble.lower(`param1`),
+        FfiConverterDouble.lower(`param2`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `computeRegression`(`xs`: List<kotlin.Double>, `ys`: List<kotlin.Double>, `kind`: FfiRegressionKind, `degree`: kotlin.UInt, `cancel`: CancelHandle): FfiRegressionResult {
+            return FfiConverterTypeFfiRegressionResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_compute_regression(
+        it,
+        
+        FfiConverterSequenceDouble.lower(`xs`),
+        FfiConverterSequenceDouble.lower(`ys`),
+        FfiConverterTypeFfiRegressionKind.lower(`kind`),
+        FfiConverterUInt.lower(`degree`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
     )
@@ -1609,6 +1718,22 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`input`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `samplePlots`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch {
+            return FfiConverterTypeFfiPlotBatch.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_sample_plots(
+        it,
+        
+        FfiConverterSequenceString.lower(`functions`),
+        FfiConverterTypeFfiViewport2D.lower(`viewport`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
@@ -2004,6 +2129,473 @@ public object FfiConverterTypeEvalResult: FfiConverterRustBuffer<EvalResult> {
 
 
 
+data class FfiDescriptiveStats (
+    val `count`: kotlin.UInt
+    , 
+    val `sum`: kotlin.Double
+    , 
+    val `mean`: kotlin.Double
+    , 
+    val `median`: kotlin.Double
+    , 
+    val `mode`: kotlin.Double?
+    , 
+    val `min`: kotlin.Double
+    , 
+    val `max`: kotlin.Double
+    , 
+    val `variance`: kotlin.Double?
+    , 
+    val `stdev`: kotlin.Double?
+    , 
+    val `popStdev`: kotlin.Double
+    , 
+    val `q1`: kotlin.Double
+    , 
+    val `q2`: kotlin.Double
+    , 
+    val `q3`: kotlin.Double
+    , 
+    val `iqr`: kotlin.Double
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDescriptiveStats: FfiConverterRustBuffer<FfiDescriptiveStats> {
+    override fun read(buf: ByteBuffer): FfiDescriptiveStats {
+        return FfiDescriptiveStats(
+            FfiConverterUInt.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDescriptiveStats) = (
+            FfiConverterUInt.allocationSize(value.`count`) +
+            FfiConverterDouble.allocationSize(value.`sum`) +
+            FfiConverterDouble.allocationSize(value.`mean`) +
+            FfiConverterDouble.allocationSize(value.`median`) +
+            FfiConverterOptionalDouble.allocationSize(value.`mode`) +
+            FfiConverterDouble.allocationSize(value.`min`) +
+            FfiConverterDouble.allocationSize(value.`max`) +
+            FfiConverterOptionalDouble.allocationSize(value.`variance`) +
+            FfiConverterOptionalDouble.allocationSize(value.`stdev`) +
+            FfiConverterDouble.allocationSize(value.`popStdev`) +
+            FfiConverterDouble.allocationSize(value.`q1`) +
+            FfiConverterDouble.allocationSize(value.`q2`) +
+            FfiConverterDouble.allocationSize(value.`q3`) +
+            FfiConverterDouble.allocationSize(value.`iqr`)
+    )
+
+    override fun write(value: FfiDescriptiveStats, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`count`, buf)
+            FfiConverterDouble.write(value.`sum`, buf)
+            FfiConverterDouble.write(value.`mean`, buf)
+            FfiConverterDouble.write(value.`median`, buf)
+            FfiConverterOptionalDouble.write(value.`mode`, buf)
+            FfiConverterDouble.write(value.`min`, buf)
+            FfiConverterDouble.write(value.`max`, buf)
+            FfiConverterOptionalDouble.write(value.`variance`, buf)
+            FfiConverterOptionalDouble.write(value.`stdev`, buf)
+            FfiConverterDouble.write(value.`popStdev`, buf)
+            FfiConverterDouble.write(value.`q1`, buf)
+            FfiConverterDouble.write(value.`q2`, buf)
+            FfiConverterDouble.write(value.`q3`, buf)
+            FfiConverterDouble.write(value.`iqr`, buf)
+    }
+}
+
+
+
+data class FfiDescriptiveStatsResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `stats`: FfiDescriptiveStats?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDescriptiveStatsResult: FfiConverterRustBuffer<FfiDescriptiveStatsResult> {
+    override fun read(buf: ByteBuffer): FfiDescriptiveStatsResult {
+        return FfiDescriptiveStatsResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiDescriptiveStats.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDescriptiveStatsResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalTypeFfiDescriptiveStats.allocationSize(value.`stats`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiDescriptiveStatsResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalTypeFfiDescriptiveStats.write(value.`stats`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiDistributionResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `value`: kotlin.Double
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDistributionResult: FfiConverterRustBuffer<FfiDistributionResult> {
+    override fun read(buf: ByteBuffer): FfiDistributionResult {
+        return FfiDistributionResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiDistributionResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterDouble.allocationSize(value.`value`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiDistributionResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterDouble.write(value.`value`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiPlotBatch (
+    val `ok`: kotlin.Boolean
+    , 
+    val `curves`: List<FfiPlottedCurve>
+    , 
+    val `intersections`: List<FfiPlotFeaturePoint>
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotBatch: FfiConverterRustBuffer<FfiPlotBatch> {
+    override fun read(buf: ByteBuffer): FfiPlotBatch {
+        return FfiPlotBatch(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiPlottedCurve.read(buf),
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotBatch) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceTypeFfiPlottedCurve.allocationSize(value.`curves`) +
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.allocationSize(value.`intersections`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiPlotBatch, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceTypeFfiPlottedCurve.write(value.`curves`, buf)
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.write(value.`intersections`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiPlotFeaturePoint (
+    val `kind`: FfiFeaturePointKind
+    , 
+    val `x`: kotlin.Double
+    , 
+    val `y`: kotlin.Double
+    , 
+    val `curveIndex`: kotlin.UInt
+    , 
+    val `otherCurveIndex`: kotlin.UInt?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotFeaturePoint: FfiConverterRustBuffer<FfiPlotFeaturePoint> {
+    override fun read(buf: ByteBuffer): FfiPlotFeaturePoint {
+        return FfiPlotFeaturePoint(
+            FfiConverterTypeFfiFeaturePointKind.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotFeaturePoint) = (
+            FfiConverterTypeFfiFeaturePointKind.allocationSize(value.`kind`) +
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterDouble.allocationSize(value.`y`) +
+            FfiConverterUInt.allocationSize(value.`curveIndex`) +
+            FfiConverterOptionalUInt.allocationSize(value.`otherCurveIndex`)
+    )
+
+    override fun write(value: FfiPlotFeaturePoint, buf: ByteBuffer) {
+            FfiConverterTypeFfiFeaturePointKind.write(value.`kind`, buf)
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterDouble.write(value.`y`, buf)
+            FfiConverterUInt.write(value.`curveIndex`, buf)
+            FfiConverterOptionalUInt.write(value.`otherCurveIndex`, buf)
+    }
+}
+
+
+
+data class FfiPlotPoint (
+    val `x`: kotlin.Double
+    , 
+    val `y`: kotlin.Double
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotPoint: FfiConverterRustBuffer<FfiPlotPoint> {
+    override fun read(buf: ByteBuffer): FfiPlotPoint {
+        return FfiPlotPoint(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotPoint) = (
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterDouble.allocationSize(value.`y`)
+    )
+
+    override fun write(value: FfiPlotPoint, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterDouble.write(value.`y`, buf)
+    }
+}
+
+
+
+data class FfiPlotPolyline (
+    val `points`: List<FfiPlotPoint>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotPolyline: FfiConverterRustBuffer<FfiPlotPolyline> {
+    override fun read(buf: ByteBuffer): FfiPlotPolyline {
+        return FfiPlotPolyline(
+            FfiConverterSequenceTypeFfiPlotPoint.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotPolyline) = (
+            FfiConverterSequenceTypeFfiPlotPoint.allocationSize(value.`points`)
+    )
+
+    override fun write(value: FfiPlotPolyline, buf: ByteBuffer) {
+            FfiConverterSequenceTypeFfiPlotPoint.write(value.`points`, buf)
+    }
+}
+
+
+
+data class FfiPlottedCurve (
+    val `expression`: kotlin.String
+    , 
+    val `segments`: List<FfiPlotPolyline>
+    , 
+    val `roots`: List<FfiPlotPoint>
+    , 
+    val `extrema`: List<FfiPlotFeaturePoint>
+    , 
+    val `totalPoints`: kotlin.UInt
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlottedCurve> {
+    override fun read(buf: ByteBuffer): FfiPlottedCurve {
+        return FfiPlottedCurve(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeFfiPlotPolyline.read(buf),
+            FfiConverterSequenceTypeFfiPlotPoint.read(buf),
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlottedCurve) = (
+            FfiConverterString.allocationSize(value.`expression`) +
+            FfiConverterSequenceTypeFfiPlotPolyline.allocationSize(value.`segments`) +
+            FfiConverterSequenceTypeFfiPlotPoint.allocationSize(value.`roots`) +
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.allocationSize(value.`extrema`) +
+            FfiConverterUInt.allocationSize(value.`totalPoints`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiPlottedCurve, buf: ByteBuffer) {
+            FfiConverterString.write(value.`expression`, buf)
+            FfiConverterSequenceTypeFfiPlotPolyline.write(value.`segments`, buf)
+            FfiConverterSequenceTypeFfiPlotPoint.write(value.`roots`, buf)
+            FfiConverterSequenceTypeFfiPlotFeaturePoint.write(value.`extrema`, buf)
+            FfiConverterUInt.write(value.`totalPoints`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiRegressionResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `coefficients`: List<kotlin.Double>
+    , 
+    val `rSquared`: kotlin.Double
+    , 
+    val `equation`: kotlin.String
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRegressionResult: FfiConverterRustBuffer<FfiRegressionResult> {
+    override fun read(buf: ByteBuffer): FfiRegressionResult {
+        return FfiRegressionResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiRegressionResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceDouble.allocationSize(value.`coefficients`) +
+            FfiConverterDouble.allocationSize(value.`rSquared`) +
+            FfiConverterString.allocationSize(value.`equation`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiRegressionResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceDouble.write(value.`coefficients`, buf)
+            FfiConverterDouble.write(value.`rSquared`, buf)
+            FfiConverterString.write(value.`equation`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
 data class FfiSessionFunction (
     val `name`: kotlin.String
     , 
@@ -2080,6 +2672,59 @@ public object FfiConverterTypeFfiSessionVariable: FfiConverterRustBuffer<FfiSess
     override fun write(value: FfiSessionVariable, buf: ByteBuffer) {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterString.write(value.`displayValue`, buf)
+    }
+}
+
+
+
+data class FfiViewport2D (
+    val `xMin`: kotlin.Double
+    , 
+    val `xMax`: kotlin.Double
+    , 
+    val `yMin`: kotlin.Double
+    , 
+    val `yMax`: kotlin.Double
+    , 
+    val `maxPointsPerCurve`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiViewport2D: FfiConverterRustBuffer<FfiViewport2D> {
+    override fun read(buf: ByteBuffer): FfiViewport2D {
+        return FfiViewport2D(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiViewport2D) = (
+            FfiConverterDouble.allocationSize(value.`xMin`) +
+            FfiConverterDouble.allocationSize(value.`xMax`) +
+            FfiConverterDouble.allocationSize(value.`yMin`) +
+            FfiConverterDouble.allocationSize(value.`yMax`) +
+            FfiConverterUInt.allocationSize(value.`maxPointsPerCurve`)
+    )
+
+    override fun write(value: FfiViewport2D, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`xMin`, buf)
+            FfiConverterDouble.write(value.`xMax`, buf)
+            FfiConverterDouble.write(value.`yMin`, buf)
+            FfiConverterDouble.write(value.`yMax`, buf)
+            FfiConverterUInt.write(value.`maxPointsPerCurve`, buf)
     }
 }
 
@@ -2437,6 +3082,44 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
 
 
 
+
+enum class FfiDistributionKind {
+    
+    NORMAL_PDF,
+    NORMAL_CDF,
+    BINOMIAL_PMF,
+    POISSON_PMF;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiDistributionKind: FfiConverterRustBuffer<FfiDistributionKind> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiDistributionKind.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiDistributionKind) = 4UL
+
+    override fun write(value: FfiDistributionKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 sealed class FfiEvalValue {
     
     data class Scalar(
@@ -2649,6 +3332,81 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
 
 
 
+enum class FfiFeaturePointKind {
+    
+    ROOT,
+    LOCAL_MIN,
+    LOCAL_MAX,
+    INTERSECTION;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFeaturePointKind: FfiConverterRustBuffer<FfiFeaturePointKind> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiFeaturePointKind.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiFeaturePointKind) = 4UL
+
+    override fun write(value: FfiFeaturePointKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiRegressionKind {
+    
+    LINEAR,
+    POLYNOMIAL,
+    EXPONENTIAL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiRegressionKind: FfiConverterRustBuffer<FfiRegressionKind> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiRegressionKind.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiRegressionKind) = 4UL
+
+    override fun write(value: FfiRegressionKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiResourceLimitKind {
     
     AST_DEPTH,
@@ -2732,6 +3490,70 @@ public object FfiConverterTypeFfiSyntaxErrorKind: FfiConverterRustBuffer<FfiSynt
 /**
  * @suppress
  */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -2754,6 +3576,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiDescriptiveStats: FfiConverterRustBuffer<FfiDescriptiveStats?> {
+    override fun read(buf: ByteBuffer): FfiDescriptiveStats? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiDescriptiveStats.read(buf)
+    }
+
+    override fun allocationSize(value: FfiDescriptiveStats?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiDescriptiveStats.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiDescriptiveStats?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiDescriptiveStats.write(value, buf)
         }
     }
 }
@@ -2828,6 +3682,34 @@ public object FfiConverterOptionalTypeFfiEvalValue: FfiConverterRustBuffer<FfiEv
 /**
  * @suppress
  */
+public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Double>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Double> {
+        val len = buf.getInt()
+        return List<kotlin.Double>(len) {
+            FfiConverterDouble.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Double>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterDouble.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Double>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterDouble.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -2846,6 +3728,118 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiPlotFeaturePoint: FfiConverterRustBuffer<List<FfiPlotFeaturePoint>> {
+    override fun read(buf: ByteBuffer): List<FfiPlotFeaturePoint> {
+        val len = buf.getInt()
+        return List<FfiPlotFeaturePoint>(len) {
+            FfiConverterTypeFfiPlotFeaturePoint.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlotFeaturePoint>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlotFeaturePoint.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlotFeaturePoint>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlotFeaturePoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiPlotPoint: FfiConverterRustBuffer<List<FfiPlotPoint>> {
+    override fun read(buf: ByteBuffer): List<FfiPlotPoint> {
+        val len = buf.getInt()
+        return List<FfiPlotPoint>(len) {
+            FfiConverterTypeFfiPlotPoint.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlotPoint>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlotPoint.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlotPoint>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlotPoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiPlotPolyline: FfiConverterRustBuffer<List<FfiPlotPolyline>> {
+    override fun read(buf: ByteBuffer): List<FfiPlotPolyline> {
+        val len = buf.getInt()
+        return List<FfiPlotPolyline>(len) {
+            FfiConverterTypeFfiPlotPolyline.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlotPolyline>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlotPolyline.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlotPolyline>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlotPolyline.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiPlottedCurve: FfiConverterRustBuffer<List<FfiPlottedCurve>> {
+    override fun read(buf: ByteBuffer): List<FfiPlottedCurve> {
+        val len = buf.getInt()
+        return List<FfiPlottedCurve>(len) {
+            FfiConverterTypeFfiPlottedCurve.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlottedCurve>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlottedCurve.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlottedCurve>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlottedCurve.write(it, buf)
         }
     }
 }

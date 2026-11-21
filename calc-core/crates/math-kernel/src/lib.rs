@@ -8,6 +8,8 @@ pub mod limits;
 pub mod linalg;
 pub mod number_theory;
 pub mod parser;
+pub mod plot;
+pub mod stats;
 pub mod transcendental;
 pub mod units;
 pub mod value;
@@ -21,6 +23,11 @@ pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use limits::{CancellationToken, EvalLimits};
 pub use number_theory::{format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
+pub use plot::{
+    FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve,
+    Viewport2D,
+};
+pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
 pub use units::Dimension;
 pub use value::{AngleMode, DomainKind, EvalValue, ExtensionDomain, StandardDomain};
 
@@ -91,6 +98,60 @@ impl CalcSession {
 
     pub fn last_result(&self) -> Option<&EvalValue> {
         self.last_result.as_ref()
+    }
+
+    pub fn sample_plots(
+        &self,
+        functions: &[String],
+        viewport: Viewport2D,
+        cancel: &CancellationToken,
+    ) -> Result<PlotBatch, CalcError> {
+        plot::sample_plots(
+            functions,
+            viewport,
+            self.angle_mode,
+            &self.variables,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
+    }
+
+    pub fn compute_descriptive_stats(
+        &self,
+        data: &[f64],
+        cancel: &CancellationToken,
+    ) -> Result<DescriptiveStats, CalcError> {
+        stats::compute_descriptive_stats(data, &self.limits, cancel)
+    }
+
+    pub fn compute_regression(
+        &self,
+        xs: &[f64],
+        ys: &[f64],
+        kind: RegressionKind,
+        degree: usize,
+        cancel: &CancellationToken,
+    ) -> Result<RegressionResult, CalcError> {
+        let mut steps = 0usize;
+        match kind {
+            RegressionKind::Linear => stats::linreg(xs, ys, &self.limits, cancel, &mut steps),
+            RegressionKind::Polynomial => {
+                stats::polyreg(xs, ys, degree, &self.limits, cancel, &mut steps)
+            }
+            RegressionKind::Exponential => stats::expreg(xs, ys, &self.limits, cancel, &mut steps),
+        }
+    }
+
+    pub fn compute_distribution(
+        &self,
+        kind: DistributionKind,
+        x: f64,
+        param1: f64,
+        param2: f64,
+    ) -> Result<f64, CalcError> {
+        stats::compute_distribution(kind, x, param1, param2)
     }
 
     pub fn list_variables(&self) -> Vec<(String, String)> {

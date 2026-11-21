@@ -2,7 +2,9 @@ use std::sync::{Arc, RwLock};
 
 use math_kernel::{
     format_scientific_str, prime_factorize_str, AngleMode, CalcError, CalcSession,
-    CancellationToken, EvalValue, ResourceLimitKind, SyntaxErrorKind,
+    CancellationToken, DescriptiveStats, DistributionKind, EvalValue, FeaturePointKind, PlotBatch,
+    PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult,
+    ResourceLimitKind, SyntaxErrorKind, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -237,6 +239,263 @@ pub struct EvalResult {
     pub error: Option<FfiCalcError>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct FfiViewport2D {
+    pub x_min: f64,
+    pub x_max: f64,
+    pub y_min: f64,
+    pub y_max: f64,
+    pub max_points_per_curve: u32,
+}
+
+impl From<FfiViewport2D> for Viewport2D {
+    fn from(v: FfiViewport2D) -> Self {
+        Self {
+            x_min: v.x_min,
+            x_max: v.x_max,
+            y_min: v.y_min,
+            y_max: v.y_max,
+            max_points_per_curve: v.max_points_per_curve as usize,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct FfiPlotPoint {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl From<PlotPoint> for FfiPlotPoint {
+    fn from(p: PlotPoint) -> Self {
+        Self { x: p.x, y: p.y }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlotPolyline {
+    pub points: Vec<FfiPlotPoint>,
+}
+
+impl From<PlotPolyline> for FfiPlotPolyline {
+    fn from(p: PlotPolyline) -> Self {
+        Self {
+            points: p.points.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiFeaturePointKind {
+    Root,
+    LocalMin,
+    LocalMax,
+    Intersection,
+}
+
+impl From<FeaturePointKind> for FfiFeaturePointKind {
+    fn from(k: FeaturePointKind) -> Self {
+        match k {
+            FeaturePointKind::Root => Self::Root,
+            FeaturePointKind::LocalMin => Self::LocalMin,
+            FeaturePointKind::LocalMax => Self::LocalMax,
+            FeaturePointKind::Intersection => Self::Intersection,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlotFeaturePoint {
+    pub kind: FfiFeaturePointKind,
+    pub x: f64,
+    pub y: f64,
+    pub curve_index: u32,
+    pub other_curve_index: Option<u32>,
+}
+
+impl From<PlotFeaturePoint> for FfiPlotFeaturePoint {
+    fn from(p: PlotFeaturePoint) -> Self {
+        Self {
+            kind: p.kind.into(),
+            x: p.x,
+            y: p.y,
+            curve_index: u32::try_from(p.curve_index).unwrap_or(u32::MAX),
+            other_curve_index: p
+                .other_curve_index
+                .map(|i| u32::try_from(i).unwrap_or(u32::MAX)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlottedCurve {
+    pub expression: String,
+    pub segments: Vec<FfiPlotPolyline>,
+    pub roots: Vec<FfiPlotPoint>,
+    pub extrema: Vec<FfiPlotFeaturePoint>,
+    pub total_points: u32,
+    pub error: Option<FfiCalcError>,
+}
+
+impl From<PlottedCurve> for FfiPlottedCurve {
+    fn from(c: PlottedCurve) -> Self {
+        Self {
+            expression: c.expression,
+            segments: c.segments.into_iter().map(Into::into).collect(),
+            roots: c.roots.into_iter().map(Into::into).collect(),
+            extrema: c.extrema.into_iter().map(Into::into).collect(),
+            total_points: u32::try_from(c.total_points).unwrap_or(u32::MAX),
+            error: c.error.map(Into::into),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlotBatch {
+    pub ok: bool,
+    pub curves: Vec<FfiPlottedCurve>,
+    pub intersections: Vec<FfiPlotFeaturePoint>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl From<Result<PlotBatch, CalcError>> for FfiPlotBatch {
+    fn from(res: Result<PlotBatch, CalcError>) -> Self {
+        match res {
+            Ok(batch) => Self {
+                ok: true,
+                curves: batch.curves.into_iter().map(Into::into).collect(),
+                intersections: batch.intersections.into_iter().map(Into::into).collect(),
+                error: None,
+            },
+            Err(err) => Self {
+                ok: false,
+                curves: Vec::new(),
+                intersections: Vec::new(),
+                error: Some(err.into()),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiDescriptiveStats {
+    pub count: u32,
+    pub sum: f64,
+    pub mean: f64,
+    pub median: f64,
+    pub mode: Option<f64>,
+    pub min: f64,
+    pub max: f64,
+    pub variance: Option<f64>,
+    pub stdev: Option<f64>,
+    pub pop_stdev: f64,
+    pub q1: f64,
+    pub q2: f64,
+    pub q3: f64,
+    pub iqr: f64,
+}
+
+impl From<DescriptiveStats> for FfiDescriptiveStats {
+    fn from(s: DescriptiveStats) -> Self {
+        Self {
+            count: u32::try_from(s.count).unwrap_or(u32::MAX),
+            sum: s.sum,
+            mean: s.mean,
+            median: s.median,
+            mode: s.mode,
+            min: s.min,
+            max: s.max,
+            variance: s.variance,
+            stdev: s.stdev,
+            pop_stdev: s.pop_stdev,
+            q1: s.q1,
+            q2: s.q2,
+            q3: s.q3,
+            iqr: s.iqr,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiDescriptiveStatsResult {
+    pub ok: bool,
+    pub stats: Option<FfiDescriptiveStats>,
+    pub error: Option<FfiCalcError>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiRegressionKind {
+    Linear,
+    Polynomial,
+    Exponential,
+}
+
+impl From<FfiRegressionKind> for RegressionKind {
+    fn from(k: FfiRegressionKind) -> Self {
+        match k {
+            FfiRegressionKind::Linear => Self::Linear,
+            FfiRegressionKind::Polynomial => Self::Polynomial,
+            FfiRegressionKind::Exponential => Self::Exponential,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiRegressionResult {
+    pub ok: bool,
+    pub coefficients: Vec<f64>,
+    pub r_squared: f64,
+    pub equation: String,
+    pub error: Option<FfiCalcError>,
+}
+
+impl From<Result<RegressionResult, CalcError>> for FfiRegressionResult {
+    fn from(res: Result<RegressionResult, CalcError>) -> Self {
+        match res {
+            Ok(r) => Self {
+                ok: true,
+                coefficients: r.coefficients,
+                r_squared: r.r_squared,
+                equation: r.equation,
+                error: None,
+            },
+            Err(err) => Self {
+                ok: false,
+                coefficients: Vec::new(),
+                r_squared: 0.0,
+                equation: String::new(),
+                error: Some(err.into()),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiDistributionKind {
+    NormalPdf,
+    NormalCdf,
+    BinomialPmf,
+    PoissonPmf,
+}
+
+impl From<FfiDistributionKind> for DistributionKind {
+    fn from(k: FfiDistributionKind) -> Self {
+        match k {
+            FfiDistributionKind::NormalPdf => Self::NormalPdf,
+            FfiDistributionKind::NormalCdf => Self::NormalCdf,
+            FfiDistributionKind::BinomialPmf => Self::BinomialPmf,
+            FfiDistributionKind::PoissonPmf => Self::PoissonPmf,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiDistributionResult {
+    pub ok: bool,
+    pub value: f64,
+    pub error: Option<FfiCalcError>,
+}
+
 impl EvalResult {
     fn success(value: FfiEvalValue) -> Self {
         Self {
@@ -443,6 +702,101 @@ impl CalcEngine {
             return None;
         };
         format_scientific_str(&input, session.limits().display_precision)
+    }
+
+    pub fn sample_plots(
+        &self,
+        functions: Vec<String>,
+        viewport: FfiViewport2D,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiPlotBatch {
+        let Ok(session) = self.session.read() else {
+            return FfiPlotBatch {
+                ok: false,
+                curves: Vec::new(),
+                intersections: Vec::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        session
+            .sample_plots(&functions, viewport.into(), &cancel.token)
+            .into()
+    }
+
+    pub fn compute_descriptive_stats(
+        &self,
+        data: Vec<f64>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiDescriptiveStatsResult {
+        let Ok(session) = self.session.read() else {
+            return FfiDescriptiveStatsResult {
+                ok: false,
+                stats: None,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        match session.compute_descriptive_stats(&data, &cancel.token) {
+            Ok(stats) => FfiDescriptiveStatsResult {
+                ok: true,
+                stats: Some(stats.into()),
+                error: None,
+            },
+            Err(err) => FfiDescriptiveStatsResult {
+                ok: false,
+                stats: None,
+                error: Some(err.into()),
+            },
+        }
+    }
+
+    pub fn compute_regression(
+        &self,
+        xs: Vec<f64>,
+        ys: Vec<f64>,
+        kind: FfiRegressionKind,
+        degree: u32,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiRegressionResult {
+        let Ok(session) = self.session.read() else {
+            return FfiRegressionResult {
+                ok: false,
+                coefficients: Vec::new(),
+                r_squared: 0.0,
+                equation: String::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        session
+            .compute_regression(&xs, &ys, kind.into(), degree as usize, &cancel.token)
+            .into()
+    }
+
+    pub fn compute_distribution(
+        &self,
+        kind: FfiDistributionKind,
+        x: f64,
+        param1: f64,
+        param2: f64,
+    ) -> FfiDistributionResult {
+        let Ok(session) = self.session.read() else {
+            return FfiDistributionResult {
+                ok: false,
+                value: 0.0,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        match session.compute_distribution(kind.into(), x, param1, param2) {
+            Ok(value) => FfiDistributionResult {
+                ok: true,
+                value,
+                error: None,
+            },
+            Err(err) => FfiDistributionResult {
+                ok: false,
+                value: 0.0,
+                error: Some(err.into()),
+            },
+        }
     }
 }
 
