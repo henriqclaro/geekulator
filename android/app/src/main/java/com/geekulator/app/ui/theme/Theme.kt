@@ -1,6 +1,8 @@
 package com.geekulator.app.ui.theme
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -12,9 +14,14 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
@@ -191,6 +198,39 @@ fun ColorScheme.withAccentTintedSurfaces(
     }
 }
 
+private fun lerpColorScheme(start: ColorScheme, end: ColorScheme, fraction: Float): ColorScheme {
+    val t = fraction.coerceIn(0f, 1f)
+    if (t >= 0.999f) return end
+    if (t <= 0.001f) return start
+    return end.copy(
+        primary = lerp(start.primary, end.primary, t),
+        onPrimary = lerp(start.onPrimary, end.onPrimary, t),
+        primaryContainer = lerp(start.primaryContainer, end.primaryContainer, t),
+        onPrimaryContainer = lerp(start.onPrimaryContainer, end.onPrimaryContainer, t),
+        secondary = lerp(start.secondary, end.secondary, t),
+        onSecondary = lerp(start.onSecondary, end.onSecondary, t),
+        secondaryContainer = lerp(start.secondaryContainer, end.secondaryContainer, t),
+        onSecondaryContainer = lerp(start.onSecondaryContainer, end.onSecondaryContainer, t),
+        tertiary = lerp(start.tertiary, end.tertiary, t),
+        onTertiary = lerp(start.onTertiary, end.onTertiary, t),
+        tertiaryContainer = lerp(start.tertiaryContainer, end.tertiaryContainer, t),
+        onTertiaryContainer = lerp(start.onTertiaryContainer, end.onTertiaryContainer, t),
+        background = lerp(start.background, end.background, t),
+        onBackground = lerp(start.onBackground, end.onBackground, t),
+        surface = lerp(start.surface, end.surface, t),
+        onSurface = lerp(start.onSurface, end.onSurface, t),
+        surfaceVariant = lerp(start.surfaceVariant, end.surfaceVariant, t),
+        onSurfaceVariant = lerp(start.onSurfaceVariant, end.onSurfaceVariant, t),
+        surfaceContainerLowest = lerp(start.surfaceContainerLowest, end.surfaceContainerLowest, t),
+        surfaceContainerLow = lerp(start.surfaceContainerLow, end.surfaceContainerLow, t),
+        surfaceContainer = lerp(start.surfaceContainer, end.surfaceContainer, t),
+        surfaceContainerHigh = lerp(start.surfaceContainerHigh, end.surfaceContainerHigh, t),
+        surfaceContainerHighest = lerp(start.surfaceContainerHighest, end.surfaceContainerHighest, t),
+        outline = lerp(start.outline, end.outline, t),
+        outlineVariant = lerp(start.outlineVariant, end.outlineVariant, t),
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GeekulatorTheme(
@@ -220,7 +260,12 @@ fun GeekulatorTheme(
         resolvePaletteColorScheme(themePreferences.paletteMode, useDarkTheme)
     }
 
-    val targetScheme = remember(baseColorScheme, useDarkTheme, themePreferences.amoledBlack, useDynamic) {
+    val targetScheme = remember(
+        baseColorScheme,
+        useDarkTheme,
+        themePreferences.amoledBlack,
+        useDynamic,
+    ) {
         baseColorScheme.withAccentTintedSurfaces(
             isDark = useDarkTheme,
             amoledPitchBlack = themePreferences.amoledBlack,
@@ -228,13 +273,31 @@ fun GeekulatorTheme(
         )
     }
 
+    // Coordinated single-Animatable gradual color transition (220ms smooth cross-fade)
+    // instead of 21 separate spring loops.
+    var fromScheme by remember { mutableStateOf(targetScheme) }
+    var toScheme by remember { mutableStateOf(targetScheme) }
+    val transitionProgress = remember { Animatable(1f) }
+
+    LaunchedEffect(targetScheme) {
+        if (targetScheme != toScheme) {
+            fromScheme = lerpColorScheme(fromScheme, toScheme, transitionProgress.value)
+            toScheme = targetScheme
+            transitionProgress.snapTo(0f)
+            transitionProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 220, easing = AlphaEasing),
+            )
+            fromScheme = targetScheme
+        }
+    }
+
+    val activeScheme = lerpColorScheme(fromScheme, toScheme, transitionProgress.value)
     val motionScheme = remember { MotionScheme.expressive() }
 
-    // Pass targetScheme directly without 10 root animateColorAsState calls so LocalColorScheme
-    // updates in a single frame with zero full-tree recomposition lag.
     CompositionLocalProvider(LocalUserThemePreferences provides themePreferences) {
         MaterialExpressiveTheme(
-            colorScheme = targetScheme,
+            colorScheme = activeScheme,
             motionScheme = motionScheme,
             typography = GeekulatorTypography,
             shapes = GeekulatorShapes,

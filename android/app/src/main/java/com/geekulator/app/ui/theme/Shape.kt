@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -91,7 +91,7 @@ object GeekulatorSprings {
 }
 
 fun <T> expressiveSpringSpec(
-    dampingRatio: Float = 0.65f,
+    dampingRatio: Float = 0.72f,
     stiffness: Float = Spring.StiffnessMedium,
 ): SpringSpec<T> = spring(
     dampingRatio = dampingRatio,
@@ -119,10 +119,10 @@ fun Dp.animate(
 ).value
 
 fun expressiveContentTransform(): ContentTransform =
-    (fadeIn(animationSpec = tween(200, easing = AlphaEasing)) +
+    (fadeIn(animationSpec = tween(180, easing = AlphaEasing)) +
         scaleIn(initialScale = 0.92f, animationSpec = expressiveSpringSpec())) togetherWith
-        (fadeOut(animationSpec = tween(140, easing = AlphaEasing)) +
-            scaleOut(targetScale = 0.92f, animationSpec = tween(140, easing = PointToPointEasing)))
+        (fadeOut(animationSpec = tween(120, easing = AlphaEasing)) +
+            scaleOut(targetScale = 0.92f, animationSpec = tween(120, easing = PointToPointEasing)))
 
 // Positional Grouped Container Shapes from T8RIN/ImageToolbox (ShapeDefaults.kt)
 object ExpressiveShapeDefaults {
@@ -137,19 +137,23 @@ object ExpressiveShapeDefaults {
         val roundTop = allRounded || index == 0
         val roundBottom = allRounded || index == size - 1
 
-        val topCorner = (if (roundTop) outerCorner else innerCorner).animate(label = "topCorner")
-        val bottomCorner = (if (roundBottom) outerCorner else innerCorner).animate(label = "bottomCorner")
-
-        return RoundedCornerShape(
-            topStart = topCorner,
-            topEnd = topCorner,
-            bottomStart = bottomCorner,
-            bottomEnd = bottomCorner,
-        )
+        return remember(roundTop, roundBottom, outerCorner, innerCorner) {
+            val topCorner = if (roundTop) outerCorner else innerCorner
+            val bottomCorner = if (roundBottom) outerCorner else innerCorner
+            RoundedCornerShape(
+                topStart = topCorner,
+                topEnd = topCorner,
+                bottomStart = bottomCorner,
+                bottomEnd = bottomCorner,
+            )
+        }
     }
 }
 
-// Tactile Scale-Bounce & Tonal Border Container from Aperture (ClickPhysics.kt) & ImageToolbox (Container.kt)
+/**
+ * Layer-phase only press scale: `scaleState.value` is read exclusively inside `graphicsLayer`,
+ * preventing Composition-phase invalidation when buttons or chips are tapped.
+ */
 @Composable
 fun Modifier.expressivePressScale(
     isPressed: Boolean,
@@ -157,14 +161,15 @@ fun Modifier.expressivePressScale(
     dampingRatio: Float = 0.65f,
     stiffness: Float = 430f,
 ): Modifier {
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(dampingRatio = dampingRatio, stiffness = stiffness),
         label = "expressive_press_scale",
     )
     return this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 }
 

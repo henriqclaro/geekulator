@@ -3,6 +3,7 @@ package com.geekulator.app.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,9 +51,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -681,7 +686,9 @@ private fun ExpressivePreferenceSwitchCard(
 }
 
 /**
- * Tactile toggle component inspired by XDanfr/Aperture (`ExpressiveToggle.kt`).
+ * Tactile toggle component inspired by XDanfr/Aperture (`ExpressiveToggle.kt`),
+ * optimized to render track and thumb entirely in the Draw phase (`drawBehind`) via a single
+ * shared progress spring (zero layout/recomposition frames during toggle).
  */
 @Composable
 fun ExpressiveToggle(
@@ -690,55 +697,61 @@ fun ExpressiveToggle(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        label = "toggle_track",
+    val progressState = animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
+        label = "toggle_progress",
     )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        label = "toggle_thumb",
-    )
-    val thumbSize by animateDpAsState(
-        targetValue = if (checked) 24.dp else 16.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
-        label = "toggle_thumb_size",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 24.dp else 4.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
-        label = "toggle_thumb_offset",
-    )
+    val scheme = MaterialTheme.colorScheme
 
     Box(
         modifier = modifier
             .width(52.dp)
             .height(32.dp)
             .clip(CircleShape)
-            .background(trackColor)
-            .border(
-                width = if (checked) 0.dp else 1.5.dp,
-                color = if (checked) Color.Transparent else MaterialTheme.colorScheme.outline,
-                shape = CircleShape,
-            )
-            .clickable(enabled = enabled) { onCheckedChange(!checked) },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(thumbSize)
-                .clip(CircleShape)
-                .background(thumbColor),
-        )
-    }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .drawBehind {
+                val p = progressState.value.coerceIn(0f, 1f)
+                val trackColor = lerp(
+                    scheme.surfaceContainerHighest,
+                    scheme.primary,
+                    p,
+                )
+                val thumbColor = lerp(
+                    scheme.onSurfaceVariant,
+                    scheme.onPrimary,
+                    p,
+                )
+                val corner = CornerRadius(size.height / 2f, size.height / 2f)
+
+                drawRoundRect(
+                    color = trackColor,
+                    cornerRadius = corner,
+                )
+
+                val borderAlpha = (1f - p).coerceIn(0f, 1f)
+                if (borderAlpha > 0.01f) {
+                    drawRoundRect(
+                        color = scheme.outline.copy(alpha = 0.65f * borderAlpha),
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+
+                val minThumbRadius = 8.dp.toPx()
+                val maxThumbRadius = 11.5.dp.toPx()
+                val thumbRadius = minThumbRadius + (maxThumbRadius - minThumbRadius) * p
+                val startCx = 14.dp.toPx()
+                val endCx = size.width - 14.dp.toPx()
+                val cx = startCx + (endCx - startCx) * p
+
+                drawCircle(
+                    color = thumbColor,
+                    radius = thumbRadius,
+                    center = Offset(cx, size.height / 2f),
+                )
+            },
+    )
 }
 
 /**
