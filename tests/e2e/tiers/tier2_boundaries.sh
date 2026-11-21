@@ -252,9 +252,7 @@ t2_f14_check_vm_and_junit() {
     vm_file="$(find "$E2E_REPO_ROOT/android/app/src/main/java" -name 'CalculatorViewModel.kt' | head -n 1 || true)"
     vm_test_file="$(find "$E2E_REPO_ROOT/android/app/src/test/java" -name 'CalculatorViewModelTest.kt' 2>/dev/null | head -n 1 || true)"
     [[ -n "$vm_file" && -n "$vm_test_file" ]] || { e2e_diag "Missing CalculatorViewModel.kt or CalculatorViewModelTest.kt"; return 1; }
-    local combined
-    combined="$(cat "$vm_file" "$vm_test_file")"
-    if ! printf '%s' "$combined" | grep -qiE "$required_pattern"; then
+    if ! grep -qiE "$required_pattern" "$vm_file" "$vm_test_file"; then
         e2e_diag "ViewModel / ViewModelTest missing expected contract /$required_pattern/"
         return 1
     fi
