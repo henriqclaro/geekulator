@@ -7,12 +7,14 @@ import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
@@ -403,6 +405,20 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(hapticsEnabled = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setHapticsEnabled(enabled)
+        }
+    }
+
+    fun onSetLanguageMode(mode: AppLanguageMode) {
+        _themePreferences.update { it.copy(languageMode = mode) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setLanguageMode(mode)
+        }
+    }
+
+    fun onSetNumberFormatStyle(style: NumberFormatStyle) {
+        _themePreferences.update { it.copy(numberFormatStyle = style) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setNumberFormatStyle(style)
         }
     }
 

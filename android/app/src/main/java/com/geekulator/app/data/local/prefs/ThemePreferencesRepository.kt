@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -41,6 +43,10 @@ interface ThemePreferencesRepository {
     suspend fun setShowKeyBorders(enabled: Boolean)
 
     suspend fun setHapticsEnabled(enabled: Boolean)
+
+    suspend fun setLanguageMode(mode: AppLanguageMode)
+
+    suspend fun setNumberFormatStyle(style: NumberFormatStyle)
 
     suspend fun resetToDefaults()
 }
@@ -74,6 +80,12 @@ class DataStoreThemePreferencesRepository(
                     ?: MotionBounceMode.EXPRESSIVE
                 val borders = prefs[KEY_SHOW_BORDERS] ?: true
                 val haptics = prefs[KEY_HAPTICS_ENABLED] ?: true
+                val language = prefs[KEY_LANGUAGE_MODE]
+                    ?.let { raw -> AppLanguageMode.entries.firstOrNull { it.name == raw } }
+                    ?: AppLanguageMode.SYSTEM
+                val numberFormat = prefs[KEY_NUMBER_FORMAT]
+                    ?.let { raw -> NumberFormatStyle.entries.firstOrNull { it.name == raw } }
+                    ?: NumberFormatStyle.DOT_DECIMAL
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -83,6 +95,8 @@ class DataStoreThemePreferencesRepository(
                     motionBounceMode = bounce,
                     showKeyBorders = borders,
                     hapticsEnabled = haptics,
+                    languageMode = language,
+                    numberFormatStyle = numberFormat,
                 )
             }
 
@@ -116,6 +130,14 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_HAPTICS_ENABLED] = enabled }
     }
 
+    override suspend fun setLanguageMode(mode: AppLanguageMode) {
+        dataStore.edit { prefs -> prefs[KEY_LANGUAGE_MODE] = mode.name }
+    }
+
+    override suspend fun setNumberFormatStyle(style: NumberFormatStyle) {
+        dataStore.edit { prefs -> prefs[KEY_NUMBER_FORMAT] = style.name }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -128,6 +150,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_MOTION_BOUNCE = stringPreferencesKey("motion_bounce")
         val KEY_SHOW_BORDERS = booleanPreferencesKey("show_key_borders")
         val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val KEY_LANGUAGE_MODE = stringPreferencesKey("language_mode")
+        val KEY_NUMBER_FORMAT = stringPreferencesKey("number_format_style")
     }
 }
 
@@ -163,6 +187,14 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setHapticsEnabled(enabled: Boolean) {
         state.update { it.copy(hapticsEnabled = enabled) }
+    }
+
+    override suspend fun setLanguageMode(mode: AppLanguageMode) {
+        state.update { it.copy(languageMode = mode) }
+    }
+
+    override suspend fun setNumberFormatStyle(style: NumberFormatStyle) {
+        state.update { it.copy(numberFormatStyle = style) }
     }
 
     override suspend fun resetToDefaults() {

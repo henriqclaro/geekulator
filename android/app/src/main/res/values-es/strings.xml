@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Geekulator</string>
+
+    <!-- Errores de Cálculo -->
+    <string name="error_empty_input">Ingresa una expresión</string>
+    <string name="error_syntax_unexpected_token">Símbolo inesperado en la posición %1$d</string>
+    <string name="error_syntax_unexpected_eof">Expresión incompleta</string>
+    <string name="error_syntax_unclosed_parenthesis">Paréntesis sin cerrar en la posición %1$d</string>
+    <string name="error_syntax_unexpected_closing_parenthesis">Paréntesis de cierre adicional en la posición %1$d</string>
+    <string name="error_syntax_invalid_number">Número inválido en la posición %1$d</string>
+    <string name="error_syntax_trailing_operator">Operador incompleto en la posición %1$d</string>
+    <string name="error_division_by_zero">No se puede dividir entre cero</string>
+    <string name="error_limit_ast_depth">La expresión está demasiado anidada</string>
+    <string name="error_limit_exponent_too_large">El exponente supera el límite de cálculo</string>
+    <string name="error_limit_operand_too_large">El número supera el límite de precisión</string>
+    <string name="error_limit_step_budget">El cálculo superó el límite de pasos</string>
+    <string name="error_limit_call_depth">Se superó el límite de recursión de funciones</string>
+    <string name="error_cancelled">Cálculo cancelado</string>
+    <string name="error_indeterminate_or_non_real">Resultado indeterminado o no real</string>
+    <string name="error_undefined_identifier">Símbolo no definido: %1$s</string>
+    <string name="error_wrong_arg_count">%1$s espera %2$d argumentos, recibió %3$d</string>
+    <string name="error_domain">Valor fuera del dominio de la función</string>
+    <string name="error_invalid_definition">Definición inválida de variable o función</string>
+    <string name="error_serialization">No se pudo restaurar la sesión guardada</string>
+    <string name="error_internal">Error interno del motor de cálculo</string>
+
+    <!-- Barra Superior y Visor -->
+    <string name="angle_rad">RAD</string>
+    <string name="angle_deg">DEG</string>
+    <string name="angle_grad">GRAD</string>
+    <string name="cd_angle_unit">Unidad angular: %1$s. Toca para cambiar</string>
+    <string name="cd_history">Historial de cálculos</string>
+    <string name="cd_saved_variables">Variables guardadas</string>
+    <string name="cd_settings">Ajustes de tema y apariencia</string>
+    <string name="expression_placeholder">0</string>
+    <string name="cd_formula_editor">Editor de expresiones matemáticas. Arrastra horizontalmente para mover el cursor</string>
+    <string name="action_next_slot">Siguiente Campo →</string>
+    <string name="cd_next_slot">Avanzar al siguiente argumento de la plantilla</string>
+    <string name="action_exact_fraction">Exacto: %1$s</string>
+    <string name="action_standard_format">Estándar</string>
+    <string name="action_scientific">Científica</string>
+    <string name="action_prime_factors">Factores Primos</string>
+    <string name="action_polar_form">Forma Polar (r ∠ θ)</string>
+    <string name="action_rectangular_form">Rectangular (a + bi)</string>
+    <string name="cd_result_format_menu">Más opciones de formato del resultado</string>
+    <string name="result_prime_unavailable">Factorización entera no disponible</string>
+
+    <!-- Franja Contextual y Panel Completo -->
+    <string name="action_more_symbols">...</string>
+    <string name="cd_more_symbols">Abrir todas las funciones, unidades y constantes</string>
+    <string name="more_sheet_title">Funciones, Unidades y Constantes</string>
+    <string name="more_sheet_search_hint">Filtrar símbolos…</string>
+    <string name="category_trig">Trig</string>
+    <string name="category_hyperbolic">Hiperbólicas</string>
+    <string name="category_calculus">Cálculo</string>
+    <string name="category_cas">CAS</string>
+    <string name="category_units">Unidades</string>
+    <string name="category_constants">Constantes</string>
+    <string name="category_greek">Griego</string>
+
+    <!-- Categorías de Unidades y Métricas Estadísticas -->
+    <string name="unit_category_length">Longitud</string>
+    <string name="unit_category_mass">Masa</string>
+    <string name="unit_category_time">Tiempo</string>
+    <string name="unit_category_temperature">Temperatura</string>
+    <string name="unit_category_energy">Energía</string>
+    <string name="unit_category_power">Potencia</string>
+    <string name="unit_category_pressure">Presión</string>
+    <string name="unit_category_data">Datos</string>
+    <string name="unit_category_angle">Ángulo</string>
+    <string name="stat_metric_mean">Media</string>
+    <string name="stat_metric_median">Mediana</string>
+    <string name="stat_metric_std_dev">Desviación Estándar</string>
+    <string name="stat_metric_variance">Varianza</string>
+    <string name="stat_metric_regression">Regresión</string>
+
+    <!-- Teclado Híbrido Accesible y Modo ALT -->
+    <string name="key_alt_label">2nd</string>
+    <string name="alt_state_off">Modo estándar del teclado</string>
+    <string name="alt_state_single_shot">Segunda función activa para la siguiente tecla</string>
+    <string name="alt_state_locked">Segunda función bloqueada</string>
+    <string name="cd_key_alt">Alternar modo de segunda función. Toca dos veces para bloquear</string>
+    <string name="cd_key_clear">Borrar expresión</string>
+    <string name="cd_key_backspace">Eliminar carácter</string>
+    <string name="cd_key_commit">Evaluar y confirmar expresión</string>
+    <string name="cd_key_commit_variants">Operadores relacionales y de igualdad</string>
+    <string name="cd_key_dual_template">%1$s. Desliza hacia arriba o usa 2nd para %2$s</string>
+
+    <!-- Espacios de Trabajo -->
+    <string name="nav_expression">Expresión</string>
+    <string name="nav_graphing">Gráficos</string>
+    <string name="nav_matrix">Matrices</string>
+    <string name="nav_statistics">Estadística</string>
+    <string name="workspace_preview_label">Espacio de trabajo: %1$s</string>
+    <string name="cd_toolbar_expand">Expandir barra de espacios. Desliza a los lados para cambiar</string>
+    <string name="cd_toolbar_collapse">Contraer barra de espacios</string>
+
+    <!-- Estudio Expresivo (Ajustes) -->
+    <string name="settings_title">Estudio Expresivo</string>
+    <string name="settings_subtitle">Personaliza paletas, contraste, geometría de teclas y física de resortes</string>
+    <string name="settings_preview_heading">Zona Interactiva — Toca las teclas</string>
+    <string name="settings_palette_heading">Paletas Expresivas</string>
+    <string name="settings_palette_dynamic">Material You</string>
+    <string name="settings_palette_classic_blue">Azul Cobalto</string>
+    <string name="settings_palette_aperture_purple">Púrpura Aperture</string>
+    <string name="settings_palette_emerald">Esmeralda</string>
+    <string name="settings_palette_cinema_red">Rojo Cine</string>
+    <string name="settings_palette_sunset_orange">Naranja Atardecer</string>
+    <string name="settings_palette_ocean_teal">Verde Azulado</string>
+    <string name="settings_palette_neon_pink">Rosa Neón</string>
+    <string name="settings_theme_heading">Apariencia y Contraste</string>
+    <string name="settings_theme_system">Sistema</string>
+    <string name="settings_theme_light">Claro</string>
+    <string name="settings_theme_dark">Oscuro</string>
+    <string name="settings_amoled_title">Negro Puro (AMOLED)</string>
+    <string name="settings_amoled_subtitle">Fondo negro absoluto en modo oscuro</string>
+    <string name="settings_geometry_heading">Geometría y Física de Movimiento</string>
+    <string name="settings_corner_roundness_title">Redondeo de Teclas (%1$d%%)</string>
+    <string name="settings_corner_roundness_subtitle">Ajusta la curvatura en reposo y al presionar</string>
+    <string name="settings_bounce_title">Rebote de Resortes</string>
+    <string name="settings_bounce_subtle">Sutil</string>
+    <string name="settings_bounce_expressive">Expresivo</string>
+    <string name="settings_bounce_bouncy">Elástico</string>
+    <string name="settings_borders_title">Contornos Tonales en Teclas</string>
+    <string name="settings_borders_subtitle">Bordes sutiles en teclas y tarjetas agrupadas</string>
+    <string name="settings_haptics_title">Respuesta Háptica</string>
+    <string name="settings_haptics_subtitle">Vibración al tocar, deslizar y mover el cursor</string>
+    <string name="settings_language_heading">Idioma y Formato Numérico</string>
+    <string name="settings_language_title">Idioma de la Aplicación</string>
+    <string name="settings_language_system">Predeterminado del Sistema</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_pt_br">Português (Brasil)</string>
+    <string name="settings_language_es">Español</string>
+    <string name="settings_language_fr">Français</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_number_format_title">Formato de Resultados</string>
+    <string name="settings_number_format_subtitle">Formatea los resultados mostrados sin cambiar la sintaxis</string>
+    <string name="settings_number_format_dot">1,234.56</string>
+    <string name="settings_number_format_comma">1.234,56</string>
+    <string name="settings_reset_defaults">Restablecer Valores</string>
+    <string name="action_close">Cerrar</string>
+
+    <!-- Paneles de Historial y Variables -->
+    <string name="history_sheet_title">Historial</string>
+    <string name="history_empty">Aún no hay cálculos guardados</string>
+    <string name="history_clear_all">Limpiar Historial</string>
+    <string name="variables_sheet_title">Variables y Funciones Guardadas</string>
+    <string name="variables_section_heading">Variables</string>
+    <string name="functions_section_heading">Funciones</string>
+    <string name="variables_quick_insert">Inserción Rápida</string>
+    <string name="variables_empty">Define variables (ej. x = 5.2) o funciones (ej. f(x; y) = x^2 + 2*y)</string>
+    <string name="cd_delete_item">Eliminar %1$s</string>
+</resources>

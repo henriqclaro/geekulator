@@ -17,6 +17,20 @@ enum class ThemeAppearanceMode {
     DARK,
 }
 
+enum class AppLanguageMode(val localeTag: String) {
+    SYSTEM(""),
+    ENGLISH("en"),
+    PORTUGUESE_BR("pt-BR"),
+    SPANISH("es"),
+    FRENCH("fr"),
+    GERMAN("de"),
+}
+
+enum class NumberFormatStyle {
+    DOT_DECIMAL,
+    COMMA_DECIMAL,
+}
+
 enum class MotionBounceMode(
     val pressedScale: Float,
     val dampingRatio: Float,
@@ -48,4 +62,6 @@ data class UserThemePreferences(
     val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
     val showKeyBorders: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
+    val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
 )

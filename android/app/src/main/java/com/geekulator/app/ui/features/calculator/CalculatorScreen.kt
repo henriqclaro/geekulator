@@ -64,8 +64,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
@@ -115,6 +117,8 @@ fun CalculatorScreen(
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
+    onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
+    onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onResetThemeDefaults: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onClearHistory: () -> Unit = {},
@@ -203,6 +207,8 @@ fun CalculatorScreen(
             onSelectMotionBounceMode = onSelectMotionBounceMode,
             onToggleShowKeyBorders = onToggleShowKeyBorders,
             onToggleHapticsEnabled = onToggleHapticsEnabled,
+            onSelectLanguageMode = onSelectLanguageMode,
+            onSelectNumberFormatStyle = onSelectNumberFormatStyle,
             onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
         )

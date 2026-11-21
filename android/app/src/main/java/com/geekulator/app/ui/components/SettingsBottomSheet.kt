@@ -68,7 +68,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.ThemeAppearanceMode
@@ -104,6 +106,8 @@ fun SettingsBottomSheet(
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
+    onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
+    onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -138,6 +142,18 @@ fun SettingsBottomSheet(
     val bordersSubtitle = stringResource(R.string.settings_borders_subtitle)
     val hapticsTitle = stringResource(R.string.settings_haptics_title)
     val hapticsSubtitle = stringResource(R.string.settings_haptics_subtitle)
+    val languageHeading = stringResource(R.string.settings_language_heading)
+    val languageTitle = stringResource(R.string.settings_language_title)
+    val langSystem = stringResource(R.string.settings_language_system)
+    val langEn = stringResource(R.string.settings_language_en)
+    val langPtBr = stringResource(R.string.settings_language_pt_br)
+    val langEs = stringResource(R.string.settings_language_es)
+    val langFr = stringResource(R.string.settings_language_fr)
+    val langDe = stringResource(R.string.settings_language_de)
+    val numFormatTitle = stringResource(R.string.settings_number_format_title)
+    val numFormatSubtitle = stringResource(R.string.settings_number_format_subtitle)
+    val numFormatDot = stringResource(R.string.settings_number_format_dot)
+    val numFormatComma = stringResource(R.string.settings_number_format_comma)
     val resetText = stringResource(R.string.settings_reset_defaults)
     val closeText = stringResource(R.string.action_close)
 
@@ -453,6 +469,117 @@ fun SettingsBottomSheet(
                         onToggleHapticsEnabled(enabled)
                     },
                 )
+            }
+
+            // 5. Language & Number Formatting (ImageToolbox Positional Grouped Cards)
+            SectionHeading(title = languageHeading)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 2: App Language Selector
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = languageTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val languageOptions = listOf(
+                            AppLanguageMode.SYSTEM to langSystem,
+                            AppLanguageMode.ENGLISH to langEn,
+                            AppLanguageMode.PORTUGUESE_BR to langPtBr,
+                            AppLanguageMode.SPANISH to langEs,
+                            AppLanguageMode.FRENCH to langFr,
+                            AppLanguageMode.GERMAN to langDe,
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            languageOptions.forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = themePreferences.languageMode == mode,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        onSelectLanguageMode(mode)
+                                    },
+                                    label = { Text(text = label) },
+                                    shape = PillShape,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 1 of 2: Output Number Format Selector (1,234.56 vs 1.234,56)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = numFormatTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = numFormatSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = numFormatDot,
+                                selected = themePreferences.numberFormatStyle ==
+                                    NumberFormatStyle.DOT_DECIMAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectNumberFormatStyle(NumberFormatStyle.DOT_DECIMAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = numFormatComma,
+                                selected = themePreferences.numberFormatStyle ==
+                                    NumberFormatStyle.COMMA_DECIMAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectNumberFormatStyle(NumberFormatStyle.COMMA_DECIMAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
             }
 
             // Reset to Defaults button

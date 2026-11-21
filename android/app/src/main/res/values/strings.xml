@@ -59,6 +59,22 @@
     <string name="category_constants">Constants</string>
     <string name="category_greek">Greek</string>
 
+    <!-- Unit Categories & Statistical Metrics -->
+    <string name="unit_category_length">Length</string>
+    <string name="unit_category_mass">Mass</string>
+    <string name="unit_category_time">Time</string>
+    <string name="unit_category_temperature">Temperature</string>
+    <string name="unit_category_energy">Energy</string>
+    <string name="unit_category_power">Power</string>
+    <string name="unit_category_pressure">Pressure</string>
+    <string name="unit_category_data">Data</string>
+    <string name="unit_category_angle">Angle</string>
+    <string name="stat_metric_mean">Mean</string>
+    <string name="stat_metric_median">Median</string>
+    <string name="stat_metric_std_dev">Standard Deviation</string>
+    <string name="stat_metric_variance">Variance</string>
+    <string name="stat_metric_regression">Regression</string>
+
     <!-- Accessible Hybrid Keypad & ALT Mode -->
     <string name="key_alt_label">2nd</string>
     <string name="alt_state_off">Standard keypad mode</string>
@@ -110,6 +126,18 @@
     <string name="settings_borders_subtitle">Crisp subtle borders around keys and grouped cards</string>
     <string name="settings_haptics_title">Tactile Haptic Feedback</string>
     <string name="settings_haptics_subtitle">Haptic response on key press, swipe-up, and cursor scrub</string>
+    <string name="settings_language_heading">Language &amp; Number Formatting</string>
+    <string name="settings_language_title">App Language</string>
+    <string name="settings_language_system">System Default</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_pt_br">Português (Brasil)</string>
+    <string name="settings_language_es">Español</string>
+    <string name="settings_language_fr">Français</string>
+    <string name="settings_language_de">Deutsch</string>
+    <string name="settings_number_format_title">Output Number Format</string>
+    <string name="settings_number_format_subtitle">Formats displayed results without changing formula syntax</string>
+    <string name="settings_number_format_dot">1,234.56</string>
+    <string name="settings_number_format_comma">1.234,56</string>
     <string name="settings_reset_defaults">Reset to Defaults</string>
     <string name="action_close">Close</string>
 

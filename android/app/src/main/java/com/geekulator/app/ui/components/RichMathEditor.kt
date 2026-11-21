@@ -75,6 +75,7 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.ResultDisclosureMode
+import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -585,15 +586,22 @@ private fun ReadoutFooter(
                 }
 
                 state.committedDisplay != null -> {
+                    val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
                     val activeDisplay = when {
                         state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
                             state.committedAlternateDisplay == null ->
                             stringResource(R.string.result_prime_unavailable)
 
                         state.committedAlternateDisplay != null ->
-                            EQUALS_PREFIX + state.committedAlternateDisplay
+                            EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                state.committedAlternateDisplay,
+                                numberStyle,
+                            )
 
-                        else -> EQUALS_PREFIX + state.committedDisplay
+                        else -> EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                            state.committedDisplay,
+                            numberStyle,
+                        )
                     }
                     Text(
                         text = activeDisplay,
@@ -619,7 +627,11 @@ private fun ReadoutFooter(
                 }
 
                 state.previewDisplay != null -> {
-                    val previewText = EQUALS_PREFIX + state.previewDisplay
+                    val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
+                    val previewText = EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                        state.previewDisplay,
+                        numberStyle,
+                    )
                     Text(
                         text = previewText,
                         style = MaterialTheme.typography.headlineSmall,

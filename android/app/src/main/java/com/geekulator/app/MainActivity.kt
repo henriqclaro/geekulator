@@ -1,9 +1,10 @@
 package com.geekulator.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
@@ -13,16 +14,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.geekulator.app.di.CalculatorViewModelFactory
 import com.geekulator.app.di.DefaultAppContainer
+import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.calculator.CalculatorScreen
 import com.geekulator.app.ui.features.calculator.CalculatorUiState
 import com.geekulator.app.ui.features.calculator.CalculatorViewModel
 import com.geekulator.app.ui.theme.GeekulatorTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private val appContainer by lazy { DefaultAppContainer(applicationContext) }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -68,7 +71,15 @@ class MainActivity : ComponentActivity() {
                     onSelectMotionBounceMode = calculatorViewModel::onSetMotionBounceMode,
                     onToggleShowKeyBorders = calculatorViewModel::onSetShowKeyBorders,
                     onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
-                    onResetThemeDefaults = calculatorViewModel::onResetThemeDefaults,
+                    onSelectLanguageMode = { mode ->
+                        calculatorViewModel.onSetLanguageMode(mode)
+                        applyAppLanguage(mode)
+                    },
+                    onSelectNumberFormatStyle = calculatorViewModel::onSetNumberFormatStyle,
+                    onResetThemeDefaults = {
+                        calculatorViewModel.onResetThemeDefaults()
+                        applyAppLanguage(AppLanguageMode.SYSTEM)
+                    },
                     onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
@@ -76,6 +87,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun applyAppLanguage(mode: AppLanguageMode) {
+        val locales = if (mode.localeTag.isEmpty()) {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(mode.localeTag)
+        }
+        AppCompatDelegate.setApplicationLocales(locales)
     }
 }
 
