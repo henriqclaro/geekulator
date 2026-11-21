@@ -67,15 +67,37 @@
     <string name="nav_statistics">Statistics</string>
     <string name="workspace_preview_label">%1$s workspace</string>
 
-    <!-- Settings Sheet (Material You & Classic Blue) -->
-    <string name="settings_title">Appearance &amp; Palette</string>
-    <string name="settings_palette_heading">Color Palette</string>
-    <string name="settings_palette_dynamic">Dynamic (Material You)</string>
-    <string name="settings_palette_classic_blue">Classic Cobalt Blue</string>
-    <string name="settings_theme_heading">Theme Mode</string>
-    <string name="settings_theme_system">System Default</string>
+    <!-- Expressive Appearance & Motion Studio (Settings) -->
+    <string name="settings_title">Expressive Studio</string>
+    <string name="settings_subtitle">Customize palettes, surface contrast, key geometry, and spring physics</string>
+    <string name="settings_preview_heading">Interactive Playground — Tap keys to test</string>
+    <string name="settings_palette_heading">Expressive Palettes</string>
+    <string name="settings_palette_dynamic">Material You</string>
+    <string name="settings_palette_classic_blue">Cobalt Blue</string>
+    <string name="settings_palette_aperture_purple">Aperture Purple</string>
+    <string name="settings_palette_emerald">Emerald</string>
+    <string name="settings_palette_cinema_red">Cinema Red</string>
+    <string name="settings_palette_sunset_orange">Sunset Orange</string>
+    <string name="settings_palette_ocean_teal">Ocean Teal</string>
+    <string name="settings_palette_neon_pink">Neon Pink</string>
+    <string name="settings_theme_heading">Appearance &amp; Surface Contrast</string>
+    <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_amoled_title">Pure Black (AMOLED)</string>
+    <string name="settings_amoled_subtitle">Deep pitch-black background in dark theme</string>
+    <string name="settings_geometry_heading">Geometry &amp; Motion Physics</string>
+    <string name="settings_corner_roundness_title">Key Corner Roundness (%1$d%%)</string>
+    <string name="settings_corner_roundness_subtitle">Adjust resting squircle curvature and press morph</string>
+    <string name="settings_bounce_title">Spring Bounce Physics</string>
+    <string name="settings_bounce_subtle">Subtle</string>
+    <string name="settings_bounce_expressive">Expressive</string>
+    <string name="settings_bounce_bouncy">Bouncy</string>
+    <string name="settings_borders_title">Tonal Key Outlines</string>
+    <string name="settings_borders_subtitle">Crisp subtle borders around keys and grouped cards</string>
+    <string name="settings_haptics_title">Tactile Haptic Feedback</string>
+    <string name="settings_haptics_subtitle">Haptic response on key press, swipe-up, and cursor scrub</string>
+    <string name="settings_reset_defaults">Reset to Defaults</string>
     <string name="action_close">Close</string>
 
     <!-- History & Variables Sheets -->

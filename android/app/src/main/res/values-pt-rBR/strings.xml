@@ -67,15 +67,37 @@
     <string name="nav_statistics">Estatística</string>
     <string name="workspace_preview_label">Espaço de trabalho: %1$s</string>
 
-    <!-- Configurações de Tema (Material You e Azul Clássico) -->
-    <string name="settings_title">Aparência e Paleta</string>
-    <string name="settings_palette_heading">Paleta de Cores</string>
-    <string name="settings_palette_dynamic">Dinâmica (Material You)</string>
-    <string name="settings_palette_classic_blue">Azul Cobalto Clássico</string>
-    <string name="settings_theme_heading">Modo de Tema</string>
-    <string name="settings_theme_system">Padrão do Sistema</string>
+    <!-- Estúdio Expressivo de Aparência e Movimento (Configurações) -->
+    <string name="settings_title">Estúdio Expressivo</string>
+    <string name="settings_subtitle">Personalize paletas, contraste, geometria das teclas e física de molas</string>
+    <string name="settings_preview_heading">Playground Interativo — Toque nas teclas</string>
+    <string name="settings_palette_heading">Paletas Expressivas</string>
+    <string name="settings_palette_dynamic">Material You</string>
+    <string name="settings_palette_classic_blue">Azul Cobalto</string>
+    <string name="settings_palette_aperture_purple">Roxo Aperture</string>
+    <string name="settings_palette_emerald">Esmeralda</string>
+    <string name="settings_palette_cinema_red">Vermelho Cinema</string>
+    <string name="settings_palette_sunset_orange">Laranja Pôr do Sol</string>
+    <string name="settings_palette_ocean_teal">Azul-Petróleo</string>
+    <string name="settings_palette_neon_pink">Rosa Neon</string>
+    <string name="settings_theme_heading">Aparência e Contraste de Superfície</string>
+    <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_dark">Escuro</string>
+    <string name="settings_amoled_title">Preto Puro (AMOLED)</string>
+    <string name="settings_amoled_subtitle">Fundo totalmente preto no modo escuro</string>
+    <string name="settings_geometry_heading">Geometria e Física de Animação</string>
+    <string name="settings_corner_roundness_title">Arredondamento das Teclas (%1$d%%)</string>
+    <string name="settings_corner_roundness_subtitle">Ajuste a curvatura squircle e a metamorfose ao tocar</string>
+    <string name="settings_bounce_title">Elasticidade das Animações</string>
+    <string name="settings_bounce_subtle">Sutil</string>
+    <string name="settings_bounce_expressive">Expressiva</string>
+    <string name="settings_bounce_bouncy">Elástica</string>
+    <string name="settings_borders_title">Contornos Tonais nas Teclas</string>
+    <string name="settings_borders_subtitle">Bordas sutis de luminância em teclas e cartões agrupados</string>
+    <string name="settings_haptics_title">Resposta Tátil (Vibração)</string>
+    <string name="settings_haptics_subtitle">Feedback tátil ao pressionar, deslizar e mover o cursor</string>
+    <string name="settings_reset_defaults">Restaurar Padrões</string>
     <string name="action_close">Fechar</string>
 
     <!-- Painéis de Histórico e Variáveis -->
