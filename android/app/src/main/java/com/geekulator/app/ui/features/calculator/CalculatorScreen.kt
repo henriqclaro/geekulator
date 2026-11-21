@@ -3,8 +3,10 @@ package com.geekulator.app.ui.features.calculator
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +23,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,11 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -495,16 +493,17 @@ private fun ExpandedLandscapeCalculatorLayout(
 
 /**
  * Retractable & Expandable Gesture-Driven FloatingToolbar (Apple Dynamic Capsule fluidity
- * paired with Material 3 Expressive geometry, colors, and spring motion).
+ * paired with Material 3 Expressive geometry, colors, and critically damped motion).
  *
- * - Retracted capsule state (`36.dp` height): compact minimal pill displaying ONLY the active
- *   workspace icon and the expansion chevron (`▴`). Tapping or swiping up expands the dock;
- *   swiping left/right switches workspaces directly.
+ * - Uses a unified centered `Row` inside a `Surface` capsule without `Modifier.animateContentSize()`
+ *   so expansion and retraction stay 100% centered on screen (never drifting from a corner) and
+ *   tab switching never double-bounces or clips the container.
+ * - Retracted capsule state (`36.dp` height): displays ONLY the active workspace icon and the
+ *   expansion chevron (`▴`).
  * - Expanded overlay state (`54.dp` height): overlaps the bottom of the keypad with symmetrical
  *   centering for all tab pills and the collapse indicator (`▾`), auto-retracting after 3 seconds
  *   of inactivity or immediately upon any touch outside the dock.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WorkspaceFloatingToolbar(
     activeFeature: CalculatorFeature,
@@ -525,20 +524,42 @@ fun WorkspaceFloatingToolbar(
 
     val features = CalculatorFeature.entries
 
+    // Critically damped spring (DampingRatioNoBouncy) prevents overshoot clipping and double-bounce
+    val layoutSpringDp = remember {
+        spring<androidx.compose.ui.unit.Dp>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        )
+    }
+    val layoutSpringIntSize = remember {
+        spring<androidx.compose.ui.unit.IntSize>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        )
+    }
+
     val toolbarHeight by animateDpAsState(
         targetValue = if (isExpanded) 54.dp else 36.dp,
-        animationSpec = expressiveSpringSpec(),
+        animationSpec = layoutSpringDp,
         label = "floating_toolbar_height",
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = if (isExpanded) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "toolbar_bg_color",
     )
 
     val expandDesc = stringResource(R.string.cd_toolbar_expand)
     val collapseDesc = stringResource(R.string.cd_toolbar_collapse)
 
-    HorizontalFloatingToolbar(
-        expanded = isExpanded,
+    Surface(
         modifier = modifier
             .height(toolbarHeight)
-            .animateContentSize(animationSpec = expressiveSpringSpec())
             .then(
                 if (prefs.showKeyBorders) {
                     Modifier.border(
@@ -597,109 +618,67 @@ fun WorkspaceFloatingToolbar(
                 )
             },
         shape = PillShape,
-        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-            toolbarContainerColor = if (isExpanded) {
-                MaterialTheme.colorScheme.surfaceContainerHighest
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-            toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        contentPadding = PaddingValues(
-            horizontal = if (isExpanded) 6.dp else 12.dp,
-            vertical = if (isExpanded) 6.dp else 4.dp,
-        ),
+        color = containerColor,
+        tonalElevation = if (isExpanded) 4.dp else 2.dp,
     ) {
-        if (!isExpanded) {
-            // Compact Retracted Pill: ONLY the active workspace icon and the expansion chevron
-            val activeIcon = featureIconVector(activeFeature)
-            val capsuleInteraction = remember { MutableInteractionSource() }
-            val capsulePressed by capsuleInteraction.collectIsPressedAsState()
+        // Unified centered row: active tab and chevron stay anchored in the center while
+        // inactive tabs and the active text label smoothly expand/contract symmetrically in place.
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = if (isExpanded) 6.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            features.forEach { feature ->
+                val isSelected = feature == activeFeature
+                val isTabVisible = isExpanded || isSelected
 
-            Row(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .expressivePressScale(
-                        isPressed = capsulePressed,
-                        pressedScale = bounce.pressedScale,
-                        dampingRatio = bounce.dampingRatio,
-                        stiffness = bounce.stiffness,
-                    )
-                    .clip(PillShape)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = expandDesc
-                    }
-                    .clickable(
-                        interactionSource = capsuleInteraction,
-                        indication = null,
-                    ) {
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onExpandedChange(true)
-                    }
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AnimatedContent(
-                    targetState = activeIcon,
-                    transitionSpec = { expressiveContentTransform() },
-                    label = "compact_capsule_icon",
-                ) { targetIcon ->
-                    Icon(
-                        imageVector = targetIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-
-                Icon(
-                    imageVector = GeekulatorIcons.ChevronUp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        } else {
-            // Expanded Overlay Dock: symmetrically centered tabs and collapse button
-            Row(
-                modifier = Modifier.fillMaxHeight(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                features.forEach { feature ->
-                    val isSelected = feature == activeFeature
+                AnimatedVisibility(
+                    visible = isTabVisible,
+                    enter = fadeIn(tween(150)) + expandHorizontally(
+                        expandFrom = Alignment.CenterHorizontally,
+                        animationSpec = layoutSpringIntSize,
+                    ),
+                    exit = fadeOut(tween(120)) + shrinkHorizontally(
+                        shrinkTowards = Alignment.CenterHorizontally,
+                        animationSpec = layoutSpringIntSize,
+                    ),
+                ) {
                     val labelText = featureDisplayName(feature)
                     val iconVector = featureIconVector(feature)
-                    val itemDescription = stringResource(R.string.workspace_preview_label, labelText)
+                    val itemDescription = if (isExpanded) {
+                        stringResource(R.string.workspace_preview_label, labelText)
+                    } else {
+                        expandDesc
+                    }
 
                     val interactionSource = remember { MutableInteractionSource() }
                     val isPressed by interactionSource.collectIsPressedAsState()
 
                     val pillBg by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        targetValue = when {
+                            !isExpanded -> Color.Transparent
+                            isSelected -> MaterialTheme.colorScheme.primaryContainer
+                            else -> Color.Transparent
                         },
+                        animationSpec = tween(durationMillis = 160),
                         label = "nav_pill_bg",
                     )
                     val pillContent by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        targetValue = when {
+                            !isExpanded -> MaterialTheme.colorScheme.primary
+                            isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        animationSpec = tween(durationMillis = 160),
                         label = "nav_pill_fg",
                     )
 
                     Row(
                         modifier = Modifier
-                            .height(42.dp)
-                            .sizeIn(minWidth = 42.dp)
+                            .height(if (isExpanded) 42.dp else 30.dp)
+                            .sizeIn(minWidth = if (isExpanded) 42.dp else 28.dp)
                             .expressivePressScale(
                                 isPressed = isPressed,
                                 pressedScale = bounce.pressedScale,
@@ -719,74 +698,116 @@ fun WorkspaceFloatingToolbar(
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                if (isSelected) {
+                                if (!isExpanded) {
+                                    onExpandedChange(true)
+                                } else if (isSelected) {
                                     onExpandedChange(false)
                                 } else {
                                     onSelectFeature(feature)
                                 }
                             }
                             .padding(
-                                horizontal = if (isSelected) 14.dp else 11.dp,
+                                horizontal = when {
+                                    !isExpanded -> 4.dp
+                                    isSelected -> 14.dp
+                                    else -> 11.dp
+                                },
                             ),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            7.dp,
+                            Alignment.CenterHorizontally,
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = iconVector,
-                            contentDescription = null,
-                            tint = pillContent,
-                            modifier = Modifier.size(19.dp),
-                        )
+                        AnimatedContent(
+                            targetState = iconVector,
+                            transitionSpec = { expressiveContentTransform() },
+                            label = "tab_icon_anim",
+                        ) { targetIcon ->
+                            Icon(
+                                imageVector = targetIcon,
+                                contentDescription = null,
+                                tint = pillContent,
+                                modifier = Modifier.size(if (isExpanded) 19.dp else 17.dp),
+                            )
+                        }
+
                         AnimatedVisibility(
-                            visible = isSelected,
-                            enter = fadeIn() + expandHorizontally(animationSpec = expressiveSpringSpec()),
-                            exit = fadeOut() + shrinkHorizontally(animationSpec = expressiveSpringSpec()),
+                            visible = isExpanded && isSelected,
+                            enter = fadeIn(tween(150)) + expandHorizontally(
+                                expandFrom = Alignment.Start,
+                                animationSpec = layoutSpringIntSize,
+                            ),
+                            exit = fadeOut(tween(110)) + shrinkHorizontally(
+                                shrinkTowards = Alignment.Start,
+                                animationSpec = layoutSpringIntSize,
+                            ),
                         ) {
                             Text(
                                 text = labelText,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = pillContent,
+                                maxLines = 1,
                             )
                         }
                     }
                 }
+            }
 
-                // Centered collapse button with mathematically centered ChevronDown vector
-                val collapseInteraction = remember { MutableInteractionSource() }
-                val collapsePressed by collapseInteraction.collectIsPressedAsState()
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .expressivePressScale(
-                            isPressed = collapsePressed,
-                            pressedScale = bounce.pressedScale,
-                            dampingRatio = bounce.dampingRatio,
-                            stiffness = bounce.stiffness,
-                        )
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = collapseDesc
-                        }
-                        .clickable(
-                            interactionSource = collapseInteraction,
-                            indication = null,
-                        ) {
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onExpandedChange(false)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = GeekulatorIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(17.dp),
+            // Expand / Collapse indicator button: stays in the same trailing slot in both modes
+            val toggleInteraction = remember { MutableInteractionSource() }
+            val togglePressed by toggleInteraction.collectIsPressedAsState()
+            val toggleSize by animateDpAsState(
+                targetValue = if (isExpanded) 42.dp else 24.dp,
+                animationSpec = layoutSpringDp,
+                label = "toggle_btn_size",
+            )
+            val toggleBg by animateColorAsState(
+                targetValue = if (isExpanded) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    Color.Transparent
+                },
+                animationSpec = tween(durationMillis = 160),
+                label = "toggle_btn_bg",
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(toggleSize)
+                    .expressivePressScale(
+                        isPressed = togglePressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
                     )
-                }
+                    .clip(CircleShape)
+                    .background(toggleBg)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = if (isExpanded) collapseDesc else expandDesc
+                    }
+                    .clickable(
+                        interactionSource = toggleInteraction,
+                        indication = null,
+                    ) {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onExpandedChange(!isExpanded)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isExpanded) {
+                        GeekulatorIcons.ChevronDown
+                    } else {
+                        GeekulatorIcons.ChevronUp
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(if (isExpanded) 17.dp else 14.dp),
+                )
             }
         }
     }

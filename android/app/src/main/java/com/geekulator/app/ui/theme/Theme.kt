@@ -231,6 +231,13 @@ private fun lerpColorScheme(start: ColorScheme, end: ColorScheme, fraction: Floa
     )
 }
 
+private data class ThemeVisualKey(
+    val paletteMode: ThemePaletteMode,
+    val useDarkTheme: Boolean,
+    val amoledBlack: Boolean,
+    val useDynamic: Boolean,
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GeekulatorTheme(
@@ -250,54 +257,60 @@ fun GeekulatorTheme(
         dynamicColorAvailable &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    val baseColorScheme = if (useDynamic) {
-        if (useDarkTheme) {
-            dynamicDarkColorScheme(context)
-        } else {
-            dynamicLightColorScheme(context)
-        }
-    } else {
-        resolvePaletteColorScheme(themePreferences.paletteMode, useDarkTheme)
-    }
-
-    val targetScheme = remember(
-        baseColorScheme,
+    // Keyed strictly on structural data class ThemeVisualKey (because androidx.compose.material3.ColorScheme
+    // does not implement equals/hashCode). This guarantees targetScheme is only recomputed when
+    // the palette or appearance actually changes, never mid-animation.
+    val visualKey = remember(
+        themePreferences.paletteMode,
         useDarkTheme,
         themePreferences.amoledBlack,
         useDynamic,
     ) {
-        baseColorScheme.withAccentTintedSurfaces(
-            isDark = useDarkTheme,
-            amoledPitchBlack = themePreferences.amoledBlack,
-            isDynamic = useDynamic,
+        ThemeVisualKey(
+            paletteMode = themePreferences.paletteMode,
+            useDarkTheme = useDarkTheme,
+            amoledBlack = themePreferences.amoledBlack,
+            useDynamic = useDynamic,
         )
     }
 
-    // Coordinated single-Animatable gradual color transition (220ms smooth cross-fade)
-    // instead of 21 separate spring loops.
-    var fromScheme by remember { mutableStateOf(targetScheme) }
-    var toScheme by remember { mutableStateOf(targetScheme) }
-    val transitionProgress = remember { Animatable(1f) }
-
-    LaunchedEffect(targetScheme) {
-        if (targetScheme != toScheme) {
-            fromScheme = lerpColorScheme(fromScheme, toScheme, transitionProgress.value)
-            toScheme = targetScheme
-            transitionProgress.snapTo(0f)
-            transitionProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 220, easing = AlphaEasing),
-            )
-            fromScheme = targetScheme
+    val targetScheme = remember(visualKey, context) {
+        val base = if (visualKey.useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (visualKey.useDarkTheme) {
+                dynamicDarkColorScheme(context)
+            } else {
+                dynamicLightColorScheme(context)
+            }
+        } else {
+            resolvePaletteColorScheme(visualKey.paletteMode, visualKey.useDarkTheme)
         }
+        base.withAccentTintedSurfaces(
+            isDark = visualKey.useDarkTheme,
+            amoledPitchBlack = visualKey.amoledBlack,
+            isDynamic = visualKey.useDynamic,
+        )
     }
 
-    val activeScheme = lerpColorScheme(fromScheme, toScheme, transitionProgress.value)
+    var displayedScheme by remember { mutableStateOf(targetScheme) }
+
+    LaunchedEffect(visualKey) {
+        val startScheme = displayedScheme
+        if (startScheme === targetScheme) return@LaunchedEffect
+        val anim = Animatable(0f)
+        anim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 220, easing = AlphaEasing),
+        ) {
+            displayedScheme = lerpColorScheme(startScheme, targetScheme, value)
+        }
+        displayedScheme = targetScheme
+    }
+
     val motionScheme = remember { MotionScheme.expressive() }
 
     CompositionLocalProvider(LocalUserThemePreferences provides themePreferences) {
         MaterialExpressiveTheme(
-            colorScheme = activeScheme,
+            colorScheme = displayedScheme,
             motionScheme = motionScheme,
             typography = GeekulatorTypography,
             shapes = GeekulatorShapes,
