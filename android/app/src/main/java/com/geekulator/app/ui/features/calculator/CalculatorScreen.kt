@@ -259,13 +259,14 @@ private fun CompactPortraitCalculatorLayout(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(bottom = 10.dp),
     ) {
-        // Main calculator stack extends right down to the slim 38.dp retracted capsule (zero wasted gap)
+        // Main calculator stack sits above the compact 36.dp retracted capsule with minimal gap
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 42.dp)
+                .padding(bottom = 40.dp)
                 .pointerInput(isToolbarExpanded) {
                     if (!isToolbarExpanded) return@pointerInput
                     awaitEachGesture {
@@ -327,12 +328,11 @@ private fun CompactPortraitCalculatorLayout(
             )
         }
 
-        // Floating Toolbar Dock: flush at the bottom when retracted (38.dp), and overlaps the keypad when expanded
+        // Floating Toolbar Dock: compact minimal pill at rest (36.dp), overlaps the keypad when expanded
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .zIndex(2f)
-                .padding(bottom = 2.dp),
+                .zIndex(2f),
             contentAlignment = Alignment.BottomCenter,
         ) {
             WorkspaceFloatingToolbar(
@@ -497,10 +497,12 @@ private fun ExpandedLandscapeCalculatorLayout(
  * Retractable & Expandable Gesture-Driven FloatingToolbar (Apple Dynamic Capsule fluidity
  * paired with Material 3 Expressive geometry, colors, and spring motion).
  *
- * - Retracted capsule state (`38.dp` height): sits flush below the keypad with virtually zero
- *   wasted space. Tapping or swiping up expands the dock; swiping left/right switches workspaces.
- * - Expanded overlay state (`56.dp` height): overlaps the bottom of the keypad and auto-retracts
- *   after 3 seconds of inactivity or immediately upon any touch outside the dock.
+ * - Retracted capsule state (`36.dp` height): compact minimal pill displaying ONLY the active
+ *   workspace icon and the expansion chevron (`▴`). Tapping or swiping up expands the dock;
+ *   swiping left/right switches workspaces directly.
+ * - Expanded overlay state (`54.dp` height): overlaps the bottom of the keypad with symmetrical
+ *   centering for all tab pills and the collapse indicator (`▾`), auto-retracting after 3 seconds
+ *   of inactivity or immediately upon any touch outside the dock.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -522,10 +524,9 @@ fun WorkspaceFloatingToolbar(
     val verticalThresholdPx = remember(density) { with(density) { 18.dp.toPx() } }
 
     val features = CalculatorFeature.entries
-    val activeIndex = features.indexOf(activeFeature).coerceAtLeast(0)
 
     val toolbarHeight by animateDpAsState(
-        targetValue = if (isExpanded) 56.dp else 38.dp,
+        targetValue = if (isExpanded) 54.dp else 36.dp,
         animationSpec = expressiveSpringSpec(),
         label = "floating_toolbar_height",
     )
@@ -605,18 +606,19 @@ fun WorkspaceFloatingToolbar(
             toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         contentPadding = PaddingValues(
-            horizontal = if (isExpanded) 8.dp else 14.dp,
-            vertical = if (isExpanded) 4.dp else 2.dp,
+            horizontal = if (isExpanded) 6.dp else 12.dp,
+            vertical = if (isExpanded) 6.dp else 4.dp,
         ),
     ) {
         if (!isExpanded) {
-            val activeLabel = featureDisplayName(activeFeature)
+            // Compact Retracted Pill: ONLY the active workspace icon and the expansion chevron
             val activeIcon = featureIconVector(activeFeature)
             val capsuleInteraction = remember { MutableInteractionSource() }
             val capsulePressed by capsuleInteraction.collectIsPressedAsState()
 
             Row(
                 modifier = Modifier
+                    .fillMaxHeight()
                     .expressivePressScale(
                         isPressed = capsulePressed,
                         pressedScale = bounce.pressedScale,
@@ -637,179 +639,154 @@ fun WorkspaceFloatingToolbar(
                         }
                         onExpandedChange(true)
                     }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = activeIcon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
                 AnimatedContent(
-                    targetState = activeLabel,
+                    targetState = activeIcon,
                     transitionSpec = { expressiveContentTransform() },
-                    label = "compact_capsule_label",
-                ) { targetLabel ->
-                    Text(
-                        text = targetLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    label = "compact_capsule_icon",
+                ) { targetIcon ->
+                    Icon(
+                        imageVector = targetIcon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(17.dp),
                     )
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    features.forEachIndexed { idx, _ ->
-                        val isCurrent = idx == activeIndex
-                        val dotWidth by animateDpAsState(
-                            targetValue = if (isCurrent) 12.dp else 5.dp,
-                            animationSpec = expressiveSpringSpec(),
-                            label = "capsule_dot_w",
-                        )
-                        val dotColor = if (isCurrent) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .width(dotWidth)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(dotColor),
-                        )
-                    }
                 }
 
                 Icon(
                     imageVector = GeekulatorIcons.ChevronUp,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.size(14.dp),
                 )
             }
         } else {
-            features.forEach { feature ->
-                val isSelected = feature == activeFeature
-                val labelText = featureDisplayName(feature)
-                val iconVector = featureIconVector(feature)
-                val itemDescription = stringResource(R.string.workspace_preview_label, labelText)
+            // Expanded Overlay Dock: symmetrically centered tabs and collapse button
+            Row(
+                modifier = Modifier.fillMaxHeight(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                features.forEach { feature ->
+                    val isSelected = feature == activeFeature
+                    val labelText = featureDisplayName(feature)
+                    val iconVector = featureIconVector(feature)
+                    val itemDescription = stringResource(R.string.workspace_preview_label, labelText)
 
-                val interactionSource = remember { MutableInteractionSource() }
-                val isPressed by interactionSource.collectIsPressedAsState()
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
 
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    label = "nav_pill_bg",
-                )
-                val pillContent by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    label = "nav_pill_fg",
-                )
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        label = "nav_pill_bg",
+                    )
+                    val pillContent by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        label = "nav_pill_fg",
+                    )
 
-                Row(
+                    Row(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .sizeIn(minWidth = 42.dp)
+                            .expressivePressScale(
+                                isPressed = isPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(PillShape)
+                            .background(pillBg)
+                            .semantics {
+                                role = Role.Tab
+                                contentDescription = itemDescription
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                if (isSelected) {
+                                    onExpandedChange(false)
+                                } else {
+                                    onSelectFeature(feature)
+                                }
+                            }
+                            .padding(
+                                horizontal = if (isSelected) 14.dp else 11.dp,
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = iconVector,
+                            contentDescription = null,
+                            tint = pillContent,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        AnimatedVisibility(
+                            visible = isSelected,
+                            enter = fadeIn() + expandHorizontally(animationSpec = expressiveSpringSpec()),
+                            exit = fadeOut() + shrinkHorizontally(animationSpec = expressiveSpringSpec()),
+                        ) {
+                            Text(
+                                text = labelText,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = pillContent,
+                            )
+                        }
+                    }
+                }
+
+                // Centered collapse button with mathematically centered ChevronDown vector
+                val collapseInteraction = remember { MutableInteractionSource() }
+                val collapsePressed by collapseInteraction.collectIsPressedAsState()
+                Box(
                     modifier = Modifier
-                        .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                        .size(42.dp)
                         .expressivePressScale(
-                            isPressed = isPressed,
+                            isPressed = collapsePressed,
                             pressedScale = bounce.pressedScale,
                             dampingRatio = bounce.dampingRatio,
                             stiffness = bounce.stiffness,
                         )
-                        .clip(PillShape)
-                        .background(pillBg)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .semantics {
-                            role = Role.Tab
-                            contentDescription = itemDescription
+                            role = Role.Button
+                            contentDescription = collapseDesc
                         }
                         .clickable(
-                            interactionSource = interactionSource,
+                            interactionSource = collapseInteraction,
                             indication = null,
                         ) {
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            if (isSelected) {
-                                onExpandedChange(false)
-                            } else {
-                                onSelectFeature(feature)
-                            }
-                        }
-                        .padding(
-                            horizontal = if (isSelected) 14.dp else 11.dp,
-                            vertical = 7.dp,
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                            onExpandedChange(false)
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = iconVector,
+                        imageVector = GeekulatorIcons.ChevronDown,
                         contentDescription = null,
-                        tint = pillContent,
-                        modifier = Modifier.size(19.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp),
                     )
-                    AnimatedVisibility(
-                        visible = isSelected,
-                        enter = fadeIn() + expandHorizontally(animationSpec = expressiveSpringSpec()),
-                        exit = fadeOut() + shrinkHorizontally(animationSpec = expressiveSpringSpec()),
-                    ) {
-                        Text(
-                            text = labelText,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = pillContent,
-                        )
-                    }
                 }
-            }
-
-            val collapseInteraction = remember { MutableInteractionSource() }
-            val collapsePressed by collapseInteraction.collectIsPressedAsState()
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .expressivePressScale(
-                        isPressed = collapsePressed,
-                        pressedScale = bounce.pressedScale,
-                        dampingRatio = bounce.dampingRatio,
-                        stiffness = bounce.stiffness,
-                    )
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = collapseDesc
-                    }
-                    .clickable(
-                        interactionSource = collapseInteraction,
-                        indication = null,
-                    ) {
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onExpandedChange(false)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = GeekulatorIcons.ChevronUp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .size(15.dp)
-                        .graphicsLayer { rotationZ = 180f },
-                )
             }
         }
     }

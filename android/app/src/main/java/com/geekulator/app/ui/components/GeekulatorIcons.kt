@@ -300,9 +300,34 @@ object GeekulatorIcons {
                 strokeLineJoin = StrokeJoin.Round,
                 pathFillType = PathFillType.NonZero,
             ) {
-                moveTo(6.5f, 14.5f)
-                lineTo(12f, 9f)
-                lineTo(17.5f, 14.5f)
+                // Mathematically centered around Y = 12f (spans 9.25f .. 14.75f)
+                moveTo(6.5f, 14.75f)
+                lineTo(12f, 9.25f)
+                lineTo(17.5f, 14.75f)
+            }
+        }.build()
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ChevronDown",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.4f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                pathFillType = PathFillType.NonZero,
+            ) {
+                // Mathematically centered around Y = 12f (spans 9.25f .. 14.75f)
+                moveTo(6.5f, 9.25f)
+                lineTo(12f, 14.75f)
+                lineTo(17.5f, 9.25f)
             }
         }.build()
     }

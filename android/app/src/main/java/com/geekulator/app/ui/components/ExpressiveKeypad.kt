@@ -16,6 +16,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -34,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.SplitButtonShapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -908,6 +911,58 @@ private fun ExpressiveCommitSplitButton(
         label = "split_commit_scale",
     )
 
+    // Match outer corners to the keypad's cornerRoundness so '=' aligns with adjacent keys
+    val outerCornerDp = (prefs.cornerRoundness * 26f).dp.coerceIn(10.dp, 26.dp)
+    val pressedOuterDp = (outerCornerDp + 6.dp).coerceAtMost(28.dp)
+    val innerSeamDp = 7.dp
+    val pressedInnerDp = 16.dp
+
+    val leadingShapes = remember(outerCornerDp, pressedOuterDp) {
+        SplitButtonShapes(
+            shape = RoundedCornerShape(
+                topStart = outerCornerDp,
+                bottomStart = outerCornerDp,
+                topEnd = innerSeamDp,
+                bottomEnd = innerSeamDp,
+            ),
+            pressedShape = RoundedCornerShape(
+                topStart = pressedOuterDp,
+                bottomStart = pressedOuterDp,
+                topEnd = pressedInnerDp,
+                bottomEnd = pressedInnerDp,
+            ),
+            checkedShape = RoundedCornerShape(
+                topStart = pressedOuterDp,
+                bottomStart = pressedOuterDp,
+                topEnd = pressedInnerDp,
+                bottomEnd = pressedInnerDp,
+            ),
+        )
+    }
+
+    val trailingShapes = remember(outerCornerDp, pressedOuterDp) {
+        SplitButtonShapes(
+            shape = RoundedCornerShape(
+                topStart = innerSeamDp,
+                bottomStart = innerSeamDp,
+                topEnd = outerCornerDp,
+                bottomEnd = outerCornerDp,
+            ),
+            pressedShape = RoundedCornerShape(
+                topStart = pressedInnerDp,
+                bottomStart = pressedInnerDp,
+                topEnd = pressedOuterDp,
+                bottomEnd = pressedOuterDp,
+            ),
+            checkedShape = RoundedCornerShape(
+                topStart = pressedInnerDp,
+                bottomStart = pressedInnerDp,
+                topEnd = pressedOuterDp,
+                bottomEnd = pressedOuterDp,
+            ),
+        )
+    }
+
     Box(
         modifier = modifier
             .sizeIn(minWidth = 96.dp, minHeight = 48.dp)
@@ -921,7 +976,7 @@ private fun ExpressiveCommitSplitButton(
     ) {
         SplitButtonLayout(
             modifier = Modifier.fillMaxSize(),
-            spacing = 5.dp,
+            spacing = 4.dp,
             leadingButton = {
                 SplitButtonDefaults.LeadingButton(
                     onClick = {
@@ -930,21 +985,27 @@ private fun ExpressiveCommitSplitButton(
                         }
                         onCommit()
                     },
+                    shapes = leadingShapes,
                     interactionSource = leadingInteraction,
                     modifier = Modifier
-                        .sizeIn(minWidth = 76.dp, minHeight = 48.dp)
+                        .fillMaxWidth(0.70f)
                         .fillMaxHeight()
                         .semantics { contentDescription = commitDescription },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text(
-                        text = equalsLabel,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = equalsLabel,
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                    }
                 }
             },
             trailingButton = {
@@ -956,21 +1017,39 @@ private fun ExpressiveCommitSplitButton(
                         }
                         showVariantsPopup = checked
                     },
+                    shapes = trailingShapes,
                     modifier = Modifier
-                        .sizeIn(minWidth = 44.dp, minHeight = 48.dp)
+                        .fillMaxWidth()
                         .fillMaxHeight()
                         .semantics { contentDescription = variantsDescription },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        containerColor = if (showVariantsPopup) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                        contentColor = if (showVariantsPopup) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(0.dp),
                 ) {
-                    Icon(
-                        imageVector = GeekulatorIcons.ChevronUp,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (showVariantsPopup) {
+                                GeekulatorIcons.ChevronDown
+                            } else {
+                                GeekulatorIcons.ChevronUp
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             },
         )
@@ -991,6 +1070,7 @@ private fun ExpressiveCommitSplitButton(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GboardVariantPopup(
     variants: List<String>,
@@ -998,7 +1078,12 @@ fun GboardVariantPopup(
     onDismiss: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val verticalOffsetPx = remember(density) { with(density) { (-56).dp.roundToPx() } }
+    val isMultiRowGrid = variants.size >= 4
+    val verticalOffsetPx = remember(density, isMultiRowGrid) {
+        with(density) { (if (isMultiRowGrid) (-108).dp else (-58).dp).roundToPx() }
+    }
+    val cardShape = if (isMultiRowGrid) RoundedCornerShape(22.dp) else PillShape
+    val keyCapShape = RoundedCornerShape(14.dp)
 
     Popup(
         alignment = Alignment.TopCenter,
@@ -1006,34 +1091,77 @@ fun GboardVariantPopup(
         onDismissRequest = onDismiss,
     ) {
         Surface(
-            shape = PillShape,
+            shape = cardShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            tonalElevation = 4.dp,
+            tonalElevation = 6.dp,
             modifier = Modifier.border(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                shape = PillShape,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                shape = cardShape,
             ),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                variants.forEach { variantToken ->
-                    Box(
-                        modifier = Modifier
-                            .sizeIn(minWidth = 40.dp, minHeight = 36.dp)
-                            .clip(PillShape)
-                            .clickable { onSelectVariant(variantToken) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = variantToken,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+            if (isMultiRowGrid) {
+                // Balanced 3-per-row tactile grid so 4-6 relational/math variants never clip off-screen
+                val rows = remember(variants) { variants.chunked(3) }
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    rows.forEach { rowTokens ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            rowTokens.forEach { variantToken ->
+                                Box(
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 40.dp)
+                                        .clip(keyCapShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(
+                                                alpha = 0.25f,
+                                            ),
+                                            shape = keyCapShape,
+                                        )
+                                        .clickable { onSelectVariant(variantToken) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = variantToken,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                FlowRow(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    variants.forEach { variantToken ->
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 44.dp, minHeight = 38.dp)
+                                .clip(PillShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .clickable { onSelectVariant(variantToken) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = variantToken,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
