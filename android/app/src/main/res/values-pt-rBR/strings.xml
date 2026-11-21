@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Geekulator</string>
+
+    <!-- Erros de Cálculo -->
+    <string name="error_empty_input">Digite uma expressão</string>
+    <string name="error_syntax_unexpected_token">Símbolo inesperado na posição %1$d</string>
+    <string name="error_syntax_unexpected_eof">Expressão incompleta</string>
+    <string name="error_syntax_unclosed_parenthesis">Parêntese não fechado na posição %1$d</string>
+    <string name="error_syntax_unexpected_closing_parenthesis">Parêntese de fechamento extra na posição %1$d</string>
+    <string name="error_syntax_invalid_number">Número inválido na posição %1$d</string>
+    <string name="error_syntax_trailing_operator">Operador incompleto na posição %1$d</string>
+    <string name="error_division_by_zero">Não é possível dividir por zero</string>
+    <string name="error_limit_ast_depth">Expressão com aninhamento excessivo</string>
+    <string name="error_limit_exponent_too_large">Expoente excede o limite de cálculo</string>
+    <string name="error_limit_operand_too_large">Número excede o limite de precisão</string>
+    <string name="error_limit_step_budget">Cálculo excedeu o limite de etapas</string>
+    <string name="error_cancelled">Cálculo cancelado</string>
+    <string name="error_indeterminate_or_non_real">Resultado indeterminado ou não real</string>
+    <string name="error_internal">Erro interno do motor de cálculo</string>
+</resources>

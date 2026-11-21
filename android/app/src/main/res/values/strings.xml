@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Geekulator</string>
+
+    <!-- Calculation Errors -->
+    <string name="error_empty_input">Enter an expression</string>
+    <string name="error_syntax_unexpected_token">Unexpected symbol at position %1$d</string>
+    <string name="error_syntax_unexpected_eof">Incomplete expression</string>
+    <string name="error_syntax_unclosed_parenthesis">Unclosed parenthesis at position %1$d</string>
+    <string name="error_syntax_unexpected_closing_parenthesis">Extra closing parenthesis at position %1$d</string>
+    <string name="error_syntax_invalid_number">Invalid number at position %1$d</string>
+    <string name="error_syntax_trailing_operator">Incomplete operator at position %1$d</string>
+    <string name="error_division_by_zero">Cannot divide by zero</string>
+    <string name="error_limit_ast_depth">Expression is nested too deeply</string>
+    <string name="error_limit_exponent_too_large">Exponent exceeds calculation limit</string>
+    <string name="error_limit_operand_too_large">Number exceeds precision limit</string>
+    <string name="error_limit_step_budget">Calculation exceeded step limit</string>
+    <string name="error_cancelled">Calculation cancelled</string>
+    <string name="error_indeterminate_or_non_real">Indeterminate or non-real result</string>
+    <string name="error_internal">Internal calculation engine error</string>
 </resources>
