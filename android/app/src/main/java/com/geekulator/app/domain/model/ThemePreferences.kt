@@ -3,12 +3,28 @@ package com.geekulator.app.domain.model
 enum class ThemePaletteMode {
     DYNAMIC,
     CLASSIC_BLUE,
+    APERTURE_PURPLE,
+    EMERALD,
+    CINEMA_RED,
+    SUNSET_ORANGE,
+    OCEAN_TEAL,
+    NEON_PINK,
 }
 
 enum class ThemeAppearanceMode {
     SYSTEM,
     LIGHT,
     DARK,
+}
+
+enum class MotionBounceMode(
+    val pressedScale: Float,
+    val dampingRatio: Float,
+    val stiffness: Float,
+) {
+    SUBTLE(pressedScale = 0.96f, dampingRatio = 0.84f, stiffness = 500f),
+    EXPRESSIVE(pressedScale = 0.92f, dampingRatio = 0.64f, stiffness = 430f),
+    BOUNCY(pressedScale = 0.87f, dampingRatio = 0.45f, stiffness = 360f),
 }
 
 enum class AngleUnit {
@@ -27,4 +43,9 @@ enum class AngleUnit {
 data class UserThemePreferences(
     val paletteMode: ThemePaletteMode = ThemePaletteMode.DYNAMIC,
     val appearanceMode: ThemeAppearanceMode = ThemeAppearanceMode.SYSTEM,
+    val amoledBlack: Boolean = false,
+    val cornerRoundness: Float = 0.56f,
+    val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
+    val showKeyBorders: Boolean = true,
+    val hapticsEnabled: Boolean = true,
 )

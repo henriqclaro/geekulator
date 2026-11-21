@@ -3,10 +3,13 @@ package com.geekulator.app.data.local.prefs
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -28,6 +31,18 @@ interface ThemePreferencesRepository {
     suspend fun setPaletteMode(mode: ThemePaletteMode)
 
     suspend fun setAppearanceMode(mode: ThemeAppearanceMode)
+
+    suspend fun setAmoledBlack(enabled: Boolean)
+
+    suspend fun setCornerRoundness(roundness: Float)
+
+    suspend fun setMotionBounceMode(mode: MotionBounceMode)
+
+    suspend fun setShowKeyBorders(enabled: Boolean)
+
+    suspend fun setHapticsEnabled(enabled: Boolean)
+
+    suspend fun resetToDefaults()
 }
 
 class DataStoreThemePreferencesRepository(
@@ -52,27 +67,67 @@ class DataStoreThemePreferencesRepository(
                 val appearance = prefs[KEY_APPEARANCE_MODE]
                     ?.let { raw -> ThemeAppearanceMode.entries.firstOrNull { it.name == raw } }
                     ?: ThemeAppearanceMode.SYSTEM
+                val amoled = prefs[KEY_AMOLED_BLACK] ?: false
+                val roundness = (prefs[KEY_CORNER_ROUNDNESS] ?: 0.56f).coerceIn(0.20f, 1.00f)
+                val bounce = prefs[KEY_MOTION_BOUNCE]
+                    ?.let { raw -> MotionBounceMode.entries.firstOrNull { it.name == raw } }
+                    ?: MotionBounceMode.EXPRESSIVE
+                val borders = prefs[KEY_SHOW_BORDERS] ?: true
+                val haptics = prefs[KEY_HAPTICS_ENABLED] ?: true
+
                 UserThemePreferences(
                     paletteMode = palette,
                     appearanceMode = appearance,
+                    amoledBlack = amoled,
+                    cornerRoundness = roundness,
+                    motionBounceMode = bounce,
+                    showKeyBorders = borders,
+                    hapticsEnabled = haptics,
                 )
             }
 
     override suspend fun setPaletteMode(mode: ThemePaletteMode) {
-        dataStore.edit { prefs ->
-            prefs[KEY_PALETTE_MODE] = mode.name
-        }
+        dataStore.edit { prefs -> prefs[KEY_PALETTE_MODE] = mode.name }
     }
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {
+        dataStore.edit { prefs -> prefs[KEY_APPEARANCE_MODE] = mode.name }
+    }
+
+    override suspend fun setAmoledBlack(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_AMOLED_BLACK] = enabled }
+    }
+
+    override suspend fun setCornerRoundness(roundness: Float) {
         dataStore.edit { prefs ->
-            prefs[KEY_APPEARANCE_MODE] = mode.name
+            prefs[KEY_CORNER_ROUNDNESS] = roundness.coerceIn(0.20f, 1.00f)
         }
+    }
+
+    override suspend fun setMotionBounceMode(mode: MotionBounceMode) {
+        dataStore.edit { prefs -> prefs[KEY_MOTION_BOUNCE] = mode.name }
+    }
+
+    override suspend fun setShowKeyBorders(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_BORDERS] = enabled }
+    }
+
+    override suspend fun setHapticsEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_HAPTICS_ENABLED] = enabled }
+    }
+
+    override suspend fun resetToDefaults() {
+        dataStore.edit { prefs -> prefs.clear() }
     }
 
     private companion object {
         val KEY_PALETTE_MODE = stringPreferencesKey("palette_mode")
         val KEY_APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
+        val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
+        val KEY_CORNER_ROUNDNESS = floatPreferencesKey("corner_roundness")
+        val KEY_MOTION_BOUNCE = stringPreferencesKey("motion_bounce")
+        val KEY_SHOW_BORDERS = booleanPreferencesKey("show_key_borders")
+        val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
     }
 }
 
@@ -88,5 +143,29 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {
         state.update { it.copy(appearanceMode = mode) }
+    }
+
+    override suspend fun setAmoledBlack(enabled: Boolean) {
+        state.update { it.copy(amoledBlack = enabled) }
+    }
+
+    override suspend fun setCornerRoundness(roundness: Float) {
+        state.update { it.copy(cornerRoundness = roundness.coerceIn(0.20f, 1.00f)) }
+    }
+
+    override suspend fun setMotionBounceMode(mode: MotionBounceMode) {
+        state.update { it.copy(motionBounceMode = mode) }
+    }
+
+    override suspend fun setShowKeyBorders(enabled: Boolean) {
+        state.update { it.copy(showKeyBorders = enabled) }
+    }
+
+    override suspend fun setHapticsEnabled(enabled: Boolean) {
+        state.update { it.copy(hapticsEnabled = enabled) }
+    }
+
+    override suspend fun resetToDefaults() {
+        state.value = UserThemePreferences()
     }
 }

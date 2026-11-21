@@ -1,11 +1,33 @@
 package com.geekulator.app.ui.theme
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // Corner Radius Hierarchy from DESIGN.md §4
@@ -35,7 +57,13 @@ val GeekulatorShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-// Calibrated Spring Physics from DESIGN.md §4
+// Custom cubic-bezier curves from T8RIN/ImageToolbox (Easing.kt)
+val FancyTransitionEasing = CubicBezierEasing(0.48f, 0.19f, 0.05f, 1.03f)
+val AlphaEasing = CubicBezierEasing(0.4f, 0.4f, 0.17f, 0.9f)
+val PointToPointEasing = CubicBezierEasing(0.55f, 0.55f, 0f, 1f)
+val SoftEasing = CubicBezierEasing(0.46f, 0.41f, 0.29f, 0.92f)
+
+// Calibrated Spring Physics from DESIGN.md
 object GeekulatorSprings {
     const val KEY_PRESS_DAMPING = 0.80f
     const val KEY_PRESS_STIFFNESS = Spring.StiffnessMedium
@@ -60,4 +88,102 @@ object GeekulatorSprings {
         dampingRatio = GRAPH_SETTLE_DAMPING,
         stiffness = GRAPH_SETTLE_STIFFNESS,
     )
+}
+
+fun <T> expressiveSpringSpec(
+    dampingRatio: Float = 0.65f,
+    stiffness: Float = Spring.StiffnessMedium,
+): SpringSpec<T> = spring(
+    dampingRatio = dampingRatio,
+    stiffness = stiffness,
+)
+
+@Composable
+fun Float.animate(
+    animationSpec: AnimationSpec<Float> = expressiveSpringSpec(),
+    label: String = "FloatAnimation",
+): Float = animateFloatAsState(
+    targetValue = this,
+    animationSpec = animationSpec,
+    label = label,
+).value
+
+@Composable
+fun Dp.animate(
+    animationSpec: AnimationSpec<Dp> = expressiveSpringSpec(dampingRatio = 0.78f),
+    label: String = "DpAnimation",
+): Dp = animateDpAsState(
+    targetValue = this,
+    animationSpec = animationSpec,
+    label = label,
+).value
+
+fun expressiveContentTransform(): ContentTransform =
+    (fadeIn(animationSpec = tween(200, easing = AlphaEasing)) +
+        scaleIn(initialScale = 0.92f, animationSpec = expressiveSpringSpec())) togetherWith
+        (fadeOut(animationSpec = tween(140, easing = AlphaEasing)) +
+            scaleOut(targetScale = 0.92f, animationSpec = tween(140, easing = PointToPointEasing)))
+
+// Positional Grouped Container Shapes from T8RIN/ImageToolbox (ShapeDefaults.kt)
+object ExpressiveShapeDefaults {
+    @Composable
+    fun byIndex(
+        index: Int,
+        size: Int,
+        outerCorner: Dp = 24.dp,
+        innerCorner: Dp = 6.dp,
+    ): RoundedCornerShape {
+        val allRounded = index == -1 || size <= 1
+        val roundTop = allRounded || index == 0
+        val roundBottom = allRounded || index == size - 1
+
+        val topCorner = (if (roundTop) outerCorner else innerCorner).animate(label = "topCorner")
+        val bottomCorner = (if (roundBottom) outerCorner else innerCorner).animate(label = "bottomCorner")
+
+        return RoundedCornerShape(
+            topStart = topCorner,
+            topEnd = topCorner,
+            bottomStart = bottomCorner,
+            bottomEnd = bottomCorner,
+        )
+    }
+}
+
+// Tactile Scale-Bounce & Tonal Border Container from Aperture (ClickPhysics.kt) & ImageToolbox (Container.kt)
+@Composable
+fun Modifier.expressivePressScale(
+    isPressed: Boolean,
+    pressedScale: Float = 0.93f,
+    dampingRatio: Float = 0.65f,
+    stiffness: Float = 430f,
+): Modifier {
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = dampingRatio, stiffness = stiffness),
+        label = "expressive_press_scale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
+fun Modifier.expressiveContainer(
+    shape: Shape,
+    containerColor: Color,
+    drawBorder: Boolean = true,
+    borderAlpha: Float = 0.16f,
+): Modifier {
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = borderAlpha)
+    return this
+        .clip(shape)
+        .background(color = containerColor, shape = shape)
+        .then(
+            if (drawBorder) {
+                Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+            } else {
+                Modifier
+            },
+        )
 }
