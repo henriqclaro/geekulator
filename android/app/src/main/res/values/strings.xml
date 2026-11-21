@@ -66,6 +66,8 @@
     <string name="nav_matrix">Matrix</string>
     <string name="nav_statistics">Statistics</string>
     <string name="workspace_preview_label">%1$s workspace</string>
+    <string name="cd_toolbar_expand">Expand workspace dock. Swipe left or right to switch workspace</string>
+    <string name="cd_toolbar_collapse">Collapse workspace dock</string>
 
     <!-- Expressive Appearance & Motion Studio (Settings) -->
     <string name="settings_title">Expressive Studio</string>

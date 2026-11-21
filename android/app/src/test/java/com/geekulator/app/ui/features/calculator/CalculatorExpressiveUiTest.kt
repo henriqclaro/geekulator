@@ -116,6 +116,23 @@ class CalculatorExpressiveUiTest {
         val amoledDark = purpleDark.withAccentTintedSurfaces(isDark = true, amoledPitchBlack = true)
         assertEquals(Color.Black, amoledDark.surface)
         assertEquals(Color.Black, amoledDark.surfaceContainerLowest)
+
+        // Verify monochrome dynamic scheme protection infuses Classic Cobalt Blue chroma
+        val monochromeScheme = ClassicBlueDarkColorScheme.copy(
+            primary = Color.White,
+            secondaryContainer = Color.LightGray,
+            tertiaryContainer = Color.LightGray,
+        )
+        val protectedScheme = monochromeScheme.withAccentTintedSurfaces(
+            isDark = true,
+            amoledPitchBlack = false,
+        )
+        assertEquals(ClassicBlueDarkPrimary, protectedScheme.primary)
+        // Top-row utility container luminance is balanced (never glaring white/light-gray)
+        val tertiaryLum = (protectedScheme.tertiaryContainer.red +
+            protectedScheme.tertiaryContainer.green +
+            protectedScheme.tertiaryContainer.blue) / 3f
+        assertTrue("tertiaryContainer luminance ($tertiaryLum) must be balanced in dark mode", tertiaryLum < 0.45f)
     }
 
     @Test

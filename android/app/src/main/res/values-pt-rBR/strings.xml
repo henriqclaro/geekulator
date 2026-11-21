@@ -66,6 +66,8 @@
     <string name="nav_matrix">Matrizes</string>
     <string name="nav_statistics">Estatística</string>
     <string name="workspace_preview_label">Espaço de trabalho: %1$s</string>
+    <string name="cd_toolbar_expand">Expandir barra de espaços. Deslize para os lados para alternar</string>
+    <string name="cd_toolbar_collapse">Recolher barra de espaços</string>
 
     <!-- Estúdio Expressivo de Aparência e Movimento (Configurações) -->
     <string name="settings_title">Estúdio Expressivo</string>

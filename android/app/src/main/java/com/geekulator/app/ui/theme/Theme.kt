@@ -134,42 +134,94 @@ fun resolvePaletteColorScheme(
     ThemePaletteMode.NEON_PINK -> buildSeededScheme(NeonPinkSeeds, isDarkTheme)
 }
 
+private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color(
+    red = base.red + (tint.red - base.red) * fraction,
+    green = base.green + (tint.green - base.green) * fraction,
+    blue = base.blue + (tint.blue - base.blue) * fraction,
+    alpha = 1f,
+)
+
+private fun Color.chromaSpread(): Float {
+    val maxChannel = maxOf(red, green, blue)
+    val minChannel = minOf(red, green, blue)
+    return maxChannel - minChannel
+}
+
+private fun Color.averageLuminance(): Float = (red + green + blue) / 3f
+
 /**
- * Tints neutral surface containers with the active primary accent (Aperture `apertureNeutrals` pattern)
- * so dark and light themes never look flat or monochrome.
+ * Protects Material You dynamic schemes from monochrome/neutral wallpapers (which otherwise turn
+ * the entire calculator gray-and-white and make `tertiaryContainer` glare at tone 70),
+ * and tints neutral surface containers with the active primary accent.
  */
 fun ColorScheme.withAccentTintedSurfaces(
     isDark: Boolean,
     amoledPitchBlack: Boolean = false,
 ): ColorScheme {
-    fun lerpColor(base: Color, tint: Color, fraction: Float): Color = Color(
-        red = base.red + (tint.red - base.red) * fraction,
-        green = base.green + (tint.green - base.green) * fraction,
-        blue = base.blue + (tint.blue - base.blue) * fraction,
-        alpha = 1f,
-    )
-    val accent = primary
-    return if (isDark) {
-        val rootSurface = if (amoledPitchBlack) Color.Black else lerpColor(surface, accent, 0.02f)
+    // If dynamic wallpaper scheme is monochrome (chroma < 0.06f), infuse Classic Cobalt Blue accents
+    val fallback = resolveStaticColorScheme(isDark)
+    val chromaAdjusted = if (primary.chromaSpread() < 0.06f) {
         copy(
+            primary = fallback.primary,
+            onPrimary = fallback.onPrimary,
+            primaryContainer = fallback.primaryContainer,
+            onPrimaryContainer = fallback.onPrimaryContainer,
+            secondary = fallback.secondary,
+            secondaryContainer = fallback.secondaryContainer,
+            onSecondaryContainer = fallback.onSecondaryContainer,
+            tertiary = fallback.tertiary,
+            tertiaryContainer = fallback.tertiaryContainer,
+            onTertiaryContainer = fallback.onTertiaryContainer,
+        )
+    } else {
+        this
+    }
+
+    val accent = chromaAdjusted.primary
+    return if (isDark) {
+        val rootSurface = if (amoledPitchBlack) {
+            Color.Black
+        } else {
+            blendColor(chromaAdjusted.surface, accent, 0.025f)
+        }
+        val highSurface = blendColor(chromaAdjusted.surfaceContainerHigh, accent, 0.085f)
+        val highestSurface = blendColor(chromaAdjusted.surfaceContainerHighest, accent, 0.12f)
+
+        // Prevent glaring bright-gray utility/operator containers in dark mode
+        val balancedSecondaryContainer = if (chromaAdjusted.secondaryContainer.averageLuminance() > 0.42f) {
+            blendColor(highestSurface, accent, 0.24f)
+        } else {
+            blendColor(chromaAdjusted.secondaryContainer, accent, 0.14f)
+        }
+        val balancedTertiaryContainer = if (chromaAdjusted.tertiaryContainer.averageLuminance() > 0.42f) {
+            blendColor(highestSurface, chromaAdjusted.tertiary, 0.28f)
+        } else {
+            blendColor(chromaAdjusted.tertiaryContainer, accent, 0.10f)
+        }
+
+        chromaAdjusted.copy(
             background = rootSurface,
             surface = rootSurface,
+            secondaryContainer = balancedSecondaryContainer,
+            onSecondaryContainer = ClassicBlueDarkOnSecondaryContainer,
+            tertiaryContainer = balancedTertiaryContainer,
+            onTertiaryContainer = ClassicBlueDarkOnTertiaryContainer,
             surfaceContainerLowest = if (amoledPitchBlack) {
                 Color.Black
             } else {
-                lerpColor(surfaceContainerLowest, accent, 0.02f)
+                blendColor(chromaAdjusted.surfaceContainerLowest, accent, 0.02f)
             },
-            surfaceContainerLow = lerpColor(surfaceContainerLow, accent, 0.045f),
-            surfaceContainer = lerpColor(surfaceContainer, accent, 0.065f),
-            surfaceContainerHigh = lerpColor(surfaceContainerHigh, accent, 0.085f),
-            surfaceContainerHighest = lerpColor(surfaceContainerHighest, accent, 0.11f),
+            surfaceContainerLow = blendColor(chromaAdjusted.surfaceContainerLow, accent, 0.045f),
+            surfaceContainer = blendColor(chromaAdjusted.surfaceContainer, accent, 0.065f),
+            surfaceContainerHigh = highSurface,
+            surfaceContainerHighest = highestSurface,
         )
     } else {
-        copy(
-            surfaceContainerLow = lerpColor(surfaceContainerLow, accent, 0.025f),
-            surfaceContainer = lerpColor(surfaceContainer, accent, 0.04f),
-            surfaceContainerHigh = lerpColor(surfaceContainerHigh, accent, 0.055f),
-            surfaceContainerHighest = lerpColor(surfaceContainerHighest, accent, 0.075f),
+        chromaAdjusted.copy(
+            surfaceContainerLow = blendColor(chromaAdjusted.surfaceContainerLow, accent, 0.025f),
+            surfaceContainer = blendColor(chromaAdjusted.surfaceContainer, accent, 0.04f),
+            surfaceContainerHigh = blendColor(chromaAdjusted.surfaceContainerHigh, accent, 0.055f),
+            surfaceContainerHighest = blendColor(chromaAdjusted.surfaceContainerHighest, accent, 0.075f),
         )
     }
 }
@@ -219,22 +271,11 @@ fun GeekulatorTheme(
 
     val animatedColorScheme = targetScheme.copy(
         primary = targetScheme.primary.anim("primary"),
-        onPrimary = targetScheme.onPrimary.anim("onPrimary"),
         primaryContainer = targetScheme.primaryContainer.anim("primaryContainer"),
-        onPrimaryContainer = targetScheme.onPrimaryContainer.anim("onPrimaryContainer"),
-        secondary = targetScheme.secondary.anim("secondary"),
-        onSecondary = targetScheme.onSecondary.anim("onSecondary"),
         secondaryContainer = targetScheme.secondaryContainer.anim("secondaryContainer"),
-        onSecondaryContainer = targetScheme.onSecondaryContainer.anim("onSecondaryContainer"),
-        tertiary = targetScheme.tertiary.anim("tertiary"),
-        onTertiary = targetScheme.onTertiary.anim("onTertiary"),
         tertiaryContainer = targetScheme.tertiaryContainer.anim("tertiaryContainer"),
-        onTertiaryContainer = targetScheme.onTertiaryContainer.anim("onTertiaryContainer"),
         background = targetScheme.background.anim("background"),
         surface = targetScheme.surface.anim("surface"),
-        onSurface = targetScheme.onSurface.anim("onSurface"),
-        onSurfaceVariant = targetScheme.onSurfaceVariant.anim("onSurfaceVariant"),
-        surfaceContainerLowest = targetScheme.surfaceContainerLowest.anim("surfaceContainerLowest"),
         surfaceContainerLow = targetScheme.surfaceContainerLow.anim("surfaceContainerLow"),
         surfaceContainer = targetScheme.surfaceContainer.anim("surfaceContainer"),
         surfaceContainerHigh = targetScheme.surfaceContainerHigh.anim("surfaceContainerHigh"),

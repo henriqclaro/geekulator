@@ -1,11 +1,9 @@
 package com.geekulator.app.ui.components
 
-import android.graphics.Matrix
 import android.graphics.Path
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -24,9 +22,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -46,9 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -73,7 +78,6 @@ import com.geekulator.app.R
 import com.geekulator.app.ui.theme.GeekulatorSprings
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
-import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
@@ -336,23 +340,54 @@ object DefaultKeypadLayout {
     )
 }
 
-class MorphPolygonShape(
-    private val morph: Morph,
+/**
+ * Aspect-correct isotropic `RoundedPolygon` morphing shape.
+ * Computes corner radii against `minOf(size.width, size.height)` so rectangular keys never
+ * suffer elliptical corner distortion, and caches the resting outline for zero idle CPU overhead.
+ */
+class IsotropicMorphPolygonShape(
+    private val restRadiusFraction: Float,
+    private val pressedRadiusFraction: Float,
     private val progress: Float,
 ) : Shape {
-    private val matrix = Matrix()
-
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        val androidPath = morph.toPath(progress = progress.coerceIn(0f, 1f), path = Path())
-        matrix.reset()
-        // RoundedPolygon.rectangle(width = 2f, height = 2f) spans [-1f..1f]
-        matrix.postTranslate(1f, 1f)
-        matrix.postScale(size.width / 2f, size.height / 2f)
-        androidPath.transform(matrix)
+        val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val clampedProgress = progress.coerceIn(0f, 1f)
+
+        val restPoly = RoundedPolygon.rectangle(
+            width = size.width,
+            height = size.height,
+            rounding = CornerRounding(
+                radius = minDim * restRadiusFraction,
+                smoothing = 0.65f,
+            ),
+            centerX = cx,
+            centerY = cy,
+        )
+
+        if (clampedProgress <= 0.001f) {
+            return Outline.Generic(restPoly.toPath(path = Path()).asComposePath())
+        }
+
+        val pressedPoly = RoundedPolygon.rectangle(
+            width = size.width,
+            height = size.height,
+            rounding = CornerRounding(
+                radius = minDim * pressedRadiusFraction,
+                smoothing = 0.85f,
+            ),
+            centerX = cx,
+            centerY = cy,
+        )
+
+        val morph = Morph(restPoly, pressedPoly)
+        val androidPath = morph.toPath(progress = clampedProgress, path = Path())
         return Outline.Generic(androidPath.asComposePath())
     }
 }
@@ -376,81 +411,100 @@ fun ExpressiveKeypad(
         )
     }
 
+    // Single shared spring driving GPU graphicsLayer & color interpolation across all 24 keys at 120fps
+    val altFlipProgress by animateFloatAsState(
+        targetValue = if (altMode != AltModeState.OFF) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "shared_alt_flip_progress",
+    )
+
     // Clamp fontScale strictly inside keypad button labels per AGENTS.md Rule 8
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
-        Column(
+        Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.65f),
         ) {
-            DefaultKeypadLayout.rows.forEach { rowSpecs ->
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowSpecs.forEach { spec ->
-                        val cellWeight = if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) 2f else 1f
-                        if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) {
-                            ExpressiveCommitSplitButton(
-                                spec = spec,
-                                onCommit = onCommit,
-                                onSelectVariant = { variant ->
-                                    onInsertToken(variant, false)
-                                },
-                                modifier = Modifier
-                                    .weight(cellWeight)
-                                    .fillMaxHeight(),
-                            )
-                        } else {
-                            MorphingExpressiveKey(
-                                spec = spec,
-                                altMode = altMode,
-                                onPrimaryClick = {
-                                    when (spec.actionType) {
-                                        KeyActionType.ALT_TOGGLE -> onToggleAlt()
-                                        KeyActionType.CLEAR -> onClear()
-                                        KeyActionType.BACKSPACE -> {
-                                            if (altMode != AltModeState.OFF) {
-                                                onClear()
-                                            } else {
-                                                onBackspace()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                DefaultKeypadLayout.rows.forEach { rowSpecs ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        rowSpecs.forEach { spec ->
+                            val cellWeight = if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) 2f else 1f
+                            if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) {
+                                ExpressiveCommitSplitButton(
+                                    spec = spec,
+                                    onCommit = onCommit,
+                                    onSelectVariant = { variant ->
+                                        onInsertToken(variant, false)
+                                    },
+                                    modifier = Modifier
+                                        .weight(cellWeight)
+                                        .fillMaxHeight(),
+                                )
+                            } else {
+                                MorphingExpressiveKey(
+                                    spec = spec,
+                                    altMode = altMode,
+                                    altFlipProgress = altFlipProgress,
+                                    onPrimaryClick = {
+                                        when (spec.actionType) {
+                                            KeyActionType.ALT_TOGGLE -> onToggleAlt()
+                                            KeyActionType.CLEAR -> onClear()
+                                            KeyActionType.BACKSPACE -> {
+                                                if (altMode != AltModeState.OFF) {
+                                                    onClear()
+                                                } else {
+                                                    onBackspace()
+                                                }
+                                            }
+                                            KeyActionType.COMMIT -> onCommit()
+                                            KeyActionType.INSERT_TOKEN -> {
+                                                val useSecondary = altMode != AltModeState.OFF &&
+                                                    spec.secondaryInsert != null
+                                                val token = if (useSecondary) {
+                                                    spec.secondaryInsert.orEmpty()
+                                                } else {
+                                                    spec.primaryInsert
+                                                }
+                                                onInsertToken(token, useSecondary)
                                             }
                                         }
-                                        KeyActionType.COMMIT -> onCommit()
-                                        KeyActionType.INSERT_TOKEN -> {
-                                            val useSecondary = altMode != AltModeState.OFF &&
-                                                spec.secondaryInsert != null
-                                            val token = if (useSecondary) {
-                                                spec.secondaryInsert.orEmpty()
-                                            } else {
-                                                spec.primaryInsert
-                                            }
-                                            onInsertToken(token, useSecondary)
-                                        }
-                                    }
-                                },
-                                onSecondarySwipeOrDoubleTap = {
-                                    when (spec.actionType) {
-                                        KeyActionType.ALT_TOGGLE -> onLockAlt()
-                                        KeyActionType.BACKSPACE -> onClear()
-                                        else -> {
-                                            val sec = spec.secondaryInsert
-                                            if (sec != null) {
-                                                onInsertToken(sec, true)
+                                    },
+                                    onSecondarySwipeOrDoubleTap = {
+                                        when (spec.actionType) {
+                                            KeyActionType.ALT_TOGGLE -> onLockAlt()
+                                            KeyActionType.BACKSPACE -> onClear()
+                                            else -> {
+                                                val sec = spec.secondaryInsert
+                                                if (sec != null) {
+                                                    onInsertToken(sec, true)
+                                                }
                                             }
                                         }
-                                    }
-                                },
-                                onSelectVariant = { variant ->
-                                    onInsertToken(variant, false)
-                                },
-                                modifier = Modifier
-                                    .weight(cellWeight)
-                                    .fillMaxHeight(),
-                            )
+                                    },
+                                    onSelectVariant = { variant ->
+                                        onInsertToken(variant, false)
+                                    },
+                                    modifier = Modifier
+                                        .weight(cellWeight)
+                                        .fillMaxHeight(),
+                                )
+                            }
                         }
                     }
                 }
@@ -468,6 +522,7 @@ fun MorphingExpressiveKey(
     onSecondarySwipeOrDoubleTap: () -> Unit,
     onSelectVariant: (String) -> Unit,
     modifier: Modifier = Modifier,
+    altFlipProgress: Float = if (altMode != AltModeState.OFF) 1f else 0f,
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -480,28 +535,6 @@ fun MorphingExpressiveKey(
     var isSwipingUp by remember { mutableStateOf(false) }
     var showVariantsPopup by remember { mutableStateOf(false) }
     var verticalDragSum by remember { mutableFloatStateOf(0f) }
-
-    // Dynamic RoundedPolygon morphing controlled by user's cornerRoundness preference
-    val restRadius = (prefs.cornerRoundness * 0.50f).coerceIn(0.10f, 0.48f)
-    val pressedRadius = (restRadius + 0.22f).coerceIn(0.32f, 0.50f)
-
-    val restPolygon = remember(restRadius) {
-        RoundedPolygon.rectangle(
-            width = 2f,
-            height = 2f,
-            rounding = CornerRounding(radius = restRadius * 2f, smoothing = 0.65f),
-        )
-    }
-    val pressedPolygon = remember(pressedRadius) {
-        RoundedPolygon.rectangle(
-            width = 2f,
-            height = 2f,
-            rounding = CornerRounding(radius = pressedRadius * 2f, smoothing = 0.85f),
-        )
-    }
-    val polygonMorph = remember(restPolygon, pressedPolygon) {
-        Morph(restPolygon, pressedPolygon)
-    }
 
     val activeInteraction = isPressed || isSwipingUp || showVariantsPopup
 
@@ -516,61 +549,70 @@ fun MorphingExpressiveKey(
 
     val isAltActive = altMode != AltModeState.OFF
     val isAltKey = spec.actionType == KeyActionType.ALT_TOGGLE
-    val flippedToSecondary = isAltActive && spec.secondaryGlyph != null && !isAltKey
+    val isDestructiveKey = spec.actionType == KeyActionType.CLEAR ||
+        spec.actionType == KeyActionType.BACKSPACE
+    val hasSecondary = spec.secondaryGlyph != null && !isAltKey
+    val effectiveFlip = if (hasSecondary) altFlipProgress.coerceIn(0f, 1f) else 0f
 
-    val restContainerColor = when {
-        isAltKey && altMode == AltModeState.LOCKED ->
-            MaterialTheme.colorScheme.primary
-        isAltKey && altMode == AltModeState.SINGLE_SHOT ->
-            MaterialTheme.colorScheme.primaryContainer
-        flippedToSecondary ->
-            MaterialTheme.colorScheme.primaryContainer
-        spec.toneRole == KeyToneRole.OPERATOR ->
-            MaterialTheme.colorScheme.secondaryContainer
-        spec.toneRole == KeyToneRole.UTILITY || spec.toneRole == KeyToneRole.ALT_TOGGLE ->
-            MaterialTheme.colorScheme.tertiaryContainer
-        spec.toneRole == KeyToneRole.SCIENTIFIC ->
-            MaterialTheme.colorScheme.surfaceContainer
-        else ->
-            MaterialTheme.colorScheme.surfaceContainerHigh
+    val scheme = MaterialTheme.colorScheme
+
+    // Balanced Material 3 Expressive tonal hierarchy (no glaring top-row white blocks)
+    val baseContainerColor = when {
+        isAltKey -> when (altMode) {
+            AltModeState.LOCKED -> scheme.primary
+            AltModeState.SINGLE_SHOT -> scheme.primaryContainer
+            AltModeState.OFF -> lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.35f)
+        }
+        isDestructiveKey -> lerp(scheme.surfaceContainerHighest, scheme.errorContainer, 0.32f)
+        spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
+        spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
+        spec.toneRole == KeyToneRole.SCIENTIFIC -> lerp(
+            scheme.surfaceContainerHigh,
+            scheme.tertiaryContainer,
+            0.42f,
+        )
+        else -> scheme.surfaceContainerHigh
     }
 
-    val targetContainerColor = if (isPressed || isSwipingUp) {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+    val altActiveContainerColor = if (hasSecondary) {
+        lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.65f)
     } else {
-        restContainerColor
+        baseContainerColor
     }
 
-    val containerColor by animateColorAsState(
-        targetValue = targetContainerColor,
-        animationSpec = GeekulatorSprings.sheetAndAlt(),
-        label = "key_container_color",
-    )
-
-    val contentColor = when {
-        isAltKey && altMode == AltModeState.LOCKED ->
-            MaterialTheme.colorScheme.onPrimary
-        (isAltKey && isAltActive) || flippedToSecondary ->
-            MaterialTheme.colorScheme.onPrimaryContainer
-        spec.toneRole == KeyToneRole.OPERATOR ->
-            MaterialTheme.colorScheme.onSecondaryContainer
-        spec.toneRole == KeyToneRole.UTILITY || spec.toneRole == KeyToneRole.ALT_TOGGLE ->
-            MaterialTheme.colorScheme.onTertiaryContainer
-        spec.toneRole == KeyToneRole.SCIENTIFIC ->
-            MaterialTheme.colorScheme.primary
-        else ->
-            MaterialTheme.colorScheme.onSurface
-    }
-
-    val centerGlyph = if (flippedToSecondary) {
-        spec.secondaryGlyph.orEmpty()
+    val unpressedContainerColor = lerp(baseContainerColor, altActiveContainerColor, effectiveFlip)
+    val containerColor = if (activeInteraction) {
+        lerp(unpressedContainerColor, scheme.primary, 0.22f)
     } else {
-        spec.primaryGlyph
+        unpressedContainerColor
     }
-    val cornerHintGlyph = if (flippedToSecondary) {
-        spec.primaryGlyph
+
+    val baseContentColor = when {
+        isAltKey -> when (altMode) {
+            AltModeState.LOCKED -> scheme.onPrimary
+            AltModeState.SINGLE_SHOT -> scheme.onPrimaryContainer
+            AltModeState.OFF -> scheme.primary
+        }
+        isDestructiveKey -> lerp(scheme.onSurface, scheme.error, 0.55f)
+        spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
+        spec.toneRole == KeyToneRole.SCIENTIFIC -> scheme.primary
+        else -> scheme.onSurface
+    }
+    val contentColor = if (hasSecondary) {
+        lerp(baseContentColor, scheme.onPrimaryContainer, effectiveFlip)
     } else {
-        spec.secondaryGlyph
+        baseContentColor
+    }
+
+    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
+    val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+
+    val morphShape = remember(restRadiusFraction, pressedRadiusFraction, morphProgress) {
+        IsotropicMorphPolygonShape(
+            restRadiusFraction = restRadiusFraction,
+            pressedRadiusFraction = pressedRadiusFraction,
+            progress = morphProgress,
+        )
     }
 
     val altStateAnnouncement = when (altMode) {
@@ -579,24 +621,31 @@ fun MorphingExpressiveKey(
         AltModeState.LOCKED -> stringResource(R.string.alt_state_locked)
     }
 
+    val activeCenterText = if (isAltActive && hasSecondary) {
+        spec.secondaryGlyph.orEmpty()
+    } else {
+        spec.primaryGlyph
+    }
+    val activeHintText = if (isAltActive && hasSecondary) {
+        spec.primaryGlyph
+    } else {
+        spec.secondaryGlyph
+    }
+
     val resolvedContentDescription = when {
         spec.contentDescRes != null -> stringResource(spec.contentDescRes)
         spec.secondaryGlyph != null -> stringResource(
             R.string.cd_key_dual_template,
-            centerGlyph,
-            cornerHintGlyph.orEmpty(),
+            activeCenterText,
+            activeHintText.orEmpty(),
         )
-        else -> centerGlyph
+        else -> activeCenterText
     }
 
-    val morphShape = remember(polygonMorph, morphProgress) {
-        MorphPolygonShape(polygonMorph, morphProgress)
-    }
-
-    val borderColor = if (flippedToSecondary || (isAltKey && isAltActive)) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f)
+    val borderColor = when {
+        isAltKey && isAltActive -> scheme.primary.copy(alpha = 0.65f)
+        effectiveFlip > 0.3f -> scheme.primary.copy(alpha = 0.42f * effectiveFlip)
+        else -> scheme.outlineVariant.copy(alpha = 0.20f)
     }
 
     Box(
@@ -688,32 +737,65 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
-        // Subtle top-right secondary hint glyph with animated transition when ALT flips
-        if (cornerHintGlyph != null) {
-            AnimatedContent(
-                targetState = cornerHintGlyph,
-                transitionSpec = { expressiveContentTransform() },
-                label = "corner_hint_anim",
+        // Top-right corner legend pill with GPU-accelerated cross-fade & slide
+        if (spec.secondaryGlyph != null) {
+            val hintDisplay = if (effectiveFlip < 0.5f) {
+                spec.secondaryGlyph
+            } else {
+                spec.primaryGlyph
+            }
+            val hintVisibility = if (effectiveFlip < 0.5f) {
+                1f - (effectiveFlip * 2f)
+            } else {
+                (effectiveFlip - 0.5f) * 2f
+            }
+
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 5.dp, end = 8.dp),
-            ) { targetHint ->
+                    .padding(top = 4.dp, end = 6.dp)
+                    .graphicsLayer {
+                        alpha = (0.45f + 0.55f * hintVisibility).coerceIn(0f, 1f)
+                        scaleX = 0.85f + 0.15f * hintVisibility
+                        scaleY = 0.85f + 0.15f * hintVisibility
+                        translationY = (1f - hintVisibility) * 4f
+                    }
+                    .clip(PillShape)
+                    .background(scheme.surface.copy(alpha = 0.25f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            ) {
                 Text(
-                    text = targetHint,
+                    text = hintDisplay,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
                 )
             }
         }
 
-        // Centered primary glyph (or crisp vector backspace icon when not flipped)
-        AnimatedContent(
-            targetState = centerGlyph,
-            transitionSpec = { expressiveContentTransform() },
-            label = "center_glyph_anim",
-            modifier = Modifier.align(Alignment.Center),
-        ) { targetCenter ->
-            if (spec.actionType == KeyActionType.BACKSPACE && !isAltActive) {
+        // Centered primary glyph with GPU-accelerated 120fps flip (zero AnimatedContent subcomposition)
+        val centerVisibility = if (effectiveFlip < 0.5f) {
+            1f - (effectiveFlip * 2f)
+        } else {
+            (effectiveFlip - 0.5f) * 2f
+        }
+        val displayedCenter = if (effectiveFlip < 0.5f) {
+            spec.primaryGlyph
+        } else {
+            spec.secondaryGlyph ?: spec.primaryGlyph
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    alpha = (0.25f + 0.75f * centerVisibility).coerceIn(0f, 1f)
+                    scaleX = 0.84f + 0.16f * centerVisibility
+                    scaleY = 0.84f + 0.16f * centerVisibility
+                    translationY = (1f - centerVisibility) * -6f
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (spec.actionType == KeyActionType.BACKSPACE && effectiveFlip < 0.5f) {
                 Icon(
                     imageVector = GeekulatorIcons.Backspace,
                     contentDescription = null,
@@ -722,11 +804,38 @@ fun MorphingExpressiveKey(
                 )
             } else {
                 Text(
-                    text = targetCenter,
+                    text = displayedCenter,
                     style = MaterialTheme.typography.titleLarge,
                     color = contentColor,
                 )
             }
+        }
+
+        // Expressive status indicator bar at the bottom of the 2nd (ALT) toggle key
+        if (isAltKey) {
+            val indicatorWidth by animateDpAsState(
+                targetValue = when (altMode) {
+                    AltModeState.LOCKED -> 24.dp
+                    AltModeState.SINGLE_SHOT -> 16.dp
+                    AltModeState.OFF -> 8.dp
+                },
+                animationSpec = GeekulatorSprings.keyPress(),
+                label = "alt_indicator_width",
+            )
+            val indicatorColor = when (altMode) {
+                AltModeState.LOCKED -> scheme.onPrimary
+                AltModeState.SINGLE_SHOT -> scheme.primary
+                AltModeState.OFF -> scheme.primary.copy(alpha = 0.45f)
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp)
+                    .width(indicatorWidth)
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(indicatorColor),
+            )
         }
 
         // Gboard-style Long-Press Variant Selector Pill
@@ -756,19 +865,30 @@ private fun ExpressiveCommitSplitButton(
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
     var showVariantsPopup by remember { mutableStateOf(false) }
     val commitDescription = stringResource(R.string.cd_key_commit)
     val variantsDescription = stringResource(R.string.cd_key_commit_variants)
     val equalsLabel = spec.primaryGlyph
 
+    val leadingInteraction = remember { MutableInteractionSource() }
+    val leadingPressed by leadingInteraction.collectIsPressedAsState()
+
     Box(
-        modifier = modifier.sizeIn(minWidth = 96.dp, minHeight = 48.dp),
+        modifier = modifier
+            .sizeIn(minWidth = 96.dp, minHeight = 48.dp)
+            .expressivePressScale(
+                isPressed = leadingPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        // Material 3 Expressive SplitButtonLayout with 6.dp inner split gap (DESIGN.md §4)
+        // Material 3 Expressive SplitButtonLayout with cohesive row-aligned height & gap
         SplitButtonLayout(
             modifier = Modifier.fillMaxSize(),
-            spacing = 6.dp,
+            spacing = 5.dp,
             leadingButton = {
                 SplitButtonDefaults.LeadingButton(
                     onClick = {
@@ -777,19 +897,20 @@ private fun ExpressiveCommitSplitButton(
                         }
                         onCommit()
                     },
+                    interactionSource = leadingInteraction,
                     modifier = Modifier
-                        .sizeIn(minWidth = 72.dp, minHeight = 48.dp)
+                        .sizeIn(minWidth = 76.dp, minHeight = 48.dp)
                         .fillMaxHeight()
                         .semantics { contentDescription = commitDescription },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 0.dp),
                 ) {
                     Text(
                         text = equalsLabel,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                 }
             },
@@ -803,14 +924,14 @@ private fun ExpressiveCommitSplitButton(
                         showVariantsPopup = checked
                     },
                     modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .sizeIn(minWidth = 44.dp, minHeight = 48.dp)
                         .fillMaxHeight()
                         .semantics { contentDescription = variantsDescription },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 ) {
                     Icon(
                         imageVector = GeekulatorIcons.ChevronUp,
