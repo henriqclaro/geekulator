@@ -1,7 +1,5 @@
 package com.geekulator.app.ui.features.calculator
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -24,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,9 +83,7 @@ import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SettingsBottomSheet
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
-import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
-import com.geekulator.app.ui.theme.expressiveSpringSpec
 import kotlinx.coroutines.delay
 
 private const val TOOLBAR_AUTO_COLLAPSE_MS = 3_000L
@@ -543,6 +540,11 @@ fun WorkspaceFloatingToolbar(
         animationSpec = layoutSpringDp,
         label = "floating_toolbar_height",
     )
+    val outerHorizontalPad by animateDpAsState(
+        targetValue = if (isExpanded) 6.dp else 8.dp,
+        animationSpec = layoutSpringDp,
+        label = "floating_toolbar_hpad",
+    )
 
     val containerColor by animateColorAsState(
         targetValue = if (isExpanded) {
@@ -621,20 +623,20 @@ fun WorkspaceFloatingToolbar(
         color = containerColor,
         tonalElevation = if (isExpanded) 4.dp else 2.dp,
     ) {
-        // Unified centered row: active tab and chevron stay anchored in the center while
-        // inactive tabs and the active text label smoothly expand/contract symmetrically in place.
+        // Unified centered row with zero fixed inter-item spacing: each slot owns its trailing
+        // gap inside its AnimatedVisibility so retracted icons never snap closer on exit completion.
         Row(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(horizontal = if (isExpanded) 6.dp else 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = outerHorizontalPad),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             features.forEach { feature ->
                 val isSelected = feature == activeFeature
                 val isTabVisible = isExpanded || isSelected
 
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = isTabVisible,
                     enter = fadeIn(tween(150)) + expandHorizontally(
                         expandFrom = Alignment.CenterHorizontally,
@@ -674,82 +676,97 @@ fun WorkspaceFloatingToolbar(
                         animationSpec = tween(durationMillis = 160),
                         label = "nav_pill_fg",
                     )
+                    val tabHeight by animateDpAsState(
+                        targetValue = if (isExpanded) 42.dp else 28.dp,
+                        animationSpec = layoutSpringDp,
+                        label = "nav_pill_height",
+                    )
+                    val tabHorizontalPad by animateDpAsState(
+                        targetValue = when {
+                            !isExpanded -> 5.dp
+                            isSelected -> 14.dp
+                            else -> 11.dp
+                        },
+                        animationSpec = layoutSpringDp,
+                        label = "nav_pill_hpad",
+                    )
+                    val iconSize by animateDpAsState(
+                        targetValue = if (isExpanded) 19.dp else 17.dp,
+                        animationSpec = layoutSpringDp,
+                        label = "nav_icon_size",
+                    )
+                    val trailingSlotGap by animateDpAsState(
+                        targetValue = if (isExpanded) 4.dp else 2.dp,
+                        animationSpec = layoutSpringDp,
+                        label = "nav_slot_gap",
+                    )
 
                     Row(
-                        modifier = Modifier
-                            .height(if (isExpanded) 42.dp else 30.dp)
-                            .sizeIn(minWidth = if (isExpanded) 42.dp else 28.dp)
-                            .expressivePressScale(
-                                isPressed = isPressed,
-                                pressedScale = bounce.pressedScale,
-                                dampingRatio = bounce.dampingRatio,
-                                stiffness = bounce.stiffness,
-                            )
-                            .clip(PillShape)
-                            .background(pillBg)
-                            .semantics {
-                                role = Role.Tab
-                                contentDescription = itemDescription
-                            }
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                            ) {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                if (!isExpanded) {
-                                    onExpandedChange(true)
-                                } else if (isSelected) {
-                                    onExpandedChange(false)
-                                } else {
-                                    onSelectFeature(feature)
-                                }
-                            }
-                            .padding(
-                                horizontal = when {
-                                    !isExpanded -> 4.dp
-                                    isSelected -> 14.dp
-                                    else -> 11.dp
-                                },
-                            ),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            7.dp,
-                            Alignment.CenterHorizontally,
-                        ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AnimatedContent(
-                            targetState = iconVector,
-                            transitionSpec = { expressiveContentTransform() },
-                            label = "tab_icon_anim",
-                        ) { targetIcon ->
+                        Row(
+                            modifier = Modifier
+                                .height(tabHeight)
+                                .expressivePressScale(
+                                    isPressed = isPressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                )
+                                .clip(PillShape)
+                                .background(pillBg)
+                                .semantics {
+                                    role = Role.Tab
+                                    contentDescription = itemDescription
+                                }
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    if (!isExpanded) {
+                                        onExpandedChange(true)
+                                    } else if (isSelected) {
+                                        onExpandedChange(false)
+                                    } else {
+                                        onSelectFeature(feature)
+                                    }
+                                }
+                                .padding(horizontal = tabHorizontalPad),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Icon(
-                                imageVector = targetIcon,
+                                imageVector = iconVector,
                                 contentDescription = null,
                                 tint = pillContent,
-                                modifier = Modifier.size(if (isExpanded) 19.dp else 17.dp),
+                                modifier = Modifier.size(iconSize),
                             )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = isExpanded && isSelected,
+                                enter = fadeIn(tween(150)) + expandHorizontally(
+                                    expandFrom = Alignment.Start,
+                                    animationSpec = layoutSpringIntSize,
+                                ),
+                                exit = fadeOut(tween(110)) + shrinkHorizontally(
+                                    shrinkTowards = Alignment.Start,
+                                    animationSpec = layoutSpringIntSize,
+                                ),
+                            ) {
+                                Text(
+                                    text = labelText,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = pillContent,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 7.dp),
+                                )
+                            }
                         }
 
-                        AnimatedVisibility(
-                            visible = isExpanded && isSelected,
-                            enter = fadeIn(tween(150)) + expandHorizontally(
-                                expandFrom = Alignment.Start,
-                                animationSpec = layoutSpringIntSize,
-                            ),
-                            exit = fadeOut(tween(110)) + shrinkHorizontally(
-                                shrinkTowards = Alignment.Start,
-                                animationSpec = layoutSpringIntSize,
-                            ),
-                        ) {
-                            Text(
-                                text = labelText,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = pillContent,
-                                maxLines = 1,
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(trailingSlotGap))
                     }
                 }
             }
@@ -761,6 +778,11 @@ fun WorkspaceFloatingToolbar(
                 targetValue = if (isExpanded) 42.dp else 24.dp,
                 animationSpec = layoutSpringDp,
                 label = "toggle_btn_size",
+            )
+            val toggleIconSize by animateDpAsState(
+                targetValue = if (isExpanded) 17.dp else 14.dp,
+                animationSpec = layoutSpringDp,
+                label = "toggle_icon_size",
             )
             val toggleBg by animateColorAsState(
                 targetValue = if (isExpanded) {
@@ -778,8 +800,8 @@ fun WorkspaceFloatingToolbar(
                     .expressivePressScale(
                         isPressed = togglePressed,
                         pressedScale = bounce.pressedScale,
-                        dampingRatio = bounce.dampingRatio,
-                        stiffness = bounce.stiffness,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
                     )
                     .clip(CircleShape)
                     .background(toggleBg)
@@ -806,7 +828,7 @@ fun WorkspaceFloatingToolbar(
                     },
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(if (isExpanded) 17.dp else 14.dp),
+                    modifier = Modifier.size(toggleIconSize),
                 )
             }
         }
