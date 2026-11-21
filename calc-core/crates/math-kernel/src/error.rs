@@ -59,6 +59,9 @@ pub enum CalcError {
     #[error("E_INVALID_DEFINITION")]
     InvalidDefinition,
 
+    #[error("E_DIMENSION_MISMATCH:{expected}:{found}")]
+    DimensionMismatch { expected: String, found: String },
+
     #[error("E_SERIALIZATION_ERROR")]
     SerializationError,
 }

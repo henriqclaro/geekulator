@@ -21,6 +21,9 @@ use crate::transcendental::{
     fp_mul, fp_sub, gamma_real, ln_real, phi_dbig, pi_dbig, radians_to_angle, sin_cos_rad,
     sinh_real, snap_zero, sqrt_real, tanh_real, working_prec,
 };
+use crate::units::{
+    compatible_units_for, lookup_physical_constant, lookup_unit, AffineTemp, Dimension, UnitDef,
+};
 use crate::value::{format_complex_polar, format_complex_rect, format_dbig, AngleMode, EvalValue};
 
 #[derive(Debug, Clone)]
@@ -28,6 +31,13 @@ pub(crate) enum NumericValue {
     Exact(RBig),
     Approx(DBig),
     Complex(ComplexBig),
+    Quantity {
+        si_value: Box<NumericValue>,
+        dim: Dimension,
+        display_unit: Option<String>,
+        display_scale: Option<Box<NumericValue>>,
+        affine_temp: Option<AffineTemp>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,12 +57,32 @@ pub struct StoredVariable {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SerializedValue {
-    Exact { numer: String, denom: String },
-    Approx { value: String },
-    Complex { re: String, im: String },
+    Exact {
+        numer: String,
+        denom: String,
+    },
+    Approx {
+        value: String,
+    },
+    Complex {
+        re: String,
+        im: String,
+    },
+    Quantity {
+        si_value: Box<SerializedValue>,
+        dim: Dimension,
+        display_unit: Option<String>,
+    },
 }
 
 impl NumericValue {
+    pub(crate) fn dimension(&self) -> Dimension {
+        match self {
+            Self::Quantity { dim, .. } => *dim,
+            _ => Dimension::DIMENSIONLESS,
+        }
+    }
+
     pub(crate) fn into_dbig(self, wp: usize) -> Result<DBig, CalcError> {
         match self {
             Self::Exact(r) => Ok(r.to_float::<HalfAway, 10>(wp).value()),
@@ -64,14 +94,22 @@ impl NumericValue {
                     Err(CalcError::IndeterminateOrNonReal)
                 }
             }
+            Self::Quantity { dim, .. } => Err(CalcError::DimensionMismatch {
+                expected: Dimension::DIMENSIONLESS.format_dim_signature(),
+                found: dim.format_dim_signature(),
+            }),
         }
     }
 
-    pub(crate) fn into_complex(self, wp: usize) -> ComplexBig {
+    pub(crate) fn into_complex(self, wp: usize) -> Result<ComplexBig, CalcError> {
         match self {
-            Self::Exact(r) => ComplexBig::real(r.to_float::<HalfAway, 10>(wp).value()),
-            Self::Approx(d) => ComplexBig::real(d),
-            Self::Complex(c) => c,
+            Self::Exact(r) => Ok(ComplexBig::real(r.to_float::<HalfAway, 10>(wp).value())),
+            Self::Approx(d) => Ok(ComplexBig::real(d)),
+            Self::Complex(c) => Ok(c),
+            Self::Quantity { dim, .. } => Err(CalcError::DimensionMismatch {
+                expected: Dimension::DIMENSIONLESS.format_dim_signature(),
+                found: dim.format_dim_signature(),
+            }),
         }
     }
 
@@ -101,6 +139,16 @@ impl NumericValue {
                 re: c.re.to_string(),
                 im: c.im.to_string(),
             },
+            Self::Quantity {
+                si_value,
+                dim,
+                display_unit,
+                ..
+            } => SerializedValue::Quantity {
+                si_value: Box::new(si_value.to_serialized()),
+                dim: *dim,
+                display_unit: display_unit.clone(),
+            },
         }
     }
 
@@ -122,6 +170,20 @@ impl NumericValue {
                 let r = DBig::from_str(re).map_err(|_| CalcError::SerializationError)?;
                 let i = DBig::from_str(im).map_err(|_| CalcError::SerializationError)?;
                 Ok(Self::Complex(ComplexBig::new(r, i)))
+            }
+            SerializedValue::Quantity {
+                si_value,
+                dim,
+                display_unit,
+            } => {
+                let inner = Self::from_serialized(si_value)?;
+                Ok(Self::Quantity {
+                    si_value: Box::new(inner),
+                    dim: *dim,
+                    display_unit: display_unit.clone(),
+                    display_scale: None,
+                    affine_temp: None,
+                })
             }
         }
     }
@@ -147,6 +209,8 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "phi"
             | "\u{03C6}"
             | "ans"
+            | "to"
+            | "in"
             | "sin"
             | "cos"
             | "tan"
@@ -182,6 +246,19 @@ pub(crate) fn eval_expr(
     call_depth: usize,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
+    eval_expr_mode(expr, src, ctx, locals, call_depth, false, steps)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_expr_mode(
+    expr: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    unit_mode: bool,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
     tick_step(steps, ctx.limits, ctx.cancel)?;
     let wp = working_prec(ctx.limits);
 
@@ -199,37 +276,42 @@ pub(crate) fn eval_expr(
             byte_len,
         } => {
             let name = &src[*byte_start..(*byte_start + *byte_len)];
-            resolve_ident(name, ctx, locals, wp, steps)
+            resolve_ident(name, ctx, locals, unit_mode, wp, steps)
         }
         Expr::Unary { op, rhs } => {
-            let val = eval_expr(rhs, src, ctx, locals, call_depth, steps)?;
+            let val = eval_expr_mode(rhs, src, ctx, locals, call_depth, unit_mode, steps)?;
             match op {
                 UnaryOp::Plus => Ok(val),
-                UnaryOp::Neg => match val {
-                    NumericValue::Exact(r) => {
-                        let neg = -r;
-                        check_rbig_bits(&neg, ctx.limits)?;
-                        Ok(NumericValue::Exact(neg))
-                    }
-                    NumericValue::Approx(d) => Ok(NumericValue::Approx(-d)),
-                    NumericValue::Complex(c) => Ok(NumericValue::from_complex(
-                        ComplexBig::new(-c.re, -c.im),
-                        wp,
-                    )),
-                },
+                UnaryOp::Neg => negate_value(val, wp, ctx.limits),
                 UnaryOp::Sqrt => eval_sqrt(val, wp, ctx.limits, ctx.cancel, steps),
             }
         }
         Expr::Postfix { op, lhs } => {
-            let val = eval_expr(lhs, src, ctx, locals, call_depth, steps)?;
+            let val = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
             match op {
                 PostfixOp::Factorial => eval_factorial(val, wp, ctx.limits, ctx.cancel, steps),
             }
         }
-        Expr::Binary { op, lhs, rhs } => {
-            let lval = eval_expr(lhs, src, ctx, locals, call_depth, steps)?;
-            let rval = eval_expr(rhs, src, ctx, locals, call_depth, steps)?;
+        Expr::Binary {
+            op,
+            lhs,
+            rhs,
+            implicit,
+        } => {
+            // Disambiguate `1.5 h` and `100 km / h` (hours) vs `h * 5e14 Hz` (Planck constant)
+            let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
+            let rhs_unit_mode = unit_mode
+                || (*implicit && *op == BinOp::Mul && matches!(rhs.as_ref(), Expr::Ident { .. }))
+                || (*op == BinOp::Div
+                    && matches!(rhs.as_ref(), Expr::Ident { .. })
+                    && lval.dimension() == Dimension::LENGTH);
+            let rval = eval_expr_mode(rhs, src, ctx, locals, call_depth, rhs_unit_mode, steps)?;
             eval_binary(*op, lval, rval, wp, ctx.limits, ctx.cancel, steps)
+        }
+        Expr::Convert { lhs, rhs, rhs_src } => {
+            let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, false, steps)?;
+            let target = eval_expr_mode(rhs, src, ctx, locals, call_depth, true, steps)?;
+            eval_convert(lval, target, rhs_src, wp, ctx.limits, ctx.cancel, steps)
         }
         Expr::Call {
             name_start,
@@ -239,62 +321,282 @@ pub(crate) fn eval_expr(
             let name = &src[*name_start..(*name_start + *name_len)];
             let mut eval_args = Vec::with_capacity(args.len());
             for arg in args {
-                eval_args.push(eval_expr(arg, src, ctx, locals, call_depth, steps)?);
+                eval_args.push(eval_expr_mode(
+                    arg, src, ctx, locals, call_depth, unit_mode, steps,
+                )?);
             }
             eval_call(name, eval_args, ctx, locals, call_depth, wp, steps)
         }
     }
 }
 
+fn negate_value(
+    val: NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+) -> Result<NumericValue, CalcError> {
+    match val {
+        NumericValue::Exact(r) => {
+            let neg = -r;
+            check_rbig_bits(&neg, limits)?;
+            Ok(NumericValue::Exact(neg))
+        }
+        NumericValue::Approx(d) => Ok(NumericValue::Approx(-d)),
+        NumericValue::Complex(c) => Ok(NumericValue::from_complex(
+            ComplexBig::new(-c.re, -c.im),
+            wp,
+        )),
+        NumericValue::Quantity {
+            si_value,
+            dim,
+            display_unit,
+            display_scale,
+            affine_temp,
+        } => Ok(NumericValue::Quantity {
+            si_value: Box::new(negate_value(*si_value, wp, limits)?),
+            dim,
+            display_unit,
+            display_scale,
+            affine_temp,
+        }),
+    }
+}
+
+fn unit_def_to_numeric(
+    unit: UnitDef,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let scale_val = if let Some(exact) = unit.scale_exact {
+        NumericValue::Exact(exact)
+    } else if let Some(pi_ratio) = unit.scale_pi_ratio {
+        let pi = pi_dbig(wp, limits, cancel, steps)?;
+        let r_f = pi_ratio.to_float::<HalfAway, 10>(wp).value();
+        let fctx = fp_ctx(wp);
+        NumericValue::Approx(fp_mul(&fctx, &pi, &r_f, limits)?)
+    } else {
+        NumericValue::Exact(RBig::ONE)
+    };
+
+    Ok(NumericValue::Quantity {
+        si_value: Box::new(scale_val),
+        dim: unit.dim,
+        display_unit: Some(unit.symbol),
+        display_scale: None,
+        affine_temp: unit.affine_temp,
+    })
+}
+
 fn resolve_ident(
     name: &str,
     ctx: &EvalContext<'_>,
     locals: Option<&BTreeMap<String, NumericValue>>,
+    unit_mode: bool,
     wp: usize,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
+    if unit_mode {
+        if let Some(unit) = lookup_unit(name) {
+            return unit_def_to_numeric(unit, wp, ctx.limits, ctx.cancel, steps);
+        }
+    }
+
     if let Some(local_map) = locals {
         if let Some(v) = local_map.get(name) {
             return Ok(v.clone());
         }
     }
 
+    // Mathematical constants & `ans`
     match name {
-        "pi" | "\u{03C0}" => Ok(NumericValue::Approx(pi_dbig(
-            wp, ctx.limits, ctx.cancel, steps,
-        )?)),
+        "pi" | "\u{03C0}" => {
+            return Ok(NumericValue::Approx(pi_dbig(
+                wp, ctx.limits, ctx.cancel, steps,
+            )?))
+        }
         "tau" | "\u{03C4}" => {
             let pi = pi_dbig(wp, ctx.limits, ctx.cancel, steps)?;
             let fctx = fp_ctx(wp);
-            Ok(NumericValue::Approx(fp_mul(
+            return Ok(NumericValue::Approx(fp_mul(
                 &fctx,
                 &DBig::from(2),
                 &pi,
                 ctx.limits,
+            )?));
+        }
+        "e" => {
+            return Ok(NumericValue::Approx(e_dbig(
+                wp, ctx.limits, ctx.cancel, steps,
             )?))
         }
-        "e" => Ok(NumericValue::Approx(e_dbig(
-            wp, ctx.limits, ctx.cancel, steps,
-        )?)),
-        "phi" | "\u{03C6}" => Ok(NumericValue::Approx(phi_dbig(
-            wp, ctx.limits, ctx.cancel, steps,
-        )?)),
-        "i" => Ok(NumericValue::Complex(ComplexBig::new(
-            DBig::ZERO,
-            DBig::ONE,
-        ))),
-        "ans" => match ctx.last_value {
-            Some(v) => Ok(v.clone()),
-            None => Ok(NumericValue::Exact(RBig::ZERO)),
-        },
-        _ => {
-            if let Some(v) = ctx.variables.get(name) {
-                Ok(v.clone())
-            } else {
-                Err(CalcError::UndefinedIdentifier {
-                    name: name.to_string(),
-                })
+        "phi" | "\u{03C6}" => {
+            return Ok(NumericValue::Approx(phi_dbig(
+                wp, ctx.limits, ctx.cancel, steps,
+            )?))
+        }
+        "i" => {
+            return Ok(NumericValue::Complex(ComplexBig::new(
+                DBig::ZERO,
+                DBig::ONE,
+            )))
+        }
+        "ans" => {
+            return match ctx.last_value {
+                Some(v) => Ok(v.clone()),
+                None => Ok(NumericValue::Exact(RBig::ZERO)),
             }
+        }
+        _ => {}
+    }
+
+    // User-defined session variables
+    if let Some(v) = ctx.variables.get(name) {
+        return Ok(v.clone());
+    }
+
+    // Built-in physical constants (`c`, `G`, `h`, `hbar`, `k_B`, `N_A`, `q_e`, `eps_0`, `mu_0`)
+    if let Some(pc) = lookup_physical_constant(name) {
+        let mut val = NumericValue::Exact(parse_literal(pc.value_str, ctx.limits)?);
+        if pc.divide_by_two_pi {
+            let pi = pi_dbig(wp, ctx.limits, ctx.cancel, steps)?;
+            let fctx = fp_ctx(wp);
+            let two_pi = fp_mul(&fctx, &DBig::from(2), &pi, ctx.limits)?;
+            let val_f = val.into_dbig(wp)?;
+            val = NumericValue::Approx(fp_div(&fctx, &val_f, &two_pi, ctx.limits)?);
+        }
+        return Ok(NumericValue::Quantity {
+            si_value: Box::new(val),
+            dim: pc.dim,
+            display_unit: None,
+            display_scale: None,
+            affine_temp: None,
+        });
+    }
+
+    // Units (SI, metric prefixes, IEC binary prefixes, imperial, affine temperature)
+    if let Some(unit) = lookup_unit(name) {
+        return unit_def_to_numeric(unit, wp, ctx.limits, ctx.cancel, steps);
+    }
+
+    Err(CalcError::UndefinedIdentifier {
+        name: name.to_string(),
+    })
+}
+
+fn eval_convert(
+    lhs: NumericValue,
+    target: NumericValue,
+    rhs_src: &str,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let (lhs_si, lhs_dim) = match lhs {
+        NumericValue::Quantity { si_value, dim, .. } => (*si_value, dim),
+        other => (other, Dimension::DIMENSIONLESS),
+    };
+
+    let (target_scale, target_dim, target_unit_label, target_affine) = match target {
+        NumericValue::Quantity {
+            si_value,
+            dim,
+            display_unit,
+            affine_temp,
+            ..
+        } => {
+            let label = if !rhs_src.is_empty() {
+                normalize_target_unit_label(rhs_src)
+            } else {
+                display_unit.unwrap_or_else(|| dim.format_si_unit())
+            };
+            (*si_value, dim, label, affine_temp)
+        }
+        other => (other, Dimension::DIMENSIONLESS, rhs_src.to_string(), None),
+    };
+
+    if lhs_dim != target_dim {
+        return Err(CalcError::DimensionMismatch {
+            expected: target_dim.format_dim_signature(),
+            found: lhs_dim.format_dim_signature(),
+        });
+    }
+
+    if target_dim.is_dimensionless() {
+        return eval_binary(BinOp::Div, lhs_si, target_scale, wp, limits, cancel, steps);
+    }
+
+    Ok(NumericValue::Quantity {
+        si_value: Box::new(lhs_si),
+        dim: lhs_dim,
+        display_unit: Some(target_unit_label),
+        display_scale: if target_affine.is_some() {
+            None
+        } else {
+            Some(Box::new(target_scale))
+        },
+        affine_temp: target_affine,
+    })
+}
+
+fn normalize_target_unit_label(raw: &str) -> String {
+    let trimmed = raw.trim();
+    match trimmed {
+        "degC" => "°C".to_string(),
+        "degF" => "°F".to_string(),
+        "ohm" => "Ω".to_string(),
+        "kph" | "kmh" => "km/h".to_string(),
+        "knot" | "kn" => "knots".to_string(),
+        _ => trimmed.replace(" / ", "/").replace(" * ", "*"),
+    }
+}
+
+fn to_kelvin(
+    val: NumericValue,
+    temp: AffineTemp,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    match temp {
+        AffineTemp::Celsius => {
+            // K = C + 273.15
+            let offset = NumericValue::Exact(parse_literal("273.15", limits)?);
+            eval_binary(BinOp::Add, val, offset, wp, limits, cancel, steps)
+        }
+        AffineTemp::Fahrenheit => {
+            // K = (F + 459.67) * 5 / 9
+            let offset = NumericValue::Exact(parse_literal("459.67", limits)?);
+            let shifted = eval_binary(BinOp::Add, val, offset, wp, limits, cancel, steps)?;
+            let scale = NumericValue::Exact(RBig::from_parts(IBig::from(5), 9u32.into()));
+            eval_binary(BinOp::Mul, shifted, scale, wp, limits, cancel, steps)
+        }
+    }
+}
+
+fn from_kelvin(
+    kelvin: NumericValue,
+    temp: AffineTemp,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    match temp {
+        AffineTemp::Celsius => {
+            // C = K - 273.15
+            let offset = NumericValue::Exact(parse_literal("273.15", limits)?);
+            eval_binary(BinOp::Sub, kelvin, offset, wp, limits, cancel, steps)
+        }
+        AffineTemp::Fahrenheit => {
+            // F = K * 9 / 5 - 459.67
+            let scale = NumericValue::Exact(RBig::from_parts(IBig::from(9), 5u32.into()));
+            let scaled = eval_binary(BinOp::Mul, kelvin, scale, wp, limits, cancel, steps)?;
+            let offset = NumericValue::Exact(parse_literal("459.67", limits)?);
+            eval_binary(BinOp::Sub, scaled, offset, wp, limits, cancel, steps)
         }
     }
 }
@@ -321,7 +623,6 @@ fn eval_call(
     wp: usize,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
-    // User-defined function takes priority over implicit multiplication, after built-ins
     if let Some(res) = try_eval_builtin(name, &args, ctx, wp, steps)? {
         return Ok(res);
     }
@@ -365,9 +666,8 @@ fn eval_call(
         );
     }
 
-    // Implicit multiplication fallback when an identifier is a variable/constant followed by `(expr)`, e.g. `i(2+3)` or `x(4)`
     if args.len() == 1 {
-        if let Ok(var_val) = resolve_ident(name, ctx, locals, wp, steps) {
+        if let Ok(var_val) = resolve_ident(name, ctx, locals, false, wp, steps) {
             return eval_binary(
                 BinOp::Mul,
                 var_val,
@@ -383,6 +683,25 @@ fn eval_call(
     Err(CalcError::UndefinedIdentifier {
         name: name.to_string(),
     })
+}
+
+fn extract_trig_radians(
+    arg: &NumericValue,
+    angle_mode: AngleMode,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<DBig, CalcError> {
+    match arg {
+        NumericValue::Quantity { si_value, dim, .. } if *dim == Dimension::ANGLE => {
+            si_value.as_ref().clone().into_dbig(wp)
+        }
+        other => {
+            let x = other.clone().into_dbig(wp)?;
+            angle_to_radians(&x, angle_mode, wp, limits, cancel, steps)
+        }
+    }
 }
 
 fn try_eval_builtin(
@@ -403,9 +722,9 @@ fn try_eval_builtin(
                 NumericValue::Complex(c) => {
                     NumericValue::from_complex(c_sin(c, wp, limits, cancel, steps)?, wp)
                 }
-                real => {
-                    let x = real.clone().into_dbig(wp)?;
-                    let rad = angle_to_radians(&x, ctx.angle_mode, wp, limits, cancel, steps)?;
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
                     let (s, _) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
                     NumericValue::Approx(s)
                 }
@@ -417,9 +736,9 @@ fn try_eval_builtin(
                 NumericValue::Complex(c) => {
                     NumericValue::from_complex(c_cos(c, wp, limits, cancel, steps)?, wp)
                 }
-                real => {
-                    let x = real.clone().into_dbig(wp)?;
-                    let rad = angle_to_radians(&x, ctx.angle_mode, wp, limits, cancel, steps)?;
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
                     let (_, c) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
                     NumericValue::Approx(c)
                 }
@@ -431,9 +750,9 @@ fn try_eval_builtin(
                 NumericValue::Complex(c) => {
                     NumericValue::from_complex(c_tan(c, wp, limits, cancel, steps)?, wp)
                 }
-                real => {
-                    let x = real.clone().into_dbig(wp)?;
-                    let rad = angle_to_radians(&x, ctx.angle_mode, wp, limits, cancel, steps)?;
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
                     let (s, c) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
                     if c.repr().significand().is_zero() {
                         return Err(CalcError::DomainError);
@@ -645,11 +964,17 @@ fn try_eval_builtin(
         "log" => {
             if args.len() == 1 {
                 let ln10 = ln_real(&DBig::from(10), wp, limits, cancel, steps)?;
-                let l = c_ln(&args[0].clone().into_complex(wp), wp, limits, cancel, steps)?;
+                let l = c_ln(
+                    &args[0].clone().into_complex(wp)?,
+                    wp,
+                    limits,
+                    cancel,
+                    steps,
+                )?;
                 NumericValue::from_complex(c_div(&l, &ComplexBig::real(ln10), wp, limits)?, wp)
             } else if args.len() == 2 {
-                let base_c = args[0].clone().into_complex(wp);
-                let val_c = args[1].clone().into_complex(wp);
+                let base_c = args[0].clone().into_complex(wp)?;
+                let val_c = args[1].clone().into_complex(wp)?;
                 let lb = c_ln(&base_c, wp, limits, cancel, steps)?;
                 if lb.is_zero() {
                     return Err(CalcError::DomainError);
@@ -683,6 +1008,23 @@ fn try_eval_builtin(
         "cbrt" => {
             expect_arity(name, args, 1)?;
             match &args[0] {
+                NumericValue::Quantity { si_value, dim, .. } => {
+                    let root_dim = dim
+                        .root_int(3)
+                        .ok_or_else(|| CalcError::DimensionMismatch {
+                            expected: "D^3".to_string(),
+                            found: dim.format_dim_signature(),
+                        })?;
+                    let x = si_value.as_ref().clone().into_dbig(wp)?;
+                    let r = cbrt_real(&x, wp, limits, cancel, steps)?;
+                    NumericValue::Quantity {
+                        si_value: Box::new(NumericValue::Approx(r)),
+                        dim: root_dim,
+                        display_unit: None,
+                        display_scale: None,
+                        affine_temp: None,
+                    }
+                }
                 NumericValue::Complex(c) => {
                     let third = fp_div(&fctx, &DBig::ONE, &DBig::from(3), limits)?;
                     NumericValue::from_complex(
@@ -704,6 +1046,29 @@ fn try_eval_builtin(
                 NumericValue::Complex(c) => {
                     NumericValue::Approx(c_abs(c, wp, limits, cancel, steps)?)
                 }
+                NumericValue::Quantity {
+                    si_value,
+                    dim,
+                    display_unit,
+                    display_scale,
+                    affine_temp,
+                } => {
+                    let abs_inner = match si_value.as_ref() {
+                        NumericValue::Exact(r) => NumericValue::Exact(r.clone().abs()),
+                        NumericValue::Approx(d) => NumericValue::Approx(d.clone().abs()),
+                        NumericValue::Complex(c) => {
+                            NumericValue::Approx(c_abs(c, wp, limits, cancel, steps)?)
+                        }
+                        NumericValue::Quantity { .. } => unreachable!(),
+                    };
+                    NumericValue::Quantity {
+                        si_value: Box::new(abs_inner),
+                        dim: *dim,
+                        display_unit: display_unit.clone(),
+                        display_scale: display_scale.clone(),
+                        affine_temp: *affine_temp,
+                    }
+                }
             }
         }
         "factorial" => {
@@ -717,17 +1082,17 @@ fn try_eval_builtin(
         }
         "re" => {
             expect_arity(name, args, 1)?;
-            let c = args[0].clone().into_complex(wp);
+            let c = args[0].clone().into_complex(wp)?;
             NumericValue::Approx(c.re)
         }
         "im" => {
             expect_arity(name, args, 1)?;
-            let c = args[0].clone().into_complex(wp);
+            let c = args[0].clone().into_complex(wp)?;
             NumericValue::Approx(c.im)
         }
         "arg" => {
             expect_arity(name, args, 1)?;
-            let c = args[0].clone().into_complex(wp);
+            let c = args[0].clone().into_complex(wp)?;
             let rad = c_arg(&c, wp, limits, cancel, steps)?;
             NumericValue::Approx(radians_to_angle(
                 &rad,
@@ -740,7 +1105,7 @@ fn try_eval_builtin(
         }
         "conj" => {
             expect_arity(name, args, 1)?;
-            let c = args[0].clone().into_complex(wp);
+            let c = args[0].clone().into_complex(wp)?;
             NumericValue::from_complex(ComplexBig::new(c.re, -c.im), wp)
         }
         _ => return Ok(None),
@@ -757,6 +1122,22 @@ fn eval_sqrt(
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
     match val {
+        NumericValue::Quantity { si_value, dim, .. } => {
+            let root_dim = dim
+                .root_int(2)
+                .ok_or_else(|| CalcError::DimensionMismatch {
+                    expected: "D^2".to_string(),
+                    found: dim.format_dim_signature(),
+                })?;
+            let inner = eval_sqrt(*si_value, wp, limits, cancel, steps)?;
+            Ok(NumericValue::Quantity {
+                si_value: Box::new(inner),
+                dim: root_dim,
+                display_unit: None,
+                display_scale: None,
+                affine_temp: None,
+            })
+        }
         NumericValue::Complex(c) => Ok(NumericValue::from_complex(
             c_sqrt(&c, wp, limits, cancel, steps)?,
             wp,
@@ -875,6 +1256,42 @@ pub(crate) fn to_eval_value(
                 angle: angle_str,
             }
         }
+        NumericValue::Quantity {
+            si_value,
+            dim,
+            display_unit,
+            display_scale,
+            affine_temp,
+        } => {
+            if dim.is_dimensionless() {
+                return to_eval_value(*si_value, angle_mode, limits, cancel, steps);
+            }
+            let wp = working_prec(limits);
+            let unit_str = display_unit.unwrap_or_else(|| dim.format_si_unit());
+            let shown_num = if let Some(temp) = affine_temp {
+                from_kelvin(*si_value, temp, wp, limits, cancel, steps)
+                    .unwrap_or(NumericValue::Exact(RBig::ZERO))
+            } else if let Some(scale) = display_scale {
+                eval_binary(BinOp::Div, *si_value, *scale, wp, limits, cancel, steps)
+                    .unwrap_or(NumericValue::Exact(RBig::ZERO))
+            } else {
+                *si_value
+            };
+
+            let value_str = match to_eval_value(shown_num, angle_mode, limits, cancel, steps) {
+                EvalValue::Scalar { formatted, .. } => formatted,
+                EvalValue::Complex { formatted_rect, .. } => format!("({formatted_rect})"),
+                EvalValue::Quantity { formatted, .. } => formatted,
+            };
+            let formatted = format!("{value_str} {unit_str}");
+            EvalValue::Quantity {
+                value: value_str,
+                unit: unit_str,
+                formatted,
+                dimension: dim.format_dim_signature(),
+                compatible_units: compatible_units_for(&dim),
+            }
+        }
     }
 }
 
@@ -887,13 +1304,18 @@ fn eval_binary(
     cancel: &CancellationToken,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
+    if matches!(lhs, NumericValue::Quantity { .. }) || matches!(rhs, NumericValue::Quantity { .. })
+    {
+        return eval_binary_quantity(op, lhs, rhs, wp, limits, cancel, steps);
+    }
+
     if op == BinOp::Pow {
         return eval_power(lhs, rhs, wp, limits, cancel, steps);
     }
 
     if matches!(lhs, NumericValue::Complex(_)) || matches!(rhs, NumericValue::Complex(_)) {
-        let a = lhs.into_complex(wp);
-        let b = rhs.into_complex(wp);
+        let a = lhs.into_complex(wp)?;
+        let b = rhs.into_complex(wp)?;
         let c = match op {
             BinOp::Add => c_add(&a, &b, wp, limits)?,
             BinOp::Sub => c_sub(&a, &b, wp, limits)?,
@@ -937,6 +1359,143 @@ fn eval_binary(
     }
 }
 
+fn eval_binary_quantity(
+    op: BinOp,
+    lhs: NumericValue,
+    rhs: NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    // Special case: dimensionless scalar * affine temperature unit (e.g. `100 °C`, `-40 °F`)
+    if op == BinOp::Mul {
+        if let (
+            scalar,
+            NumericValue::Quantity {
+                dim: Dimension::TEMPERATURE,
+                affine_temp: Some(temp),
+                display_unit,
+                ..
+            },
+        ) = (&lhs, &rhs)
+        {
+            if scalar.dimension().is_dimensionless() {
+                let kelvin = to_kelvin(lhs.clone(), *temp, wp, limits, cancel, steps)?;
+                return Ok(NumericValue::Quantity {
+                    si_value: Box::new(kelvin),
+                    dim: Dimension::TEMPERATURE,
+                    display_unit: display_unit.clone(),
+                    display_scale: None,
+                    affine_temp: Some(*temp),
+                });
+            }
+        }
+    }
+
+    match op {
+        BinOp::Add | BinOp::Sub => {
+            let ldim = lhs.dimension();
+            let rdim = rhs.dimension();
+            if ldim != rdim {
+                return Err(CalcError::DimensionMismatch {
+                    expected: ldim.format_dim_signature(),
+                    found: rdim.format_dim_signature(),
+                });
+            }
+            let lsi = match lhs {
+                NumericValue::Quantity { si_value, .. } => *si_value,
+                other => other,
+            };
+            let rsi = match rhs {
+                NumericValue::Quantity { si_value, .. } => *si_value,
+                other => other,
+            };
+            let combined = eval_binary(op, lsi, rsi, wp, limits, cancel, steps)?;
+            Ok(NumericValue::Quantity {
+                si_value: Box::new(combined),
+                dim: ldim,
+                display_unit: None,
+                display_scale: None,
+                affine_temp: None,
+            })
+        }
+        BinOp::Mul | BinOp::Div => {
+            let (lsi, ldim) = match lhs {
+                NumericValue::Quantity { si_value, dim, .. } => (*si_value, dim),
+                other => (other, Dimension::DIMENSIONLESS),
+            };
+            let (rsi, rdim) = match rhs {
+                NumericValue::Quantity { si_value, dim, .. } => (*si_value, dim),
+                other => (other, Dimension::DIMENSIONLESS),
+            };
+            let new_dim = if op == BinOp::Mul {
+                ldim.checked_mul(rdim)
+            } else {
+                ldim.checked_div(rdim)
+            }
+            .ok_or(CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::ExponentTooLarge,
+            })?;
+
+            let new_val = eval_binary(op, lsi, rsi, wp, limits, cancel, steps)?;
+            if new_dim.is_dimensionless() {
+                Ok(new_val)
+            } else {
+                Ok(NumericValue::Quantity {
+                    si_value: Box::new(new_val),
+                    dim: new_dim,
+                    display_unit: None,
+                    display_scale: None,
+                    affine_temp: None,
+                })
+            }
+        }
+        BinOp::Pow => {
+            if !rhs.dimension().is_dimensionless() {
+                return Err(CalcError::DimensionMismatch {
+                    expected: Dimension::DIMENSIONLESS.format_dim_signature(),
+                    found: rhs.dimension().format_dim_signature(),
+                });
+            }
+            let (lsi, ldim) = match lhs {
+                NumericValue::Quantity { si_value, dim, .. } => (*si_value, dim),
+                other => (other, Dimension::DIMENSIONLESS),
+            };
+            let exp_int: i32 = match &rhs {
+                NumericValue::Exact(r) if r.is_int() => {
+                    i32::try_from(r.numerator()).map_err(|_| CalcError::ResourceLimitExceeded {
+                        kind: ResourceLimitKind::ExponentTooLarge,
+                    })?
+                }
+                _ => {
+                    return Err(CalcError::DimensionMismatch {
+                        expected: "int".to_string(),
+                        found: "non-int".to_string(),
+                    })
+                }
+            };
+            let new_dim = ldim
+                .pow_int(exp_int)
+                .ok_or(CalcError::ResourceLimitExceeded {
+                    kind: ResourceLimitKind::ExponentTooLarge,
+                })?;
+            let new_val = eval_power(lsi, rhs, wp, limits, cancel, steps)?;
+            if new_dim.is_dimensionless() {
+                Ok(new_val)
+            } else {
+                Ok(NumericValue::Quantity {
+                    si_value: Box::new(new_val),
+                    dim: new_dim,
+                    display_unit: None,
+                    display_scale: None,
+                    affine_temp: None,
+                })
+            }
+        }
+    }
+}
+
 fn eval_power(
     lhs: NumericValue,
     rhs: NumericValue,
@@ -946,8 +1505,8 @@ fn eval_power(
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
     if matches!(lhs, NumericValue::Complex(_)) || matches!(rhs, NumericValue::Complex(_)) {
-        let a = lhs.into_complex(wp);
-        let b = rhs.into_complex(wp);
+        let a = lhs.into_complex(wp)?;
+        let b = rhs.into_complex(wp)?;
         let c = c_pow(&a, &b, wp, limits, cancel, steps)?;
         return Ok(NumericValue::from_complex(c, wp));
     }

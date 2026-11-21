@@ -6,6 +6,7 @@ pub mod limits;
 pub mod number_theory;
 pub mod parser;
 pub mod transcendental;
+pub mod units;
 pub mod value;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +18,7 @@ pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use limits::{CancellationToken, EvalLimits};
 pub use number_theory::{format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
+pub use units::Dimension;
 pub use value::{AngleMode, DomainKind, EvalValue, ExtensionDomain, StandardDomain};
 
 use eval::{is_reserved_name, EvalContext, NumericValue};
@@ -104,6 +106,7 @@ impl CalcSession {
                 let display = match ev {
                     EvalValue::Scalar { formatted, .. } => formatted,
                     EvalValue::Complex { formatted_rect, .. } => formatted_rect,
+                    EvalValue::Quantity { formatted, .. } => formatted,
                 };
                 (name.clone(), display)
             })

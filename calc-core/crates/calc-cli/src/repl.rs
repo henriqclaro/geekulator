@@ -102,6 +102,7 @@ fn write_eval_result<W: Write>(
             formatted_polar,
             ..
         }) => writeln!(writer, "= {formatted_rect} [{formatted_polar}]"),
+        Ok(EvalValue::Quantity { formatted, .. }) => writeln!(writer, "= {formatted}"),
         Ok(_) => writeln!(writer, "= <unknown>"),
         Err(err) => writeln!(writer, "ERR {err:?}"),
     }

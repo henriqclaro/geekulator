@@ -2182,6 +2182,16 @@ sealed class FfiCalcError {
     object InvalidDefinition : FfiCalcError()
     
     
+    data class DimensionMismatch(
+        val `expected`: kotlin.String, 
+        val `found`: kotlin.String) : FfiCalcError()
+        
+    {
+        
+
+        companion object
+    }
+    
     object SerializationError : FfiCalcError()
     
     
@@ -2226,8 +2236,12 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 )
             9 -> FfiCalcError.DomainError
             10 -> FfiCalcError.InvalidDefinition
-            11 -> FfiCalcError.SerializationError
-            12 -> FfiCalcError.InternalError
+            11 -> FfiCalcError.DimensionMismatch(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            12 -> FfiCalcError.SerializationError
+            13 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -2301,6 +2315,14 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 4UL
             )
         }
+        is FfiCalcError.DimensionMismatch -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`expected`)
+                + FfiConverterString.allocationSize(value.`found`)
+            )
+        }
         is FfiCalcError.SerializationError -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -2365,12 +2387,18 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 buf.putInt(10)
                 Unit
             }
-            is FfiCalcError.SerializationError -> {
+            is FfiCalcError.DimensionMismatch -> {
                 buf.putInt(11)
+                FfiConverterString.write(value.`expected`, buf)
+                FfiConverterString.write(value.`found`, buf)
+                Unit
+            }
+            is FfiCalcError.SerializationError -> {
+                buf.putInt(12)
                 Unit
             }
             is FfiCalcError.InternalError -> {
-                buf.putInt(12)
+                buf.putInt(13)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2407,6 +2435,19 @@ sealed class FfiEvalValue {
         companion object
     }
     
+    data class Quantity(
+        val `value`: kotlin.String, 
+        val `unit`: kotlin.String, 
+        val `formatted`: kotlin.String, 
+        val `dimension`: kotlin.String, 
+        val `compatibleUnits`: List<kotlin.String>) : FfiEvalValue()
+        
+    {
+        
+
+        companion object
+    }
+    
 
     
 
@@ -2435,6 +2476,13 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
+            3 -> FfiEvalValue.Quantity(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterSequenceString.read(buf),
+                )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -2460,6 +2508,17 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 + FfiConverterString.allocationSize(value.`angle`)
             )
         }
+        is FfiEvalValue.Quantity -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`value`)
+                + FfiConverterString.allocationSize(value.`unit`)
+                + FfiConverterString.allocationSize(value.`formatted`)
+                + FfiConverterString.allocationSize(value.`dimension`)
+                + FfiConverterSequenceString.allocationSize(value.`compatibleUnits`)
+            )
+        }
     }
 
     override fun write(value: FfiEvalValue, buf: ByteBuffer) {
@@ -2478,6 +2537,15 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterString.write(value.`formattedPolar`, buf)
                 FfiConverterString.write(value.`magnitude`, buf)
                 FfiConverterString.write(value.`angle`, buf)
+                Unit
+            }
+            is FfiEvalValue.Quantity -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`value`, buf)
+                FfiConverterString.write(value.`unit`, buf)
+                FfiConverterString.write(value.`formatted`, buf)
+                FfiConverterString.write(value.`dimension`, buf)
+                FfiConverterSequenceString.write(value.`compatibleUnits`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

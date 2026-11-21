@@ -68,6 +68,12 @@ fn is_ident_start(ch: char) -> bool {
                 | '\u{03B2}' // β
                 | '\u{03B3}' // γ
                 | '\u{03C3}' // σ
+                | '\u{00B5}' // µ micro
+                | '\u{03BC}' // μ greek mu
+                | '\u{03A9}' // Ω ohm
+                | '\u{0127}' // ħ hbar
+                | '\u{00C5}' // Å angstrom
+                | '\u{00B0}' // ° degree / °C / °F
         )
 }
 
@@ -145,8 +151,24 @@ pub(crate) fn tokenize(
             '0'..='9' | '.' => lex_number(&mut scanner, char_start)?,
             c if is_ident_start(c) => {
                 scanner.bump();
-                // Single-char Greek constants (π, τ, φ) stand alone so e.g. `πx` splits cleanly.
-                if !c.is_ascii_alphabetic() {
+                if c == '\u{00B0}' {
+                    // `°C` and `°F` lex as a single unit token; standalone `°` is degree.
+                    if matches!(scanner.peek(), Some('C' | 'F')) {
+                        scanner.bump();
+                    }
+                    TokenKind::Ident
+                } else if matches!(c, '\u{00B5}' | '\u{03BC}') {
+                    // Micro prefix `µm`, `µs`, `µg`, etc.
+                    while let Some(next_ch) = scanner.peek() {
+                        if is_ident_continue(next_ch) {
+                            scanner.bump();
+                        } else {
+                            break;
+                        }
+                    }
+                    TokenKind::Ident
+                } else if !c.is_ascii_alphabetic() {
+                    // Single-char Greek/symbol constants (π, τ, φ, Ω, ħ, Å) stand alone.
                     TokenKind::Ident
                 } else {
                     while let Some(next_ch) = scanner.peek() {

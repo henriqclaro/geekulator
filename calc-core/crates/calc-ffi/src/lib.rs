@@ -131,6 +131,10 @@ pub enum FfiCalcError {
     },
     DomainError,
     InvalidDefinition,
+    DimensionMismatch {
+        expected: String,
+        found: String,
+    },
     SerializationError,
     InternalError,
 }
@@ -166,6 +170,9 @@ impl From<CalcError> for FfiCalcError {
             },
             CalcError::DomainError => Self::DomainError,
             CalcError::InvalidDefinition => Self::InvalidDefinition,
+            CalcError::DimensionMismatch { expected, found } => {
+                Self::DimensionMismatch { expected, found }
+            }
             CalcError::SerializationError => Self::SerializationError,
         }
     }
@@ -184,6 +191,13 @@ pub enum FfiEvalValue {
         formatted_polar: String,
         magnitude: String,
         angle: String,
+    },
+    Quantity {
+        value: String,
+        unit: String,
+        formatted: String,
+        dimension: String,
+        compatible_units: Vec<String>,
     },
 }
 
@@ -248,6 +262,19 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
             formatted_polar,
             magnitude,
             angle,
+        }),
+        Ok(EvalValue::Quantity {
+            value,
+            unit,
+            formatted,
+            dimension,
+            compatible_units,
+        }) => EvalResult::success(FfiEvalValue::Quantity {
+            value,
+            unit,
+            formatted,
+            dimension,
+            compatible_units,
         }),
         Ok(_) => EvalResult::failure(FfiCalcError::InternalError),
         Err(err) => EvalResult::failure(err.into()),

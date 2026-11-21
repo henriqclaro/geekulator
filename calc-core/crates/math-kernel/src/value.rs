@@ -31,6 +31,13 @@ pub enum EvalValue {
         magnitude: String,
         angle: String,
     },
+    Quantity {
+        value: String,
+        unit: String,
+        formatted: String,
+        dimension: String,
+        compatible_units: Vec<String>,
+    },
 }
 
 pub trait ExtensionDomain: Send + Sync {

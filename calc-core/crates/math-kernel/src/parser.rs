@@ -51,6 +51,12 @@ pub(crate) enum Expr {
         op: BinOp,
         lhs: Box<Expr>,
         rhs: Box<Expr>,
+        implicit: bool,
+    },
+    Convert {
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+        rhs_src: String,
     },
     Call {
         name_start: usize,
@@ -78,9 +84,11 @@ struct ParsedExpr {
     expr: Expr,
     height: usize,
     ended_with_rparen: bool,
+    is_plain_number: bool,
 }
 
 struct Parser<'a> {
+    src: &'a str,
     tokens: &'a [Token],
     pos: usize,
     mode: ParseMode,
@@ -115,6 +123,7 @@ pub(crate) fn parse_stmt(
             });
         }
         let mut parser = Parser {
+            src,
             tokens,
             pos: 2,
             mode,
@@ -140,6 +149,7 @@ pub(crate) fn parse_stmt(
         let body_byte_start = tokens[body_start_idx].byte_start;
         let body_src = src[body_byte_start..].trim().to_string();
         let mut parser = Parser {
+            src,
             tokens,
             pos: body_start_idx,
             mode,
@@ -157,6 +167,7 @@ pub(crate) fn parse_stmt(
     }
 
     let mut parser = Parser {
+        src,
         tokens,
         pos: 0,
         mode,
@@ -168,7 +179,7 @@ pub(crate) fn parse_stmt(
 }
 
 pub(crate) fn parse_expr_only(
-    _src: &str,
+    src: &str,
     tokens: &[Token],
     mode: ParseMode,
     limits: &EvalLimits,
@@ -179,6 +190,7 @@ pub(crate) fn parse_expr_only(
         return Err(CalcError::EmptyInput);
     }
     let mut parser = Parser {
+        src,
         tokens,
         pos: 0,
         mode,
@@ -191,6 +203,10 @@ pub(crate) fn parse_expr_only(
 
 fn slice_token(src: &str, tok: Token) -> &str {
     &src[tok.byte_start..(tok.byte_start + tok.byte_len)]
+}
+
+fn is_convert_keyword(src: &str, tok: Token) -> bool {
+    tok.kind == TokenKind::Ident && matches!(slice_token(src, tok), "to" | "in")
 }
 
 fn detect_func_def_header(src: &str, tokens: &[Token]) -> Option<(String, Vec<String>, usize)> {
@@ -217,7 +233,6 @@ fn detect_func_def_header(src: &str, tokens: &[Token]) -> Option<(String, Vec<St
             }
         }
     }
-    // Consume RParen
     idx += 1;
     if tokens.get(idx)?.kind == TokenKind::Equals {
         let name = slice_token(src, tokens[0]).to_string();
@@ -298,6 +313,39 @@ impl<'a> Parser<'a> {
                     },
                     height,
                     ended_with_rparen: true,
+                    is_plain_number: false,
+                };
+                continue;
+            }
+
+            // Explicit unit conversion operator: `expr to target_unit` / `expr in target_unit`
+            if is_convert_keyword(self.src, next) {
+                if 5 < min_bp {
+                    break;
+                }
+                let kw_tok = self.advance();
+                if self.peek().kind == TokenKind::Eof {
+                    return Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::TrailingOperator,
+                        position: kw_tok.char_start,
+                        length: kw_tok.char_len,
+                    });
+                }
+                let rhs_byte_start = self.peek().byte_start;
+                let rhs = self.parse_expr(6, call_depth + 1, open_paren)?;
+                let rhs_byte_end = self.peek().byte_start;
+                let rhs_src = self.src[rhs_byte_start..rhs_byte_end].trim().to_string();
+                let height = 1usize.saturating_add(lhs.height.max(rhs.height));
+                self.check_depth(height)?;
+                lhs = ParsedExpr {
+                    expr: Expr::Convert {
+                        lhs: Box::new(lhs.expr),
+                        rhs: Box::new(rhs.expr),
+                        rhs_src,
+                    },
+                    height,
+                    ended_with_rparen: rhs.ended_with_rparen,
+                    is_plain_number: false,
                 };
                 continue;
             }
@@ -308,6 +356,9 @@ impl<'a> Parser<'a> {
                 TokenKind::Star => (BinOp::Mul, 20, 21, Some(next)),
                 TokenKind::Slash => (BinOp::Div, 20, 21, Some(next)),
                 TokenKind::Caret => (BinOp::Pow, 41, 40, Some(next)),
+                // Implicit `Number Ident` (e.g. `120 km / 1.5 h`) binds tighter than `/`
+                // so `120 km / 1.5 h` parses cleanly as `(120 km) / (1.5 h)`.
+                TokenKind::Ident if lhs.is_plain_number => (BinOp::Mul, 25, 26, None),
                 TokenKind::LParen | TokenKind::Ident | TokenKind::SqrtPrefix => {
                     (BinOp::Mul, 20, 21, None)
                 }
@@ -319,6 +370,7 @@ impl<'a> Parser<'a> {
                 break;
             }
 
+            let implicit = explicit_tok.is_none();
             if let Some(op_tok) = explicit_tok {
                 self.advance();
                 if self.peek().kind == TokenKind::Eof {
@@ -340,9 +392,11 @@ impl<'a> Parser<'a> {
                     op,
                     lhs: Box::new(lhs.expr),
                     rhs: Box::new(rhs.expr),
+                    implicit,
                 },
                 height,
                 ended_with_rparen,
+                is_plain_number: false,
             };
         }
 
@@ -367,6 +421,7 @@ impl<'a> Parser<'a> {
                     },
                     height: 1,
                     ended_with_rparen: false,
+                    is_plain_number: true,
                 })
             }
             TokenKind::Ident => {
@@ -382,6 +437,7 @@ impl<'a> Parser<'a> {
                         },
                         height: 1,
                         ended_with_rparen: false,
+                        is_plain_number: false,
                     })
                 }
             }
@@ -412,6 +468,7 @@ impl<'a> Parser<'a> {
                     TokenKind::RParen => {
                         self.advance();
                         inner.ended_with_rparen = true;
+                        inner.is_plain_number = false;
                         Ok(inner)
                     }
                     TokenKind::Eof => match self.mode {
@@ -422,6 +479,7 @@ impl<'a> Parser<'a> {
                         }),
                         ParseMode::LivePreview => {
                             inner.ended_with_rparen = true;
+                            inner.is_plain_number = false;
                             Ok(inner)
                         }
                     },
@@ -456,6 +514,8 @@ impl<'a> Parser<'a> {
                     _ => unreachable!(),
                 };
                 let ended_with_rparen = rhs.ended_with_rparen;
+                let is_plain_number =
+                    matches!(op, UnaryOp::Plus | UnaryOp::Neg) && rhs.is_plain_number;
                 Ok(ParsedExpr {
                     expr: Expr::Unary {
                         op,
@@ -463,6 +523,7 @@ impl<'a> Parser<'a> {
                     },
                     height,
                     ended_with_rparen,
+                    is_plain_number,
                 })
             }
             TokenKind::RParen => {
@@ -519,6 +580,7 @@ impl<'a> Parser<'a> {
                 },
                 height: 1,
                 ended_with_rparen: true,
+                is_plain_number: false,
             });
         }
 
@@ -581,6 +643,7 @@ impl<'a> Parser<'a> {
             },
             height,
             ended_with_rparen: true,
+            is_plain_number: false,
         })
     }
 }
