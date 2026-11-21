@@ -1,0 +1,542 @@
+package com.geekulator.app.ui.features.calculator
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import com.geekulator.app.R
+import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.CalcError
+import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.ResourceLimitKind
+import com.geekulator.app.domain.model.SyntaxErrorKind
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CalculatorViewModelTest {
+
+    private val scheduler = TestCoroutineScheduler()
+    private val mainDispatcher = StandardTestDispatcher(scheduler)
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
+
+    @Test
+    fun initial_state_is_empty_and_idle() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.expression)
+        assertNull(state.previewDisplay)
+        assertNull(state.previewExactRational)
+        assertNull(state.committedDisplay)
+        assertNull(state.committedExactRational)
+        assertNull(state.error)
+        assertNull(state.errorSpan)
+        assertFalse(state.isEvaluating)
+    }
+
+    @Test
+    fun onExpressionChanged_dispatches_preview_on_evalDispatcher_and_updates_previewDisplay() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { input, _ ->
+                if (input == "1/3") {
+                    EvalOutcome.Success(CalcValue.Scalar("0.333333", "1/3"))
+                } else {
+                    EvalOutcome.Failure(CalcError.InternalError)
+                }
+            },
+        )
+        val recordingDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler))
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = recordingDispatcher,
+        )
+
+        viewModel.onExpressionChanged("1/3")
+        assertTrue(viewModel.uiState.value.isEvaluating)
+        assertEquals("1/3", viewModel.uiState.value.expression)
+
+        scheduler.advanceUntilIdle()
+
+        assertTrue(recordingDispatcher.dispatchCount.get() > 0)
+        val state = viewModel.uiState.value
+        assertFalse(state.isEvaluating)
+        assertEquals("0.333333", state.previewDisplay)
+        assertEquals("1/3", state.previewExactRational)
+        assertNull(state.error)
+        assertNull(state.errorSpan)
+    }
+
+    @Test
+    fun rapid_typing_cancels_prior_job_and_cancelToken() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { input, _ ->
+                when (input) {
+                    "9^(9^" -> EvalOutcome.Success(CalcValue.Scalar("9"))
+                    "9^(9^9)" -> EvalOutcome.Failure(
+                        CalcError.ResourceLimitExceeded(ResourceLimitKind.EXPONENT_TOO_LARGE),
+                    )
+                    else -> EvalOutcome.Failure(CalcError.InternalError)
+                }
+            },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("9^(9^")
+        assertEquals(1, gateway.createdTokens.size)
+        val firstToken = gateway.createdTokens[0]
+        assertFalse(firstToken.isCancelled())
+
+        viewModel.onExpressionChanged("9^(9^9)")
+        assertTrue(firstToken.isCancelled())
+        assertEquals(2, gateway.createdTokens.size)
+        val secondToken = gateway.createdTokens[1]
+        assertFalse(secondToken.isCancelled())
+
+        scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("9^(9^9)", state.expression)
+        assertNull(state.previewDisplay)
+        assertEquals(
+            LocalizedError(R.string.error_limit_exponent_too_large),
+            state.error,
+        )
+        assertFalse(state.isEvaluating)
+    }
+
+    @Test
+    fun stale_preview_result_is_ignored_even_if_it_returns_late_without_cancelled_error() {
+        val firstStarted = CountDownLatch(1)
+        val allowFirstFinish = CountDownLatch(1)
+        val firstFinished = CountDownLatch(1)
+
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { input, _ ->
+                when (input) {
+                    "1+1" -> {
+                        firstStarted.countDown()
+                        try {
+                            allowFirstFinish.await(5, TimeUnit.SECONDS)
+                            EvalOutcome.Success(CalcValue.Scalar("2"))
+                        } finally {
+                            firstFinished.countDown()
+                        }
+                    }
+                    "1+2" -> EvalOutcome.Success(CalcValue.Scalar("3"))
+                    else -> EvalOutcome.Failure(CalcError.InternalError)
+                }
+            },
+        )
+        val pool = Executors.newFixedThreadPool(2)
+        val poolDispatcher = pool.asCoroutineDispatcher()
+        try {
+            val viewModel = CalculatorViewModel(
+                engine = gateway,
+                errorMapper = CalcErrorMapper(),
+                evalDispatcher = poolDispatcher,
+            )
+
+            viewModel.onExpressionChanged("1+1")
+            scheduler.runCurrent()
+            assertTrue(firstStarted.await(5, TimeUnit.SECONDS))
+
+            viewModel.onExpressionChanged("1+2")
+            scheduler.runCurrent()
+
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (viewModel.uiState.value.previewDisplay != "3" && System.nanoTime() < deadline) {
+                Thread.sleep(10)
+                scheduler.runCurrent()
+            }
+            assertEquals("3", viewModel.uiState.value.previewDisplay)
+
+            allowFirstFinish.countDown()
+            assertTrue(firstFinished.await(5, TimeUnit.SECONDS))
+            scheduler.advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("1+2", state.expression)
+            assertEquals("3", state.previewDisplay)
+            assertNull(state.error)
+            assertFalse(state.isEvaluating)
+        } finally {
+            allowFirstFinish.countDown()
+            poolDispatcher.close()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun cancelled_preview_outcome_produces_no_error() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ -> EvalOutcome.Failure(CalcError.Cancelled) },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("2+2")
+        scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.error)
+        assertNull(state.errorSpan)
+        assertNull(state.previewDisplay)
+        assertFalse(state.isEvaluating)
+    }
+
+    @Test
+    fun blank_input_cancels_active_preview_and_clears_preview_and_error() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ -> EvalOutcome.Failure(CalcError.DivisionByZero) },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("1/0")
+        scheduler.advanceUntilIdle()
+        assertEquals(LocalizedError(R.string.error_division_by_zero), viewModel.uiState.value.error)
+
+        viewModel.onExpressionChanged("2+2")
+        val pendingToken = gateway.createdTokens.last()
+        viewModel.onExpressionChanged("   ")
+        scheduler.advanceUntilIdle()
+
+        assertTrue(pendingToken.isCancelled())
+        val state = viewModel.uiState.value
+        assertEquals("   ", state.expression)
+        assertNull(state.previewDisplay)
+        assertNull(state.previewExactRational)
+        assertNull(state.error)
+        assertNull(state.errorSpan)
+        assertFalse(state.isEvaluating)
+    }
+
+    @Test
+    fun syntax_error_sets_localized_error_and_errorSpan() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { input, _ ->
+                if (input == "2×3@") {
+                    EvalOutcome.Failure(
+                        CalcError.Syntax(
+                            kind = SyntaxErrorKind.UNEXPECTED_TOKEN,
+                            position = 3,
+                            length = 1,
+                        ),
+                    )
+                } else {
+                    EvalOutcome.Failure(
+                        CalcError.Syntax(
+                            kind = SyntaxErrorKind.UNEXPECTED_EOF,
+                            position = 1,
+                            length = 0,
+                        ),
+                    )
+                }
+            },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("2×3@")
+        scheduler.advanceUntilIdle()
+        assertEquals(
+            LocalizedError(R.string.error_syntax_unexpected_token, listOf(4)),
+            viewModel.uiState.value.error,
+        )
+        assertEquals(3 until 4, viewModel.uiState.value.errorSpan)
+
+        viewModel.onExpressionChanged("(")
+        scheduler.advanceUntilIdle()
+        assertEquals(
+            LocalizedError(R.string.error_syntax_unexpected_eof),
+            viewModel.uiState.value.error,
+        )
+        assertNull(viewModel.uiState.value.errorSpan)
+    }
+
+    @Test
+    fun resource_limit_error_maps_to_expected_string() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ ->
+                EvalOutcome.Failure(
+                    CalcError.ResourceLimitExceeded(ResourceLimitKind.EXPONENT_TOO_LARGE),
+                )
+            },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("9^(9^9)")
+        scheduler.advanceUntilIdle()
+
+        assertEquals(
+            LocalizedError(R.string.error_limit_exponent_too_large),
+            viewModel.uiState.value.error,
+        )
+        assertNull(viewModel.uiState.value.errorSpan)
+    }
+
+    @Test
+    fun onCommit_updates_committedDisplay_and_exactRational_and_clears_preview() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ -> EvalOutcome.Success(CalcValue.Scalar("0.333333", "1/3")) },
+            onCommit = { EvalOutcome.Success(CalcValue.Scalar("0.333333", "1/3")) },
+        )
+        val recordingDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler))
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = recordingDispatcher,
+        )
+
+        viewModel.onExpressionChanged("1/3")
+        scheduler.advanceUntilIdle()
+        assertEquals("0.333333", viewModel.uiState.value.previewDisplay)
+
+        viewModel.onCommit()
+        scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNull(state.previewDisplay)
+        assertNull(state.previewExactRational)
+        assertEquals("0.333333", state.committedDisplay)
+        assertEquals("1/3", state.committedExactRational)
+        assertNull(state.error)
+        assertNull(state.errorSpan)
+        assertFalse(state.isEvaluating)
+        assertTrue(recordingDispatcher.dispatchCount.get() >= 2)
+    }
+
+    @Test
+    fun onCommit_failure_maps_error_and_preserves_previous_committedDisplay() {
+        var shouldFailCommit = false
+        val statefulVm = CalculatorViewModel(
+            engine = object : CalcEngineGateway {
+                override fun createCancelToken(): CancelToken = FakeCancelToken()
+                override fun evaluatePreview(input: String, cancelToken: CancelToken): EvalOutcome =
+                    EvalOutcome.Success(CalcValue.Scalar("4"))
+
+                override fun commitExpression(input: String): EvalOutcome =
+                    if (input.isBlank()) {
+                        EvalOutcome.Failure(CalcError.EmptyInput)
+                    } else if (shouldFailCommit) {
+                        EvalOutcome.Failure(CalcError.DivisionByZero)
+                    } else {
+                        EvalOutcome.Success(CalcValue.Scalar("4", "4/1"))
+                    }
+            },
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        statefulVm.onExpressionChanged("2+2")
+        scheduler.advanceUntilIdle()
+        statefulVm.onCommit()
+        scheduler.advanceUntilIdle()
+        assertEquals("4", statefulVm.uiState.value.committedDisplay)
+        assertEquals("4/1", statefulVm.uiState.value.committedExactRational)
+
+        shouldFailCommit = true
+        statefulVm.onCommit()
+        scheduler.advanceUntilIdle()
+        assertEquals("4", statefulVm.uiState.value.committedDisplay)
+        assertEquals("4/1", statefulVm.uiState.value.committedExactRational)
+        assertEquals(LocalizedError(R.string.error_division_by_zero), statefulVm.uiState.value.error)
+
+        val emptyCommitVm = CalculatorViewModel(
+            engine = FakeCalcEngineGateway(
+                onCommit = { EvalOutcome.Failure(CalcError.EmptyInput) },
+            ),
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+        emptyCommitVm.onCommit()
+        scheduler.advanceUntilIdle()
+        assertEquals(LocalizedError(R.string.error_empty_input), emptyCommitVm.uiState.value.error)
+        assertNull(emptyCommitVm.uiState.value.committedDisplay)
+    }
+
+    @Test
+    fun onCommit_cancels_active_preview_token_before_committing() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ -> EvalOutcome.Success(CalcValue.Scalar("4")) },
+            onCommit = { EvalOutcome.Success(CalcValue.Scalar("4")) },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("2+2")
+        val previewToken = gateway.createdTokens.single()
+        assertFalse(previewToken.isCancelled())
+
+        viewModel.onCommit()
+        assertTrue(previewToken.isCancelled())
+
+        scheduler.advanceUntilIdle()
+        assertEquals("4", viewModel.uiState.value.committedDisplay)
+    }
+
+    @Test
+    fun onClear_cancels_in_flight_work_and_resets_state() {
+        val gateway = FakeCalcEngineGateway(
+            onPreview = { _, _ -> EvalOutcome.Success(CalcValue.Scalar("4")) },
+            onCommit = { EvalOutcome.Success(CalcValue.Scalar("4", "4/1")) },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("2+2")
+        scheduler.advanceUntilIdle()
+        viewModel.onCommit()
+        scheduler.advanceUntilIdle()
+        assertEquals("4", viewModel.uiState.value.committedDisplay)
+
+        viewModel.onExpressionChanged("5+5")
+        val inFlightToken = gateway.createdTokens.last()
+        assertFalse(inFlightToken.isCancelled())
+
+        viewModel.onClear()
+        scheduler.advanceUntilIdle()
+
+        assertTrue(inFlightToken.isCancelled())
+        assertEquals(CalculatorUiState(), viewModel.uiState.value)
+    }
+
+    @Test
+    fun onCleared_cancels_in_flight_cancelToken() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        val store = ViewModelStore()
+        val provider = ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = viewModel as T
+            },
+        )
+        provider[CalculatorViewModel::class.java]
+
+        viewModel.onExpressionChanged("2+2")
+        val token = gateway.createdTokens.single()
+        assertFalse(token.isCancelled())
+
+        store.clear()
+
+        assertTrue(token.isCancelled())
+    }
+
+    class MainDispatcherRule(
+        private val dispatcher: TestDispatcher,
+    ) : TestWatcher() {
+        override fun starting(description: Description) {
+            Dispatchers.setMain(dispatcher)
+        }
+
+        override fun finished(description: Description) {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private class RecordingDispatcher(
+        private val delegate: CoroutineDispatcher,
+    ) : CoroutineDispatcher() {
+        val dispatchCount = AtomicInteger(0)
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            dispatchCount.incrementAndGet()
+            delegate.dispatch(context, block)
+        }
+    }
+
+    private class FakeCancelToken : CancelToken {
+        private val cancelled = AtomicBoolean(false)
+
+        override fun cancel() {
+            cancelled.set(true)
+        }
+
+        override fun isCancelled(): Boolean = cancelled.get()
+    }
+
+    private class FakeCalcEngineGateway(
+        private val onPreview: (String, CancelToken) -> EvalOutcome = { _, _ ->
+            EvalOutcome.Success(CalcValue.Scalar("0"))
+        },
+        private val onCommit: (String) -> EvalOutcome = {
+            EvalOutcome.Success(CalcValue.Scalar("0"))
+        },
+    ) : CalcEngineGateway {
+        val createdTokens = CopyOnWriteArrayList<FakeCancelToken>()
+
+        override fun createCancelToken(): CancelToken {
+            val token = FakeCancelToken()
+            createdTokens += token
+            return token
+        }
+
+        override fun evaluatePreview(input: String, cancelToken: CancelToken): EvalOutcome =
+            onPreview(input, cancelToken)
+
+        override fun commitExpression(input: String): EvalOutcome = onCommit(input)
+    }
+}
