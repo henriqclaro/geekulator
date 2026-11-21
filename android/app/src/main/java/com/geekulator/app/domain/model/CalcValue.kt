@@ -28,6 +28,12 @@ sealed interface CalcValue {
         val pretty: String,
         val variables: List<String> = emptyList(),
     ) : CalcValue
+
+    data class Matrix(
+        val rows: Int,
+        val cols: Int,
+        val cells: List<String>,
+    ) : CalcValue
 }
 
 enum class SymbolicAction {

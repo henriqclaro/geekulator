@@ -338,6 +338,7 @@ class CalculatorViewModel(
                     is CalcValue.Complex -> value.formattedRect
                     is CalcValue.Quantity -> value.formatted
                     is CalcValue.Symbolic -> value.pretty
+                    is CalcValue.Matrix -> "[${value.rows}×${value.cols}]"
                 }
                 _uiState.update {
                     it.copy(
@@ -373,6 +374,11 @@ class CalculatorViewModel(
                 onCommit()
             }
         }
+    }
+
+    fun onExecuteDirectExpression(expression: String) {
+        onExpressionChanged(expression)
+        onCommit()
     }
 
     fun onDeleteVariable(name: String) {
@@ -603,6 +609,18 @@ class CalculatorViewModel(
                                 )
                             }
                         }
+
+                        is CalcValue.Matrix -> {
+                            _uiState.update {
+                                it.copy(
+                                    previewDisplay = "[${value.rows}×${value.cols}]",
+                                    previewExactRational = null,
+                                    error = null,
+                                    errorSpan = null,
+                                    isEvaluating = false,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -664,6 +682,7 @@ class CalculatorViewModel(
                         is CalcValue.Complex -> value.formattedRect
                         is CalcValue.Quantity -> value.formatted
                         is CalcValue.Symbolic -> value.pretty
+                        is CalcValue.Matrix -> "[${value.rows}×${value.cols}]"
                     }
                     val exactRational = (value as? CalcValue.Scalar)?.exactRational
 

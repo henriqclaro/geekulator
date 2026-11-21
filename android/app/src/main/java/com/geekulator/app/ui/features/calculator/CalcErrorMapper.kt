@@ -52,6 +52,10 @@ class CalcErrorMapper {
                 formatArgs = listOf(error.expected, error.found),
             )
 
+            CalcError.SingularMatrix -> LocalizedError(R.string.error_singular_matrix)
+            CalcError.InvalidMatrixDimensions ->
+                LocalizedError(R.string.error_invalid_matrix_dimensions)
+
             CalcError.SerializationError -> LocalizedError(R.string.error_serialization)
             CalcError.InternalError -> LocalizedError(R.string.error_internal)
         }
@@ -106,5 +110,7 @@ class CalcErrorMapper {
 
             ResourceLimitKind.STEP_BUDGET -> LocalizedError(R.string.error_limit_step_budget)
             ResourceLimitKind.CALL_DEPTH -> LocalizedError(R.string.error_limit_call_depth)
+            ResourceLimitKind.MATRIX_TOO_LARGE ->
+                LocalizedError(R.string.error_limit_matrix_too_large)
         }
 }

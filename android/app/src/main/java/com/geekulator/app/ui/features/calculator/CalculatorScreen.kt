@@ -85,6 +85,7 @@ import com.geekulator.app.ui.components.PersistentScientificSidePanel
 import com.geekulator.app.ui.components.RichMathEditor
 import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SettingsBottomSheet
+import com.geekulator.app.ui.features.matrix.MatrixWorkspaceScreen
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressivePressScale
@@ -124,6 +125,7 @@ fun CalculatorScreen(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
+    onExecuteDirectExpression: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
     onDeleteFunction: (String) -> Unit = {},
@@ -164,6 +166,7 @@ fun CalculatorScreen(
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
+                onExecuteDirectExpression = onExecuteDirectExpression,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -189,6 +192,7 @@ fun CalculatorScreen(
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
+                onExecuteDirectExpression = onExecuteDirectExpression,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -262,6 +266,7 @@ private fun CompactPortraitCalculatorLayout(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
+    onExecuteDirectExpression: (String) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -286,75 +291,97 @@ private fun CompactPortraitCalculatorLayout(
             .padding(bottom = 10.dp),
     ) {
         // Main calculator stack sits above the compact 36.dp retracted capsule with minimal gap
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 40.dp)
-                .pointerInput(isToolbarExpanded) {
-                    if (!isToolbarExpanded) return@pointerInput
-                    awaitEachGesture {
-                        awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial,
-                        )
-                        isToolbarExpanded = false
-                    }
-                },
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            RichMathEditor(
-                expression = uiState.expression,
-                cursorPosition = uiState.cursorPosition,
-                activeSlotRange = uiState.activeSlotRange,
-                previewDisplay = uiState.previewDisplay,
-                previewExactRational = uiState.previewExactRational,
-                committedDisplay = uiState.committedDisplay,
-                committedExactRational = uiState.committedExactRational,
-                committedValue = uiState.committedValue,
-                committedAlternateDisplay = uiState.committedAlternateDisplay,
-                committedDisclosureMode = uiState.committedDisclosureMode,
+        if (uiState.activeFeature == CalculatorFeature.MATRIX) {
+            MatrixWorkspaceScreen(
+                resultValue = uiState.committedValue,
+                resultDisplay = uiState.committedDisplay,
                 error = uiState.error,
-                errorSpan = uiState.errorSpan,
-                angleUnit = uiState.angleUnit,
-                autocompleteSuggestions = autocompleteSuggestions,
-                argumentSlots = argumentSlots,
-                onCursorChange = onCursorChange,
-                onSelectArgumentSlot = onSelectArgumentSlot,
-                onApplyAutocomplete = onApplyAutocomplete,
-                onSelectDisclosureMode = onSelectDisclosureMode,
-                onConvertUnit = onConvertUnit,
-                onSymbolicAction = onSymbolicAction,
-                onCycleAngleUnit = onCycleAngleUnit,
-                onOpenHistory = onOpenHistory,
-                onOpenVariables = onOpenVariables,
-                onOpenSettings = onOpenSettings,
+                onExecuteExpression = onExecuteDirectExpression,
                 modifier = Modifier
-                    .weight(0.36f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(bottom = 40.dp)
+                    .pointerInput(isToolbarExpanded) {
+                        if (!isToolbarExpanded) return@pointerInput
+                        awaitEachGesture {
+                            awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                            isToolbarExpanded = false
+                        }
+                    },
             )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 40.dp)
+                    .pointerInput(isToolbarExpanded) {
+                        if (!isToolbarExpanded) return@pointerInput
+                        awaitEachGesture {
+                            awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                            isToolbarExpanded = false
+                        }
+                    },
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                RichMathEditor(
+                    expression = uiState.expression,
+                    cursorPosition = uiState.cursorPosition,
+                    activeSlotRange = uiState.activeSlotRange,
+                    previewDisplay = uiState.previewDisplay,
+                    previewExactRational = uiState.previewExactRational,
+                    committedDisplay = uiState.committedDisplay,
+                    committedExactRational = uiState.committedExactRational,
+                    committedValue = uiState.committedValue,
+                    committedAlternateDisplay = uiState.committedAlternateDisplay,
+                    committedDisclosureMode = uiState.committedDisclosureMode,
+                    error = uiState.error,
+                    errorSpan = uiState.errorSpan,
+                    angleUnit = uiState.angleUnit,
+                    autocompleteSuggestions = autocompleteSuggestions,
+                    argumentSlots = argumentSlots,
+                    onCursorChange = onCursorChange,
+                    onSelectArgumentSlot = onSelectArgumentSlot,
+                    onApplyAutocomplete = onApplyAutocomplete,
+                    onSelectDisclosureMode = onSelectDisclosureMode,
+                    onConvertUnit = onConvertUnit,
+                    onSymbolicAction = onSymbolicAction,
+                    onCycleAngleUnit = onCycleAngleUnit,
+                    onOpenHistory = onOpenHistory,
+                    onOpenVariables = onOpenVariables,
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier
+                        .weight(0.36f)
+                        .fillMaxWidth(),
+                )
 
-            ContextualFunctionStrip(
-                hasArgumentSlots = argumentSlots.isNotEmpty(),
-                onNextSlot = onNextArgumentSlot,
-                onInsertSymbol = { token -> onInsertToken(token, false) },
-                onOpenMoreSheet = onOpenMoreSheet,
-                modifier = Modifier
-                    .weight(0.07f)
-                    .fillMaxWidth(),
-            )
+                ContextualFunctionStrip(
+                    hasArgumentSlots = argumentSlots.isNotEmpty(),
+                    onNextSlot = onNextArgumentSlot,
+                    onInsertSymbol = { token -> onInsertToken(token, false) },
+                    onOpenMoreSheet = onOpenMoreSheet,
+                    modifier = Modifier
+                        .weight(0.07f)
+                        .fillMaxWidth(),
+                )
 
-            ExpressiveKeypad(
-                altMode = uiState.altMode,
-                onInsertToken = onInsertToken,
-                onToggleAlt = onToggleAltMode,
-                onLockAlt = onLockAltMode,
-                onClear = onClear,
-                onBackspace = onBackspace,
-                onCommit = onCommit,
-                modifier = Modifier
-                    .weight(0.57f)
-                    .fillMaxWidth(),
-            )
+                ExpressiveKeypad(
+                    altMode = uiState.altMode,
+                    onInsertToken = onInsertToken,
+                    onToggleAlt = onToggleAltMode,
+                    onLockAlt = onLockAltMode,
+                    onClear = onClear,
+                    onBackspace = onBackspace,
+                    onCommit = onCommit,
+                    modifier = Modifier
+                        .weight(0.57f)
+                        .fillMaxWidth(),
+                )
+            }
         }
 
         // Floating Toolbar Dock: compact minimal pill at rest (36.dp), overlaps the keypad when expanded
@@ -400,6 +427,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
+    onExecuteDirectExpression: (String) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,

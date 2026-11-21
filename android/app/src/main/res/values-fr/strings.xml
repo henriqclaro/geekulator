@@ -16,6 +16,7 @@
     <string name="error_limit_operand_too_large">Le nombre dépasse la limite de précision</string>
     <string name="error_limit_step_budget">Le calcul a dépassé la limite d\'étapes</string>
     <string name="error_limit_call_depth">Limite de récursion de fonction dépassée</string>
+    <string name="error_limit_matrix_too_large">La matrice dépasse la taille maximale autorisée</string>
     <string name="error_cancelled">Calcul annulé</string>
     <string name="error_indeterminate_or_non_real">Résultat indéterminé ou non réel</string>
     <string name="error_undefined_identifier">Symbole non défini : %1$s</string>
@@ -23,6 +24,8 @@
     <string name="error_domain">Valeur hors du domaine de la fonction</string>
     <string name="error_invalid_definition">Définition de variable ou de fonction invalide</string>
     <string name="error_dimension_mismatch">Unités incompatibles : attendu %1$s, trouvé %2$s</string>
+    <string name="error_singular_matrix">La matrice est singulière et ne peut pas être inversée</string>
+    <string name="error_invalid_matrix_dimensions">Dimensions de matrice incompatibles</string>
     <string name="error_serialization">Impossible de restaurer la session enregistrée</string>
     <string name="error_internal">Erreur interne du moteur de calcul</string>
 
@@ -157,4 +160,18 @@
     <string name="variables_quick_insert">Insertion Rapide</string>
     <string name="variables_empty">Définissez des variables (ex. x = 5.2) ou fonctions (ex. f(x; y) = x^2 + 2*y)</string>
     <string name="cd_delete_item">Supprimer %1$s</string>
+
+    <!-- Espace Matrices -->
+    <string name="matrix_workspace_title">Studio Matriciel</string>
+    <string name="matrix_rows_label">Lignes</string>
+    <string name="matrix_cols_label">Colonnes</string>
+    <string name="matrix_save_slot">Enregistrer dans %1$s</string>
+    <string name="matrix_ops_heading">Opérations</string>
+    <string name="matrix_op_solve_ab">Résoudre Ax = b</string>
+    <string name="matrix_result_heading">Résultat</string>
+    <string name="cd_matrix_cell">Ligne %1$d, colonne %2$d</string>
+    <string name="cd_matrix_dec_rows">Réduire les lignes</string>
+    <string name="cd_matrix_inc_rows">Augmenter les lignes</string>
+    <string name="cd_matrix_dec_cols">Réduire les colonnes</string>
+    <string name="cd_matrix_inc_cols">Augmenter les colonnes</string>
 </resources>

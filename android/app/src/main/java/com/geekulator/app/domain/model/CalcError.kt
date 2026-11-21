@@ -38,6 +38,10 @@ sealed interface CalcError {
         val found: String,
     ) : CalcError
 
+    data object SingularMatrix : CalcError
+
+    data object InvalidMatrixDimensions : CalcError
+
     data object SerializationError : CalcError
 
     data object InternalError : CalcError

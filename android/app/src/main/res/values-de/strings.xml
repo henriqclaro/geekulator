@@ -16,6 +16,7 @@
     <string name="error_limit_operand_too_large">Zahl überschreitet das Präzisionslimit</string>
     <string name="error_limit_step_budget">Berechnung hat das Schrittlimit überschritten</string>
     <string name="error_limit_call_depth">Rekursionslimit der Funktion überschritten</string>
+    <string name="error_limit_matrix_too_large">Matrix überschreitet die maximale Größe</string>
     <string name="error_cancelled">Berechnung abgebrochen</string>
     <string name="error_indeterminate_or_non_real">Unbestimmtes oder nicht-reelles Ergebnis</string>
     <string name="error_undefined_identifier">Undefiniertes Symbol: %1$s</string>
@@ -23,6 +24,8 @@
     <string name="error_domain">Wert außerhalb des Definitionsbereichs</string>
     <string name="error_invalid_definition">Ungültige Variablen- oder Funktionsdefinition</string>
     <string name="error_dimension_mismatch">Inkompatible Einheiten: erwartet %1$s, gefunden %2$s</string>
+    <string name="error_singular_matrix">Die Matrix ist singulär und nicht invertierbar</string>
+    <string name="error_invalid_matrix_dimensions">Inkompatible Matrixdimensionen</string>
     <string name="error_serialization">Gespeicherte Sitzung konnte nicht wiederhergestellt werden</string>
     <string name="error_internal">Interner Fehler der Rechen-Engine</string>
 
@@ -157,4 +160,18 @@
     <string name="variables_quick_insert">Schnelleingabe</string>
     <string name="variables_empty">Definiere Variablen (z. B. x = 5.2) oder Funktionen (z. B. f(x; y) = x^2 + 2*y)</string>
     <string name="cd_delete_item">%1$s löschen</string>
+
+    <!-- Matrix-Arbeitsbereich -->
+    <string name="matrix_workspace_title">Matrix-Studio</string>
+    <string name="matrix_rows_label">Zeilen</string>
+    <string name="matrix_cols_label">Spalten</string>
+    <string name="matrix_save_slot">In %1$s speichern</string>
+    <string name="matrix_ops_heading">Operationen</string>
+    <string name="matrix_op_solve_ab">Ax = b lösen</string>
+    <string name="matrix_result_heading">Ergebnis</string>
+    <string name="cd_matrix_cell">Zeile %1$d, Spalte %2$d</string>
+    <string name="cd_matrix_dec_rows">Zeilen verringern</string>
+    <string name="cd_matrix_inc_rows">Zeilen erhöhen</string>
+    <string name="cd_matrix_dec_cols">Spalten verringern</string>
+    <string name="cd_matrix_inc_cols">Spalten erhöhen</string>
 </resources>

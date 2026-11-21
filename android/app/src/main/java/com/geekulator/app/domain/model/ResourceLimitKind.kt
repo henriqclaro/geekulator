@@ -6,4 +6,5 @@ enum class ResourceLimitKind {
     OPERAND_TOO_LARGE,
     STEP_BUDGET,
     CALL_DEPTH,
+    MATRIX_TOO_LARGE,
 }

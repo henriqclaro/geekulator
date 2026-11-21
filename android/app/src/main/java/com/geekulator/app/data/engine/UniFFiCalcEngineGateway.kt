@@ -226,6 +226,12 @@ class UniFFiCalcEngineGateway(
                 pretty = value.pretty,
                 variables = value.variables,
             )
+
+            is FfiEvalValue.Matrix -> CalcValue.Matrix(
+                rows = value.rows.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+                cols = value.cols.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+                cells = value.cells,
+            )
         }
 
     private fun mapError(error: FfiCalcError): CalcError =
@@ -261,6 +267,8 @@ class UniFFiCalcEngineGateway(
                 found = error.found,
             )
 
+            FfiCalcError.SingularMatrix -> CalcError.SingularMatrix
+            FfiCalcError.InvalidMatrixDimensions -> CalcError.InvalidMatrixDimensions
             FfiCalcError.SerializationError -> CalcError.SerializationError
             FfiCalcError.InternalError -> CalcError.InternalError
         }
@@ -284,6 +292,7 @@ class UniFFiCalcEngineGateway(
             FfiResourceLimitKind.OPERAND_TOO_LARGE -> ResourceLimitKind.OPERAND_TOO_LARGE
             FfiResourceLimitKind.STEP_BUDGET -> ResourceLimitKind.STEP_BUDGET
             FfiResourceLimitKind.CALL_DEPTH -> ResourceLimitKind.CALL_DEPTH
+            FfiResourceLimitKind.MATRIX_TOO_LARGE -> ResourceLimitKind.MATRIX_TOO_LARGE
         }
 
     private class UniFFiCancelToken : CancelToken {

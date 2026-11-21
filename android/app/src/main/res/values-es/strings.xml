@@ -16,6 +16,7 @@
     <string name="error_limit_operand_too_large">El número supera el límite de precisión</string>
     <string name="error_limit_step_budget">El cálculo superó el límite de pasos</string>
     <string name="error_limit_call_depth">Se superó el límite de recursión de funciones</string>
+    <string name="error_limit_matrix_too_large">La matriz supera el tamaño máximo permitido</string>
     <string name="error_cancelled">Cálculo cancelado</string>
     <string name="error_indeterminate_or_non_real">Resultado indeterminado o no real</string>
     <string name="error_undefined_identifier">Símbolo no definido: %1$s</string>
@@ -23,6 +24,8 @@
     <string name="error_domain">Valor fuera del dominio de la función</string>
     <string name="error_invalid_definition">Definición inválida de variable o función</string>
     <string name="error_dimension_mismatch">Unidades incompatibles: se esperaba %1$s, se encontró %2$s</string>
+    <string name="error_singular_matrix">La matriz es singular y no se puede invertir</string>
+    <string name="error_invalid_matrix_dimensions">Dimensiones de matriz incompatibles</string>
     <string name="error_serialization">No se pudo restaurar la sesión guardada</string>
     <string name="error_internal">Error interno del motor de cálculo</string>
 
@@ -157,4 +160,18 @@
     <string name="variables_quick_insert">Inserción Rápida</string>
     <string name="variables_empty">Define variables (ej. x = 5.2) o funciones (ej. f(x; y) = x^2 + 2*y)</string>
     <string name="cd_delete_item">Eliminar %1$s</string>
+
+    <!-- Espacio de Matrices -->
+    <string name="matrix_workspace_title">Estudio de Matrices</string>
+    <string name="matrix_rows_label">Filas</string>
+    <string name="matrix_cols_label">Columnas</string>
+    <string name="matrix_save_slot">Guardar en %1$s</string>
+    <string name="matrix_ops_heading">Operaciones</string>
+    <string name="matrix_op_solve_ab">Resolver Ax = b</string>
+    <string name="matrix_result_heading">Resultado</string>
+    <string name="cd_matrix_cell">Fila %1$d, columna %2$d</string>
+    <string name="cd_matrix_dec_rows">Reducir filas</string>
+    <string name="cd_matrix_inc_rows">Aumentar filas</string>
+    <string name="cd_matrix_dec_cols">Reducir columnas</string>
+    <string name="cd_matrix_inc_cols">Aumentar columnas</string>
 </resources>

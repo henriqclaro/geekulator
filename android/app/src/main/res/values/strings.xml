@@ -16,6 +16,7 @@
     <string name="error_limit_operand_too_large">Number exceeds precision limit</string>
     <string name="error_limit_step_budget">Calculation exceeded step limit</string>
     <string name="error_limit_call_depth">Function recursion limit exceeded</string>
+    <string name="error_limit_matrix_too_large">Matrix exceeds maximum allowed size</string>
     <string name="error_cancelled">Calculation cancelled</string>
     <string name="error_indeterminate_or_non_real">Indeterminate or non-real result</string>
     <string name="error_undefined_identifier">Undefined symbol: %1$s</string>
@@ -23,6 +24,8 @@
     <string name="error_domain">Value outside function domain</string>
     <string name="error_invalid_definition">Invalid variable or function definition</string>
     <string name="error_dimension_mismatch">Incompatible units: expected %1$s, found %2$s</string>
+    <string name="error_singular_matrix">Matrix is singular and cannot be inverted</string>
+    <string name="error_invalid_matrix_dimensions">Incompatible matrix dimensions</string>
     <string name="error_serialization">Could not restore saved session</string>
     <string name="error_internal">Internal calculation engine error</string>
 
@@ -157,4 +160,18 @@
     <string name="variables_quick_insert">Quick Insert</string>
     <string name="variables_empty">Assign variables (e.g. x = 5.2) or functions (e.g. f(x; y) = x^2 + 2*y)</string>
     <string name="cd_delete_item">Delete %1$s</string>
+
+    <!-- Matrix Workspace -->
+    <string name="matrix_workspace_title">Matrix Studio</string>
+    <string name="matrix_rows_label">Rows</string>
+    <string name="matrix_cols_label">Cols</string>
+    <string name="matrix_save_slot">Save to %1$s</string>
+    <string name="matrix_ops_heading">Operations</string>
+    <string name="matrix_op_solve_ab">Solve Ax = b</string>
+    <string name="matrix_result_heading">Result</string>
+    <string name="cd_matrix_cell">Row %1$d, column %2$d</string>
+    <string name="cd_matrix_dec_rows">Decrease rows</string>
+    <string name="cd_matrix_inc_rows">Increase rows</string>
+    <string name="cd_matrix_dec_cols">Decrease columns</string>
+    <string name="cd_matrix_inc_cols">Increase columns</string>
 </resources>
