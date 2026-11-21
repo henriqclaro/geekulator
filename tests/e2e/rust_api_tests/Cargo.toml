@@ -1,0 +1,9 @@
+[package]
+name = "geekulator-e2e-contracts"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+math-kernel = { path = "__MATH_KERNEL_PATH__" }
+calc-ffi = { path = "__CALC_FFI_PATH__" }
