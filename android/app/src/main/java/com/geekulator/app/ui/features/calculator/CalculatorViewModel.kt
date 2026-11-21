@@ -2,11 +2,21 @@ package com.geekulator.app.ui.features.calculator
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
+import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemePaletteMode
+import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.ui.components.AltModeState
+import com.geekulator.app.ui.components.ArgumentSlotSpan
+import com.geekulator.app.ui.components.MathAutocompleteCandidate
+import com.geekulator.app.ui.components.MathSymbolCatalog
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -23,23 +33,226 @@ class CalculatorViewModel(
     private val engine: CalcEngineGateway,
     private val errorMapper: CalcErrorMapper = CalcErrorMapper(),
     private val evalDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val themePreferencesRepository: ThemePreferencesRepository =
+        InMemoryThemePreferencesRepository(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalculatorUiState())
     val uiState: StateFlow<CalculatorUiState> = _uiState.asStateFlow()
+
+    private val _themePreferences = MutableStateFlow(UserThemePreferences())
+    val themePreferences: StateFlow<UserThemePreferences> = _themePreferences.asStateFlow()
+    val themePreferencesFlow = themePreferencesRepository.preferencesFlow
 
     private var evalJob: Job? = null
     private var activeCancelToken: CancelToken? = null
     private val requestGeneration = AtomicLong(0L)
 
     fun onExpressionChanged(newExpression: String) {
+        updateExpressionInternal(
+            newExpression = newExpression,
+            newCursor = newExpression.length,
+            newActiveSlot = MathSymbolCatalog.findArgumentSlots(newExpression)
+                .firstOrNull()
+                ?.range,
+        )
+    }
+
+    fun onInsertToken(token: String, consumeSingleShotAlt: Boolean = false) {
+        val current = _uiState.value
+        val expr = current.expression
+        val slotRange = current.activeSlotRange
+
+        val replaceStart: Int
+        val replaceEndExclusive: Int
+        if (slotRange != null &&
+            slotRange.first >= 0 &&
+            slotRange.last + 1 <= expr.length
+        ) {
+            replaceStart = slotRange.first
+            replaceEndExclusive = slotRange.last + 1
+        } else {
+            val clamped = current.cursorPosition.coerceIn(0, expr.length)
+            replaceStart = clamped
+            replaceEndExclusive = clamped
+        }
+
+        val updatedExpr = expr.substring(0, replaceStart) +
+            token +
+            expr.substring(replaceEndExclusive)
+        val afterInsertCursor = replaceStart + token.length
+
+        val insertedSlots = MathSymbolCatalog.findArgumentSlots(token)
+        val nextActiveSlot = if (insertedSlots.isNotEmpty()) {
+            val first = insertedSlots.first()
+            (replaceStart + first.startIndex) until (replaceStart + first.endExclusive)
+        } else {
+            null
+        }
+        val finalCursor = nextActiveSlot?.let { it.last + 1 } ?: afterInsertCursor
+
+        if (consumeSingleShotAlt && current.altMode == AltModeState.SINGLE_SHOT) {
+            _uiState.update { it.copy(altMode = AltModeState.OFF) }
+        }
+
+        updateExpressionInternal(
+            newExpression = updatedExpr,
+            newCursor = finalCursor,
+            newActiveSlot = nextActiveSlot,
+        )
+    }
+
+    fun onBackspace() {
+        val current = _uiState.value
+        val expr = current.expression
+        if (expr.isEmpty()) return
+
+        val slotRange = current.activeSlotRange
+        if (slotRange != null &&
+            slotRange.first >= 0 &&
+            slotRange.last + 1 <= expr.length
+        ) {
+            val updated = expr.substring(0, slotRange.first) +
+                expr.substring(slotRange.last + 1)
+            updateExpressionInternal(
+                newExpression = updated,
+                newCursor = slotRange.first,
+                newActiveSlot = null,
+            )
+            return
+        }
+
+        val cursor = current.cursorPosition.coerceIn(0, expr.length)
+        if (cursor <= 0) return
+        val updated = expr.substring(0, cursor - 1) + expr.substring(cursor)
+        updateExpressionInternal(
+            newExpression = updated,
+            newCursor = cursor - 1,
+            newActiveSlot = null,
+        )
+    }
+
+    fun onCursorChanged(newCursorPosition: Int) {
+        _uiState.update { state ->
+            state.copy(
+                cursorPosition = newCursorPosition.coerceIn(0, state.expression.length),
+                activeSlotRange = null,
+            )
+        }
+    }
+
+    fun onSelectArgumentSlot(slot: ArgumentSlotSpan) {
+        _uiState.update { state ->
+            val clampedEnd = slot.endExclusive.coerceIn(0, state.expression.length)
+            state.copy(
+                cursorPosition = clampedEnd,
+                activeSlotRange = slot.range,
+            )
+        }
+    }
+
+    fun onNextArgumentSlot() {
+        val current = _uiState.value
+        val nextSlot = MathSymbolCatalog.findNextArgumentSlot(
+            expression = current.expression,
+            currentSelection = current.activeSlotRange,
+            cursorPosition = current.cursorPosition,
+        ) ?: return
+        onSelectArgumentSlot(nextSlot)
+    }
+
+    fun onApplyAutocomplete(candidate: MathAutocompleteCandidate) {
+        val current = _uiState.value
+        val expr = current.expression
+        val prefixMatch = MathSymbolCatalog.extractAutocompletePrefix(
+            expression = expr,
+            cursorPosition = current.cursorPosition,
+        )
+        val replaceStart = prefixMatch?.second?.first
+            ?: current.cursorPosition.coerceIn(0, expr.length)
+        val replaceEnd = prefixMatch?.second?.let { it.last + 1 }
+            ?: current.cursorPosition.coerceIn(0, expr.length)
+
+        val updatedExpr = expr.substring(0, replaceStart) +
+            candidate.insertTemplate +
+            expr.substring(replaceEnd)
+        val templateSlots = MathSymbolCatalog.findArgumentSlots(candidate.insertTemplate)
+        val firstSlot = templateSlots.firstOrNull()?.let { slot ->
+            (replaceStart + slot.startIndex) until (replaceStart + slot.endExclusive)
+        }
+        val newCursor = firstSlot?.let { it.last + 1 }
+            ?: (replaceStart + candidate.insertTemplate.length)
+
+        updateExpressionInternal(
+            newExpression = updatedExpr,
+            newCursor = newCursor,
+            newActiveSlot = firstSlot,
+        )
+    }
+
+    fun onToggleAltMode() {
+        _uiState.update { state ->
+            val next = when (state.altMode) {
+                AltModeState.OFF -> AltModeState.SINGLE_SHOT
+                AltModeState.SINGLE_SHOT -> AltModeState.OFF
+                AltModeState.LOCKED -> AltModeState.OFF
+            }
+            state.copy(altMode = next)
+        }
+    }
+
+    fun onLockAltMode() {
+        _uiState.update { state ->
+            val next = if (state.altMode == AltModeState.LOCKED) {
+                AltModeState.OFF
+            } else {
+                AltModeState.LOCKED
+            }
+            state.copy(altMode = next)
+        }
+    }
+
+    fun onCycleAngleUnit() {
+        _uiState.update { state ->
+            state.copy(angleUnit = state.angleUnit.next())
+        }
+    }
+
+    fun onSelectFeature(feature: CalculatorFeature) {
+        _uiState.update { state ->
+            state.copy(activeFeature = feature)
+        }
+    }
+
+    fun onSetPaletteMode(mode: ThemePaletteMode) {
+        _themePreferences.update { it.copy(paletteMode = mode) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setPaletteMode(mode)
+        }
+    }
+
+    fun onSetAppearanceMode(mode: ThemeAppearanceMode) {
+        _themePreferences.update { it.copy(appearanceMode = mode) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setAppearanceMode(mode)
+        }
+    }
+
+    private fun updateExpressionInternal(
+        newExpression: String,
+        newCursor: Int,
+        newActiveSlot: IntRange?,
+    ) {
         cancelInFlightEvaluation()
         val generation = requestGeneration.incrementAndGet()
+        val clampedCursor = newCursor.coerceIn(0, newExpression.length)
 
         if (newExpression.isBlank()) {
             _uiState.update {
                 it.copy(
                     expression = newExpression,
+                    cursorPosition = clampedCursor,
+                    activeSlotRange = null,
                     previewDisplay = null,
                     previewExactRational = null,
                     committedDisplay = null,
@@ -55,6 +268,8 @@ class CalculatorViewModel(
         _uiState.update {
             it.copy(
                 expression = newExpression,
+                cursorPosition = clampedCursor,
+                activeSlotRange = newActiveSlot,
                 previewDisplay = null,
                 previewExactRational = null,
                 committedDisplay = null,
@@ -156,8 +371,14 @@ class CalculatorViewModel(
                 is EvalOutcome.Success -> {
                     when (val value = outcome.value) {
                         is CalcValue.Scalar -> {
-                            _uiState.update {
-                                it.copy(
+                            _uiState.update { state ->
+                                val updatedHistory = if (expression.isNotBlank()) {
+                                    (listOf(expression to value.formatted) + state.committedHistory)
+                                        .take(25)
+                                } else {
+                                    state.committedHistory
+                                }
+                                state.copy(
                                     previewDisplay = null,
                                     previewExactRational = null,
                                     committedDisplay = value.formatted,
@@ -165,6 +386,7 @@ class CalculatorViewModel(
                                     error = null,
                                     errorSpan = null,
                                     isEvaluating = false,
+                                    committedHistory = updatedHistory,
                                 )
                             }
                         }

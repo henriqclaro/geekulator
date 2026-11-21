@@ -1,6 +1,10 @@
 package com.geekulator.app.di
 
+import android.content.Context
 import com.geekulator.app.data.engine.UniFFiCalcEngineGateway
+import com.geekulator.app.data.local.prefs.DataStoreThemePreferencesRepository
+import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
+import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.ui.features.calculator.CalcErrorMapper
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,9 +14,12 @@ interface AppContainer {
     val calcEngineGateway: CalcEngineGateway
     val calcErrorMapper: CalcErrorMapper
     val evalDispatcher: CoroutineDispatcher
+    val themePreferencesRepository: ThemePreferencesRepository
 }
 
-class DefaultAppContainer : AppContainer {
+class DefaultAppContainer(
+    private val context: Context? = null,
+) : AppContainer {
     override val calcEngineGateway: CalcEngineGateway by lazy {
         UniFFiCalcEngineGateway()
     }
@@ -22,4 +29,12 @@ class DefaultAppContainer : AppContainer {
     }
 
     override val evalDispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    override val themePreferencesRepository: ThemePreferencesRepository by lazy {
+        if (context != null) {
+            DataStoreThemePreferencesRepository(context.applicationContext)
+        } else {
+            InMemoryThemePreferencesRepository()
+        }
+    }
 }
