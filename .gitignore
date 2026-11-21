@@ -1,0 +1,8 @@
+# Rust / Cargo
+/calc-core/target/
+**/*.rs.bk
+
+# Gradle / Kotlin / IDE
+.kotlin/
+.idea/
+.DS_Store

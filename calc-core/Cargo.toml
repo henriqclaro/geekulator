@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/math-kernel",
+    "crates/calc-ffi",
+    "crates/calc-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+dashu-base = "0.6.1"
+dashu-int = "0.6.2"
+dashu-ratio = "0.6.1"
+dashu-float = "0.6.2"
+thiserror = "2.0.21"
+uniffi = { version = "0.32.2", default-features = false }

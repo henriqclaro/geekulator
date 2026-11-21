@@ -1,0 +1,6 @@
+[bindings.kotlin]
+package_name = "com.geekulator.app.ffi"
+cdylib_name = "calc_ffi"
+android = true
+generate_immutable_records = true
+kotlin_target_version = "2.0.0"

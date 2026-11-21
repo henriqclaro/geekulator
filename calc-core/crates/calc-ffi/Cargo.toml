@@ -1,0 +1,23 @@
+[package]
+name = "calc-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "calc_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen-cli"]
+
+[features]
+default = []
+bindgen-cli = ["uniffi/cli", "uniffi/cargo-metadata"]
+
+[dependencies]
+math-kernel = { path = "../math-kernel" }
+uniffi = { workspace = true }

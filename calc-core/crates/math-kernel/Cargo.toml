@@ -1,0 +1,13 @@
+[package]
+name = "math-kernel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+dashu-base = { workspace = true }
+dashu-int = { workspace = true }
+dashu-ratio = { workspace = true }
+dashu-float = { workspace = true }
+thiserror = { workspace = true }
