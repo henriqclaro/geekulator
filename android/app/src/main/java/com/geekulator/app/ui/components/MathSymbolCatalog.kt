@@ -46,6 +46,10 @@ object MathSymbolCatalog {
         CatalogSymbolItem("ln", "ln(", SymbolCategory.CAS, "natural logarithm"),
         CatalogSymbolItem("d/dx", "diff([expr]; [var])", SymbolCategory.CALCULUS, "derivative diff"),
         CatalogSymbolItem("∫", "integrate([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "integral integrate"),
+        CatalogSymbolItem("∑", "sum([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "summation sum sigma"),
+        CatalogSymbolItem("∏", "prod([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "product prod pi"),
+        CatalogSymbolItem("expand", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
+        CatalogSymbolItem("solve", "solve([expr]; [var]; [a])", SymbolCategory.CALCULUS, "root finding solve equation"),
     )
 
     val autocompleteCandidates: List<MathAutocompleteCandidate> = listOf(
@@ -65,11 +69,15 @@ object MathSymbolCatalog {
         MathAutocompleteCandidate("exp", "exp(x)", "exp("),
         MathAutocompleteCandidate("abs", "abs(x)", "abs("),
         MathAutocompleteCandidate("diff", "diff(expr; var)", "diff([expr]; [var])"),
+        MathAutocompleteCandidate("nderiv", "nderiv(expr; var; a)", "nderiv([expr]; [var]; [a])"),
         MathAutocompleteCandidate(
             "integrate",
             "integrate(expr; var; a; b)",
             "integrate([expr]; [var]; [a]; [b])",
         ),
+        MathAutocompleteCandidate("sum", "sum(expr; var; a; b)", "sum([expr]; [var]; [a]; [b])"),
+        MathAutocompleteCandidate("prod", "prod(expr; var; a; b)", "prod([expr]; [var]; [a]; [b])"),
+        MathAutocompleteCandidate("solve", "solve(expr; var; a)", "solve([expr]; [var]; [a])"),
         MathAutocompleteCandidate("expand", "expand(expr)", "expand([expr])"),
         MathAutocompleteCandidate("simplify", "simplify(expr)", "simplify([expr])"),
         MathAutocompleteCandidate("det", "det(A)", "det([expr])"),
@@ -94,6 +102,7 @@ object MathSymbolCatalog {
         CatalogSymbolItem("atanh(x)", "atanh(", SymbolCategory.HYPERBOLIC, "inverse hyperbolic tangent"),
         // Calculus
         CatalogSymbolItem("diff(expr; var)", "diff([expr]; [var])", SymbolCategory.CALCULUS, "derivative differentiate d/dx"),
+        CatalogSymbolItem("nderiv(expr; var; a)", "nderiv([expr]; [var]; [a])", SymbolCategory.CALCULUS, "numerical derivative ridders"),
         CatalogSymbolItem(
             "integrate(expr; var; a; b)",
             "integrate([expr]; [var]; [a]; [b])",
@@ -101,6 +110,8 @@ object MathSymbolCatalog {
             "definite integral quadrature",
         ),
         CatalogSymbolItem("sum(expr; var; a; b)", "sum([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "summation sigma"),
+        CatalogSymbolItem("prod(expr; var; a; b)", "prod([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "product pi series"),
+        CatalogSymbolItem("solve(expr; var; a)", "solve([expr]; [var]; [a])", SymbolCategory.CALCULUS, "root finder solve equation brent newton"),
         // CAS & Algebra
         CatalogSymbolItem("expand(expr)", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
         CatalogSymbolItem("simplify(expr)", "simplify([expr])", SymbolCategory.CAS, "algebraic simplify cas"),

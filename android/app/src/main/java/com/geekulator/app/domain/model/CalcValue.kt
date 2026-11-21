@@ -22,4 +22,16 @@ sealed interface CalcValue {
         val dimension: String,
         val compatibleUnits: List<String> = emptyList(),
     ) : CalcValue
+
+    data class Symbolic(
+        val expression: String,
+        val pretty: String,
+        val variables: List<String> = emptyList(),
+    ) : CalcValue
+}
+
+enum class SymbolicAction {
+    PLOT_2D,
+    DIFFERENTIATE,
+    EXPAND,
 }

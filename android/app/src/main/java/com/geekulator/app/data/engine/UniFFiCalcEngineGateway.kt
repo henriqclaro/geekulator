@@ -220,6 +220,12 @@ class UniFFiCalcEngineGateway(
                 dimension = value.dimension,
                 compatibleUnits = value.compatibleUnits,
             )
+
+            is FfiEvalValue.Symbolic -> CalcValue.Symbolic(
+                expression = value.expression,
+                pretty = value.pretty,
+                variables = value.variables,
+            )
         }
 
     private fun mapError(error: FfiCalcError): CalcError =

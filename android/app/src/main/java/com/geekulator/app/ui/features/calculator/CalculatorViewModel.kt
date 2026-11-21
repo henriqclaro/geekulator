@@ -16,6 +16,7 @@ import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ResultDisclosureMode
+import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -336,6 +337,7 @@ class CalculatorViewModel(
                     is CalcValue.Scalar -> value.formatted
                     is CalcValue.Complex -> value.formattedRect
                     is CalcValue.Quantity -> value.formatted
+                    is CalcValue.Symbolic -> value.pretty
                 }
                 _uiState.update {
                     it.copy(
@@ -347,6 +349,28 @@ class CalculatorViewModel(
                         errorSpan = null,
                     )
                 }
+            }
+        }
+    }
+
+    fun onSymbolicAction(action: SymbolicAction) {
+        val sym = _uiState.value.committedValue as? CalcValue.Symbolic ?: return
+        when (action) {
+            SymbolicAction.PLOT_2D -> {
+                _uiState.update { it.copy(activeFeature = CalculatorFeature.GRAPHING) }
+            }
+
+            SymbolicAction.DIFFERENTIATE -> {
+                val targetVar = sym.variables.firstOrNull() ?: "x"
+                val diffExpr = "diff(${sym.expression}; $targetVar)"
+                onExpressionChanged(diffExpr)
+                onCommit()
+            }
+
+            SymbolicAction.EXPAND -> {
+                val expandExpr = "expand(${sym.expression})"
+                onExpressionChanged(expandExpr)
+                onCommit()
             }
         }
     }
@@ -567,6 +591,18 @@ class CalculatorViewModel(
                                 )
                             }
                         }
+
+                        is CalcValue.Symbolic -> {
+                            _uiState.update {
+                                it.copy(
+                                    previewDisplay = value.pretty,
+                                    previewExactRational = null,
+                                    error = null,
+                                    errorSpan = null,
+                                    isEvaluating = false,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -627,6 +663,7 @@ class CalculatorViewModel(
                         is CalcValue.Scalar -> value.formatted
                         is CalcValue.Complex -> value.formattedRect
                         is CalcValue.Quantity -> value.formatted
+                        is CalcValue.Symbolic -> value.pretty
                     }
                     val exactRational = (value as? CalcValue.Scalar)?.exactRational
 

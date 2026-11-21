@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
                     },
                     onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
+                    onSymbolicAction = calculatorViewModel::onSymbolicAction,
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,

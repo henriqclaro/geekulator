@@ -69,6 +69,7 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ResultDisclosureMode
+import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -122,6 +123,7 @@ fun CalculatorScreen(
     onResetThemeDefaults: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
+    onSymbolicAction: (SymbolicAction) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
     onDeleteFunction: (String) -> Unit = {},
@@ -161,6 +163,7 @@ fun CalculatorScreen(
                 onSelectFeature = onSelectFeature,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
+                onSymbolicAction = onSymbolicAction,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -185,6 +188,7 @@ fun CalculatorScreen(
                 onSelectFeature = onSelectFeature,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
+                onSymbolicAction = onSymbolicAction,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -257,6 +261,7 @@ private fun CompactPortraitCalculatorLayout(
     onSelectFeature: (CalculatorFeature) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
+    onSymbolicAction: (SymbolicAction) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -318,6 +323,7 @@ private fun CompactPortraitCalculatorLayout(
                 onApplyAutocomplete = onApplyAutocomplete,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
+                onSymbolicAction = onSymbolicAction,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onOpenHistory = onOpenHistory,
                 onOpenVariables = onOpenVariables,
@@ -393,6 +399,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSelectFeature: (CalculatorFeature) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
+    onSymbolicAction: (SymbolicAction) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -488,6 +495,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                 onApplyAutocomplete = onApplyAutocomplete,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
+                onSymbolicAction = onSymbolicAction,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onOpenHistory = onOpenHistory,
                 onOpenVariables = onOpenVariables,

@@ -75,6 +75,7 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.ResultDisclosureMode
+import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
@@ -121,6 +122,7 @@ fun RichMathEditor(
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
+    onSymbolicAction: (SymbolicAction) -> Unit = {},
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -339,6 +341,7 @@ fun RichMathEditor(
                 error = error,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
+                onSymbolicAction = onSymbolicAction,
             )
         }
     }
@@ -536,6 +539,7 @@ private fun ReadoutFooter(
     error: LocalizedError?,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
+    onSymbolicAction: (SymbolicAction) -> Unit,
 ) {
     val footerState = remember(
         previewDisplay,
@@ -595,6 +599,9 @@ private fun ReadoutFooter(
                             state.committedAlternateDisplay == null ->
                             stringResource(R.string.result_prime_unavailable)
 
+                        state.committedValue is CalcValue.Symbolic ->
+                            EQUALS_PREFIX + state.committedValue.pretty
+
                         state.committedAlternateDisplay != null ->
                             EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
                                 state.committedAlternateDisplay,
@@ -627,6 +634,7 @@ private fun ReadoutFooter(
                         disclosureMode = state.committedDisclosureMode,
                         onSelectDisclosureMode = onSelectDisclosureMode,
                         onConvertUnit = onConvertUnit,
+                        onSymbolicAction = onSymbolicAction,
                     )
                 }
 
@@ -676,8 +684,106 @@ private fun ProgressiveDisclosureBar(
     disclosureMode: ResultDisclosureMode,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
+    onSymbolicAction: (SymbolicAction) -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+
+    // Progressive Disclosure Actions for EvalValue::Symbolic (Plot 2D, d/dx, Expand)
+    if (committedValue is CalcValue.Symbolic) {
+        val plotLabel = stringResource(R.string.action_plot_2d)
+        val diffLabel = stringResource(R.string.action_differentiate)
+        val expandLabel = stringResource(R.string.action_expand)
+        val symbolicMenuDesc = stringResource(R.string.cd_symbolic_actions)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AssistChip(
+                onClick = { onSymbolicAction(SymbolicAction.PLOT_2D) },
+                label = { Text(text = plotLabel, style = MaterialTheme.typography.labelMedium) },
+                shape = PillShape,
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                border = null,
+            )
+
+            Box {
+                SplitButtonLayout(
+                    leadingButton = {
+                        SplitButtonDefaults.TonalLeadingButton(
+                            onClick = { onSymbolicAction(SymbolicAction.DIFFERENTIATE) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                        ) {
+                            Text(
+                                text = diffLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    },
+                    trailingButton = {
+                        SplitButtonDefaults.TonalTrailingButton(
+                            checked = menuExpanded,
+                            onCheckedChange = { menuExpanded = it },
+                            modifier = Modifier.semantics {
+                                contentDescription = symbolicMenuDesc
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = if (menuExpanded) {
+                                    GeekulatorIcons.ChevronUp
+                                } else {
+                                    GeekulatorIcons.ChevronDown
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    },
+                )
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(text = diffLabel) },
+                        onClick = {
+                            menuExpanded = false
+                            onSymbolicAction(SymbolicAction.DIFFERENTIATE)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = expandLabel) },
+                        onClick = {
+                            menuExpanded = false
+                            onSymbolicAction(SymbolicAction.EXPAND)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = plotLabel) },
+                        onClick = {
+                            menuExpanded = false
+                            onSymbolicAction(SymbolicAction.PLOT_2D)
+                        },
+                    )
+                }
+            }
+        }
+        return
+    }
 
     // Clickable Unit Badge for EvalValue::Quantity with compatible unit conversion menu
     if (committedValue is CalcValue.Quantity) {

@@ -46,6 +46,10 @@
     <string name="action_rectangular_form">Cartésienne (a + bi)</string>
     <string name="cd_result_format_menu">Plus d\'options de format de résultat</string>
     <string name="cd_unit_conversion_badge">Unité %1$s. Touchez pour convertir vers des unités compatibles</string>
+    <string name="action_plot_2d">Graphe 2D</string>
+    <string name="action_differentiate">Dériver d/dx</string>
+    <string name="action_expand">Développer</string>
+    <string name="cd_symbolic_actions">Actions symboliques pour l\'expression</string>
     <string name="result_prime_unavailable">Factorisation entière indisponible</string>
 
     <!-- Barre Contextuelle et Feuille Complète -->
