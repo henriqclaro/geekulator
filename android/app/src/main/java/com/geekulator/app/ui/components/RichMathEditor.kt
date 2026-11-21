@@ -34,13 +34,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +73,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
+import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -98,6 +107,9 @@ fun RichMathEditor(
     previewExactRational: String?,
     committedDisplay: String?,
     committedExactRational: String?,
+    committedValue: CalcValue? = null,
+    committedAlternateDisplay: String? = null,
+    committedDisclosureMode: ResultDisclosureMode = ResultDisclosureMode.DEFAULT,
     error: LocalizedError?,
     errorSpan: IntRange?,
     angleUnit: AngleUnit,
@@ -106,6 +118,7 @@ fun RichMathEditor(
     onCursorChange: (Int) -> Unit,
     onSelectArgumentSlot: (ArgumentSlotSpan) -> Unit,
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -318,7 +331,11 @@ fun RichMathEditor(
                 previewExactRational = previewExactRational,
                 committedDisplay = committedDisplay,
                 committedExactRational = committedExactRational,
+                committedValue = committedValue,
+                committedAlternateDisplay = committedAlternateDisplay,
+                committedDisclosureMode = committedDisclosureMode,
                 error = error,
+                onSelectDisclosureMode = onSelectDisclosureMode,
             )
         }
     }
@@ -497,22 +514,33 @@ private data class ReadoutFooterState(
     val previewExactRational: String?,
     val committedDisplay: String?,
     val committedExactRational: String?,
+    val committedValue: CalcValue?,
+    val committedAlternateDisplay: String?,
+    val committedDisclosureMode: ResultDisclosureMode,
     val error: LocalizedError?,
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadoutFooter(
     previewDisplay: String?,
     previewExactRational: String?,
     committedDisplay: String?,
     committedExactRational: String?,
+    committedValue: CalcValue?,
+    committedAlternateDisplay: String?,
+    committedDisclosureMode: ResultDisclosureMode,
     error: LocalizedError?,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
 ) {
     val footerState = remember(
         previewDisplay,
         previewExactRational,
         committedDisplay,
         committedExactRational,
+        committedValue,
+        committedAlternateDisplay,
+        committedDisclosureMode,
         error,
     ) {
         ReadoutFooterState(
@@ -520,6 +548,9 @@ private fun ReadoutFooter(
             previewExactRational = previewExactRational,
             committedDisplay = committedDisplay,
             committedExactRational = committedExactRational,
+            committedValue = committedValue,
+            committedAlternateDisplay = committedAlternateDisplay,
+            committedDisclosureMode = committedDisclosureMode,
             error = error,
         )
     }
@@ -554,32 +585,37 @@ private fun ReadoutFooter(
                 }
 
                 state.committedDisplay != null -> {
-                    val committedText = EQUALS_PREFIX + state.committedDisplay
+                    val activeDisplay = when {
+                        state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                            state.committedAlternateDisplay == null ->
+                            stringResource(R.string.result_prime_unavailable)
+
+                        state.committedAlternateDisplay != null ->
+                            EQUALS_PREFIX + state.committedAlternateDisplay
+
+                        else -> EQUALS_PREFIX + state.committedDisplay
+                    }
                     Text(
-                        text = committedText,
-                        style = MaterialTheme.typography.displaySmall,
+                        text = activeDisplay,
+                        style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                            state.committedAlternateDisplay == null
+                        ) {
+                            MaterialTheme.typography.bodyLarge
+                        } else {
+                            MaterialTheme.typography.displaySmall
+                        },
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        if (state.committedExactRational != null &&
-                            state.committedExactRational != state.committedDisplay
-                        ) {
-                            val exactChipText = stringResource(
-                                R.string.action_exact_fraction,
-                                state.committedExactRational,
-                            )
-                            ResultMetadataPill(label = exactChipText, highlighted = true)
-                        }
-                        ResultMetadataPill(label = stringResource(R.string.action_scientific))
-                        ResultMetadataPill(label = stringResource(R.string.action_prime_factors))
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ProgressiveDisclosureBar(
+                        committedDisplay = state.committedDisplay,
+                        committedExactRational = state.committedExactRational,
+                        committedValue = state.committedValue,
+                        disclosureMode = state.committedDisclosureMode,
+                        onSelectDisclosureMode = onSelectDisclosureMode,
+                    )
                 }
 
                 state.previewDisplay != null -> {
@@ -609,6 +645,151 @@ private fun ReadoutFooter(
 
                 else -> {
                     Spacer(modifier = Modifier.height(30.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProgressiveDisclosureBar(
+    committedDisplay: String,
+    committedExactRational: String?,
+    committedValue: CalcValue?,
+    disclosureMode: ResultDisclosureMode,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val isComplex = committedValue is CalcValue.Complex
+    val menuDesc = stringResource(R.string.cd_result_format_menu)
+
+    val leadingLabel = when {
+        isComplex && disclosureMode == ResultDisclosureMode.POLAR ->
+            stringResource(R.string.action_rectangular_form)
+
+        isComplex ->
+            stringResource(R.string.action_polar_form)
+
+        disclosureMode == ResultDisclosureMode.SCIENTIFIC ->
+            stringResource(R.string.action_scientific)
+
+        disclosureMode == ResultDisclosureMode.PRIME_FACTORS ->
+            stringResource(R.string.action_prime_factors)
+
+        else ->
+            stringResource(R.string.action_scientific)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (committedExactRational != null && committedExactRational != committedDisplay) {
+            val exactChipText = stringResource(
+                R.string.action_exact_fraction,
+                committedExactRational,
+            )
+            ResultMetadataPill(label = exactChipText, highlighted = true)
+        }
+
+        Box {
+            SplitButtonLayout(
+                leadingButton = {
+                    SplitButtonDefaults.TonalLeadingButton(
+                        onClick = {
+                            val next = when {
+                                isComplex && disclosureMode == ResultDisclosureMode.POLAR ->
+                                    ResultDisclosureMode.DEFAULT
+
+                                isComplex -> ResultDisclosureMode.POLAR
+                                disclosureMode == ResultDisclosureMode.DEFAULT ->
+                                    ResultDisclosureMode.SCIENTIFIC
+
+                                else -> ResultDisclosureMode.DEFAULT
+                            }
+                            onSelectDisclosureMode(next)
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    ) {
+                        Text(
+                            text = leadingLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                },
+                trailingButton = {
+                    SplitButtonDefaults.TonalTrailingButton(
+                        checked = menuExpanded,
+                        onCheckedChange = { menuExpanded = it },
+                        modifier = Modifier.semantics {
+                            contentDescription = menuDesc
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = if (menuExpanded) {
+                                GeekulatorIcons.ChevronUp
+                            } else {
+                                GeekulatorIcons.ChevronDown
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                },
+            )
+
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+            ) {
+                if (isComplex) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_rectangular_form)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.DEFAULT)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_polar_form)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.POLAR)
+                        },
+                    )
+                } else {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_standard_format)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.DEFAULT)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_scientific)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.SCIENTIFIC)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_prime_factors)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.PRIME_FACTORS)
+                        },
+                    )
                 }
             }
         }

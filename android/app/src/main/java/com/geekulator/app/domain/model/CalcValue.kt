@@ -5,4 +5,13 @@ sealed interface CalcValue {
         val formatted: String,
         val exactRational: String? = null,
     ) : CalcValue
+
+    data class Complex(
+        val re: String,
+        val im: String,
+        val formattedRect: String,
+        val formattedPolar: String,
+        val magnitude: String,
+        val angle: String,
+    ) : CalcValue
 }

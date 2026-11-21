@@ -35,6 +35,19 @@ class CalcErrorMapper {
             CalcError.IndeterminateOrNonReal ->
                 LocalizedError(R.string.error_indeterminate_or_non_real)
 
+            is CalcError.UndefinedIdentifier -> LocalizedError(
+                messageRes = R.string.error_undefined_identifier,
+                formatArgs = listOf(error.name),
+            )
+
+            is CalcError.WrongArgumentCount -> LocalizedError(
+                messageRes = R.string.error_wrong_arg_count,
+                formatArgs = listOf(error.name, error.expected, error.found),
+            )
+
+            CalcError.DomainError -> LocalizedError(R.string.error_domain)
+            CalcError.InvalidDefinition -> LocalizedError(R.string.error_invalid_definition)
+            CalcError.SerializationError -> LocalizedError(R.string.error_serialization)
             CalcError.InternalError -> LocalizedError(R.string.error_internal)
         }
 
@@ -87,5 +100,6 @@ class CalcErrorMapper {
                 LocalizedError(R.string.error_limit_operand_too_large)
 
             ResourceLimitKind.STEP_BUDGET -> LocalizedError(R.string.error_limit_step_budget)
+            ResourceLimitKind.CALL_DEPTH -> LocalizedError(R.string.error_limit_call_depth)
         }
 }

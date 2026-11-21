@@ -8,6 +8,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
             val calculatorViewModel: CalculatorViewModel = viewModel(
                 factory = CalculatorViewModelFactory(appContainer),
             )
+            LaunchedEffect(Unit) {
+                calculatorViewModel.syncSessionFromStorage()
+            }
             val uiState by calculatorViewModel.uiState.collectAsState()
             val defaultTheme by calculatorViewModel.themePreferences.collectAsState()
             val themePreferences by calculatorViewModel.themePreferencesFlow.collectAsState(
@@ -65,6 +69,10 @@ class MainActivity : ComponentActivity() {
                     onToggleShowKeyBorders = calculatorViewModel::onSetShowKeyBorders,
                     onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
                     onResetThemeDefaults = calculatorViewModel::onResetThemeDefaults,
+                    onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
+                    onClearHistory = calculatorViewModel::onClearHistory,
+                    onDeleteVariable = calculatorViewModel::onDeleteVariable,
+                    onDeleteFunction = calculatorViewModel::onDeleteFunction,
                 )
             }
         }

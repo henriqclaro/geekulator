@@ -454,7 +454,14 @@ class CalculatorViewModelTest {
         scheduler.advanceUntilIdle()
 
         assertTrue(inFlightToken.isCancelled())
-        assertEquals(CalculatorUiState(), viewModel.uiState.value)
+        val cleared = viewModel.uiState.value
+        assertEquals("", cleared.expression)
+        assertNull(cleared.previewDisplay)
+        assertNull(cleared.committedDisplay)
+        assertNull(cleared.committedValue)
+        assertNull(cleared.error)
+        assertFalse(cleared.isEvaluating)
+        assertEquals(listOf("2+2" to "4"), cleared.committedHistory)
     }
 
     @Test

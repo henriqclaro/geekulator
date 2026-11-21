@@ -62,11 +62,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.SessionFunction
+import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -802,11 +806,13 @@ private fun paletteDisplayName(mode: ThemePaletteMode): String = when (mode) {
 fun HistoryBottomSheet(
     historyEntries: List<Pair<String, String>>,
     onSelectEntry: (String) -> Unit,
+    onClearHistory: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
     val titleText = stringResource(R.string.history_sheet_title)
     val emptyText = stringResource(R.string.history_empty)
+    val clearText = stringResource(R.string.history_clear_all)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -817,15 +823,28 @@ fun HistoryBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (historyEntries.isNotEmpty()) {
+                    TextButton(onClick = onClearHistory) {
+                        Text(text = clearText)
+                    }
+                }
+            }
             if (historyEntries.isEmpty()) {
                 Text(
                     text = emptyText,
@@ -868,11 +887,18 @@ fun HistoryBottomSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SavedVariablesBottomSheet(
+    savedVariables: List<SessionVariable> = emptyList(),
+    savedFunctions: List<SessionFunction> = emptyList(),
     onInsertVariable: (String) -> Unit,
+    onDeleteVariable: (String) -> Unit = {},
+    onDeleteFunction: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
     val titleText = stringResource(R.string.variables_sheet_title)
+    val varsHeading = stringResource(R.string.variables_section_heading)
+    val funcsHeading = stringResource(R.string.functions_section_heading)
+    val quickHeading = stringResource(R.string.variables_quick_insert)
     val hintText = stringResource(R.string.variables_empty)
     val quickVars = listOf("x", "y", "t", "θ", "ans")
 
@@ -885,6 +911,7 @@ fun SavedVariablesBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -893,9 +920,136 @@ fun SavedVariablesBottomSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            if (savedVariables.isEmpty() && savedFunctions.isEmpty()) {
+                Text(
+                    text = hintText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (savedVariables.isNotEmpty()) {
+                Text(
+                    text = varsHeading,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    savedVariables.forEachIndexed { idx, variable ->
+                        val cardShape = ExpressiveShapeDefaults.byIndex(
+                            index = idx,
+                            size = savedVariables.size,
+                        )
+                        val rowText = variable.name + EQUALS_JOINER + variable.displayValue
+                        val deleteDesc = stringResource(R.string.cd_delete_item, variable.name)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = cardShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(cardShape)
+                                .clickable {
+                                    onInsertVariable(variable.name)
+                                    onDismiss()
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = rowText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .semantics { contentDescription = deleteDesc }
+                                        .clickable { onDeleteVariable(variable.name) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GeekulatorIcons.Backspace,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (savedFunctions.isNotEmpty()) {
+                Text(
+                    text = funcsHeading,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    savedFunctions.forEachIndexed { idx, func ->
+                        val cardShape = ExpressiveShapeDefaults.byIndex(
+                            index = idx,
+                            size = savedFunctions.size,
+                        )
+                        val sigText = func.signature
+                        val deleteDesc = stringResource(R.string.cd_delete_item, func.name)
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = cardShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(cardShape)
+                                .clickable {
+                                    onInsertVariable(func.callTemplate)
+                                    onDismiss()
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = sigText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .semantics { contentDescription = deleteDesc }
+                                        .clickable { onDeleteFunction(func.name) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GeekulatorIcons.Backspace,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = hintText,
-                style = MaterialTheme.typography.bodyMedium,
+                text = quickHeading,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

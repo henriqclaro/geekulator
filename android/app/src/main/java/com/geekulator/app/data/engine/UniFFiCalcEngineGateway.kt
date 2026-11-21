@@ -1,15 +1,19 @@
 package com.geekulator.app.data.engine
 
 import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.ResourceLimitKind
+import com.geekulator.app.domain.model.SessionFunction
+import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.SyntaxErrorKind
 import com.geekulator.app.ffi.CalcEngine
 import com.geekulator.app.ffi.CancelHandle
 import com.geekulator.app.ffi.EvalResult
+import com.geekulator.app.ffi.FfiAngleMode
 import com.geekulator.app.ffi.FfiCalcError
 import com.geekulator.app.ffi.FfiEvalValue
 import com.geekulator.app.ffi.FfiResourceLimitKind
@@ -65,11 +69,124 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun setAngleMode(unit: AngleUnit) {
+        try {
+            engineLazy.value.setAngleMode(mapAngleToFfi(unit))
+        } catch (_: InternalException) {
+            // No-op if native engine failed to initialize
+        }
+    }
+
+    override fun getAngleMode(): AngleUnit {
+        return try {
+            mapAngleFromFfi(engineLazy.value.getAngleMode())
+        } catch (_: InternalException) {
+            AngleUnit.RAD
+        }
+    }
+
+    override fun listVariables(): List<SessionVariable> {
+        return try {
+            engineLazy.value.listVariables().map {
+                SessionVariable(name = it.name, displayValue = it.displayValue)
+            }
+        } catch (_: InternalException) {
+            emptyList()
+        }
+    }
+
+    override fun deleteVariable(name: String): Boolean {
+        return try {
+            engineLazy.value.deleteVariable(name)
+        } catch (_: InternalException) {
+            false
+        }
+    }
+
+    override fun listFunctions(): List<SessionFunction> {
+        return try {
+            engineLazy.value.listFunctions().map {
+                SessionFunction(name = it.name, params = it.params, body = it.body)
+            }
+        } catch (_: InternalException) {
+            emptyList()
+        }
+    }
+
+    override fun deleteFunction(name: String): Boolean {
+        return try {
+            engineLazy.value.deleteFunction(name)
+        } catch (_: InternalException) {
+            false
+        }
+    }
+
+    override fun exportSessionJson(): String? {
+        return try {
+            engineLazy.value.exportSessionJson()
+        } catch (_: InternalException) {
+            null
+        }
+    }
+
+    override fun importSessionJson(json: String): Boolean {
+        return try {
+            engineLazy.value.importSessionJson(json)
+        } catch (_: InternalException) {
+            false
+        }
+    }
+
+    override fun primeFactorize(input: String, cancelToken: CancelToken): String? {
+        if (cancelToken.isCancelled()) return null
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return null
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return null
+        }
+        return try {
+            engineLazy.value.primeFactorize(input, ffiHandle)
+        } catch (_: InternalException) {
+            null
+        } finally {
+            if (cancelToken is UniFFiCancelToken) {
+                cancelToken.detach()
+            }
+            ffiHandle.close()
+        }
+    }
+
+    override fun formatScientific(input: String): String? {
+        return try {
+            engineLazy.value.formatScientific(input)
+        } catch (_: InternalException) {
+            null
+        }
+    }
+
     override fun close() {
         if (engineLazy.isInitialized()) {
             engineLazy.value.close()
         }
     }
+
+    private fun mapAngleToFfi(unit: AngleUnit): FfiAngleMode =
+        when (unit) {
+            AngleUnit.RAD -> FfiAngleMode.RADIANS
+            AngleUnit.DEG -> FfiAngleMode.DEGREES
+            AngleUnit.GRAD -> FfiAngleMode.GRADIANS
+        }
+
+    private fun mapAngleFromFfi(mode: FfiAngleMode): AngleUnit =
+        when (mode) {
+            FfiAngleMode.RADIANS -> AngleUnit.RAD
+            FfiAngleMode.DEGREES -> AngleUnit.DEG
+            FfiAngleMode.GRADIANS -> AngleUnit.GRAD
+        }
 
     private fun mapResult(result: EvalResult): EvalOutcome {
         val value = result.value
@@ -85,6 +202,15 @@ class UniFFiCalcEngineGateway(
             is FfiEvalValue.Scalar -> CalcValue.Scalar(
                 formatted = value.formatted,
                 exactRational = value.exactRational,
+            )
+
+            is FfiEvalValue.Complex -> CalcValue.Complex(
+                re = value.re,
+                im = value.im,
+                formattedRect = value.formattedRect,
+                formattedPolar = value.formattedPolar,
+                magnitude = value.magnitude,
+                angle = value.angle,
             )
         }
 
@@ -104,6 +230,19 @@ class UniFFiCalcEngineGateway(
 
             FfiCalcError.Cancelled -> CalcError.Cancelled
             FfiCalcError.IndeterminateOrNonReal -> CalcError.IndeterminateOrNonReal
+            is FfiCalcError.UndefinedIdentifier -> CalcError.UndefinedIdentifier(
+                name = error.name,
+            )
+
+            is FfiCalcError.WrongArgumentCount -> CalcError.WrongArgumentCount(
+                name = error.name,
+                expected = error.expected.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+                found = error.found.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+            )
+
+            FfiCalcError.DomainError -> CalcError.DomainError
+            FfiCalcError.InvalidDefinition -> CalcError.InvalidDefinition
+            FfiCalcError.SerializationError -> CalcError.SerializationError
             FfiCalcError.InternalError -> CalcError.InternalError
         }
 
@@ -125,6 +264,7 @@ class UniFFiCalcEngineGateway(
             FfiResourceLimitKind.EXPONENT_TOO_LARGE -> ResourceLimitKind.EXPONENT_TOO_LARGE
             FfiResourceLimitKind.OPERAND_TOO_LARGE -> ResourceLimitKind.OPERAND_TOO_LARGE
             FfiResourceLimitKind.STEP_BUDGET -> ResourceLimitKind.STEP_BUDGET
+            FfiResourceLimitKind.CALL_DEPTH -> ResourceLimitKind.CALL_DEPTH
         }
 
     private class UniFFiCancelToken : CancelToken {

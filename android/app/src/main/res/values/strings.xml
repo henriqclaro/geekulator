@@ -15,8 +15,14 @@
     <string name="error_limit_exponent_too_large">Exponent exceeds calculation limit</string>
     <string name="error_limit_operand_too_large">Number exceeds precision limit</string>
     <string name="error_limit_step_budget">Calculation exceeded step limit</string>
+    <string name="error_limit_call_depth">Function recursion limit exceeded</string>
     <string name="error_cancelled">Calculation cancelled</string>
     <string name="error_indeterminate_or_non_real">Indeterminate or non-real result</string>
+    <string name="error_undefined_identifier">Undefined symbol: %1$s</string>
+    <string name="error_wrong_arg_count">%1$s expects %2$d arguments, got %3$d</string>
+    <string name="error_domain">Value outside function domain</string>
+    <string name="error_invalid_definition">Invalid variable or function definition</string>
+    <string name="error_serialization">Could not restore saved session</string>
     <string name="error_internal">Internal calculation engine error</string>
 
     <!-- Top Utility Row & Readout -->
@@ -32,8 +38,13 @@
     <string name="action_next_slot">Next Slot →</string>
     <string name="cd_next_slot">Advance to next template argument slot</string>
     <string name="action_exact_fraction">Exact: %1$s</string>
+    <string name="action_standard_format">Standard</string>
     <string name="action_scientific">Scientific</string>
     <string name="action_prime_factors">Prime Factors</string>
+    <string name="action_polar_form">Polar Form (r ∠ θ)</string>
+    <string name="action_rectangular_form">Rectangular (a + bi)</string>
+    <string name="cd_result_format_menu">More result format options</string>
+    <string name="result_prime_unavailable">Integer factorization unavailable</string>
 
     <!-- Contextual Strip & More Sheet -->
     <string name="action_more_symbols">...</string>
@@ -105,6 +116,11 @@
     <!-- History & Variables Sheets -->
     <string name="history_sheet_title">History</string>
     <string name="history_empty">No committed calculations yet</string>
-    <string name="variables_sheet_title">Saved Variables</string>
-    <string name="variables_empty">Use x, y, or ans in expressions</string>
+    <string name="history_clear_all">Clear History</string>
+    <string name="variables_sheet_title">Saved Variables &amp; Functions</string>
+    <string name="variables_section_heading">Variables</string>
+    <string name="functions_section_heading">Functions</string>
+    <string name="variables_quick_insert">Quick Insert</string>
+    <string name="variables_empty">Assign variables (e.g. x = 5.2) or functions (e.g. f(x; y) = x^2 + 2*y)</string>
+    <string name="cd_delete_item">Delete %1$s</string>
 </resources>

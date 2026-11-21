@@ -66,6 +66,7 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -115,6 +116,10 @@ fun CalculatorScreen(
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
     onResetThemeDefaults: () -> Unit = {},
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onDeleteVariable: (String) -> Unit = {},
+    onDeleteFunction: (String) -> Unit = {},
 ) {
     var showMoreSheet by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
@@ -149,6 +154,7 @@ fun CalculatorScreen(
                 onLockAltMode = onLockAltMode,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onSelectFeature = onSelectFeature,
+                onSelectDisclosureMode = onSelectDisclosureMode,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -171,6 +177,7 @@ fun CalculatorScreen(
                 onLockAltMode = onLockAltMode,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onSelectFeature = onSelectFeature,
+                onSelectDisclosureMode = onSelectDisclosureMode,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -205,13 +212,18 @@ fun CalculatorScreen(
         HistoryBottomSheet(
             historyEntries = uiState.committedHistory,
             onSelectEntry = onReplaceExpression,
+            onClearHistory = onClearHistory,
             onDismiss = { showHistorySheet = false },
         )
     }
 
     if (showVariablesSheet) {
         SavedVariablesBottomSheet(
+            savedVariables = uiState.savedVariables,
+            savedFunctions = uiState.savedFunctions,
             onInsertVariable = { varToken -> onInsertToken(varToken, false) },
+            onDeleteVariable = onDeleteVariable,
+            onDeleteFunction = onDeleteFunction,
             onDismiss = { showVariablesSheet = false },
         )
     }
@@ -234,6 +246,7 @@ private fun CompactPortraitCalculatorLayout(
     onLockAltMode: () -> Unit,
     onCycleAngleUnit: () -> Unit,
     onSelectFeature: (CalculatorFeature) -> Unit,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -282,6 +295,9 @@ private fun CompactPortraitCalculatorLayout(
                 previewExactRational = uiState.previewExactRational,
                 committedDisplay = uiState.committedDisplay,
                 committedExactRational = uiState.committedExactRational,
+                committedValue = uiState.committedValue,
+                committedAlternateDisplay = uiState.committedAlternateDisplay,
+                committedDisclosureMode = uiState.committedDisclosureMode,
                 error = uiState.error,
                 errorSpan = uiState.errorSpan,
                 angleUnit = uiState.angleUnit,
@@ -290,6 +306,7 @@ private fun CompactPortraitCalculatorLayout(
                 onCursorChange = onCursorChange,
                 onSelectArgumentSlot = onSelectArgumentSlot,
                 onApplyAutocomplete = onApplyAutocomplete,
+                onSelectDisclosureMode = onSelectDisclosureMode,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onOpenHistory = onOpenHistory,
                 onOpenVariables = onOpenVariables,
@@ -363,6 +380,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onLockAltMode: () -> Unit,
     onCycleAngleUnit: () -> Unit,
     onSelectFeature: (CalculatorFeature) -> Unit,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -445,6 +463,9 @@ private fun ExpandedLandscapeCalculatorLayout(
                 previewExactRational = uiState.previewExactRational,
                 committedDisplay = uiState.committedDisplay,
                 committedExactRational = uiState.committedExactRational,
+                committedValue = uiState.committedValue,
+                committedAlternateDisplay = uiState.committedAlternateDisplay,
+                committedDisclosureMode = uiState.committedDisclosureMode,
                 error = uiState.error,
                 errorSpan = uiState.errorSpan,
                 angleUnit = uiState.angleUnit,
@@ -453,6 +474,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                 onCursorChange = onCursorChange,
                 onSelectArgumentSlot = onSelectArgumentSlot,
                 onApplyAutocomplete = onApplyAutocomplete,
+                onSelectDisclosureMode = onSelectDisclosureMode,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onOpenHistory = onOpenHistory,
                 onOpenVariables = onOpenVariables,

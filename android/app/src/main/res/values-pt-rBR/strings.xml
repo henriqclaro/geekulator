@@ -15,8 +15,14 @@
     <string name="error_limit_exponent_too_large">Expoente excede o limite de cálculo</string>
     <string name="error_limit_operand_too_large">Número excede o limite de precisão</string>
     <string name="error_limit_step_budget">Cálculo excedeu o limite de etapas</string>
+    <string name="error_limit_call_depth">Limite de recursão de função excedido</string>
     <string name="error_cancelled">Cálculo cancelado</string>
     <string name="error_indeterminate_or_non_real">Resultado indeterminado ou não real</string>
+    <string name="error_undefined_identifier">Símbolo não definido: %1$s</string>
+    <string name="error_wrong_arg_count">%1$s espera %2$d argumentos, recebeu %3$d</string>
+    <string name="error_domain">Valor fora do domínio da função</string>
+    <string name="error_invalid_definition">Definição inválida de variável ou função</string>
+    <string name="error_serialization">Não foi possível restaurar a sessão salva</string>
     <string name="error_internal">Erro interno do motor de cálculo</string>
 
     <!-- Barra Superior e Visor -->
@@ -32,8 +38,13 @@
     <string name="action_next_slot">Próximo Campo →</string>
     <string name="cd_next_slot">Avançar para o próximo argumento do modelo</string>
     <string name="action_exact_fraction">Exato: %1$s</string>
+    <string name="action_standard_format">Padrão</string>
     <string name="action_scientific">Científico</string>
     <string name="action_prime_factors">Fatores Primos</string>
+    <string name="action_polar_form">Forma Polar (r ∠ θ)</string>
+    <string name="action_rectangular_form">Retangular (a + bi)</string>
+    <string name="cd_result_format_menu">Mais opções de formato do resultado</string>
+    <string name="result_prime_unavailable">Fatoração inteira indisponível</string>
 
     <!-- Faixa Contextual e Painel Completo -->
     <string name="action_more_symbols">...</string>
@@ -105,6 +116,11 @@
     <!-- Painéis de Histórico e Variáveis -->
     <string name="history_sheet_title">Histórico</string>
     <string name="history_empty">Nenhum cálculo confirmado ainda</string>
-    <string name="variables_sheet_title">Variáveis Salvas</string>
-    <string name="variables_empty">Use x, y ou ans nas expressões</string>
+    <string name="history_clear_all">Limpar Histórico</string>
+    <string name="variables_sheet_title">Variáveis e Funções Salvas</string>
+    <string name="variables_section_heading">Variáveis</string>
+    <string name="functions_section_heading">Funções</string>
+    <string name="variables_quick_insert">Inserção Rápida</string>
+    <string name="variables_empty">Defina variáveis (ex.: x = 5.2) ou funções (ex.: f(x; y) = x^2 + 2*y)</string>
+    <string name="cd_delete_item">Excluir %1$s</string>
 </resources>

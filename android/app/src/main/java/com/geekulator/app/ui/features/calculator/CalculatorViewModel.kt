@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
+import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
+import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
@@ -11,6 +13,7 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -36,6 +39,8 @@ class CalculatorViewModel(
     private val evalDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val themePreferencesRepository: ThemePreferencesRepository =
         InMemoryThemePreferencesRepository(),
+    private val sessionPersistenceRepository: SessionPersistenceRepository =
+        InMemorySessionPersistenceRepository(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CalculatorUiState())
@@ -46,8 +51,25 @@ class CalculatorViewModel(
     val themePreferencesFlow = themePreferencesRepository.preferencesFlow
 
     private var evalJob: Job? = null
+    private var disclosureJob: Job? = null
     private var activeCancelToken: CancelToken? = null
     private val requestGeneration = AtomicLong(0L)
+
+    fun syncSessionFromStorage() {
+        viewModelScope.launch {
+            val restored = withContext(evalDispatcher) {
+                sessionPersistenceRepository.restoreIntoEngine(engine)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    angleUnit = restored.angleUnit,
+                    committedHistory = restored.history.map { it.expression to it.resultDisplay },
+                    savedVariables = restored.variables,
+                    savedFunctions = restored.functions,
+                )
+            }
+        }
+    }
 
     fun onExpressionChanged(newExpression: String) {
         updateExpressionInternal(
@@ -214,8 +236,117 @@ class CalculatorViewModel(
     }
 
     fun onCycleAngleUnit() {
+        val nextUnit = _uiState.value.angleUnit.next()
         _uiState.update { state ->
-            state.copy(angleUnit = state.angleUnit.next())
+            state.copy(angleUnit = nextUnit)
+        }
+        viewModelScope.launch {
+            withContext(evalDispatcher) {
+                engine.setAngleMode(nextUnit)
+                sessionPersistenceRepository.persistEngineScope(engine)
+            }
+            val currentExpr = _uiState.value.expression
+            if (currentExpr.isNotBlank()) {
+                updateExpressionInternal(
+                    newExpression = currentExpr,
+                    newCursor = _uiState.value.cursorPosition,
+                    newActiveSlot = _uiState.value.activeSlotRange,
+                )
+            }
+        }
+    }
+
+    fun onSelectDisclosureMode(mode: ResultDisclosureMode) {
+        disclosureJob?.cancel()
+        val committed = _uiState.value.committedValue ?: return
+        when (mode) {
+            ResultDisclosureMode.DEFAULT -> {
+                _uiState.update {
+                    it.copy(
+                        committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                        committedAlternateDisplay = null,
+                    )
+                }
+            }
+
+            ResultDisclosureMode.POLAR -> {
+                if (committed is CalcValue.Complex) {
+                    _uiState.update {
+                        it.copy(
+                            committedDisclosureMode = ResultDisclosureMode.POLAR,
+                            committedAlternateDisplay = committed.formattedPolar,
+                        )
+                    }
+                }
+            }
+
+            ResultDisclosureMode.SCIENTIFIC -> {
+                if (committed is CalcValue.Scalar) {
+                    disclosureJob = viewModelScope.launch {
+                        val sci = withContext(evalDispatcher) {
+                            engine.formatScientific(committed.formatted)
+                        }
+                        if (!isActive) return@launch
+                        _uiState.update {
+                            it.copy(
+                                committedDisclosureMode = ResultDisclosureMode.SCIENTIFIC,
+                                committedAlternateDisplay = sci ?: committed.formatted,
+                            )
+                        }
+                    }
+                }
+            }
+
+            ResultDisclosureMode.PRIME_FACTORS -> {
+                if (committed is CalcValue.Scalar) {
+                    val token = engine.createCancelToken()
+                    disclosureJob = viewModelScope.launch {
+                        val factors = withContext(evalDispatcher) {
+                            engine.primeFactorize(committed.formatted, token)
+                        }
+                        if (!isActive) return@launch
+                        _uiState.update {
+                            it.copy(
+                                committedDisclosureMode = ResultDisclosureMode.PRIME_FACTORS,
+                                committedAlternateDisplay = factors,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun onDeleteVariable(name: String) {
+        viewModelScope.launch {
+            val (vars, funcs) = withContext(evalDispatcher) {
+                engine.deleteVariable(name)
+                sessionPersistenceRepository.persistEngineScope(engine)
+                engine.listVariables() to engine.listFunctions()
+            }
+            _uiState.update {
+                it.copy(savedVariables = vars, savedFunctions = funcs)
+            }
+        }
+    }
+
+    fun onDeleteFunction(name: String) {
+        viewModelScope.launch {
+            val (vars, funcs) = withContext(evalDispatcher) {
+                engine.deleteFunction(name)
+                sessionPersistenceRepository.persistEngineScope(engine)
+                engine.listVariables() to engine.listFunctions()
+            }
+            _uiState.update {
+                it.copy(savedVariables = vars, savedFunctions = funcs)
+            }
+        }
+    }
+
+    fun onClearHistory() {
+        _uiState.update { it.copy(committedHistory = emptyList()) }
+        viewModelScope.launch(evalDispatcher) {
+            sessionPersistenceRepository.clearHistory()
         }
     }
 
@@ -299,8 +430,11 @@ class CalculatorViewModel(
                     activeSlotRange = null,
                     previewDisplay = null,
                     previewExactRational = null,
+                    committedValue = null,
                     committedDisplay = null,
                     committedExactRational = null,
+                    committedAlternateDisplay = null,
+                    committedDisclosureMode = ResultDisclosureMode.DEFAULT,
                     error = null,
                     errorSpan = null,
                     isEvaluating = false,
@@ -316,8 +450,11 @@ class CalculatorViewModel(
                 activeSlotRange = newActiveSlot,
                 previewDisplay = null,
                 previewExactRational = null,
+                committedValue = null,
                 committedDisplay = null,
                 committedExactRational = null,
+                committedAlternateDisplay = null,
+                committedDisclosureMode = ResultDisclosureMode.DEFAULT,
                 error = null,
                 errorSpan = null,
                 isEvaluating = true,
@@ -352,6 +489,18 @@ class CalculatorViewModel(
                                 it.copy(
                                     previewDisplay = value.formatted,
                                     previewExactRational = value.exactRational,
+                                    error = null,
+                                    errorSpan = null,
+                                    isEvaluating = false,
+                                )
+                            }
+                        }
+
+                        is CalcValue.Complex -> {
+                            _uiState.update {
+                                it.copy(
+                                    previewDisplay = value.formattedRect,
+                                    previewExactRational = null,
                                     error = null,
                                     errorSpan = null,
                                     isEvaluating = false,
@@ -413,27 +562,50 @@ class CalculatorViewModel(
 
             when (outcome) {
                 is EvalOutcome.Success -> {
-                    when (val value = outcome.value) {
-                        is CalcValue.Scalar -> {
-                            _uiState.update { state ->
-                                val updatedHistory = if (expression.isNotBlank()) {
-                                    (listOf(expression to value.formatted) + state.committedHistory)
-                                        .take(25)
-                                } else {
-                                    state.committedHistory
-                                }
-                                state.copy(
-                                    previewDisplay = null,
-                                    previewExactRational = null,
-                                    committedDisplay = value.formatted,
-                                    committedExactRational = value.exactRational,
-                                    error = null,
-                                    errorSpan = null,
-                                    isEvaluating = false,
-                                    committedHistory = updatedHistory,
-                                )
-                            }
+                    val value = outcome.value
+                    val displayStr = when (value) {
+                        is CalcValue.Scalar -> value.formatted
+                        is CalcValue.Complex -> value.formattedRect
+                    }
+                    val exactRational = (value as? CalcValue.Scalar)?.exactRational
+
+                    val (persistedHistory, vars, funcs) = withContext(evalDispatcher) {
+                        val hist = if (expression.isNotBlank()) {
+                            sessionPersistenceRepository.recordHistory(expression, displayStr)
+                        } else {
+                            emptyList()
                         }
+                        sessionPersistenceRepository.persistEngineScope(engine)
+                        Triple(hist, engine.listVariables(), engine.listFunctions())
+                    }
+
+                    if (!isActive || generation != requestGeneration.get()) {
+                        return@launch
+                    }
+
+                    _uiState.update { state ->
+                        val updatedHistory = if (persistedHistory.isNotEmpty()) {
+                            persistedHistory.map { it.expression to it.resultDisplay }
+                        } else if (expression.isNotBlank()) {
+                            (listOf(expression to displayStr) + state.committedHistory).take(100)
+                        } else {
+                            state.committedHistory
+                        }
+                        state.copy(
+                            previewDisplay = null,
+                            previewExactRational = null,
+                            committedValue = value,
+                            committedDisplay = displayStr,
+                            committedExactRational = exactRational,
+                            committedAlternateDisplay = null,
+                            committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                            error = null,
+                            errorSpan = null,
+                            isEvaluating = false,
+                            committedHistory = updatedHistory,
+                            savedVariables = vars,
+                            savedFunctions = funcs,
+                        )
                     }
                 }
 
@@ -455,7 +627,15 @@ class CalculatorViewModel(
     fun onClear() {
         cancelInFlightEvaluation()
         requestGeneration.incrementAndGet()
-        _uiState.value = CalculatorUiState()
+        _uiState.update { state ->
+            CalculatorUiState(
+                angleUnit = state.angleUnit,
+                activeFeature = state.activeFeature,
+                committedHistory = state.committedHistory,
+                savedVariables = state.savedVariables,
+                savedFunctions = state.savedFunctions,
+            )
+        }
     }
 
     override fun onCleared() {
@@ -468,6 +648,8 @@ class CalculatorViewModel(
         activeCancelToken = null
         evalJob?.cancel()
         evalJob = null
+        disclosureJob?.cancel()
+        disclosureJob = null
     }
 
     private fun spanOrNull(error: CalcError): IntRange? {

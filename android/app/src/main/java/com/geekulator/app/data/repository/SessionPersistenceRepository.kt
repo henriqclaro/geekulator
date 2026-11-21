@@ -1,0 +1,162 @@
+package com.geekulator.app.data.repository
+
+import com.geekulator.app.data.local.db.CalculationHistoryDao
+import com.geekulator.app.data.local.db.CalculationHistoryEntity
+import com.geekulator.app.data.local.db.SavedFunctionEntity
+import com.geekulator.app.data.local.db.SavedVariableEntity
+import com.geekulator.app.data.local.db.SessionScopeDao
+import com.geekulator.app.data.local.db.SessionSnapshotEntity
+import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.AngleUnit
+import com.geekulator.app.domain.model.HistoryRecord
+import com.geekulator.app.domain.model.SessionFunction
+import com.geekulator.app.domain.model.SessionVariable
+
+data class RestoredSessionState(
+    val angleUnit: AngleUnit,
+    val history: List<HistoryRecord>,
+    val variables: List<SessionVariable>,
+    val functions: List<SessionFunction>,
+)
+
+interface SessionPersistenceRepository {
+    suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState
+
+    suspend fun recordHistory(expression: String, resultDisplay: String): List<HistoryRecord>
+
+    suspend fun clearHistory()
+
+    suspend fun persistEngineScope(engine: CalcEngineGateway)
+}
+
+class RoomSessionPersistenceRepository(
+    private val historyDao: CalculationHistoryDao,
+    private val scopeDao: SessionScopeDao,
+) : SessionPersistenceRepository {
+
+    override suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState {
+        val snapshot = scopeDao.getSnapshot()
+        if (snapshot != null && snapshot.jsonPayload.isNotBlank()) {
+            engine.importSessionJson(snapshot.jsonPayload)
+        }
+        val history = historyDao.getRecent(limit = 100).map {
+            HistoryRecord(
+                id = it.id,
+                expression = it.expression,
+                resultDisplay = it.resultDisplay,
+                timestampMs = it.timestampMs,
+            )
+        }
+        return RestoredSessionState(
+            angleUnit = engine.getAngleMode(),
+            history = history,
+            variables = engine.listVariables(),
+            functions = engine.listFunctions(),
+        )
+    }
+
+    override suspend fun recordHistory(
+        expression: String,
+        resultDisplay: String,
+    ): List<HistoryRecord> {
+        val now = System.currentTimeMillis()
+        historyDao.insert(
+            CalculationHistoryEntity(
+                expression = expression,
+                resultDisplay = resultDisplay,
+                timestampMs = now,
+            ),
+        )
+        return historyDao.getRecent(limit = 100).map {
+            HistoryRecord(
+                id = it.id,
+                expression = it.expression,
+                resultDisplay = it.resultDisplay,
+                timestampMs = it.timestampMs,
+            )
+        }
+    }
+
+    override suspend fun clearHistory() {
+        historyDao.clearAll()
+    }
+
+    override suspend fun persistEngineScope(engine: CalcEngineGateway) {
+        val now = System.currentTimeMillis()
+        val json = engine.exportSessionJson()
+        if (json != null) {
+            scopeDao.upsertSnapshot(
+                SessionSnapshotEntity(
+                    id = 1,
+                    jsonPayload = json,
+                    updatedAtMs = now,
+                ),
+            )
+        }
+        val vars = engine.listVariables().map {
+            SavedVariableEntity(
+                name = it.name,
+                displayValue = it.displayValue,
+                updatedAtMs = now,
+            )
+        }
+        scopeDao.clearVariables()
+        if (vars.isNotEmpty()) {
+            scopeDao.upsertVariables(vars)
+        }
+
+        val funcs = engine.listFunctions().map {
+            SavedFunctionEntity(
+                name = it.name,
+                paramsCsv = it.params.joinToString(";"),
+                body = it.body,
+                updatedAtMs = now,
+            )
+        }
+        scopeDao.clearFunctions()
+        if (funcs.isNotEmpty()) {
+            scopeDao.upsertFunctions(funcs)
+        }
+    }
+}
+
+class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
+    private val history = mutableListOf<HistoryRecord>()
+    private var snapshotJson: String? = null
+    private var nextId = 1L
+
+    override suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState {
+        snapshotJson?.let { engine.importSessionJson(it) }
+        return RestoredSessionState(
+            angleUnit = engine.getAngleMode(),
+            history = history.toList(),
+            variables = engine.listVariables(),
+            functions = engine.listFunctions(),
+        )
+    }
+
+    override suspend fun recordHistory(
+        expression: String,
+        resultDisplay: String,
+    ): List<HistoryRecord> {
+        val record = HistoryRecord(
+            id = nextId++,
+            expression = expression,
+            resultDisplay = resultDisplay,
+            timestampMs = System.currentTimeMillis(),
+        )
+        history.add(0, record)
+        if (history.size > 100) {
+            history.removeAt(history.lastIndex)
+        }
+        return history.toList()
+    }
+
+    override suspend fun clearHistory() {
+        history.clear()
+    }
+
+    override suspend fun persistEngineScope(engine: CalcEngineGateway) {
+        snapshotJson = engine.exportSessionJson()
+    }
+}

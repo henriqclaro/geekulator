@@ -15,6 +15,7 @@ class CalculatorViewModelFactory(
                 errorMapper = container.calcErrorMapper,
                 evalDispatcher = container.evalDispatcher,
                 themePreferencesRepository = container.themePreferencesRepository,
+                sessionPersistenceRepository = container.sessionPersistenceRepository,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

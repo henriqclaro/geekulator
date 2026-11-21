@@ -2,9 +2,13 @@ package com.geekulator.app.di
 
 import android.content.Context
 import com.geekulator.app.data.engine.UniFFiCalcEngineGateway
+import com.geekulator.app.data.local.db.GeekulatorDatabase
 import com.geekulator.app.data.local.prefs.DataStoreThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
+import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
+import com.geekulator.app.data.repository.RoomSessionPersistenceRepository
+import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.ui.features.calculator.CalcErrorMapper
 import kotlinx.coroutines.CoroutineDispatcher
@@ -15,6 +19,7 @@ interface AppContainer {
     val calcErrorMapper: CalcErrorMapper
     val evalDispatcher: CoroutineDispatcher
     val themePreferencesRepository: ThemePreferencesRepository
+    val sessionPersistenceRepository: SessionPersistenceRepository
 }
 
 class DefaultAppContainer(
@@ -35,6 +40,18 @@ class DefaultAppContainer(
             DataStoreThemePreferencesRepository(context.applicationContext)
         } else {
             InMemoryThemePreferencesRepository()
+        }
+    }
+
+    override val sessionPersistenceRepository: SessionPersistenceRepository by lazy {
+        if (context != null) {
+            val db = GeekulatorDatabase.getInstance(context.applicationContext)
+            RoomSessionPersistenceRepository(
+                historyDao = db.calculationHistoryDao(),
+                scopeDao = db.sessionScopeDao(),
+            )
+        } else {
+            InMemorySessionPersistenceRepository()
         }
     }
 }

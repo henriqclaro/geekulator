@@ -19,5 +19,21 @@ sealed interface CalcError {
 
     data object IndeterminateOrNonReal : CalcError
 
+    data class UndefinedIdentifier(
+        val name: String,
+    ) : CalcError
+
+    data class WrongArgumentCount(
+        val name: String,
+        val expected: Int,
+        val found: Int,
+    ) : CalcError
+
+    data object DomainError : CalcError
+
+    data object InvalidDefinition : CalcError
+
+    data object SerializationError : CalcError
+
     data object InternalError : CalcError
 }
