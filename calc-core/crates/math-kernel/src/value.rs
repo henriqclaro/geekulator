@@ -38,6 +38,11 @@ pub enum EvalValue {
         dimension: String,
         compatible_units: Vec<String>,
     },
+    Symbolic {
+        expression: String,
+        pretty: String,
+        variables: Vec<String>,
+    },
 }
 
 pub trait ExtensionDomain: Send + Sync {

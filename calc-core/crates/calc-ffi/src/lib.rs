@@ -199,6 +199,11 @@ pub enum FfiEvalValue {
         dimension: String,
         compatible_units: Vec<String>,
     },
+    Symbolic {
+        expression: String,
+        pretty: String,
+        variables: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -275,6 +280,15 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
             formatted,
             dimension,
             compatible_units,
+        }),
+        Ok(EvalValue::Symbolic {
+            expression,
+            pretty,
+            variables,
+        }) => EvalResult::success(FfiEvalValue::Symbolic {
+            expression,
+            pretty,
+            variables,
         }),
         Ok(_) => EvalResult::failure(FfiCalcError::InternalError),
         Err(err) => EvalResult::failure(err.into()),

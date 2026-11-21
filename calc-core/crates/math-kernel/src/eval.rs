@@ -8,6 +8,9 @@ use dashu_int::IBig;
 use dashu_ratio::RBig;
 use serde::{Deserialize, Serialize};
 
+use crate::calculus::eval_f64::{eval_ast_f64, numeric_to_f64};
+use crate::calculus::{adaptive_gauss_kronrod, find_root, ridders_derivative};
+use crate::cas::{differentiate, expand as cas_expand, simplify as cas_simplify, SymExpr};
 use crate::complex::{
     c_abs, c_acos, c_add, c_arg, c_asin, c_atan, c_cos, c_cosh, c_div, c_exp, c_ln, c_mul, c_pow,
     c_sin, c_sinh, c_sqrt, c_sub, c_tan, c_tanh, ComplexBig,
@@ -38,6 +41,7 @@ pub(crate) enum NumericValue {
         display_scale: Option<Box<NumericValue>>,
         affine_temp: Option<AffineTemp>,
     },
+    Symbolic(SymExpr),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +102,7 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
+            Self::Symbolic(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -110,6 +115,7 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
+            Self::Symbolic(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -148,6 +154,9 @@ impl NumericValue {
                 si_value: Box::new(si_value.to_serialized()),
                 dim: *dim,
                 display_unit: display_unit.clone(),
+            },
+            Self::Symbolic(sym) => SerializedValue::Approx {
+                value: sym.format_plain(),
             },
         }
     }
@@ -234,6 +243,14 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "im"
             | "arg"
             | "conj"
+            | "diff"
+            | "expand"
+            | "simplify"
+            | "nderiv"
+            | "integrate"
+            | "sum"
+            | "prod"
+            | "solve"
     )
 }
 
@@ -246,7 +263,50 @@ pub(crate) fn eval_expr(
     call_depth: usize,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
-    eval_expr_mode(expr, src, ctx, locals, call_depth, false, steps)
+    match eval_expr_mode(expr, src, ctx, locals, call_depth, false, steps) {
+        Ok(val) => Ok(val),
+        Err(CalcError::UndefinedIdentifier { name })
+            if locals.is_none() && call_depth == 0 && !expr_has_unknown_call(expr, src, ctx) =>
+        {
+            let _ = name;
+            let sym = SymExpr::from_ast(expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let simplified = cas_simplify(sym, ctx.limits, ctx.cancel, steps)?;
+            match simplified {
+                SymExpr::Const(r) => Ok(NumericValue::Exact(r)),
+                other => Ok(NumericValue::Symbolic(other)),
+            }
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn expr_has_unknown_call(expr: &Expr, src: &str, ctx: &EvalContext<'_>) -> bool {
+    match expr {
+        Expr::Number { .. } | Expr::Ident { .. } => false,
+        Expr::Unary { rhs, .. } => expr_has_unknown_call(rhs, src, ctx),
+        Expr::Postfix { lhs, .. } => expr_has_unknown_call(lhs, src, ctx),
+        Expr::Binary { lhs, rhs, .. } => {
+            expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
+        }
+        Expr::Convert { lhs, rhs, .. } => {
+            expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
+        }
+        Expr::Call {
+            name_start,
+            name_len,
+            args,
+        } => {
+            let name = &src[*name_start..(*name_start + *name_len)];
+            let known = is_reserved_name(name)
+                || ctx.functions.contains_key(name)
+                || ctx.variables.contains_key(name);
+            if !known {
+                true
+            } else {
+                args.iter().any(|a| expr_has_unknown_call(a, src, ctx))
+            }
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -319,6 +379,11 @@ fn eval_expr_mode(
             args,
         } => {
             let name = &src[*name_start..(*name_start + *name_len)];
+            if let Some(special) =
+                try_eval_special_form(name, args, src, ctx, locals, call_depth, wp, steps)?
+            {
+                return Ok(special);
+            }
             let mut eval_args = Vec::with_capacity(args.len());
             for arg in args {
                 eval_args.push(eval_expr_mode(
@@ -328,6 +393,235 @@ fn eval_expr_mode(
             eval_call(name, eval_args, ctx, locals, call_depth, wp, steps)
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn try_eval_special_form(
+    name: &str,
+    args: &[Expr],
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    wp: usize,
+    steps: &mut usize,
+) -> Result<Option<NumericValue>, CalcError> {
+    match name {
+        "simplify" => {
+            if args.len() != 1 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 1,
+                    found: args.len(),
+                });
+            }
+            let sym =
+                SymExpr::from_ast(&args[0], src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let res = cas_simplify(sym, ctx.limits, ctx.cancel, steps)?;
+            Ok(Some(sym_to_numeric(res)))
+        }
+        "expand" => {
+            if args.len() != 1 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 1,
+                    found: args.len(),
+                });
+            }
+            let sym =
+                SymExpr::from_ast(&args[0], src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let res = cas_expand(sym, ctx.limits, ctx.cancel, steps)?;
+            Ok(Some(sym_to_numeric(res)))
+        }
+        "diff" => {
+            if args.is_empty() || args.len() > 2 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 2,
+                    found: args.len(),
+                });
+            }
+            let sym =
+                SymExpr::from_ast(&args[0], src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let var_name = if args.len() == 2 {
+                extract_var_name(&args[1], src)?
+            } else {
+                sym.free_variables()
+                    .into_iter()
+                    .next()
+                    .unwrap_or_else(|| "x".to_string())
+            };
+            let res = differentiate(&sym, &var_name, ctx.limits, ctx.cancel, steps)?;
+            Ok(Some(sym_to_numeric(res)))
+        }
+        "nderiv" => {
+            if args.len() != 3 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 3,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let pt_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+            let point = numeric_to_f64(&pt_val)?;
+            let deriv = ridders_derivative(
+                |x, st| {
+                    eval_ast_f64(
+                        &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
+                    )
+                },
+                point,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            Ok(Some(f64_to_numeric(deriv)?))
+        }
+        "integrate" => {
+            if args.len() != 4 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 4,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let a_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+            let b_val = eval_expr_mode(&args[3], src, ctx, locals, call_depth, false, steps)?;
+            let a = numeric_to_f64(&a_val)?;
+            let b = numeric_to_f64(&b_val)?;
+            let area = adaptive_gauss_kronrod(
+                |x, st| {
+                    eval_ast_f64(
+                        &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
+                    )
+                },
+                a,
+                b,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            Ok(Some(f64_to_numeric(area)?))
+        }
+        "sum" | "prod" => {
+            if args.len() != 4 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 4,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let s_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+            let e_val = eval_expr_mode(&args[3], src, ctx, locals, call_depth, false, steps)?;
+            let start = numeric_to_i64(&s_val)?;
+            let end = numeric_to_i64(&e_val)?;
+            let is_sum = name == "sum";
+            if start > end {
+                return Ok(Some(NumericValue::Exact(if is_sum {
+                    RBig::ZERO
+                } else {
+                    RBig::ONE
+                })));
+            }
+            let count = end.saturating_sub(start).saturating_add(1) as usize;
+            if count > ctx.limits.max_steps {
+                return Err(CalcError::ResourceLimitExceeded {
+                    kind: ResourceLimitKind::StepBudget,
+                });
+            }
+            let mut acc = NumericValue::Exact(if is_sum { RBig::ZERO } else { RBig::ONE });
+            let mut local_map = locals.cloned().unwrap_or_default();
+            for k in start..=end {
+                tick_step(steps, ctx.limits, ctx.cancel)?;
+                local_map.insert(var_name.clone(), NumericValue::Exact(RBig::from(k)));
+                let term = eval_expr_mode(
+                    &args[0],
+                    src,
+                    ctx,
+                    Some(&local_map),
+                    call_depth + 1,
+                    false,
+                    steps,
+                )?;
+                acc = eval_binary(
+                    if is_sum { BinOp::Add } else { BinOp::Mul },
+                    acc,
+                    term,
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                )?;
+            }
+            Ok(Some(acc))
+        }
+        "solve" => {
+            if args.len() != 3 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 3,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let g_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+            let guess = numeric_to_f64(&g_val)?;
+            let root = find_root(
+                |x, st| {
+                    eval_ast_f64(
+                        &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
+                    )
+                },
+                guess,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            Ok(Some(f64_to_numeric(root)?))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn sym_to_numeric(sym: SymExpr) -> NumericValue {
+    match sym {
+        SymExpr::Const(r) => NumericValue::Exact(r),
+        other => NumericValue::Symbolic(other),
+    }
+}
+
+fn extract_var_name(expr: &Expr, src: &str) -> Result<String, CalcError> {
+    match expr {
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => Ok(src[*byte_start..(*byte_start + *byte_len)].to_string()),
+        _ => Err(CalcError::InvalidDefinition),
+    }
+}
+
+fn numeric_to_i64(val: &NumericValue) -> Result<i64, CalcError> {
+    match val {
+        NumericValue::Exact(r) if r.is_int() => {
+            i64::try_from(r.numerator()).map_err(|_| CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::OperandTooLarge,
+            })
+        }
+        _ => Err(CalcError::DomainError),
+    }
+}
+
+fn f64_to_numeric(val: f64) -> Result<NumericValue, CalcError> {
+    if !val.is_finite() {
+        return Err(CalcError::DomainError);
+    }
+    let clean = if val.abs() < 1e-13 { 0.0 } else { val };
+    let s = format!("{clean:.12}");
+    let db = DBig::from_str(&s).map_err(|_| CalcError::DomainError)?;
+    Ok(NumericValue::Approx(db))
 }
 
 fn negate_value(
@@ -359,6 +653,7 @@ fn negate_value(
             display_scale,
             affine_temp,
         }),
+        NumericValue::Symbolic(sym) => Ok(NumericValue::Symbolic(SymExpr::Neg(Box::new(sym)))),
     }
 }
 
@@ -1059,7 +1354,7 @@ fn try_eval_builtin(
                         NumericValue::Complex(c) => {
                             NumericValue::Approx(c_abs(c, wp, limits, cancel, steps)?)
                         }
-                        NumericValue::Quantity { .. } => unreachable!(),
+                        NumericValue::Quantity { .. } | NumericValue::Symbolic(_) => unreachable!(),
                     };
                     NumericValue::Quantity {
                         si_value: Box::new(abs_inner),
@@ -1068,6 +1363,9 @@ fn try_eval_builtin(
                         display_scale: display_scale.clone(),
                         affine_temp: *affine_temp,
                     }
+                }
+                NumericValue::Symbolic(sym) => {
+                    NumericValue::Symbolic(SymExpr::Call("abs".to_string(), vec![sym.clone()]))
                 }
             }
         }
@@ -1282,6 +1580,7 @@ pub(crate) fn to_eval_value(
                 EvalValue::Scalar { formatted, .. } => formatted,
                 EvalValue::Complex { formatted_rect, .. } => format!("({formatted_rect})"),
                 EvalValue::Quantity { formatted, .. } => formatted,
+                EvalValue::Symbolic { pretty, .. } => pretty,
             };
             let formatted = format!("{value_str} {unit_str}");
             EvalValue::Quantity {
@@ -1292,6 +1591,11 @@ pub(crate) fn to_eval_value(
                 compatible_units: compatible_units_for(&dim),
             }
         }
+        NumericValue::Symbolic(sym) => EvalValue::Symbolic {
+            expression: sym.format_plain(),
+            pretty: sym.format_pretty(),
+            variables: sym.free_variables(),
+        },
     }
 }
 

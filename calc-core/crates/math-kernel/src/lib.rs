@@ -1,3 +1,5 @@
+pub mod calculus;
+pub mod cas;
 pub mod complex;
 pub mod error;
 pub mod eval;
@@ -107,6 +109,7 @@ impl CalcSession {
                     EvalValue::Scalar { formatted, .. } => formatted,
                     EvalValue::Complex { formatted_rect, .. } => formatted_rect,
                     EvalValue::Quantity { formatted, .. } => formatted,
+                    EvalValue::Symbolic { pretty, .. } => pretty,
                 };
                 (name.clone(), display)
             })

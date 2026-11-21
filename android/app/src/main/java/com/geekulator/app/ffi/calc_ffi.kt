@@ -2448,6 +2448,17 @@ sealed class FfiEvalValue {
         companion object
     }
     
+    data class Symbolic(
+        val `expression`: kotlin.String, 
+        val `pretty`: kotlin.String, 
+        val `variables`: List<kotlin.String>) : FfiEvalValue()
+        
+    {
+        
+
+        companion object
+    }
+    
 
     
 
@@ -2479,6 +2490,11 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
             3 -> FfiEvalValue.Quantity(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterSequenceString.read(buf),
+                )
+            4 -> FfiEvalValue.Symbolic(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterSequenceString.read(buf),
@@ -2519,6 +2535,15 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 + FfiConverterSequenceString.allocationSize(value.`compatibleUnits`)
             )
         }
+        is FfiEvalValue.Symbolic -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`expression`)
+                + FfiConverterString.allocationSize(value.`pretty`)
+                + FfiConverterSequenceString.allocationSize(value.`variables`)
+            )
+        }
     }
 
     override fun write(value: FfiEvalValue, buf: ByteBuffer) {
@@ -2546,6 +2571,13 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterString.write(value.`formatted`, buf)
                 FfiConverterString.write(value.`dimension`, buf)
                 FfiConverterSequenceString.write(value.`compatibleUnits`, buf)
+                Unit
+            }
+            is FfiEvalValue.Symbolic -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`expression`, buf)
+                FfiConverterString.write(value.`pretty`, buf)
+                FfiConverterSequenceString.write(value.`variables`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
