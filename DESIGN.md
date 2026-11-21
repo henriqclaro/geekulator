@@ -1,111 +1,358 @@
-# Design System & Visual Specification — Geekulator
+# Design System, Expressive Motion & Visual Specification — Geekulator
 
-## 1. Design Philosophy
+## 1. Design Philosophy & Mandatory Animation Rule
 
-**Geekulator** pairs utilitarian mathematical clarity with tactile **Material 3 Expressive** craftsmanship.
+**Geekulator** pairs utilitarian mathematical clarity with tactile **Material 3 Expressive** craftsmanship inspired by **Aperture** ([XDanfr/Aperture](https://github.com/XDanfr/Aperture)) for visual hierarchy, expressive color tokens, and interactive swatches/toggles, and **ImageToolbox** ([T8RIN/ImageToolbox](https://github.com/T8RIN/ImageToolbox)) for spring-driven micro-animations, positional container shapes, and interactive press morphing.
 
-- **Content Over Chrome:** Mathematical expressions, numbers, curves, and matrices are the visual focal point. Avoid unnecessary borders, drop shadows, ornamental dividers, or decorative status labels.
-- **Tonal Depth Over Elevation:** Establish visual hierarchy exclusively through Material 3 tonal surface stepping (`surfaceContainerLowest` through `surfaceContainerHighest`) rather than elevation shadows or hairline outlines.
-- **Tactile Restraint:** Animations and shape morphing must feel crisp, mechanical, and responsive—never bouncy, floaty, or theatrical.
+- **Animations Are Mandatory (Always Animate State Changes):** Every visual state change—key press, corner radius change, color palette switch, primary/secondary (`2nd`) glyph flip, live preview appearance, autocomplete bar expansion, floating toolbar tab selection, and settings toggle—**MUST** be animated. Never render abrupt, un-animated state jumps.
+- **Accent-Tinted Tonal Depth:** Establish visual hierarchy through Material 3 tonal surface stepping (`surfaceContainerLowest` through `surfaceContainerHighest`) subtly tinted (`3%–8%` linear blend) with the active `primary` accent color (Aperture `apertureNeutrals` pattern), eliminating flat, lifeless monochrome gray surfaces.
+- **Grouped Positional Geometry:** Stacked preference cards, history rows, and segmented controls use positional corner rounding (`ShapeDefaults.byIndex` from ImageToolbox)—generous outer corners (`24.dp`) paired with tight inner seams (`6.dp`) that morph smoothly on interaction.
+- **Crisp Vector Iconography:** Never use bitmap emojis (such as `📈`) or raw unstyled text glyphs for UI controls. Always use crisp `ImageVector` icons inside tonal squircle/pill `IconShapeContainer` badges.
 
 ---
 
-## 2. Color System (Material You + Classic Blue Default)
+## 2. Color System (Material You + Aperture Expressive Palettes)
 
-### Dynamic Color & Theme Modes
+### Dynamic Color, Named Palettes & Cross-Fading (`Aperture` Pattern)
 
 - **Material You First:** On Android 12+ (`API 31+`), initialize the theme using `dynamicLightColorScheme(context)` and `dynamicDarkColorScheme(context)` by default.
-- **User Override:** Provide a clean theme setting allowing users to switch between **Dynamic (Wallpaper)** and **Classic Blue (Default)**, as well as **System / Light / Dark** appearance.
+- **Expressive Multi-Palette Studio:** Provide user-selectable palettes inspired by `XDanfr/Aperture` (`ThemeOptions.kt` & `CompanionTheme.kt`):
+  1. **Dynamic (Material You)** — Wallpaper-extracted tonal scheme
+  2. **Classic Cobalt Blue (Default Fallback, `#1967D2`)** — High-clarity scientific cobalt palette
+  3. **Aperture Purple (`#D0BCFF` / `#6750A4`)** — Signature expressive violet-indigo palette
+  4. **Emerald Green (`#7DDA9A` / `#006D3B`)** — Crisp botanical Mint/Emerald contrast
+  5. **Cinema Red (`#FFB4AB` / `#B3261E`)** — Warm crimson-amber mathematical studio palette
+  6. **Sunset Orange (`#FFB86B` / `#9A4500`)** — High-warmth solar orange tonal palette
+  7. **Ocean Teal (`#7CD8D2` / `#006A66`)** — Deep cyan-teal precision palette
+  8. **Neon Pink (`#FFB0D0` / `#984062`)** — Expressive magenta-violet palette
+- **Pure Black (AMOLED) Mode:** Optional toggle that lowers dark `surface` and `surfaceContainerLowest` to true OLED pitch black (`#000000`) while preserving accent-tinted elevated key containers.
 
-### Classic Blue Fallback Palette (Seed: `#1967D2`)
+### Reusable Snippet 1: Animated Expressive Theme & Accent-Tinted Neutrals (`Aperture`)
 
-When Dynamic Color is unavailable or disabled, use a crisp Cobalt/Royal Blue tonal palette engineered for high contrast and zero eye fatigue:
+```kotlin
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AnimatedExpressiveTheme(
+    targetScheme: ColorScheme,
+    typography: Typography,
+    shapes: Shapes,
+    content: @Composable () -> Unit,
+) {
+    val motionScheme = remember { MotionScheme.expressive() }
+    val colorSpec = remember(motionScheme) { motionScheme.fastEffectsSpec<Color>() }
 
-| Token Role                | Light Theme (`#F8F9FC` base) | Dark Theme (`#111318` base) | Usage                                                                    |
-| :------------------------ | :--------------------------- | :-------------------------- | :----------------------------------------------------------------------- |
-| `primary`                 | `#1967D2`                    | `#A8C7FA`                   | Primary commit (`=`), active selection indicators, primary plotted curve |
-| `onPrimary`               | `#FFFFFF`                    | `#062E6F`                   | High-contrast glyph on `primary`                                         |
-| `primaryContainer`        | `#D3E3FD`                    | `#0842A0`                   | Active `ALT` lock state, emphasized action pills                         |
-| `onPrimaryContainer`      | `#041E49`                    | `#D3E3FD`                   | Label on `primaryContainer`                                              |
-| `secondaryContainer`      | `#E1E3E8`                    | `#333740`                   | Arithmetic & algebraic operator keys (`+`, `−`, `×`, `÷`, `^`)           |
-| `onSecondaryContainer`    | `#191C22`                    | `#E2E5EC`                   | Glyphs on operator keys                                                  |
-| `tertiaryContainer`       | `#D7E3F8`                    | `#2B3A4E`                   | Clear (`C`), backspace (`⌫`), and structural parentheses keys            |
-| `onTertiaryContainer`     | `#101C2B`                    | `#D7E3F8`                   | Glyphs on utility keys                                                   |
-| `surface`                 | `#F8F9FC`                    | `#111318`                   | Root screen background                                                   |
-| `surfaceContainerLowest`  | `#FFFFFF`                    | `#0C0E12`                   | 2D graphing canvas & matrix cell wells                                   |
-| `surfaceContainerLow`     | `#F1F3F8`                    | `#191C22`                   | Expression display card & history items                                  |
-| `surfaceContainer`        | `#EBEEF4`                    | `#1E2128`                   | Contextual function strip & scientific keys                              |
-| `surfaceContainerHigh`    | `#E4E8F0`                    | `#282C35`                   | Standard numeric keys (`0`–`9`, `.`) & `FloatingToolbar`                 |
-| `surfaceContainerHighest` | `#DDE1EA`                    | `#333741`                   | Pressed key state & modal sheets                                         |
-| `outlineVariant`          | `#C4C7D0`                    | `#434750`                   | Subtle graph gridlines (`alpha = 0.25f`) and matrix brackets             |
+    @Composable
+    fun Color.anim(label: String): Color =
+        animateColorAsState(targetValue = this, animationSpec = colorSpec, label = label).value
 
-### Color Restraint Rules
+    val animatedScheme = targetScheme.copy(
+        primary = targetScheme.primary.anim("primary"),
+        onPrimary = targetScheme.onPrimary.anim("onPrimary"),
+        primaryContainer = targetScheme.primaryContainer.anim("primaryContainer"),
+        onPrimaryContainer = targetScheme.onPrimaryContainer.anim("onPrimaryContainer"),
+        secondary = targetScheme.secondary.anim("secondary"),
+        onSecondary = targetScheme.onSecondary.anim("onSecondary"),
+        secondaryContainer = targetScheme.secondaryContainer.anim("secondaryContainer"),
+        onSecondaryContainer = targetScheme.onSecondaryContainer.anim("onSecondaryContainer"),
+        tertiary = targetScheme.tertiary.anim("tertiary"),
+        onTertiary = targetScheme.onTertiary.anim("onTertiary"),
+        tertiaryContainer = targetScheme.tertiaryContainer.anim("tertiaryContainer"),
+        onTertiaryContainer = targetScheme.onTertiaryContainer.anim("onTertiaryContainer"),
+        background = targetScheme.background.anim("background"),
+        surface = targetScheme.surface.anim("surface"),
+        onSurface = targetScheme.onSurface.anim("onSurface"),
+        onSurfaceVariant = targetScheme.onSurfaceVariant.anim("onSurfaceVariant"),
+        surfaceContainerLowest = targetScheme.surfaceContainerLowest.anim("surfaceContainerLowest"),
+        surfaceContainerLow = targetScheme.surfaceContainerLow.anim("surfaceContainerLow"),
+        surfaceContainer = targetScheme.surfaceContainer.anim("surfaceContainer"),
+        surfaceContainerHigh = targetScheme.surfaceContainerHigh.anim("surfaceContainerHigh"),
+        surfaceContainerHighest = targetScheme.surfaceContainerHighest.anim("surfaceContainerHighest"),
+    )
 
-- **Zero Artificial Gradients or Glows:** Never use radial glows, neon blurs, or multi-stop decorative gradients on buttons or cards.
-- **No Static Status Chips:** Do not render decorative pills or badges indicating mode state, engine status, or precision metadata inside the display card. Communicate state purely through active button fills and clean inline typography.
+    MaterialExpressiveTheme(
+        colorScheme = animatedScheme,
+        motionScheme = motionScheme,
+        typography = typography,
+        shapes = shapes,
+        content = content,
+    )
+}
+
+/** Tints neutral surface containers with the active primary accent so dark/light themes never look lifeless. */
+fun ColorScheme.withAccentTintedSurfaces(
+    isDark: Boolean,
+    amoledPitchBlack: Boolean = false,
+): ColorScheme {
+    fun lerpColor(base: Color, tint: Color, fraction: Float): Color = Color(
+        red = base.red + (tint.red - base.red) * fraction,
+        green = base.green + (tint.green - base.green) * fraction,
+        blue = base.blue + (tint.blue - base.blue) * fraction,
+        alpha = 1f,
+    )
+    val accent = primary
+    return if (isDark) {
+        val rootSurface = if (amoledPitchBlack) Color.Black else lerpColor(surface, accent, 0.02f)
+        copy(
+            background = rootSurface,
+            surface = rootSurface,
+            surfaceContainerLowest = if (amoledPitchBlack) Color.Black else lerpColor(surfaceContainerLowest, accent, 0.02f),
+            surfaceContainerLow = lerpColor(surfaceContainerLow, accent, 0.045f),
+            surfaceContainer = lerpColor(surfaceContainer, accent, 0.065f),
+            surfaceContainerHigh = lerpColor(surfaceContainerHigh, accent, 0.085f),
+            surfaceContainerHighest = lerpColor(surfaceContainerHighest, accent, 0.11f),
+        )
+    } else {
+        copy(
+            surfaceContainerLow = lerpColor(surfaceContainerLow, accent, 0.025f),
+            surfaceContainer = lerpColor(surfaceContainer, accent, 0.04f),
+            surfaceContainerHigh = lerpColor(surfaceContainerHigh, accent, 0.055f),
+            surfaceContainerHighest = lerpColor(surfaceContainerHighest, accent, 0.075f),
+        )
+    }
+}
+```
+
+### Reusable Snippet 2: Tri-Color Palette Swatch (`ApertureThemeSwatch`)
+
+```kotlin
+@Composable
+fun ExpressiveThemeSwatch(
+    primaryColor: Color,
+    secondaryColor: Color,
+    tertiaryColor: Color,
+    isDynamicSweep: Boolean,
+    dynamicSweepColors: List<Color>,
+    outlineColor: Color,
+    modifier: Modifier = Modifier,
+    outlineWidth: Dp = 1.5.dp,
+) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = outlineWidth.toPx()
+        if (isDynamicSweep && dynamicSweepColors.size >= 2) {
+            drawCircle(brush = Brush.sweepGradient(dynamicSweepColors))
+        } else {
+            drawArc(color = primaryColor, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+            drawArc(color = secondaryColor, startAngle = 90f, sweepAngle = 90f, useCenter = true)
+            drawArc(color = tertiaryColor, startAngle = 0f, sweepAngle = 90f, useCenter = true)
+        }
+        drawCircle(
+            color = outlineColor,
+            radius = size.minDimension / 2f - strokeWidth / 2f,
+            style = Stroke(width = strokeWidth),
+        )
+    }
+}
+```
 
 ---
 
-## 3. Typography & Mathematical Legibility
+## 3. Mandatory Animations & Motion System (`ImageToolbox` + `Aperture`)
 
-### Font & Tabular Alignment
+Every interactive widget and state change in Geekulator MUST use the following motion primitives:
+
+### Reusable Snippet 3: Expressive Easing, Value Animation Extensions & Spring Specs (`ImageToolbox`)
+
+```kotlin
+// Custom cubic-bezier curves from T8RIN/ImageToolbox (Easing.kt)
+val FancyTransitionEasing = CubicBezierEasing(0.48f, 0.19f, 0.05f, 1.03f)
+val AlphaEasing = CubicBezierEasing(0.4f, 0.4f, 0.17f, 0.9f)
+val PointToPointEasing = CubicBezierEasing(0.55f, 0.55f, 0f, 1f)
+val SoftEasing = CubicBezierEasing(0.46f, 0.41f, 0.29f, 0.92f)
+
+fun <T> expressiveSpringSpec(
+    dampingRatio: Float = 0.65f,
+    stiffness: Float = Spring.StiffnessMedium,
+): SpringSpec<T> = spring(
+    dampingRatio = dampingRatio,
+    stiffness = stiffness,
+)
+
+@Composable
+fun Float.animate(
+    animationSpec: AnimationSpec<Float> = expressiveSpringSpec(),
+    label: String = "FloatAnimation",
+): Float = animateFloatAsState(
+    targetValue = this,
+    animationSpec = animationSpec,
+    label = label,
+).value
+
+@Composable
+fun Dp.animate(
+    animationSpec: AnimationSpec<Dp> = expressiveSpringSpec(dampingRatio = 0.78f),
+    label: String = "DpAnimation",
+): Dp = animateDpAsState(
+    targetValue = this,
+    animationSpec = animationSpec,
+    label = label,
+).value
+
+fun expressiveContentTransform(): ContentTransform =
+    (fadeIn(animationSpec = tween(220, easing = AlphaEasing)) +
+        scaleIn(initialScale = 0.92f, animationSpec = expressiveSpringSpec())) togetherWith
+        (fadeOut(animationSpec = tween(150, easing = AlphaEasing)) +
+            scaleOut(targetScale = 0.92f, animationSpec = tween(150, easing = PointToPointEasing)))
+```
+
+### Reusable Snippet 4: Positional Grouped Container Shapes & Interaction Morphing (`ImageToolbox`)
+
+```kotlin
+object ExpressiveShapeDefaults {
+    @Composable
+    fun byIndex(
+        index: Int,
+        size: Int,
+        outerCorner: Dp = 24.dp,
+        innerCorner: Dp = 6.dp,
+    ): RoundedCornerShape {
+        val allRounded = index == -1 || size <= 1
+        val roundTop = allRounded || index == 0
+        val roundBottom = allRounded || index == size - 1
+
+        val topCorner = (if (roundTop) outerCorner else innerCorner).animate(label = "topCorner")
+        val bottomCorner = (if (roundBottom) outerCorner else innerCorner).animate(label = "bottomCorner")
+
+        return RoundedCornerShape(
+            topStart = topCorner,
+            topEnd = topCorner,
+            bottomStart = bottomCorner,
+            bottomEnd = bottomCorner,
+        )
+    }
+}
+```
+
+### Reusable Snippet 5: Tactile Scale-Bounce & Tonal Border Container (`Aperture` + `ImageToolbox`)
+
+```kotlin
+@Composable
+fun Modifier.expressivePressScale(
+    isPressed: Boolean,
+    pressedScale: Float = 0.93f,
+    dampingRatio: Float = 0.65f,
+    stiffness: Float = 450f,
+): Modifier {
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = dampingRatio, stiffness = stiffness),
+        label = "expressive_press_scale",
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
+fun Modifier.expressiveContainer(
+    shape: Shape,
+    containerColor: Color,
+    drawBorder: Boolean = true,
+    borderAlpha: Float = 0.16f,
+): Modifier {
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = borderAlpha)
+    return this
+        .clip(shape)
+        .background(color = containerColor, shape = shape)
+        .then(
+            if (drawBorder) {
+                Modifier.border(width = 1.dp, color = borderColor, shape = shape)
+            } else {
+                Modifier
+            },
+        )
+}
+```
+
+### Reusable Snippet 6: Tactile `ExpressiveToggle` (`Aperture`)
+
+```kotlin
+@Composable
+fun ExpressiveToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        label = "toggle_track",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "toggle_thumb",
+    )
+    val thumbSize by animateDpAsState(
+        targetValue = if (checked) 24.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
+        label = "toggle_thumb_size",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 4.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
+        label = "toggle_thumb_offset",
+    )
+
+    Box(
+        modifier = modifier
+            .width(52.dp)
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(
+                width = if (checked) 0.dp else 1.5.dp,
+                color = if (checked) Color.Transparent else MaterialTheme.colorScheme.outline,
+                shape = CircleShape,
+            )
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(thumbColor),
+        )
+    }
+}
+```
+
+---
+
+## 4. Typography & Mathematical Legibility
 
 - Use clean geometric/humanist sans-serif typography (`MaterialTheme.typography`) with **`fontFeatureSettings = "tnum"` (tabular figures)** enforced globally across all numbers, live previews, matrix cells, and axis ticks so digits never jitter horizontally as values update.
-
-### Type Scale & Hierarchy
-
-- **Active Expression Input:** `headlineLarge` (`32.sp`, `FontWeight.Normal`, `onSurface`), dynamically stepping down to `headlineMedium` (`26.sp`) and `titleLarge` (`22.sp`) as expression length increases so multi-term formulas remain legible without crowding.
-- **Live Ghost Preview:** `headlineSmall` (`24.sp`, `FontWeight.Medium`, `onSurfaceVariant` at `0.72f` alpha), right-aligned below the expression.
-- **Committed Result:** `displaySmall` (`36.sp`, `FontWeight.SemiBold`, `primary` or `onSurface`), tight tracking (`-0.5.sp`).
-- **Keypad Primary Glyphs:** `titleLarge` (`22.sp`, `FontWeight.Medium`), with `fontScale` clamped to `1.15f` inside key buttons to preserve layout geometry.
-- **Keypad Secondary Hints:** `labelSmall` (`11.sp`, `FontWeight.Normal`, `onSurfaceVariant` at `0.68f` alpha), anchored cleanly in the top-right corner of dual-function keys.
-
----
-
-## 4. Shape System & Expressive Motion
-
-### Corner Radius Hierarchy
-
-- **Bottom Sheets & Large Modals:** `RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)`
-- **Expression Display Surface:** `RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)` (seamless full-bleed top edge meeting the status bar)
-- **`5×5` Keypad Keys:** `RoundedCornerShape(20.dp)` at rest
-- **`FloatingToolbar` & Contextual Chips:** `CircleShape` (`50%` pill radius)
-
-### `RoundedPolygon` Key Morphing (`androidx.graphics:graphics-shapes`)
-
-- Dual and numeric keypad buttons use `RoundedPolygon` morphing on press: transitioning from a crisp rounded square (`cornerRadius = 0.28f`) at rest to a softer, fuller squircle (`cornerRadius = 0.48f`) while pressed, paired with a subtle tonal shift toward `surfaceContainerHighest`.
-- The primary `SplitButtonLayout` (`=`) uses a pill-end geometry (`CircleShape` outer corners with a `6.dp` inner split gap between the commit action and the overflow trigger).
-
-### Calibrated Spring Physics
-
-Use deterministic, well-damped springs across all interactive transitions (avoid linear `tween()` animations):
-
-- **Key Press & Shape Morph:** `spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium)`
-- **Drawer, Sheet & `ALT` Flip Transitions:** `spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)`
-- **2D Graph Pan/Zoom Settle:** `spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessLow)`
+- **Active Expression Input:** `headlineLarge` (`32.sp`, `FontWeight.Normal`, `onSurface`), dynamically stepping down to `headlineMedium` (`26.sp`) and `titleLarge` (`22.sp`) as expression length increases, animated via `animateContentSize()`.
+- **Live Ghost Preview:** `headlineSmall` (`24.sp`, `FontWeight.Medium`, `onSurfaceVariant` at `0.78f` alpha), animated with `AnimatedContent(transitionSpec = { expressiveContentTransform() })`.
+- **Committed Result:** `displaySmall` (`36.sp`, `FontWeight.SemiBold`, `primary`), tight tracking (`-0.5.sp`), animated with `AnimatedContent`.
+- **Keypad Primary Glyphs:** `titleLarge` (`22.sp`, `FontWeight.SemiBold`), with `fontScale` clamped to `1.15f` inside key buttons and wrapped in `AnimatedContent` so toggling `2nd` (`ALT`) flips labels with a crisp spring transition.
+- **Keypad Secondary Hints:** `labelSmall` (`11.sp`, `FontWeight.Medium`, `onSurfaceVariant` at `0.78f` alpha), anchored in the top-right corner of dual-function keys.
 
 ---
 
 ## 5. Component & Layout Guidelines
 
 ### Expression Readout Card
+- Occupies `~34%` height in portrait inside an accent-tinted `surfaceContainerLow` container with `28.dp` bottom corners (`ExpressionDisplayShape`) and a subtle bottom tonal rim.
+- Top utility row contains the animated angular unit pill (`RAD` / `DEG` / `GRAD`) with an active tonal indicator dot, plus crisp vector icon buttons inside `surfaceContainer` circular wells for History, Saved Variables, and Appearance Studio (Settings).
 
-- Occupies a fixed proportional height (`~34%` in portrait) inside a borderless `surfaceContainerLow` container with soft bottom corners (`28.dp`).
-- Top utility row contains only essential, compact controls: angular unit cycler (`RAD` / `DEG` / `GRAD`), History icon button, Saved Variables icon button, and Settings icon button.
-- Error feedback is quiet and contextual: syntax or dimensional errors highlight only the offending token span and show a single concise line in `error` color where the preview sits—never a modal alert or loud banner.
-
-### `5×5` Tactile Keypad
-
+### `5×5` Tactile Expressive Keypad
 - Maintain `8.dp` uniform spacing between keys and a minimum `48.dp × 48.dp` touch target.
-- Keep glyph placement uncluttered: centered primary symbol, subtle top-right secondary hint, and zero extra borders around individual keys.
-- Long-press variant popups (Gboard pattern) appear in a clean `surfaceContainerHighest` pill elevated above the touch point with `2.dp` tonal separation.
+- Every key combines:
+  1. **`RoundedPolygon` shape morphing** (`androidx.graphics:graphics-shapes`) scaled by the user's configured corner roundness (`cornerRoundness` in `0.20f..1.00f`) and morphing to a fuller squircle/circle on press.
+  2. **Spring press scale physics** (`expressivePressScale`) controlled by the user's selected `MotionBounceMode` (`SUBTLE`, `EXPRESSIVE`, `BOUNCY`).
+  3. **Optional subtle tonal border** (`1.dp` `outlineVariant` at `16%` alpha, ImageToolbox `Container.kt` pattern) giving keys crisp physical definition even in dark/AMOLED themes.
+  4. **`AnimatedContent` glyph morphing** when `2nd` (`ALT`) mode flips primary and secondary labels.
 
-### Bottom `FloatingToolbar`
-
-- Centered floating pill (`surfaceContainerHigh`, `64.dp` height) with `navigationBarsPadding()` and `12.dp` bottom margin.
-- Active workspace destination uses a `secondaryContainer` pill indicator with icon + concise label; inactive destinations display clean `onSurfaceVariant` icons to prevent horizontal crowding.
-
-### 2D Graphing & Matrix Surfaces
-
-- **Graphing Canvas:** Uses `surfaceContainerLowest` background, subtle `outlineVariant` (`alpha = 0.22f`) major gridlines, `outlineVariant` (`alpha = 0.45f`) axes, and high-contrast categorical curve strokes (`2.5.dp` width, `StrokeCap.Round`) derived from `primary`, `tertiary`, and harmonized hue shifts.
-- **Matrix Editor:** Clean grid of `surfaceContainerLowest` cells with `12.dp` corner radius and `8.dp` gaps, framed by minimal vector square brackets (`[ ]`) drawn in `onSurfaceVariant`.
+### Interactive Visual Customization Studio (`SettingsBottomSheet`)
+- Features an **Interactive Live Preview Mini-Keypad & Readout Card** at the top so users can tap preview keys and immediately feel their chosen palette, corner geometry, border style, and bounce physics.
+- Includes the **Aperture 8-Palette Swatch Grid** (`ExpressiveThemeSwatch`), **Appearance Mode** (`System` / `Light` / `Dark`), **Pure Black (AMOLED) Toggle** (`ExpressiveToggle`), **Corner Roundness Slider**, **Spring Bounce Preset Selector**, **Tonal Key Borders Toggle**, and **Haptic Feedback Toggle**, all organized inside ImageToolbox-style positional grouped cards (`ExpressiveShapeDefaults.byIndex`).
