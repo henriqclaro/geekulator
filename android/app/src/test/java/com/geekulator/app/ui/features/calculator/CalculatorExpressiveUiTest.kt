@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.features.calculator
 
+import androidx.compose.ui.graphics.Color
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.AngleUnit
@@ -7,21 +8,27 @@ import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.ui.components.AltModeState
 import com.geekulator.app.ui.components.DefaultKeypadLayout
 import com.geekulator.app.ui.components.KeyToneRole
 import com.geekulator.app.ui.components.MathSymbolCatalog
+import com.geekulator.app.ui.theme.AperturePurpleSeeds
 import com.geekulator.app.ui.theme.ClassicBlueDarkColorScheme
 import com.geekulator.app.ui.theme.ClassicBlueDarkPrimary
 import com.geekulator.app.ui.theme.ClassicBlueDarkSurface
 import com.geekulator.app.ui.theme.ClassicBlueLightColorScheme
 import com.geekulator.app.ui.theme.ClassicBlueLightPrimary
 import com.geekulator.app.ui.theme.ClassicBlueLightSurface
+import com.geekulator.app.ui.theme.EmeraldGreenSeeds
 import com.geekulator.app.ui.theme.GeekulatorTypography
 import com.geekulator.app.ui.theme.TABULAR_NUMERALS_FEATURE
+import com.geekulator.app.ui.theme.resolvePaletteColorScheme
 import com.geekulator.app.ui.theme.resolveStaticColorScheme
+import com.geekulator.app.ui.theme.swatchColorsForPalette
+import com.geekulator.app.ui.theme.withAccentTintedSurfaces
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -30,6 +37,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -73,7 +82,7 @@ class CalculatorExpressiveUiTest {
     }
 
     @Test
-    fun classic_blue_light_and_dark_palettes_match_design_tokens() {
+    fun classic_blue_and_aperture_expressive_palettes_resolve_distinct_schemes_and_swatches() {
         val light = resolveStaticColorScheme(isDarkTheme = false)
         val dark = resolveStaticColorScheme(isDarkTheme = true)
 
@@ -84,6 +93,29 @@ class CalculatorExpressiveUiTest {
         assertEquals(ClassicBlueDarkColorScheme, dark)
         assertEquals(ClassicBlueDarkPrimary, dark.primary)
         assertEquals(ClassicBlueDarkSurface, dark.surface)
+
+        // Verify all 8 Aperture palettes resolve valid schemes and swatches
+        ThemePaletteMode.entries.forEach { mode ->
+            val darkScheme = resolvePaletteColorScheme(mode, isDarkTheme = true)
+            val lightScheme = resolvePaletteColorScheme(mode, isDarkTheme = false)
+            val swatch = swatchColorsForPalette(mode)
+            assertNotNull(darkScheme.primary)
+            assertNotNull(lightScheme.primary)
+            assertNotNull(swatch.first)
+        }
+
+        val purpleDark = resolvePaletteColorScheme(ThemePaletteMode.APERTURE_PURPLE, isDarkTheme = true)
+        val emeraldLight = resolvePaletteColorScheme(ThemePaletteMode.EMERALD, isDarkTheme = false)
+        assertEquals(AperturePurpleSeeds.darkPrimary, purpleDark.primary)
+        assertEquals(EmeraldGreenSeeds.lightPrimary, emeraldLight.primary)
+
+        // Verify accent-tinted surfaces and Pure Black AMOLED mode
+        val tintedDark = purpleDark.withAccentTintedSurfaces(isDark = true, amoledPitchBlack = false)
+        assertNotEquals(purpleDark.surfaceContainerHigh, tintedDark.surfaceContainerHigh)
+
+        val amoledDark = purpleDark.withAccentTintedSurfaces(isDark = true, amoledPitchBlack = true)
+        assertEquals(Color.Black, amoledDark.surface)
+        assertEquals(Color.Black, amoledDark.surfaceContainerLowest)
     }
 
     @Test
@@ -154,7 +186,6 @@ class CalculatorExpressiveUiTest {
         vm.onInsertToken("integrate([expr]; [var]; [a]; [b])")
         scheduler.advanceUntilIdle()
 
-        // First slot [expr] is automatically selected
         val firstSlot = vm.uiState.value.activeSlotRange
         assertNotNull(firstSlot)
         assertEquals(
@@ -162,12 +193,10 @@ class CalculatorExpressiveUiTest {
             vm.uiState.value.expression.substring(firstSlot!!.first, firstSlot.last + 1),
         )
 
-        // Typing replaces [expr]
         vm.onInsertToken("x^2")
         scheduler.advanceUntilIdle()
         assertEquals("integrate(x^2; [var]; [a]; [b])", vm.uiState.value.expression)
 
-        // Advancing via Next Slot selects [var]
         vm.onNextArgumentSlot()
         val secondSlot = vm.uiState.value.activeSlotRange
         assertNotNull(secondSlot)
@@ -210,7 +239,6 @@ class CalculatorExpressiveUiTest {
         scheduler.advanceUntilIdle()
         assertEquals(2, vm.uiState.value.cursorPosition)
 
-        // Scrub cursor between '2' and '4'
         vm.onCursorChanged(1)
         assertEquals(1, vm.uiState.value.cursorPosition)
 
@@ -227,20 +255,40 @@ class CalculatorExpressiveUiTest {
     }
 
     @Test
-    fun theme_preferences_and_angle_unit_and_feature_selection_update_cleanly() {
+    fun expressive_studio_preferences_and_reset_update_cleanly() {
         val repo = InMemoryThemePreferencesRepository()
         val vm = createViewModel(repo)
         scheduler.advanceUntilIdle()
 
         assertEquals(ThemePaletteMode.DYNAMIC, vm.themePreferences.value.paletteMode)
         assertEquals(ThemeAppearanceMode.SYSTEM, vm.themePreferences.value.appearanceMode)
+        assertFalse(vm.themePreferences.value.amoledBlack)
+        assertTrue(vm.themePreferences.value.showKeyBorders)
+        assertTrue(vm.themePreferences.value.hapticsEnabled)
 
-        vm.onSetPaletteMode(ThemePaletteMode.CLASSIC_BLUE)
+        vm.onSetPaletteMode(ThemePaletteMode.APERTURE_PURPLE)
         vm.onSetAppearanceMode(ThemeAppearanceMode.DARK)
+        vm.onSetAmoledBlack(true)
+        vm.onSetCornerRoundness(0.85f)
+        vm.onSetMotionBounceMode(MotionBounceMode.BOUNCY)
+        vm.onSetShowKeyBorders(false)
+        vm.onSetHapticsEnabled(false)
         scheduler.advanceUntilIdle()
 
-        assertEquals(ThemePaletteMode.CLASSIC_BLUE, vm.themePreferences.value.paletteMode)
-        assertEquals(ThemeAppearanceMode.DARK, vm.themePreferences.value.appearanceMode)
+        val updated = vm.themePreferences.value
+        assertEquals(ThemePaletteMode.APERTURE_PURPLE, updated.paletteMode)
+        assertEquals(ThemeAppearanceMode.DARK, updated.appearanceMode)
+        assertTrue(updated.amoledBlack)
+        assertEquals(0.85f, updated.cornerRoundness, 0.001f)
+        assertEquals(MotionBounceMode.BOUNCY, updated.motionBounceMode)
+        assertFalse(updated.showKeyBorders)
+        assertFalse(updated.hapticsEnabled)
+
+        vm.onResetThemeDefaults()
+        scheduler.advanceUntilIdle()
+        assertEquals(ThemePaletteMode.DYNAMIC, vm.themePreferences.value.paletteMode)
+        assertFalse(vm.themePreferences.value.amoledBlack)
+        assertTrue(vm.themePreferences.value.showKeyBorders)
 
         assertEquals(AngleUnit.RAD, vm.uiState.value.angleUnit)
         vm.onCycleAngleUnit()

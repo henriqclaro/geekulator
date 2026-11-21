@@ -10,6 +10,7 @@ import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -235,6 +236,49 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(appearanceMode = mode) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setAppearanceMode(mode)
+        }
+    }
+
+    fun onSetAmoledBlack(enabled: Boolean) {
+        _themePreferences.update { it.copy(amoledBlack = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setAmoledBlack(enabled)
+        }
+    }
+
+    fun onSetCornerRoundness(roundness: Float) {
+        val clamped = roundness.coerceIn(0.20f, 1.00f)
+        _themePreferences.update { it.copy(cornerRoundness = clamped) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setCornerRoundness(clamped)
+        }
+    }
+
+    fun onSetMotionBounceMode(mode: MotionBounceMode) {
+        _themePreferences.update { it.copy(motionBounceMode = mode) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setMotionBounceMode(mode)
+        }
+    }
+
+    fun onSetShowKeyBorders(enabled: Boolean) {
+        _themePreferences.update { it.copy(showKeyBorders = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setShowKeyBorders(enabled)
+        }
+    }
+
+    fun onSetHapticsEnabled(enabled: Boolean) {
+        _themePreferences.update { it.copy(hapticsEnabled = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setHapticsEnabled(enabled)
+        }
+    }
+
+    fun onResetThemeDefaults() {
+        _themePreferences.value = UserThemePreferences()
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.resetToDefaults()
         }
     }
 

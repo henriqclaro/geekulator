@@ -59,6 +59,12 @@ class MainActivity : ComponentActivity() {
                     onSelectPaletteMode = calculatorViewModel::onSetPaletteMode,
                     onSelectAppearanceMode = calculatorViewModel::onSetAppearanceMode,
                     onReplaceExpression = calculatorViewModel::onExpressionChanged,
+                    onToggleAmoledBlack = calculatorViewModel::onSetAmoledBlack,
+                    onChangeCornerRoundness = calculatorViewModel::onSetCornerRoundness,
+                    onSelectMotionBounceMode = calculatorViewModel::onSetMotionBounceMode,
+                    onToggleShowKeyBorders = calculatorViewModel::onSetShowKeyBorders,
+                    onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
+                    onResetThemeDefaults = calculatorViewModel::onResetThemeDefaults,
                 )
             }
         }

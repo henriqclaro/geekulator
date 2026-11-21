@@ -1,161 +1,781 @@
 package com.geekulator.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.ui.theme.DynamicSweepGradientColors
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
+import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.swatchColorsForPalette
 
 private const val EQUALS_JOINER = " = "
+private val PLAYGROUND_EXPRESSIONS = listOf(
+    "sin(π/4) = 0.70710678",
+    "2(3+4)^2 = 98",
+    "0.1 + 0.2 = 0.3",
+    "integrate(x^2; x; 0; 3) = 9",
+)
+private val PLAYGROUND_KEYS = listOf("2nd", "π", "sin", "=")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsBottomSheet(
     themePreferences: UserThemePreferences,
     onSelectPaletteMode: (ThemePaletteMode) -> Unit,
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onDismiss: () -> Unit,
+    onToggleAmoledBlack: (Boolean) -> Unit = {},
+    onChangeCornerRoundness: (Float) -> Unit = {},
+    onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
+    onToggleShowKeyBorders: (Boolean) -> Unit = {},
+    onToggleHapticsEnabled: (Boolean) -> Unit = {},
+    onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptic = LocalHapticFeedback.current
+
     val titleText = stringResource(R.string.settings_title)
+    val subtitleText = stringResource(R.string.settings_subtitle)
+    val previewHeading = stringResource(R.string.settings_preview_heading)
     val paletteHeading = stringResource(R.string.settings_palette_heading)
-    val dynamicText = stringResource(R.string.settings_palette_dynamic)
-    val classicBlueText = stringResource(R.string.settings_palette_classic_blue)
     val themeHeading = stringResource(R.string.settings_theme_heading)
     val systemText = stringResource(R.string.settings_theme_system)
     val lightText = stringResource(R.string.settings_theme_light)
     val darkText = stringResource(R.string.settings_theme_dark)
+    val amoledTitle = stringResource(R.string.settings_amoled_title)
+    val amoledSubtitle = stringResource(R.string.settings_amoled_subtitle)
+    val geometryHeading = stringResource(R.string.settings_geometry_heading)
+    val roundnessPercent = (themePreferences.cornerRoundness * 100f + 0.5f).toInt()
+    val cornerTitle = stringResource(R.string.settings_corner_roundness_title, roundnessPercent)
+    val cornerSubtitle = stringResource(R.string.settings_corner_roundness_subtitle)
+    val bounceTitle = stringResource(R.string.settings_bounce_title)
+    val bounceSubtle = stringResource(R.string.settings_bounce_subtle)
+    val bounceExpressive = stringResource(R.string.settings_bounce_expressive)
+    val bounceBouncy = stringResource(R.string.settings_bounce_bouncy)
+    val bordersTitle = stringResource(R.string.settings_borders_title)
+    val bordersSubtitle = stringResource(R.string.settings_borders_subtitle)
+    val hapticsTitle = stringResource(R.string.settings_haptics_title)
+    val hapticsSubtitle = stringResource(R.string.settings_haptics_subtitle)
+    val resetText = stringResource(R.string.settings_reset_defaults)
     val closeText = stringResource(R.string.action_close)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = SheetModalShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(onClick = onDismiss) {
                     Text(text = closeText)
                 }
             }
 
-            Text(
-                text = paletteHeading,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // 1. Live Interactive Playground Card
+            InteractiveAppearancePlaygroundCard(
+                heading = previewHeading,
+                preferences = themePreferences,
             )
 
-            Row(
+            // 2. Aperture 8-Palette Tri-Color Swatch Grid
+            SectionHeading(title = paletteHeading)
+            Surface(
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 1),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
-                    selected = themePreferences.paletteMode == ThemePaletteMode.DYNAMIC,
-                    onClick = { onSelectPaletteMode(ThemePaletteMode.DYNAMIC) },
-                    label = { Text(text = dynamicText) },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
-                FilterChip(
-                    selected = themePreferences.paletteMode == ThemePaletteMode.CLASSIC_BLUE,
-                    onClick = { onSelectPaletteMode(ThemePaletteMode.CLASSIC_BLUE) },
-                    label = { Text(text = classicBlueText) },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ThemePaletteMode.entries.forEach { palette ->
+                        val selected = themePreferences.paletteMode == palette
+                        val label = paletteDisplayName(palette)
+                        val (pColor, sColor, tColor) = swatchColorsForPalette(palette)
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .width(76.dp)
+                                .expressivePressScale(
+                                    isPressed = isPressed,
+                                    pressedScale = themePreferences.motionBounceMode.pressedScale,
+                                    dampingRatio = themePreferences.motionBounceMode.dampingRatio,
+                                    stiffness = themePreferences.motionBounceMode.stiffness,
+                                )
+                                .clip(MaterialTheme.shapes.medium)
+                                .selectable(
+                                    selected = selected,
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        onSelectPaletteMode(palette)
+                                    },
+                                )
+                                .padding(4.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(
+                                                width = 2.5.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = CircleShape,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .padding(4.dp),
+                            ) {
+                                ExpressiveThemeSwatch(
+                                    primaryColor = pColor,
+                                    secondaryColor = sColor,
+                                    tertiaryColor = tColor,
+                                    isDynamicSweep = palette == ThemePaletteMode.DYNAMIC,
+                                    dynamicSweepColors = DynamicSweepGradientColors,
+                                    outlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = GeekulatorIcons.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Appearance & Surface Contrast (ImageToolbox Positional Grouped Cards)
+            SectionHeading(title = themeHeading)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 2: System / Light / Dark segmented pill bar
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val appearanceOptions = listOf(
+                            ThemeAppearanceMode.SYSTEM to systemText,
+                            ThemeAppearanceMode.LIGHT to lightText,
+                            ThemeAppearanceMode.DARK to darkText,
+                        )
+                        appearanceOptions.forEach { (mode, label) ->
+                            val isSelected = themePreferences.appearanceMode == mode
+                            ExpressiveSegmentPill(
+                                label = label,
+                                selected = isSelected,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectAppearanceMode(mode)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 1 of 2: Pure Black (AMOLED) toggle row
+                ExpressivePreferenceSwitchCard(
+                    title = amoledTitle,
+                    subtitle = amoledSubtitle,
+                    checked = themePreferences.amoledBlack,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleAmoledBlack(enabled)
+                    },
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // 4. Geometry & Motion Physics (4 Grouped Positional Cards)
+            SectionHeading(title = geometryHeading)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 4: Key Corner Roundness Slider
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        AnimatedContent(
+                            targetState = cornerTitle,
+                            transitionSpec = { expressiveContentTransform() },
+                            label = "corner_title_anim",
+                        ) { targetTitle ->
+                            Text(
+                                text = targetTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = cornerSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Slider(
+                            value = themePreferences.cornerRoundness,
+                            onValueChange = { newVal ->
+                                onChangeCornerRoundness(newVal)
+                            },
+                            valueRange = 0.20f..1.00f,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
 
-            Text(
-                text = themeHeading,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                // Card 1 of 4: Spring Bounce Physics Selector
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = bounceTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val bounceOptions = listOf(
+                                MotionBounceMode.SUBTLE to bounceSubtle,
+                                MotionBounceMode.EXPRESSIVE to bounceExpressive,
+                                MotionBounceMode.BOUNCY to bounceBouncy,
+                            )
+                            bounceOptions.forEach { (mode, label) ->
+                                ExpressiveSegmentPill(
+                                    label = label,
+                                    selected = themePreferences.motionBounceMode == mode,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        onSelectMotionBounceMode(mode)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = themePreferences.appearanceMode == ThemeAppearanceMode.SYSTEM,
-                    onClick = { onSelectAppearanceMode(ThemeAppearanceMode.SYSTEM) },
-                    label = { Text(text = systemText) },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+                // Card 2 of 4: Tonal Key Outlines toggle
+                ExpressivePreferenceSwitchCard(
+                    title = bordersTitle,
+                    subtitle = bordersSubtitle,
+                    checked = themePreferences.showKeyBorders,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleShowKeyBorders(enabled)
+                    },
                 )
-                FilterChip(
-                    selected = themePreferences.appearanceMode == ThemeAppearanceMode.LIGHT,
-                    onClick = { onSelectAppearanceMode(ThemeAppearanceMode.LIGHT) },
-                    label = { Text(text = lightText) },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
-                FilterChip(
-                    selected = themePreferences.appearanceMode == ThemeAppearanceMode.DARK,
-                    onClick = { onSelectAppearanceMode(ThemeAppearanceMode.DARK) },
-                    label = { Text(text = darkText) },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
+
+                // Card 3 of 4: Tactile Haptic Feedback toggle
+                ExpressivePreferenceSwitchCard(
+                    title = hapticsTitle,
+                    subtitle = hapticsSubtitle,
+                    checked = themePreferences.hapticsEnabled,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleHapticsEnabled(enabled)
+                    },
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Reset to Defaults button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 18.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        onResetDefaults()
+                    },
+                    shape = PillShape,
+                ) {
+                    Text(text = resetText)
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun InteractiveAppearancePlaygroundCard(
+    heading: String,
+    preferences: UserThemePreferences,
+) {
+    val haptic = LocalHapticFeedback.current
+    var sampleIndex by remember { mutableIntStateOf(0) }
+    val sampleFormula = PLAYGROUND_EXPRESSIONS[sampleIndex % PLAYGROUND_EXPRESSIONS.size]
+    val cornerDp = (preferences.cornerRoundness * 26f).dp.coerceIn(6.dp, 26.dp)
+    val keyShape = RoundedCornerShape(cornerDp)
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionHeading(title = heading)
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .expressiveContainer(
+                    shape = RoundedCornerShape(24.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    drawBorder = preferences.showKeyBorders,
+                    borderAlpha = 0.25f,
+                ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AnimatedContent(
+                    targetState = sampleFormula,
+                    transitionSpec = { expressiveContentTransform() },
+                    label = "playground_formula_anim",
+                ) { targetFormula ->
+                    Text(
+                        text = targetFormula,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PLAYGROUND_KEYS.forEachIndexed { idx, keyLabel ->
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val isPressed by interactionSource.collectIsPressedAsState()
+                        val isCommit = idx == PLAYGROUND_KEYS.lastIndex
+                        val bg = when {
+                            isCommit -> MaterialTheme.colorScheme.primary
+                            idx == 0 -> MaterialTheme.colorScheme.tertiaryContainer
+                            else -> MaterialTheme.colorScheme.secondaryContainer
+                        }
+                        val fg = when {
+                            isCommit -> MaterialTheme.colorScheme.onPrimary
+                            idx == 0 -> MaterialTheme.colorScheme.onTertiaryContainer
+                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .expressivePressScale(
+                                    isPressed = isPressed,
+                                    pressedScale = preferences.motionBounceMode.pressedScale,
+                                    dampingRatio = preferences.motionBounceMode.dampingRatio,
+                                    stiffness = preferences.motionBounceMode.stiffness,
+                                )
+                                .expressiveContainer(
+                                    shape = keyShape,
+                                    containerColor = bg,
+                                    drawBorder = preferences.showKeyBorders,
+                                    borderAlpha = 0.22f,
+                                )
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                ) {
+                                    if (preferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    sampleIndex = (sampleIndex + 1) % PLAYGROUND_EXPRESSIONS.size
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = keyLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = fg,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp),
+    )
+}
+
+@Composable
+private fun ExpressiveSegmentPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        label = "segment_bg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "segment_fg",
+    )
+
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .expressivePressScale(isPressed = isPressed)
+            .clip(PillShape)
+            .background(containerColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun ExpressivePreferenceSwitchCard(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    shape: RoundedCornerShape,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable { onCheckedChange(!checked) },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ExpressiveToggle(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
+        }
+    }
+}
+
+/**
+ * Tactile toggle component inspired by XDanfr/Aperture (`ExpressiveToggle.kt`).
+ */
+@Composable
+fun ExpressiveToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        },
+        label = "toggle_track",
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "toggle_thumb",
+    )
+    val thumbSize by animateDpAsState(
+        targetValue = if (checked) 24.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
+        label = "toggle_thumb_size",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 4.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 400f),
+        label = "toggle_thumb_offset",
+    )
+
+    Box(
+        modifier = modifier
+            .width(52.dp)
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(
+                width = if (checked) 0.dp else 1.5.dp,
+                color = if (checked) Color.Transparent else MaterialTheme.colorScheme.outline,
+                shape = CircleShape,
+            )
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(thumbSize)
+                .clip(CircleShape)
+                .background(thumbColor),
+        )
+    }
+}
+
+/**
+ * Tri-color circular palette swatch inspired by XDanfr/Aperture (`ApertureThemeSwatch.kt`).
+ */
+@Composable
+fun ExpressiveThemeSwatch(
+    primaryColor: Color,
+    secondaryColor: Color,
+    tertiaryColor: Color,
+    isDynamicSweep: Boolean,
+    dynamicSweepColors: List<Color>,
+    outlineColor: Color,
+    modifier: Modifier = Modifier,
+    outlineWidth: Dp = 1.5.dp,
+) {
+    Canvas(modifier = modifier) {
+        val strokeWidth = outlineWidth.toPx()
+        if (isDynamicSweep && dynamicSweepColors.size >= 2) {
+            drawCircle(brush = Brush.sweepGradient(dynamicSweepColors))
+        } else {
+            drawArc(color = primaryColor, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+            drawArc(color = secondaryColor, startAngle = 90f, sweepAngle = 90f, useCenter = true)
+            drawArc(color = tertiaryColor, startAngle = 0f, sweepAngle = 90f, useCenter = true)
+        }
+        drawCircle(
+            color = outlineColor,
+            radius = size.minDimension / 2f - strokeWidth / 2f,
+            style = Stroke(width = strokeWidth),
+        )
+    }
+}
+
+@Composable
+private fun paletteDisplayName(mode: ThemePaletteMode): String = when (mode) {
+    ThemePaletteMode.DYNAMIC -> stringResource(R.string.settings_palette_dynamic)
+    ThemePaletteMode.CLASSIC_BLUE -> stringResource(R.string.settings_palette_classic_blue)
+    ThemePaletteMode.APERTURE_PURPLE -> stringResource(R.string.settings_palette_aperture_purple)
+    ThemePaletteMode.EMERALD -> stringResource(R.string.settings_palette_emerald)
+    ThemePaletteMode.CINEMA_RED -> stringResource(R.string.settings_palette_cinema_red)
+    ThemePaletteMode.SUNSET_ORANGE -> stringResource(R.string.settings_palette_sunset_orange)
+    ThemePaletteMode.OCEAN_TEAL -> stringResource(R.string.settings_palette_ocean_teal)
+    ThemePaletteMode.NEON_PINK -> stringResource(R.string.settings_palette_neon_pink)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,12 +799,13 @@ fun HistoryBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = titleText,
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
             if (historyEntries.isEmpty()) {
                 Text(
@@ -194,13 +815,18 @@ fun HistoryBottomSheet(
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             } else {
-                historyEntries.forEach { (expr, result) ->
+                historyEntries.forEachIndexed { idx, (expr, result) ->
                     val entryText = expr + EQUALS_JOINER + result
+                    val cardShape = ExpressiveShapeDefaults.byIndex(
+                        index = idx,
+                        size = historyEntries.size,
+                    )
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = cardShape,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(cardShape)
                             .clickable {
                                 onSelectEntry(expr)
                                 onDismiss()
@@ -210,7 +836,7 @@ fun HistoryBottomSheet(
                             text = entryText,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 }

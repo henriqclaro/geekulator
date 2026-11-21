@@ -1,29 +1,40 @@
 package com.geekulator.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -56,12 +68,14 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.expressiveSpringSpec
 
 private const val CURSOR_GLYPH = "│"
-private const val HISTORY_GLYPH = "⟲"
-private const val VARIABLES_GLYPH = "𝑥"
-private const val SETTINGS_GLYPH = "⚙"
 private const val EQUALS_PREFIX = "= "
 
 @Composable
@@ -99,6 +113,7 @@ fun RichMathEditor(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
     val density = LocalDensity.current
     val scrubStepPx = remember(density) { with(density) { 18.dp.toPx() } }
     var dragAccumulatorPx by remember(expression) { mutableFloatStateOf(0f) }
@@ -108,9 +123,16 @@ fun RichMathEditor(
     val expressionStyle = selectDynamicExpressionTextStyle(expression.length)
     val verticalScrollState = rememberScrollState()
 
-    // Borderless surfaceContainerLow container with 28.dp bottom corners & zero decorative status badges
+    // Expressive accent-tinted surfaceContainerLow container with 28.dp bottom corners
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .expressiveContainer(
+                shape = ExpressionDisplayShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                drawBorder = prefs.showKeyBorders,
+                borderAlpha = 0.22f,
+            ),
         shape = ExpressionDisplayShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -118,10 +140,10 @@ fun RichMathEditor(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top Utility Row: only Angular Unit cycler, History, Saved Variables, and Settings
+            // Top Utility Row with animated Angle Unit Pill & Tonal Vector Icon Wells
             TopUtilityRow(
                 angleUnit = angleUnit,
                 onCycleAngleUnit = onCycleAngleUnit,
@@ -130,16 +152,17 @@ fun RichMathEditor(
                 onOpenSettings = onOpenSettings,
             )
 
-            // Scrollable Formula Area with Horizontal Cursor Scrubbing & Argument Slot Pills
+            // Scrollable Formula Area with Horizontal Cursor Scrubbing, Animated Size & Slot Pills
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(verticalScrollState)
+                    .animateContentSize(animationSpec = expressiveSpringSpec())
                     .semantics {
                         contentDescription = formulaEditorDescription
                     }
-                    .pointerInput(expression, cursorPosition) {
+                    .pointerInput(expression, cursorPosition, prefs.hapticsEnabled) {
                         detectHorizontalDragGestures(
                             onDragStart = { dragAccumulatorPx = 0f },
                             onHorizontalDrag = { change, dragAmount ->
@@ -151,9 +174,11 @@ fun RichMathEditor(
                                     val target = (cursorPosition + deltaChars)
                                         .coerceIn(0, expression.length)
                                     if (target != cursorPosition) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
                                         onCursorChange(target)
                                     }
                                 }
@@ -167,7 +192,7 @@ fun RichMathEditor(
                     Text(
                         text = placeholderText,
                         style = expressionStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                         textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -188,43 +213,60 @@ fun RichMathEditor(
                 }
 
                 // Clickable Argument Slot Pills ([expr], [var], [a], [b]) when present
-                if (argumentSlots.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        argumentSlots.forEach { slot ->
-                            val isSelected = activeSlotRange == slot.range
-                            val containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            }
-                            val contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                            val slotLabel = slot.token
-                            Box(
-                                modifier = Modifier
-                                    .clip(PillShape)
-                                    .background(containerColor)
-                                    .clickable {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                        onSelectArgumentSlot(slot)
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    text = slotLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = contentColor,
+                AnimatedVisibility(
+                    visible = argumentSlots.isNotEmpty(),
+                    enter = fadeIn() + scaleIn(initialScale = 0.90f),
+                    exit = fadeOut() + scaleOut(targetScale = 0.90f),
+                ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            argumentSlots.forEach { slot ->
+                                val isSelected = activeSlotRange == slot.range
+                                val containerColor by animateColorAsState(
+                                    targetValue = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    label = "slot_pill_bg",
                                 )
+                                val contentColor by animateColorAsState(
+                                    targetValue = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    label = "slot_pill_fg",
+                                )
+                                val slotLabel = slot.token
+                                Box(
+                                    modifier = Modifier
+                                        .expressiveContainer(
+                                            shape = PillShape,
+                                            containerColor = containerColor,
+                                            drawBorder = prefs.showKeyBorders,
+                                        )
+                                        .clickable {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(
+                                                    HapticFeedbackType.TextHandleMove,
+                                                )
+                                            }
+                                            onSelectArgumentSlot(slot)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                ) {
+                                    Text(
+                                        text = slotLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = contentColor,
+                                    )
+                                }
                             }
                         }
                     }
@@ -232,7 +274,11 @@ fun RichMathEditor(
             }
 
             // Inline Function Autocomplete Suggestions
-            AnimatedVisibility(visible = autocompleteSuggestions.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = autocompleteSuggestions.isNotEmpty(),
+                enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                exit = fadeOut() + scaleOut(targetScale = 0.92f),
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -244,7 +290,9 @@ fun RichMathEditor(
                         val signatureText = candidate.displaySignature
                         AssistChip(
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                                 onApplyAutocomplete(candidate)
                             },
                             label = {
@@ -255,8 +303,8 @@ fun RichMathEditor(
                             },
                             shape = PillShape,
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             border = null,
                         )
@@ -264,7 +312,7 @@ fun RichMathEditor(
                 }
             }
 
-            // Bottom Readout Area: Quiet Error, Live Ghost Preview, or Committed Result Card
+            // Bottom Readout Area with mandatory AnimatedContent transitions
             ReadoutFooter(
                 previewDisplay = previewDisplay,
                 previewExactRational = previewExactRational,
@@ -284,6 +332,10 @@ private fun TopUtilityRow(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+
     val angleLabel = when (angleUnit) {
         AngleUnit.RAD -> stringResource(R.string.angle_rad)
         AngleUnit.DEG -> stringResource(R.string.angle_deg)
@@ -294,63 +346,159 @@ private fun TopUtilityRow(
     val variablesDesc = stringResource(R.string.cd_saved_variables)
     val settingsDesc = stringResource(R.string.cd_settings)
 
+    val angleInteraction = remember { MutableInteractionSource() }
+    val anglePressed by angleInteraction.collectIsPressedAsState()
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilledTonalButton(
-            onClick = onCycleAngleUnit,
-            shape = PillShape,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-            modifier = Modifier.semantics {
-                contentDescription = angleDesc
-                role = Role.Button
-            },
+        // Expressive Angle Unit Pill with active accent dot and AnimatedContent label flip
+        Row(
+            modifier = Modifier
+                .expressivePressScale(
+                    isPressed = anglePressed,
+                    pressedScale = bounce.pressedScale,
+                    dampingRatio = bounce.dampingRatio,
+                    stiffness = bounce.stiffness,
+                )
+                .expressiveContainer(
+                    shape = PillShape,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    drawBorder = prefs.showKeyBorders,
+                    borderAlpha = 0.24f,
+                )
+                .semantics {
+                    contentDescription = angleDesc
+                    role = Role.Button
+                }
+                .clickable(
+                    interactionSource = angleInteraction,
+                    indication = null,
+                ) {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onCycleAngleUnit()
+                }
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = angleLabel,
-                style = MaterialTheme.typography.labelLarge,
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
             )
+            Spacer(modifier = Modifier.width(7.dp))
+            AnimatedContent(
+                targetState = angleLabel,
+                transitionSpec = { expressiveContentTransform() },
+                label = "angle_unit_anim",
+            ) { targetLabel ->
+                Text(
+                    text = targetLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
+            ExpressiveUtilityIconButton(
+                icon = GeekulatorIcons.History,
+                contentDesc = historyDesc,
                 onClick = onOpenHistory,
-                modifier = Modifier.semantics { contentDescription = historyDesc },
-            ) {
-                Text(
-                    text = HISTORY_GLYPH,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(
+            )
+            ExpressiveUtilityIconButton(
+                icon = GeekulatorIcons.Variables,
+                contentDesc = variablesDesc,
                 onClick = onOpenVariables,
-                modifier = Modifier.semantics { contentDescription = variablesDesc },
-            ) {
-                Text(
-                    text = VARIABLES_GLYPH,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(
+            )
+            ExpressiveUtilityIconButton(
+                icon = GeekulatorIcons.Settings,
+                contentDesc = settingsDesc,
                 onClick = onOpenSettings,
-                modifier = Modifier.semantics { contentDescription = settingsDesc },
-            ) {
-                Text(
-                    text = SETTINGS_GLYPH,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+                emphasized = true,
+            )
         }
     }
 }
+
+@Composable
+private fun ExpressiveUtilityIconButton(
+    icon: ImageVector,
+    contentDesc: String,
+    onClick: () -> Unit,
+    emphasized: Boolean = false,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val bg = if (emphasized) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val fg = if (emphasized) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .expressiveContainer(
+                shape = PillShape,
+                containerColor = bg,
+                drawBorder = prefs.showKeyBorders,
+                borderAlpha = 0.22f,
+            )
+            .semantics {
+                contentDescription = contentDesc
+                role = Role.Button
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+private data class ReadoutFooterState(
+    val previewDisplay: String?,
+    val previewExactRational: String?,
+    val committedDisplay: String?,
+    val committedExactRational: String?,
+    val error: LocalizedError?,
+)
 
 @Composable
 private fun ReadoutFooter(
@@ -360,96 +508,143 @@ private fun ReadoutFooter(
     committedExactRational: String?,
     error: LocalizedError?,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
+    val footerState = remember(
+        previewDisplay,
+        previewExactRational,
+        committedDisplay,
+        committedExactRational,
+        error,
     ) {
-        when {
-            error != null -> {
-                val formattedError = if (error.formatArgs.isEmpty()) {
-                    stringResource(error.messageRes)
-                } else {
-                    stringResource(error.messageRes, *error.formatArgs.toTypedArray())
-                }
-                Text(
-                    text = formattedError,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+        ReadoutFooterState(
+            previewDisplay = previewDisplay,
+            previewExactRational = previewExactRational,
+            committedDisplay = committedDisplay,
+            committedExactRational = committedExactRational,
+            error = error,
+        )
+    }
 
-            committedDisplay != null -> {
-                val committedText = EQUALS_PREFIX + committedDisplay
-                Text(
-                    text = committedText,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // Type-Driven Result Card contextual actions (UI_ARCHITECTURE.md §3)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                ) {
-                    if (committedExactRational != null && committedExactRational != committedDisplay) {
-                        val exactChipText = stringResource(
-                            R.string.action_exact_fraction,
-                            committedExactRational,
+    AnimatedContent(
+        targetState = footerState,
+        transitionSpec = { expressiveContentTransform() },
+        label = "readout_footer_anim",
+        modifier = Modifier.fillMaxWidth(),
+    ) { state ->
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+        ) {
+            when {
+                state.error != null -> {
+                    val formattedError = if (state.error.formatArgs.isEmpty()) {
+                        stringResource(state.error.messageRes)
+                    } else {
+                        stringResource(
+                            state.error.messageRes,
+                            *state.error.formatArgs.toTypedArray(),
                         )
-                        ResultMetadataPill(label = exactChipText)
                     }
-                    ResultMetadataPill(label = stringResource(R.string.action_scientific))
-                    ResultMetadataPill(label = stringResource(R.string.action_prime_factors))
-                }
-            }
-
-            previewDisplay != null -> {
-                val previewText = EQUALS_PREFIX + previewDisplay
-                Text(
-                    text = previewText,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (previewExactRational != null && previewExactRational != previewDisplay) {
-                    val exactPreviewText = stringResource(
-                        R.string.action_exact_fraction,
-                        previewExactRational,
-                    )
                     Text(
-                        text = exactPreviewText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.60f),
+                        text = formattedError,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
 
-            else -> {
-                Spacer(modifier = Modifier.height(30.dp))
+                state.committedDisplay != null -> {
+                    val committedText = EQUALS_PREFIX + state.committedDisplay
+                    Text(
+                        text = committedText,
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
+                        if (state.committedExactRational != null &&
+                            state.committedExactRational != state.committedDisplay
+                        ) {
+                            val exactChipText = stringResource(
+                                R.string.action_exact_fraction,
+                                state.committedExactRational,
+                            )
+                            ResultMetadataPill(label = exactChipText, highlighted = true)
+                        }
+                        ResultMetadataPill(label = stringResource(R.string.action_scientific))
+                        ResultMetadataPill(label = stringResource(R.string.action_prime_factors))
+                    }
+                }
+
+                state.previewDisplay != null -> {
+                    val previewText = EQUALS_PREFIX + state.previewDisplay
+                    Text(
+                        text = previewText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (state.previewExactRational != null &&
+                        state.previewExactRational != state.previewDisplay
+                    ) {
+                        val exactPreviewText = stringResource(
+                            R.string.action_exact_fraction,
+                            state.previewExactRational,
+                        )
+                        Text(
+                            text = exactPreviewText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                }
+
+                else -> {
+                    Spacer(modifier = Modifier.height(30.dp))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ResultMetadataPill(label: String) {
+private fun ResultMetadataPill(
+    label: String,
+    highlighted: Boolean = false,
+) {
+    val bg = if (highlighted) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val fg = if (highlighted) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Box(
         modifier = Modifier
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(bg)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.20f),
+                shape = PillShape,
+            )
             .padding(horizontal = 10.dp, vertical = 3.dp),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = fg,
         )
     }
 }

@@ -1,0 +1,337 @@
+package com.geekulator.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Crisp geometric Material 3 Expressive vector icons (eliminating bitmap emojis and thin text glyphs).
+ */
+object GeekulatorIcons {
+
+    val History: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "History",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(3.5f, 12f)
+                curveTo(3.5f, 7.3f, 7.3f, 3.5f, 12f, 3.5f)
+                curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+                curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f)
+                curveTo(9.1f, 20.5f, 6.5f, 19.0f, 5.0f, 16.7f)
+                moveTo(3.5f, 7.5f)
+                lineTo(3.5f, 12f)
+                lineTo(8.0f, 12f)
+                moveTo(12f, 7.5f)
+                lineTo(12f, 12.2f)
+                lineTo(15.4f, 14.2f)
+            }
+        }.build()
+    }
+
+    val Variables: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Variables",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Italic mathematical f(x) hook + cross + x
+                moveTo(10.5f, 5.5f)
+                curveTo(8.8f, 5.5f, 8.2f, 6.6f, 7.8f, 9.0f)
+                lineTo(6.5f, 17.0f)
+                curveTo(6.1f, 18.4f, 5.3f, 19.0f, 4.2f, 19.0f)
+                moveTo(5.2f, 11.0f)
+                lineTo(10.0f, 11.0f)
+                moveTo(13.5f, 10.5f)
+                lineTo(19.2f, 17.5f)
+                moveTo(19.2f, 10.5f)
+                lineTo(13.5f, 17.5f)
+            }
+        }.build()
+    }
+
+    val Settings: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Settings",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Expressive tuning sliders
+                moveTo(4f, 7f)
+                lineTo(10f, 7f)
+                moveTo(14f, 7f)
+                lineTo(20f, 7f)
+                moveTo(12f, 4.8f)
+                curveTo(13.2f, 4.8f, 14.2f, 5.8f, 14.2f, 7f)
+                curveTo(14.2f, 8.2f, 13.2f, 9.2f, 12f, 9.2f)
+                curveTo(10.8f, 9.2f, 9.8f, 8.2f, 9.8f, 7f)
+                curveTo(9.8f, 5.8f, 10.8f, 4.8f, 12f, 4.8f)
+
+                moveTo(4f, 17f)
+                lineTo(8f, 17f)
+                moveTo(12f, 17f)
+                lineTo(20f, 17f)
+                moveTo(10f, 14.8f)
+                curveTo(11.2f, 14.8f, 12.2f, 15.8f, 12.2f, 17f)
+                curveTo(12.2f, 18.2f, 11.2f, 19.2f, 10f, 19.2f)
+                curveTo(8.8f, 19.2f, 7.8f, 18.2f, 7.8f, 17f)
+                curveTo(7.8f, 15.8f, 8.8f, 14.8f, 10f, 14.8f)
+            }
+        }.build()
+    }
+
+    val Backspace: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Backspace",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(20f, 6f)
+                lineTo(9.2f, 6f)
+                lineTo(3.8f, 12f)
+                lineTo(9.2f, 18f)
+                lineTo(20f, 18f)
+                close()
+                moveTo(11.8f, 9.5f)
+                lineTo(16.8f, 14.5f)
+                moveTo(16.8f, 9.5f)
+                lineTo(11.8f, 14.5f)
+            }
+        }.build()
+    }
+
+    val Expression: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Expression",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(18f, 5f)
+                lineTo(6.5f, 5f)
+                lineTo(13.2f, 12f)
+                lineTo(6.5f, 19f)
+                lineTo(18f, 19f)
+            }
+        }.build()
+    }
+
+    val Graphing: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Graphing",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 4.5f)
+                lineTo(4f, 19.5f)
+                lineTo(20f, 19.5f)
+                moveTo(6.5f, 15.5f)
+                curveTo(9.0f, 8.0f, 11.5f, 8.0f, 13.5f, 12.5f)
+                curveTo(15.5f, 17.0f, 17.5f, 11.0f, 19.5f, 6.5f)
+            }
+        }.build()
+    }
+
+    val Matrix: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Matrix",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(7.5f, 4.5f)
+                lineTo(4.5f, 4.5f)
+                lineTo(4.5f, 19.5f)
+                lineTo(7.5f, 19.5f)
+                moveTo(16.5f, 4.5f)
+                lineTo(19.5f, 4.5f)
+                lineTo(19.5f, 19.5f)
+                lineTo(16.5f, 19.5f)
+                moveTo(9.5f, 9f)
+                lineTo(9.6f, 9f)
+                moveTo(14.5f, 9f)
+                lineTo(14.6f, 9f)
+                moveTo(9.5f, 15f)
+                lineTo(9.6f, 15f)
+                moveTo(14.5f, 15f)
+                lineTo(14.6f, 15f)
+            }
+        }.build()
+    }
+
+    val Statistics: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Statistics",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6f, 19f)
+                lineTo(6f, 13f)
+                moveTo(12f, 19f)
+                lineTo(12f, 6f)
+                moveTo(18f, 19f)
+                lineTo(18f, 10f)
+            }
+        }.build()
+    }
+
+    val Check: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Check",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.6f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 12.5f)
+                lineTo(10f, 17.5f)
+                lineTo(19.5f, 7f)
+            }
+        }.build()
+    }
+
+    val ChevronUp: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ChevronUp",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.4f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                pathFillType = PathFillType.NonZero,
+            ) {
+                moveTo(6.5f, 14.5f)
+                lineTo(12f, 9f)
+                lineTo(17.5f, 14.5f)
+            }
+        }.build()
+    }
+}
+
+/**
+ * Tonal squircle icon container inspired by T8RIN/ImageToolbox (`IconShapeContainer.kt`).
+ */
+@Composable
+fun ExpressiveIconBadge(
+    icon: ImageVector,
+    tint: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    size: Dp = 38.dp,
+    iconSize: Dp = 20.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(13.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}

@@ -1,7 +1,16 @@
 package com.geekulator.app.ui.features.calculator
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,12 +51,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.ContextualFunctionStrip
 import com.geekulator.app.ui.components.ExpressiveKeypad
+import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.HistoryBottomSheet
 import com.geekulator.app.ui.components.MathAutocompleteCandidate
 import com.geekulator.app.ui.components.MathSymbolCatalog
@@ -54,12 +67,10 @@ import com.geekulator.app.ui.components.PersistentScientificSidePanel
 import com.geekulator.app.ui.components.RichMathEditor
 import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SettingsBottomSheet
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
-
-private const val ICON_EXPRESSION = "∑"
-private const val ICON_GRAPHING = "📈"
-private const val ICON_MATRIX = "[A]"
-private const val ICON_STATISTICS = "σ"
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.expressiveSpringSpec
 
 @Composable
 fun CalculatorScreen(
@@ -82,6 +93,12 @@ fun CalculatorScreen(
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onReplaceExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleAmoledBlack: (Boolean) -> Unit = {},
+    onChangeCornerRoundness: (Float) -> Unit = {},
+    onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
+    onToggleShowKeyBorders: (Boolean) -> Unit = {},
+    onToggleHapticsEnabled: (Boolean) -> Unit = {},
+    onResetThemeDefaults: () -> Unit = {},
 ) {
     var showMoreSheet by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
@@ -158,6 +175,12 @@ fun CalculatorScreen(
             themePreferences = themePreferences,
             onSelectPaletteMode = onSelectPaletteMode,
             onSelectAppearanceMode = onSelectAppearanceMode,
+            onToggleAmoledBlack = onToggleAmoledBlack,
+            onChangeCornerRoundness = onChangeCornerRoundness,
+            onSelectMotionBounceMode = onSelectMotionBounceMode,
+            onToggleShowKeyBorders = onToggleShowKeyBorders,
+            onToggleHapticsEnabled = onToggleHapticsEnabled,
+            onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
         )
     }
@@ -200,8 +223,6 @@ private fun CompactPortraitCalculatorLayout(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    // UI_ARCHITECTURE.md §1 Compact (Portrait):
-    // Expression Display (0.34f) + Contextual Strip (0.07f) + 5x5 Keypad (0.45f) + FloatingToolbar
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -293,9 +314,6 @@ private fun ExpandedLandscapeCalculatorLayout(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    // UI_ARCHITECTURE.md §1 Medium/Expanded:
-    // GNOME-inspired side-by-side split: Left pane persistent Scientific/Calculus/Units panel,
-    // Right pane Expression Display + 5x5 Keypad
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -395,11 +413,24 @@ fun WorkspaceFloatingToolbar(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
 
-    // DESIGN.md §5: Centered floating pill (surfaceContainerHigh, 64.dp height, CircleShape)
     HorizontalFloatingToolbar(
         expanded = true,
-        modifier = modifier.height(64.dp),
+        modifier = modifier
+            .height(64.dp)
+            .then(
+                if (prefs.showKeyBorders) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f),
+                        shape = PillShape,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         shape = PillShape,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
             toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -415,51 +446,76 @@ fun WorkspaceFloatingToolbar(
                 CalculatorFeature.MATRIX -> stringResource(R.string.nav_matrix)
                 CalculatorFeature.STATISTICS -> stringResource(R.string.nav_statistics)
             }
-            val iconGlyph = when (feature) {
-                CalculatorFeature.EXPRESSION -> ICON_EXPRESSION
-                CalculatorFeature.GRAPHING -> ICON_GRAPHING
-                CalculatorFeature.MATRIX -> ICON_MATRIX
-                CalculatorFeature.STATISTICS -> ICON_STATISTICS
+            val iconVector = when (feature) {
+                CalculatorFeature.EXPRESSION -> GeekulatorIcons.Expression
+                CalculatorFeature.GRAPHING -> GeekulatorIcons.Graphing
+                CalculatorFeature.MATRIX -> GeekulatorIcons.Matrix
+                CalculatorFeature.STATISTICS -> GeekulatorIcons.Statistics
             }
             val itemDescription = stringResource(R.string.workspace_preview_label, labelText)
 
-            val pillBg = if (isSelected) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-            val pillContent = if (isSelected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+
+            val pillBg by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                label = "nav_pill_bg",
+            )
+            val pillContent by animateColorAsState(
+                targetValue = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                label = "nav_pill_fg",
+            )
 
             Row(
                 modifier = Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .expressivePressScale(
+                        isPressed = isPressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
+                    )
                     .clip(PillShape)
                     .background(pillBg)
                     .semantics {
                         role = Role.Tab
                         contentDescription = itemDescription
                     }
-                    .clickable {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                    ) {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         onSelectFeature(feature)
                     }
                     .padding(
                         horizontal = if (isSelected) 16.dp else 12.dp,
                         vertical = 8.dp,
                     ),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = iconGlyph,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = pillContent,
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = null,
+                    tint = pillContent,
+                    modifier = Modifier.size(20.dp),
                 )
-                if (isSelected) {
+                AnimatedVisibility(
+                    visible = isSelected,
+                    enter = fadeIn() + expandHorizontally(animationSpec = expressiveSpringSpec()),
+                    exit = fadeOut() + shrinkHorizontally(animationSpec = expressiveSpringSpec()),
+                ) {
                     Text(
                         text = labelText,
                         style = MaterialTheme.typography.labelLarge,

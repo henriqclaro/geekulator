@@ -1,14 +1,19 @@
 package com.geekulator.app.ui.components
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,7 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -46,8 +51,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
+import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressivePressScale
 
 @Composable
 fun ContextualFunctionStrip(
@@ -57,7 +65,6 @@ fun ContextualFunctionStrip(
     onOpenMoreSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
     val nextSlotLabel = stringResource(R.string.action_next_slot)
     val nextSlotDesc = stringResource(R.string.cd_next_slot)
     val moreLabel = stringResource(R.string.action_more_symbols)
@@ -77,78 +84,93 @@ fun ContextualFunctionStrip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (hasArgumentSlots) {
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
-                        .clip(PillShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = nextSlotDesc
-                        }
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onNextSlot()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = nextSlotLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+            AnimatedVisibility(
+                visible = hasArgumentSlots,
+                enter = fadeIn() + scaleIn(initialScale = 0.88f),
+                exit = fadeOut() + scaleOut(targetScale = 0.88f),
+            ) {
+                ExpressiveStripChip(
+                    label = nextSlotLabel,
+                    contentDesc = nextSlotDesc,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    onClick = onNextSlot,
+                )
             }
 
             MathSymbolCatalog.contextualQuickItems.forEach { item ->
                 val itemLabel = item.label
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
-                        .clip(PillShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = itemLabel
-                        }
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onInsertSymbol(item.insertToken)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = itemLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                ExpressiveStripChip(
+                    label = itemLabel,
+                    contentDesc = itemLabel,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = { onInsertSymbol(item.insertToken) },
+                )
             }
         }
 
-        // Gboard-style `...` (More) button opening categorized sheet of all functions, units, and constants
-        FilledTonalButton(
-            onClick = {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onOpenMoreSheet()
-            },
-            shape = PillShape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            modifier = Modifier
-                .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
-                .semantics {
-                    contentDescription = moreDesc
-                    role = Role.Button
-                },
-        ) {
-            Text(
-                text = moreLabel,
-                style = MaterialTheme.typography.titleMedium,
+        // Gboard-style `...` (More) button with expressive press bounce and accent container
+        ExpressiveStripChip(
+            label = moreLabel,
+            contentDesc = moreDesc,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            onClick = onOpenMoreSheet,
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveStripChip(
+    label: String,
+    contentDesc: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    Box(
+        modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
             )
-        }
+            .expressiveContainer(
+                shape = PillShape,
+                containerColor = containerColor,
+                drawBorder = prefs.showKeyBorders,
+                borderAlpha = 0.22f,
+            )
+            .semantics {
+                role = Role.Button
+                contentDescription = contentDesc
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
+            .padding(horizontal = 15.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+        )
     }
 }
 
@@ -185,8 +207,15 @@ fun PersistentScientificSidePanel(
     onNextSlot: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val prefs = LocalUserThemePreferences.current
     Surface(
-        modifier = modifier.fillMaxHeight(),
+        modifier = modifier
+            .fillMaxHeight()
+            .expressiveContainer(
+                shape = MaterialTheme.shapes.large,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                drawBorder = prefs.showKeyBorders,
+            ),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
     ) {
@@ -225,7 +254,6 @@ private fun CategorizedSymbolExplorer(
     onInsertSymbol: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
     var selectedCategory by remember { mutableStateOf<SymbolCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -310,28 +338,13 @@ private fun CategorizedSymbolExplorer(
         ) {
             filteredItems.forEach { item ->
                 val symbolLabel = item.label
-                Box(
-                    modifier = Modifier
-                        .sizeIn(minWidth = 56.dp, minHeight = 44.dp)
-                        .clip(PillShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = symbolLabel
-                        }
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onInsertSymbol(item.insertToken)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = symbolLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                ExpressiveStripChip(
+                    label = symbolLabel,
+                    contentDesc = symbolLabel,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    onClick = { onInsertSymbol(item.insertToken) },
+                )
             }
         }
     }

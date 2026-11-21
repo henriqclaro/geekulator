@@ -3,12 +3,14 @@ package com.geekulator.app.ui.components
 import android.graphics.Matrix
 import android.graphics.Path
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -23,9 +25,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -67,13 +71,13 @@ import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.toPath
 import com.geekulator.app.R
 import com.geekulator.app.ui.theme.GeekulatorSprings
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
-private const val REST_CORNER_RADIUS = 0.28f
-private const val PRESSED_CORNER_RADIUS = 0.48f
 private const val EQUALS_GLYPH = "="
-private const val CHEVRON_UP_GLYPH = "▴"
 
 enum class AltModeState {
     OFF,
@@ -466,6 +470,8 @@ fun MorphingExpressiveKey(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
     val density = LocalDensity.current
     val swipeThresholdPx = remember(density) { with(density) { 26.dp.toPx() } }
 
@@ -475,27 +481,32 @@ fun MorphingExpressiveKey(
     var showVariantsPopup by remember { mutableStateOf(false) }
     var verticalDragSum by remember { mutableFloatStateOf(0f) }
 
-    // RoundedPolygon morphing on press: cornerRadius = 0.28f at rest -> 0.48f when pressed
-    val restPolygon = remember {
+    // Dynamic RoundedPolygon morphing controlled by user's cornerRoundness preference
+    val restRadius = (prefs.cornerRoundness * 0.50f).coerceIn(0.10f, 0.48f)
+    val pressedRadius = (restRadius + 0.22f).coerceIn(0.32f, 0.50f)
+
+    val restPolygon = remember(restRadius) {
         RoundedPolygon.rectangle(
             width = 2f,
             height = 2f,
-            rounding = CornerRounding(radius = REST_CORNER_RADIUS * 2f, smoothing = 0.6f),
+            rounding = CornerRounding(radius = restRadius * 2f, smoothing = 0.65f),
         )
     }
-    val pressedPolygon = remember {
+    val pressedPolygon = remember(pressedRadius) {
         RoundedPolygon.rectangle(
             width = 2f,
             height = 2f,
-            rounding = CornerRounding(radius = PRESSED_CORNER_RADIUS * 2f, smoothing = 0.8f),
+            rounding = CornerRounding(radius = pressedRadius * 2f, smoothing = 0.85f),
         )
     }
     val polygonMorph = remember(restPolygon, pressedPolygon) {
         Morph(restPolygon, pressedPolygon)
     }
 
+    val activeInteraction = isPressed || isSwipingUp || showVariantsPopup
+
     val morphProgress by animateFloatAsState(
-        targetValue = if (isPressed || isSwipingUp || showVariantsPopup) 1f else 0f,
+        targetValue = if (activeInteraction) 1f else 0f,
         animationSpec = spring(
             dampingRatio = GeekulatorSprings.KEY_PRESS_DAMPING,
             stiffness = Spring.StiffnessMedium,
@@ -509,7 +520,7 @@ fun MorphingExpressiveKey(
 
     val restContainerColor = when {
         isAltKey && altMode == AltModeState.LOCKED ->
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         isAltKey && altMode == AltModeState.SINGLE_SHOT ->
             MaterialTheme.colorScheme.primaryContainer
         flippedToSecondary ->
@@ -537,12 +548,16 @@ fun MorphingExpressiveKey(
     )
 
     val contentColor = when {
+        isAltKey && altMode == AltModeState.LOCKED ->
+            MaterialTheme.colorScheme.onPrimary
         (isAltKey && isAltActive) || flippedToSecondary ->
             MaterialTheme.colorScheme.onPrimaryContainer
         spec.toneRole == KeyToneRole.OPERATOR ->
             MaterialTheme.colorScheme.onSecondaryContainer
         spec.toneRole == KeyToneRole.UTILITY || spec.toneRole == KeyToneRole.ALT_TOGGLE ->
             MaterialTheme.colorScheme.onTertiaryContainer
+        spec.toneRole == KeyToneRole.SCIENTIFIC ->
+            MaterialTheme.colorScheme.primary
         else ->
             MaterialTheme.colorScheme.onSurface
     }
@@ -578,11 +593,30 @@ fun MorphingExpressiveKey(
         MorphPolygonShape(polygonMorph, morphProgress)
     }
 
+    val borderColor = if (flippedToSecondary || (isAltKey && isAltActive)) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f)
+    }
+
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .expressivePressScale(
+                isPressed = activeInteraction,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(morphShape)
-            .background(containerColor)
+            .background(containerColor, morphShape)
+            .then(
+                if (prefs.showKeyBorders) {
+                    Modifier.border(width = 1.dp, color = borderColor, shape = morphShape)
+                } else {
+                    Modifier
+                },
+            )
             .semantics {
                 role = Role.Button
                 contentDescription = resolvedContentDescription
@@ -594,19 +628,25 @@ fun MorphingExpressiveKey(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     onPrimaryClick()
                 },
                 onDoubleClick = if (isAltKey) {
                     {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         onSecondarySwipeOrDoubleTap()
                     }
                 } else {
                     null
                 },
                 onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
                     if (isAltKey) {
                         onSecondarySwipeOrDoubleTap()
                     } else if (spec.variants.isNotEmpty()) {
@@ -616,7 +656,7 @@ fun MorphingExpressiveKey(
                     }
                 },
             )
-            .pointerInput(spec.id) {
+            .pointerInput(spec.id, prefs.hapticsEnabled) {
                 if (spec.secondaryInsert != null || spec.actionType == KeyActionType.BACKSPACE) {
                     detectVerticalDragGestures(
                         onDragStart = {
@@ -628,7 +668,9 @@ fun MorphingExpressiveKey(
                             if (verticalDragSum <= -swipeThresholdPx && !isSwipingUp) {
                                 change.consume()
                                 isSwipingUp = true
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                             }
                         },
                         onDragEnd = {
@@ -646,25 +688,46 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
-        // Subtle top-right secondary hint glyph (DESIGN.md §3 & §5)
+        // Subtle top-right secondary hint glyph with animated transition when ALT flips
         if (cornerHintGlyph != null) {
-            Text(
-                text = cornerHintGlyph,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+            AnimatedContent(
+                targetState = cornerHintGlyph,
+                transitionSpec = { expressiveContentTransform() },
+                label = "corner_hint_anim",
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 5.dp, end = 8.dp),
-            )
+            ) { targetHint ->
+                Text(
+                    text = targetHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                )
+            }
         }
 
-        // Centered primary glyph
-        Text(
-            text = centerGlyph,
-            style = MaterialTheme.typography.titleLarge,
-            color = contentColor,
+        // Centered primary glyph (or crisp vector backspace icon when not flipped)
+        AnimatedContent(
+            targetState = centerGlyph,
+            transitionSpec = { expressiveContentTransform() },
+            label = "center_glyph_anim",
             modifier = Modifier.align(Alignment.Center),
-        )
+        ) { targetCenter ->
+            if (spec.actionType == KeyActionType.BACKSPACE && !isAltActive) {
+                Icon(
+                    imageVector = GeekulatorIcons.Backspace,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp),
+                )
+            } else {
+                Text(
+                    text = targetCenter,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = contentColor,
+                )
+            }
+        }
 
         // Gboard-style Long-Press Variant Selector Pill
         if (showVariantsPopup && spec.variants.isNotEmpty()) {
@@ -672,7 +735,9 @@ fun MorphingExpressiveKey(
                 variants = spec.variants,
                 onSelectVariant = { chosen ->
                     showVariantsPopup = false
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     onSelectVariant(chosen)
                 },
                 onDismiss = { showVariantsPopup = false },
@@ -690,6 +755,7 @@ private fun ExpressiveCommitSplitButton(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
     var showVariantsPopup by remember { mutableStateOf(false) }
     val commitDescription = stringResource(R.string.cd_key_commit)
     val variantsDescription = stringResource(R.string.cd_key_commit_variants)
@@ -706,7 +772,9 @@ private fun ExpressiveCommitSplitButton(
             leadingButton = {
                 SplitButtonDefaults.LeadingButton(
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         onCommit()
                     },
                     modifier = Modifier
@@ -729,7 +797,9 @@ private fun ExpressiveCommitSplitButton(
                 SplitButtonDefaults.TrailingButton(
                     checked = showVariantsPopup,
                     onCheckedChange = { checked ->
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         showVariantsPopup = checked
                     },
                     modifier = Modifier
@@ -742,9 +812,10 @@ private fun ExpressiveCommitSplitButton(
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
-                    Text(
-                        text = CHEVRON_UP_GLYPH,
-                        style = MaterialTheme.typography.titleMedium,
+                    Icon(
+                        imageVector = GeekulatorIcons.ChevronUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             },
@@ -755,7 +826,9 @@ private fun ExpressiveCommitSplitButton(
                 variants = spec.variants,
                 onSelectVariant = { chosen ->
                     showVariantsPopup = false
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     onSelectVariant(chosen)
                 },
                 onDismiss = { showVariantsPopup = false },
@@ -778,11 +851,15 @@ fun GboardVariantPopup(
         offset = IntOffset(0, verticalOffsetPx),
         onDismissRequest = onDismiss,
     ) {
-        // DESIGN.md §5: surfaceContainerHighest pill elevated above touch point with 2.dp tonal separation
         Surface(
             shape = PillShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            tonalElevation = 2.dp,
+            tonalElevation = 4.dp,
+            modifier = Modifier.border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                shape = PillShape,
+            ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
