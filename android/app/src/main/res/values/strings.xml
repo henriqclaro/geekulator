@@ -18,4 +18,69 @@
     <string name="error_cancelled">Calculation cancelled</string>
     <string name="error_indeterminate_or_non_real">Indeterminate or non-real result</string>
     <string name="error_internal">Internal calculation engine error</string>
+
+    <!-- Top Utility Row & Readout -->
+    <string name="angle_rad">RAD</string>
+    <string name="angle_deg">DEG</string>
+    <string name="angle_grad">GRAD</string>
+    <string name="cd_angle_unit">Angular unit: %1$s. Tap to cycle</string>
+    <string name="cd_history">Calculation history</string>
+    <string name="cd_saved_variables">Saved variables</string>
+    <string name="cd_settings">Theme and appearance settings</string>
+    <string name="expression_placeholder">0</string>
+    <string name="cd_formula_editor">Mathematical expression editor. Drag horizontally to scrub cursor</string>
+    <string name="action_next_slot">Next Slot →</string>
+    <string name="cd_next_slot">Advance to next template argument slot</string>
+    <string name="action_exact_fraction">Exact: %1$s</string>
+    <string name="action_scientific">Scientific</string>
+    <string name="action_prime_factors">Prime Factors</string>
+
+    <!-- Contextual Strip & More Sheet -->
+    <string name="action_more_symbols">...</string>
+    <string name="cd_more_symbols">Open all functions, units, and constants</string>
+    <string name="more_sheet_title">Functions, Units &amp; Constants</string>
+    <string name="more_sheet_search_hint">Filter symbols…</string>
+    <string name="category_trig">Trig</string>
+    <string name="category_hyperbolic">Hyperbolic</string>
+    <string name="category_calculus">Calculus</string>
+    <string name="category_cas">CAS</string>
+    <string name="category_units">Units</string>
+    <string name="category_constants">Constants</string>
+    <string name="category_greek">Greek</string>
+
+    <!-- Accessible Hybrid Keypad & ALT Mode -->
+    <string name="key_alt_label">2nd</string>
+    <string name="alt_state_off">Standard keypad mode</string>
+    <string name="alt_state_single_shot">Second function active for next key</string>
+    <string name="alt_state_locked">Second function locked</string>
+    <string name="cd_key_alt">Toggle second function mode. Double-tap to lock</string>
+    <string name="cd_key_clear">Clear expression</string>
+    <string name="cd_key_backspace">Delete character</string>
+    <string name="cd_key_commit">Evaluate and commit expression</string>
+    <string name="cd_key_commit_variants">Relational and equality operators</string>
+    <string name="cd_key_dual_template">%1$s. Swipe up or use 2nd for %2$s</string>
+
+    <!-- FloatingToolbar Workspaces -->
+    <string name="nav_expression">Expression</string>
+    <string name="nav_graphing">Graphing</string>
+    <string name="nav_matrix">Matrix</string>
+    <string name="nav_statistics">Statistics</string>
+    <string name="workspace_preview_label">%1$s workspace</string>
+
+    <!-- Settings Sheet (Material You & Classic Blue) -->
+    <string name="settings_title">Appearance &amp; Palette</string>
+    <string name="settings_palette_heading">Color Palette</string>
+    <string name="settings_palette_dynamic">Dynamic (Material You)</string>
+    <string name="settings_palette_classic_blue">Classic Cobalt Blue</string>
+    <string name="settings_theme_heading">Theme Mode</string>
+    <string name="settings_theme_system">System Default</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="action_close">Close</string>
+
+    <!-- History & Variables Sheets -->
+    <string name="history_sheet_title">History</string>
+    <string name="history_empty">No committed calculations yet</string>
+    <string name="variables_sheet_title">Saved Variables</string>
+    <string name="variables_empty">Use x, y, or ans in expressions</string>
 </resources>
