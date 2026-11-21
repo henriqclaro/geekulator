@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
                     onSelectRegressionKind = calculatorViewModel::onSelectRegressionKind,
                     onSetRegressionDegree = calculatorViewModel::onSetRegressionDegree,
                     onUpdateDistribution = calculatorViewModel::onUpdateDistribution,
+                    registeredFeatures = appContainer.registeredFeatures,
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,

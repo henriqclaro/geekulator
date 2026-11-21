@@ -41,6 +41,21 @@ data class SessionSnapshotEntity(
     val updatedAtMs: Long,
 )
 
+@Entity(tableName = "plotted_functions")
+data class PlottedFunctionEntity(
+    @PrimaryKey val position: Int,
+    val expression: String,
+    val updatedAtMs: Long,
+)
+
+@Entity(tableName = "stat_dataset_rows")
+data class StatDatasetRowEntity(
+    @PrimaryKey val position: Int,
+    val xValue: String,
+    val yValue: String,
+    val updatedAtMs: Long,
+)
+
 @Dao
 interface CalculationHistoryDao {
     @Query("SELECT * FROM calculation_history ORDER BY timestampMs DESC, id DESC LIMIT :limit")
@@ -80,19 +95,43 @@ interface SessionScopeDao {
     suspend fun upsertSnapshot(snapshot: SessionSnapshotEntity)
 }
 
+@Dao
+interface WorkspaceDataDao {
+    @Query("SELECT * FROM plotted_functions ORDER BY position ASC")
+    suspend fun getPlottedFunctions(): List<PlottedFunctionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlottedFunctions(functions: List<PlottedFunctionEntity>)
+
+    @Query("DELETE FROM plotted_functions")
+    suspend fun clearPlottedFunctions()
+
+    @Query("SELECT * FROM stat_dataset_rows ORDER BY position ASC")
+    suspend fun getStatRows(): List<StatDatasetRowEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStatRows(rows: List<StatDatasetRowEntity>)
+
+    @Query("DELETE FROM stat_dataset_rows")
+    suspend fun clearStatRows()
+}
+
 @Database(
     entities = [
         CalculationHistoryEntity::class,
         SavedVariableEntity::class,
         SavedFunctionEntity::class,
         SessionSnapshotEntity::class,
+        PlottedFunctionEntity::class,
+        StatDatasetRowEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class GeekulatorDatabase : RoomDatabase() {
     abstract fun calculationHistoryDao(): CalculationHistoryDao
     abstract fun sessionScopeDao(): SessionScopeDao
+    abstract fun workspaceDataDao(): WorkspaceDataDao
 
     companion object {
         @Volatile

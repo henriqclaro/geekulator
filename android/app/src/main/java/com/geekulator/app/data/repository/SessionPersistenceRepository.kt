@@ -2,10 +2,13 @@ package com.geekulator.app.data.repository
 
 import com.geekulator.app.data.local.db.CalculationHistoryDao
 import com.geekulator.app.data.local.db.CalculationHistoryEntity
+import com.geekulator.app.data.local.db.PlottedFunctionEntity
 import com.geekulator.app.data.local.db.SavedFunctionEntity
 import com.geekulator.app.data.local.db.SavedVariableEntity
 import com.geekulator.app.data.local.db.SessionScopeDao
 import com.geekulator.app.data.local.db.SessionSnapshotEntity
+import com.geekulator.app.data.local.db.StatDatasetRowEntity
+import com.geekulator.app.data.local.db.WorkspaceDataDao
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.HistoryRecord
@@ -17,6 +20,8 @@ data class RestoredSessionState(
     val history: List<HistoryRecord>,
     val variables: List<SessionVariable>,
     val functions: List<SessionFunction>,
+    val plottedFunctions: List<String> = emptyList(),
+    val statRows: List<Pair<String, String>> = emptyList(),
 )
 
 interface SessionPersistenceRepository {
@@ -27,11 +32,16 @@ interface SessionPersistenceRepository {
     suspend fun clearHistory()
 
     suspend fun persistEngineScope(engine: CalcEngineGateway)
+
+    suspend fun persistPlottedFunctions(functions: List<String>) {}
+
+    suspend fun persistStatRows(rows: List<Pair<String, String>>) {}
 }
 
 class RoomSessionPersistenceRepository(
     private val historyDao: CalculationHistoryDao,
     private val scopeDao: SessionScopeDao,
+    private val workspaceDao: WorkspaceDataDao,
 ) : SessionPersistenceRepository {
 
     override suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState {
@@ -47,11 +57,15 @@ class RoomSessionPersistenceRepository(
                 timestampMs = it.timestampMs,
             )
         }
+        val plotted = workspaceDao.getPlottedFunctions().map { it.expression }
+        val statRows = workspaceDao.getStatRows().map { it.xValue to it.yValue }
         return RestoredSessionState(
             angleUnit = engine.getAngleMode(),
             history = history,
             variables = engine.listVariables(),
             functions = engine.listFunctions(),
+            plottedFunctions = plotted,
+            statRows = statRows,
         )
     }
 
@@ -118,11 +132,37 @@ class RoomSessionPersistenceRepository(
             scopeDao.upsertFunctions(funcs)
         }
     }
+
+    override suspend fun persistPlottedFunctions(functions: List<String>) {
+        val now = System.currentTimeMillis()
+        workspaceDao.clearPlottedFunctions()
+        if (functions.isNotEmpty()) {
+            workspaceDao.upsertPlottedFunctions(
+                functions.mapIndexed { idx, expr ->
+                    PlottedFunctionEntity(position = idx, expression = expr, updatedAtMs = now)
+                },
+            )
+        }
+    }
+
+    override suspend fun persistStatRows(rows: List<Pair<String, String>>) {
+        val now = System.currentTimeMillis()
+        workspaceDao.clearStatRows()
+        if (rows.isNotEmpty()) {
+            workspaceDao.upsertStatRows(
+                rows.mapIndexed { idx, (x, y) ->
+                    StatDatasetRowEntity(position = idx, xValue = x, yValue = y, updatedAtMs = now)
+                },
+            )
+        }
+    }
 }
 
 class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
     private val history = mutableListOf<HistoryRecord>()
     private var snapshotJson: String? = null
+    private var plottedFunctions: List<String> = emptyList()
+    private var statRows: List<Pair<String, String>> = emptyList()
     private var nextId = 1L
 
     override suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState {
@@ -132,6 +172,8 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
             history = history.toList(),
             variables = engine.listVariables(),
             functions = engine.listFunctions(),
+            plottedFunctions = plottedFunctions,
+            statRows = statRows,
         )
     }
 
@@ -158,5 +200,13 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
 
     override suspend fun persistEngineScope(engine: CalcEngineGateway) {
         snapshotJson = engine.exportSessionJson()
+    }
+
+    override suspend fun persistPlottedFunctions(functions: List<String>) {
+        plottedFunctions = functions.toList()
+    }
+
+    override suspend fun persistStatRows(rows: List<Pair<String, String>>) {
+        statRows = rows.toList()
     }
 }

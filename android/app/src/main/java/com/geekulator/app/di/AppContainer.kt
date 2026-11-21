@@ -10,6 +10,8 @@ import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
 import com.geekulator.app.data.repository.RoomSessionPersistenceRepository
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.CalculatorFeaturePlugin
+import com.geekulator.app.domain.model.DefaultFeatureRegistry
 import com.geekulator.app.ui.features.calculator.CalcErrorMapper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ interface AppContainer {
     val evalDispatcher: CoroutineDispatcher
     val themePreferencesRepository: ThemePreferencesRepository
     val sessionPersistenceRepository: SessionPersistenceRepository
+    val registeredFeatures: List<CalculatorFeaturePlugin>
 }
 
 class DefaultAppContainer(
@@ -49,9 +52,14 @@ class DefaultAppContainer(
             RoomSessionPersistenceRepository(
                 historyDao = db.calculationHistoryDao(),
                 scopeDao = db.sessionScopeDao(),
+                workspaceDao = db.workspaceDataDao(),
             )
         } else {
             InMemorySessionPersistenceRepository()
         }
+    }
+
+    override val registeredFeatures: List<CalculatorFeaturePlugin> by lazy {
+        DefaultFeatureRegistry.builtInFeatures()
     }
 }

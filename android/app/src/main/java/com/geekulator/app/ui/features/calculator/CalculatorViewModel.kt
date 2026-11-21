@@ -80,6 +80,16 @@ class CalculatorViewModel(
                     committedHistory = restored.history.map { it.expression to it.resultDisplay },
                     savedVariables = restored.variables,
                     savedFunctions = restored.functions,
+                    graphing = if (restored.plottedFunctions.isNotEmpty()) {
+                        state.graphing.copy(functions = restored.plottedFunctions)
+                    } else {
+                        state.graphing
+                    },
+                    statistics = if (restored.statRows.isNotEmpty()) {
+                        state.statistics.copy(rows = restored.statRows)
+                    } else {
+                        state.statistics
+                    },
                 )
             }
         }
@@ -484,6 +494,9 @@ class CalculatorViewModel(
                 ),
             )
         }
+        viewModelScope.launch(evalDispatcher) {
+            sessionPersistenceRepository.persistPlottedFunctions(functions)
+        }
         schedulePlotSample(debounceMs = 120L)
     }
 
@@ -553,6 +566,9 @@ class CalculatorViewModel(
     fun onUpdateStatsRows(rows: List<Pair<String, String>>) {
         _uiState.update { state ->
             state.copy(statistics = state.statistics.copy(rows = rows))
+        }
+        viewModelScope.launch(evalDispatcher) {
+            sessionPersistenceRepository.persistStatRows(rows)
         }
         recomputeStatistics()
     }

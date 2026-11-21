@@ -66,6 +66,8 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.CalculatorFeaturePlugin
+import com.geekulator.app.domain.model.DefaultFeatureRegistry
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -140,6 +142,7 @@ fun CalculatorScreen(
     onSelectRegressionKind: (RegressionKind) -> Unit = {},
     onSetRegressionDegree: (Int) -> Unit = {},
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit = { _, _, _, _ -> },
+    registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
     onDeleteFunction: (String) -> Unit = {},
@@ -189,6 +192,7 @@ fun CalculatorScreen(
                 onSelectRegressionKind = onSelectRegressionKind,
                 onSetRegressionDegree = onSetRegressionDegree,
                 onUpdateDistribution = onUpdateDistribution,
+                registeredFeatures = registeredFeatures,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -223,6 +227,7 @@ fun CalculatorScreen(
                 onSelectRegressionKind = onSelectRegressionKind,
                 onSetRegressionDegree = onSetRegressionDegree,
                 onUpdateDistribution = onUpdateDistribution,
+                registeredFeatures = registeredFeatures,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -305,6 +310,7 @@ private fun CompactPortraitCalculatorLayout(
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
+    registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -447,6 +453,7 @@ private fun CompactPortraitCalculatorLayout(
         ) {
             WorkspaceFloatingToolbar(
                 activeFeature = uiState.activeFeature,
+                registeredFeatures = registeredFeatures,
                 isExpanded = isToolbarExpanded,
                 onExpandedChange = { expanded ->
                     isToolbarExpanded = expanded
@@ -490,6 +497,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
+    registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -534,6 +542,7 @@ private fun ExpandedLandscapeCalculatorLayout(
             ) {
                 WorkspaceFloatingToolbar(
                     activeFeature = uiState.activeFeature,
+                    registeredFeatures = registeredFeatures,
                     isExpanded = isToolbarExpanded,
                     onExpandedChange = { expanded ->
                         isToolbarExpanded = expanded
@@ -547,23 +556,59 @@ private fun ExpandedLandscapeCalculatorLayout(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .weight(0.58f)
-                .fillMaxHeight()
-                .padding(end = 12.dp, bottom = 8.dp)
-                .pointerInput(isToolbarExpanded) {
-                    if (!isToolbarExpanded) return@pointerInput
-                    awaitEachGesture {
-                        awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = PointerEventPass.Initial,
-                        )
-                        isToolbarExpanded = false
-                    }
-                },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        val rightPaneModifier = Modifier
+            .weight(0.58f)
+            .fillMaxHeight()
+            .padding(end = 12.dp, bottom = 8.dp)
+            .pointerInput(isToolbarExpanded) {
+                if (!isToolbarExpanded) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    isToolbarExpanded = false
+                }
+            }
+
+        when (uiState.activeFeature) {
+            CalculatorFeature.MATRIX -> {
+                MatrixWorkspaceScreen(
+                    resultValue = uiState.committedValue,
+                    resultDisplay = uiState.committedDisplay,
+                    error = uiState.error,
+                    onExecuteExpression = onExecuteDirectExpression,
+                    modifier = rightPaneModifier,
+                )
+            }
+
+            CalculatorFeature.GRAPHING -> {
+                GraphingWorkspaceScreen(
+                    state = uiState.graphing,
+                    onViewportChanged = onPlotViewportChanged,
+                    onFunctionsChanged = onPlotFunctionsChanged,
+                    onResetViewport = onResetPlotViewport,
+                    onSelectFeature = onSelectPlotFeature,
+                    modifier = rightPaneModifier,
+                )
+            }
+
+            CalculatorFeature.STATISTICS -> {
+                StatisticsWorkspaceScreen(
+                    state = uiState.statistics,
+                    onUpdateRows = onUpdateStatsRows,
+                    onSelectRegressionKind = onSelectRegressionKind,
+                    onSetRegressionDegree = onSetRegressionDegree,
+                    onUpdateDistribution = onUpdateDistribution,
+                    modifier = rightPaneModifier,
+                )
+            }
+
+            CalculatorFeature.EXPRESSION -> {
+                Column(
+                    modifier = rightPaneModifier,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
             RichMathEditor(
                 expression = uiState.expression,
                 cursorPosition = uiState.cursorPosition,
@@ -617,6 +662,8 @@ private fun ExpandedLandscapeCalculatorLayout(
                     .weight(0.52f)
                     .fillMaxWidth(),
             )
+                }
+            }
         }
     }
 }
@@ -639,6 +686,7 @@ fun WorkspaceFloatingToolbar(
     activeFeature: CalculatorFeature,
     onSelectFeature: (CalculatorFeature) -> Unit,
     modifier: Modifier = Modifier,
+    registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
     isExpanded: Boolean = false,
     onExpandedChange: (Boolean) -> Unit = {},
 ) {
@@ -652,7 +700,7 @@ fun WorkspaceFloatingToolbar(
     val scrubStepPx = remember(density) { with(density) { 46.dp.toPx() } }
     val verticalThresholdPx = remember(density) { with(density) { 18.dp.toPx() } }
 
-    val features = CalculatorFeature.entries
+    val features = registeredFeatures.ifEmpty { DefaultFeatureRegistry.builtInFeatures() }
 
     // Critically damped spring (DampingRatioNoBouncy) prevents overshoot clipping and double-bounce
     val layoutSpringDp = remember {
@@ -717,13 +765,14 @@ fun WorkspaceFloatingToolbar(
                         val stepCount = (horizontalDragSum / scrubStepPx).toInt()
                         if (stepCount != 0) {
                             horizontalDragSum -= stepCount * scrubStepPx
-                            val curIdx = features.indexOf(activeFeature).coerceAtLeast(0)
+                            val curIdx = features.indexOfFirst { it.feature == activeFeature }
+                                .coerceAtLeast(0)
                             val targetIdx = (curIdx + stepCount).coerceIn(0, features.lastIndex)
                             if (targetIdx != curIdx) {
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                onSelectFeature(features[targetIdx])
+                                onSelectFeature(features[targetIdx].feature)
                             }
                         }
                     },
@@ -765,7 +814,8 @@ fun WorkspaceFloatingToolbar(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            features.forEach { feature ->
+            features.forEach { plugin ->
+                val feature = plugin.feature
                 val isSelected = feature == activeFeature
                 val isTabVisible = isExpanded || isSelected
 
@@ -780,8 +830,8 @@ fun WorkspaceFloatingToolbar(
                         animationSpec = layoutSpringIntSize,
                     ),
                 ) {
-                    val labelText = featureDisplayName(feature)
-                    val iconVector = featureIconVector(feature)
+                    val labelText = stringResource(plugin.labelResId)
+                    val iconVector = plugin.icon
                     val itemDescription = if (isExpanded) {
                         stringResource(R.string.workspace_preview_label, labelText)
                     } else {
@@ -966,19 +1016,4 @@ fun WorkspaceFloatingToolbar(
             }
         }
     }
-}
-
-@Composable
-private fun featureDisplayName(feature: CalculatorFeature): String = when (feature) {
-    CalculatorFeature.EXPRESSION -> stringResource(R.string.nav_expression)
-    CalculatorFeature.GRAPHING -> stringResource(R.string.nav_graphing)
-    CalculatorFeature.MATRIX -> stringResource(R.string.nav_matrix)
-    CalculatorFeature.STATISTICS -> stringResource(R.string.nav_statistics)
-}
-
-private fun featureIconVector(feature: CalculatorFeature) = when (feature) {
-    CalculatorFeature.EXPRESSION -> GeekulatorIcons.Expression
-    CalculatorFeature.GRAPHING -> GeekulatorIcons.Graphing
-    CalculatorFeature.MATRIX -> GeekulatorIcons.Matrix
-    CalculatorFeature.STATISTICS -> GeekulatorIcons.Statistics
 }
