@@ -54,8 +54,8 @@ Before implementing any feature, consult:
 
 7. **Material 3 Expressive & Material You Standard:**
    - Follow `DESIGN.md` strictly for all colors, typography, shape morphing, reusable code snippets (`Aperture` & `ImageToolbox`), and mandatory state animations.
-   - Prioritize Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme` with chroma protection against monochrome wallpapers) alongside the Classic Cobalt Blue (`#1967D2`) fallback and Aperture expressive palettes in the interactive customization studio.
-   - Rely on `MaterialExpressiveTheme`, accent-tinted Material 3 tonal surface stepping (`surfaceContainerLowest`–`surfaceContainerHighest`), subtle luminance key outlines, tabular numerals (`tnum`), aspect-correct `RoundedPolygon` press morphing, and GPU-accelerated `graphicsLayer` spring animations—avoiding drop shadows or decorative status badges.
+   - Prioritize authentic Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme` preserved without overriding system dynamic colors) alongside the Classic Cobalt Blue (`#1967D2`) fallback and Aperture expressive palettes in the interactive customization studio.
+   - Rely on `MaterialExpressiveTheme`, accent-tinted Material 3 tonal surface stepping (`surfaceContainerLowest`–`surfaceContainerHighest`), subtle luminance key outlines, tabular numerals (`tnum`), aspect-correct `RoundedPolygon` press morphing, and draw/layer-phase (`drawBehind` / `graphicsLayer`) spring animations—avoiding full-tree `LocalColorScheme` frame recompositions, drop shadows, or decorative status badges.
 
 8. **Spatial UI Architecture & Accessible Input Parity:**
    - Follow `UI_ARCHITECTURE.md`: never overcrowd the main keypad beyond a `5×5` grid (`>= 48dp` touch targets) and never use top `TabRow` tabs to split math buttons.

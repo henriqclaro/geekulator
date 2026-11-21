@@ -2,11 +2,11 @@
 
 ## 1. Three-Layer Spatial Layout
 
-- **Macro Navigation (Retractable & Expandable `FloatingToolbar`):** Centered floating pill dock at the bottom of the screen respecting `navigationBarsPadding()`. Supports two fluid, gesture-responsive states:
-  - **Compact (Retracted) Capsule:** Displays the active workspace icon, label, and subtle page dots in a minimal pill to maximize keypad breathing room. Tapping or swiping up expands the dock.
-  - **Expanded Workspace Dock:** Displays all workspace destinations (`Expression`, `Graphing`, `Matrix`, and `Statistics`, plus future `CalculatorFeature` plugins). Supports horizontal drag scrubbing across tabs with synchronized haptic ticks (`HapticFeedbackType.TextHandleMove`), and retracts back to the compact capsule on swipe-down, collapse tap, or active-tab re-tap. Never use top `TabRow` tabs to split basic math buttons.
+- **Macro Navigation (Retractable & Expandable Overlay `FloatingToolbar`):** Centered floating pill dock at the bottom of the screen respecting `navigationBarsPadding()`. Supports two fluid, gesture-responsive states:
+  - **Compact (Retracted) Capsule (`38.dp`):** Default state sitting flush below the keypad with virtually zero wasted vertical gap. Displays the active workspace icon, label, and subtle page dots. Tapping or swiping up expands the dock; swiping left/right switches workspaces directly.
+  - **Expanded Overlay Workspace Dock (`56.dp`):** Overlaps the bottom edge of the keypad (`zIndex(2f)`) without resizing or pushing the keypad. Displays all workspace destinations (`Expression`, `Graphing`, `Matrix`, and `Statistics`, plus future `CalculatorFeature` plugins), supports horizontal drag scrubbing across tabs with synchronized haptic ticks (`HapticFeedbackType.TextHandleMove`), and **auto-retracts after 3 seconds of inactivity or immediately upon any touch outside the toolbar container**. Never use top `TabRow` tabs to split basic math buttons.
 - **Responsive Adaptation (`WindowSizeClass`):**
-  - **Compact (Portrait Phone):** Vertical split — Expression Display (`~33%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~49%`) + Retractable Bottom `FloatingToolbar` (`~11%`).
+  - **Compact (Portrait Phone):** Vertical split — Expression Display (`~36%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~57%`) + flush `38.dp` bottom retracted capsule (expanding as an overlay).
   - **Medium / Expanded (Landscape / Tablet / Foldable):** GNOME-inspired side-by-side split — Left pane holds the persistent Scientific/Calculus/Units palette; Right pane holds the Expression Display and `5×5` Keypad.
 
 ## 2. Accessible Hybrid Keypad (`5×5` Grid)
