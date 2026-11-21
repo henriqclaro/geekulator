@@ -1,0 +1,338 @@
+package com.geekulator.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.geekulator.app.R
+import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.SheetModalShape
+
+@Composable
+fun ContextualFunctionStrip(
+    hasArgumentSlots: Boolean,
+    onNextSlot: () -> Unit,
+    onInsertSymbol: (String) -> Unit,
+    onOpenMoreSheet: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val nextSlotLabel = stringResource(R.string.action_next_slot)
+    val nextSlotDesc = stringResource(R.string.cd_next_slot)
+    val moreLabel = stringResource(R.string.action_more_symbols)
+    val moreDesc = stringResource(R.string.cd_more_symbols)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasArgumentSlots) {
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
+                        .clip(PillShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = nextSlotDesc
+                        }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onNextSlot()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = nextSlotLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            MathSymbolCatalog.contextualQuickItems.forEach { item ->
+                val itemLabel = item.label
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
+                        .clip(PillShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = itemLabel
+                        }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onInsertSymbol(item.insertToken)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = itemLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+
+        // Gboard-style `...` (More) button opening categorized sheet of all functions, units, and constants
+        FilledTonalButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onOpenMoreSheet()
+            },
+            shape = PillShape,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            modifier = Modifier
+                .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
+                .semantics {
+                    contentDescription = moreDesc
+                    role = Role.Button
+                },
+        ) {
+            Text(
+                text = moreLabel,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun MoreSymbolsBottomSheet(
+    onInsertSymbol: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = SheetModalShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        CategorizedSymbolExplorer(
+            onInsertSymbol = { token ->
+                onInsertSymbol(token)
+                onDismiss()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+fun PersistentScientificSidePanel(
+    onInsertSymbol: (String) -> Unit,
+    hasArgumentSlots: Boolean,
+    onNextSlot: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxHeight(),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+        ) {
+            if (hasArgumentSlots) {
+                val nextSlotText = stringResource(R.string.action_next_slot)
+                FilledTonalButton(
+                    onClick = onNextSlot,
+                    shape = PillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                ) {
+                    Text(
+                        text = nextSlotText,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+
+            CategorizedSymbolExplorer(
+                onInsertSymbol = onInsertSymbol,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategorizedSymbolExplorer(
+    onInsertSymbol: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    var selectedCategory by remember { mutableStateOf<SymbolCategory?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val sheetTitle = stringResource(R.string.more_sheet_title)
+    val searchHint = stringResource(R.string.more_sheet_search_hint)
+
+    val filteredItems = remember(selectedCategory, searchQuery) {
+        val query = searchQuery.trim().lowercase()
+        MathSymbolCatalog.allCatalogSymbols.filter { item ->
+            val categoryMatch = selectedCategory == null || item.category == selectedCategory
+            val queryMatch = query.isEmpty() ||
+                item.label.lowercase().contains(query) ||
+                item.insertToken.lowercase().contains(query) ||
+                item.keywords.lowercase().contains(query)
+            categoryMatch && queryMatch
+        }
+    }
+
+    Column(modifier = modifier) {
+        Text(
+            text = sheetTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = {
+                Text(
+                    text = searchHint,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            singleLine = true,
+            shape = PillShape,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SymbolCategory.entries.forEach { category ->
+                val isSelected = selectedCategory == category
+                val categoryTitle = stringResource(category.titleRes)
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        selectedCategory = if (isSelected) null else category
+                    },
+                    label = {
+                        Text(
+                            text = categoryTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                    shape = PillShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            filteredItems.forEach { item ->
+                val symbolLabel = item.label
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 56.dp, minHeight = 44.dp)
+                        .clip(PillShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = symbolLabel
+                        }
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onInsertSymbol(item.insertToken)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = symbolLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
