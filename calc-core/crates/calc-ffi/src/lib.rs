@@ -1,7 +1,8 @@
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    CalcError, CalcSession, CancellationToken, EvalValue, ResourceLimitKind, SyntaxErrorKind,
+    format_scientific_str, prime_factorize_str, AngleMode, CalcError, CalcSession,
+    CancellationToken, EvalValue, ResourceLimitKind, SyntaxErrorKind,
 };
 
 uniffi::setup_scaffolding!();
@@ -36,6 +37,33 @@ impl CancelHandle {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiAngleMode {
+    Radians,
+    Degrees,
+    Gradians,
+}
+
+impl From<AngleMode> for FfiAngleMode {
+    fn from(mode: AngleMode) -> Self {
+        match mode {
+            AngleMode::Radians => Self::Radians,
+            AngleMode::Degrees => Self::Degrees,
+            AngleMode::Gradians => Self::Gradians,
+        }
+    }
+}
+
+impl From<FfiAngleMode> for AngleMode {
+    fn from(mode: FfiAngleMode) -> Self {
+        match mode {
+            FfiAngleMode::Radians => Self::Radians,
+            FfiAngleMode::Degrees => Self::Degrees,
+            FfiAngleMode::Gradians => Self::Gradians,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiSyntaxErrorKind {
     UnexpectedToken,
     UnexpectedEof,
@@ -64,6 +92,7 @@ pub enum FfiResourceLimitKind {
     ExponentTooLarge,
     OperandTooLarge,
     StepBudget,
+    CallDepth,
 }
 
 impl From<ResourceLimitKind> for FfiResourceLimitKind {
@@ -73,6 +102,7 @@ impl From<ResourceLimitKind> for FfiResourceLimitKind {
             ResourceLimitKind::ExponentTooLarge => Self::ExponentTooLarge,
             ResourceLimitKind::OperandTooLarge => Self::OperandTooLarge,
             ResourceLimitKind::StepBudget => Self::StepBudget,
+            ResourceLimitKind::CallDepth => Self::CallDepth,
         }
     }
 }
@@ -91,6 +121,17 @@ pub enum FfiCalcError {
     },
     Cancelled,
     IndeterminateOrNonReal,
+    UndefinedIdentifier {
+        name: String,
+    },
+    WrongArgumentCount {
+        name: String,
+        expected: u32,
+        found: u32,
+    },
+    DomainError,
+    InvalidDefinition,
+    SerializationError,
     InternalError,
 }
 
@@ -113,6 +154,19 @@ impl From<CalcError> for FfiCalcError {
             }
             CalcError::Cancelled => Self::Cancelled,
             CalcError::IndeterminateOrNonReal => Self::IndeterminateOrNonReal,
+            CalcError::UndefinedIdentifier { name } => Self::UndefinedIdentifier { name },
+            CalcError::WrongArgumentCount {
+                name,
+                expected,
+                found,
+            } => Self::WrongArgumentCount {
+                name,
+                expected: u32::try_from(expected).unwrap_or(u32::MAX),
+                found: u32::try_from(found).unwrap_or(u32::MAX),
+            },
+            CalcError::DomainError => Self::DomainError,
+            CalcError::InvalidDefinition => Self::InvalidDefinition,
+            CalcError::SerializationError => Self::SerializationError,
         }
     }
 }
@@ -123,6 +177,27 @@ pub enum FfiEvalValue {
         formatted: String,
         exact_rational: Option<String>,
     },
+    Complex {
+        re: String,
+        im: String,
+        formatted_rect: String,
+        formatted_polar: String,
+        magnitude: String,
+        angle: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiSessionVariable {
+    pub name: String,
+    pub display_value: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiSessionFunction {
+    pub name: String,
+    pub params: Vec<String>,
+    pub body: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -158,6 +233,21 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
         }) => EvalResult::success(FfiEvalValue::Scalar {
             formatted,
             exact_rational: exact_rational.map(|(numer, denom)| format!("{numer}/{denom}")),
+        }),
+        Ok(EvalValue::Complex {
+            re,
+            im,
+            formatted_rect,
+            formatted_polar,
+            magnitude,
+            angle,
+        }) => EvalResult::success(FfiEvalValue::Complex {
+            re,
+            im,
+            formatted_rect,
+            formatted_polar,
+            magnitude,
+            angle,
         }),
         Ok(_) => EvalResult::failure(FfiCalcError::InternalError),
         Err(err) => EvalResult::failure(err.into()),
@@ -196,6 +286,106 @@ impl CalcEngine {
             return EvalResult::failure(FfiCalcError::InternalError);
         };
         map_kernel_result(session.commit_expression(&input))
+    }
+
+    pub fn set_angle_mode(&self, mode: FfiAngleMode) {
+        if let Ok(mut session) = self.session.write() {
+            session.set_angle_mode(mode.into());
+        }
+    }
+
+    pub fn get_angle_mode(&self) -> FfiAngleMode {
+        let Ok(session) = self.session.read() else {
+            return FfiAngleMode::Radians;
+        };
+        session.angle_mode().into()
+    }
+
+    pub fn list_variables(&self) -> Vec<FfiSessionVariable> {
+        let Ok(session) = self.session.read() else {
+            return Vec::new();
+        };
+        session
+            .list_variables()
+            .into_iter()
+            .map(|(name, display_value)| FfiSessionVariable {
+                name,
+                display_value,
+            })
+            .collect()
+    }
+
+    pub fn set_variable(&self, name: String, expr: String) -> EvalResult {
+        let Ok(mut session) = self.session.write() else {
+            return EvalResult::failure(FfiCalcError::InternalError);
+        };
+        map_kernel_result(session.set_variable(&name, &expr))
+    }
+
+    pub fn delete_variable(&self, name: String) -> bool {
+        let Ok(mut session) = self.session.write() else {
+            return false;
+        };
+        session.delete_variable(&name)
+    }
+
+    pub fn list_functions(&self) -> Vec<FfiSessionFunction> {
+        let Ok(session) = self.session.read() else {
+            return Vec::new();
+        };
+        session
+            .list_functions()
+            .into_iter()
+            .map(|f| FfiSessionFunction {
+                name: f.name,
+                params: f.params,
+                body: f.body,
+            })
+            .collect()
+    }
+
+    pub fn define_function(&self, name: String, params: Vec<String>, body: String) -> bool {
+        let Ok(mut session) = self.session.write() else {
+            return false;
+        };
+        session.define_function(&name, params, &body).is_ok()
+    }
+
+    pub fn delete_function(&self, name: String) -> bool {
+        let Ok(mut session) = self.session.write() else {
+            return false;
+        };
+        session.delete_function(&name)
+    }
+
+    pub fn export_session_json(&self) -> Option<String> {
+        let Ok(session) = self.session.read() else {
+            return None;
+        };
+        session.export_json().ok()
+    }
+
+    pub fn import_session_json(&self, json: String) -> bool {
+        let Ok(mut session) = self.session.write() else {
+            return false;
+        };
+        session.import_json(&json).is_ok()
+    }
+
+    pub fn prime_factorize(&self, input: String, cancel: Arc<CancelHandle>) -> Option<String> {
+        let Ok(session) = self.session.read() else {
+            return None;
+        };
+        prime_factorize_str(&input, session.limits(), &cancel.token)
+            .ok()
+            .flatten()
+    }
+
+    pub fn format_scientific(&self, input: String) -> Option<String> {
+        let Ok(session) = self.session.read() else {
+            return None;
+        };
+        format_scientific_str(&input, session.limits().display_precision)
     }
 }
 
@@ -278,10 +468,73 @@ mod tests {
             })
         );
 
-        let non_real = engine.commit_expression("(-2)^0.5".to_string());
+        let indeterminate = engine.commit_expression("0^0".to_string());
         assert_eq!(
-            non_real,
+            indeterminate,
             EvalResult::failure(FfiCalcError::IndeterminateOrNonReal)
+        );
+    }
+
+    #[test]
+    fn phase1_ffi_angle_mode_complex_scope_and_json() {
+        let engine = CalcEngine::new();
+        engine.set_angle_mode(FfiAngleMode::Degrees);
+        assert_eq!(engine.get_angle_mode(), FfiAngleMode::Degrees);
+
+        let s90 = engine.commit_expression("sin(90)".to_string());
+        assert_eq!(
+            s90,
+            EvalResult::success(FfiEvalValue::Scalar {
+                formatted: "1".to_string(),
+                exact_rational: None,
+            })
+        );
+
+        let euler = engine.commit_expression("e^(i*pi) + 1".to_string());
+        assert_eq!(
+            euler,
+            EvalResult::success(FfiEvalValue::Scalar {
+                formatted: "0".to_string(),
+                exact_rational: None,
+            })
+        );
+
+        let root = engine.commit_expression("sqrt(-4)".to_string());
+        assert!(matches!(
+            root.value,
+            Some(FfiEvalValue::Complex {
+                ref formatted_rect,
+                ..
+            }) if formatted_rect == "2i"
+        ));
+
+        let _ = engine.commit_expression("x = 5.2".to_string());
+        let _ = engine.commit_expression("f(a; b) = a^2 + 2*b".to_string());
+        assert_eq!(engine.list_variables().len(), 1);
+        assert_eq!(engine.list_functions().len(), 1);
+
+        let json = engine.export_session_json().expect("export json");
+        let restored = CalcEngine::new();
+        assert!(restored.import_session_json(json));
+        assert_eq!(restored.get_angle_mode(), FfiAngleMode::Degrees);
+
+        let eval_f = restored.commit_expression("f(x; 3)".to_string());
+        assert_eq!(
+            eval_f,
+            EvalResult::success(FfiEvalValue::Scalar {
+                formatted: "33.04".to_string(),
+                exact_rational: None,
+            })
+        );
+
+        let cancel = CancelHandle::new();
+        assert_eq!(
+            restored.prime_factorize("360".to_string(), cancel),
+            Some("2^3 × 3^2 × 5".to_string())
+        );
+        assert_eq!(
+            restored.format_scientific("12345000".to_string()),
+            Some("1.2345e7".to_string())
         );
     }
 

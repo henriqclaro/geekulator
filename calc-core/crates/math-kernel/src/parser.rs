@@ -12,6 +12,12 @@ pub enum ParseMode {
 pub(crate) enum UnaryOp {
     Plus,
     Neg,
+    Sqrt,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PostfixOp {
+    Factorial,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,14 +35,42 @@ pub(crate) enum Expr {
         byte_start: usize,
         byte_len: usize,
     },
+    Ident {
+        byte_start: usize,
+        byte_len: usize,
+    },
     Unary {
         op: UnaryOp,
         rhs: Box<Expr>,
+    },
+    Postfix {
+        op: PostfixOp,
+        lhs: Box<Expr>,
     },
     Binary {
         op: BinOp,
         lhs: Box<Expr>,
         rhs: Box<Expr>,
+    },
+    Call {
+        name_start: usize,
+        name_len: usize,
+        args: Vec<Expr>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Stmt {
+    Expr(Expr),
+    AssignVar {
+        name: String,
+        value: Expr,
+    },
+    DefineFunc {
+        name: String,
+        params: Vec<String>,
+        body: Expr,
+        body_src: String,
     },
 }
 
@@ -55,15 +89,71 @@ struct Parser<'a> {
     steps: &'a mut usize,
 }
 
-pub(crate) fn parse(
+pub(crate) fn parse_stmt(
+    src: &str,
     tokens: &[Token],
     mode: ParseMode,
     limits: &EvalLimits,
     cancel: &CancellationToken,
     steps: &mut usize,
-) -> Result<Expr, CalcError> {
+) -> Result<Stmt, CalcError> {
     if tokens.is_empty() || tokens[0].kind == TokenKind::Eof {
         return Err(CalcError::EmptyInput);
+    }
+
+    // Check top-level variable assignment: `name = expr`
+    if tokens.len() >= 2
+        && tokens[0].kind == TokenKind::Ident
+        && tokens[1].kind == TokenKind::Equals
+    {
+        let name = slice_token(src, tokens[0]).to_string();
+        if tokens[2].kind == TokenKind::Eof {
+            return Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::TrailingOperator,
+                position: tokens[1].char_start,
+                length: tokens[1].char_len,
+            });
+        }
+        let mut parser = Parser {
+            tokens,
+            pos: 2,
+            mode,
+            limits,
+            cancel,
+            steps,
+        };
+        let value = parser.parse_root_expr()?;
+        return Ok(Stmt::AssignVar { name, value });
+    }
+
+    // Check top-level function definition: `name(p1; p2) = expr`
+    if let Some((name, params, eq_idx)) = detect_func_def_header(src, tokens) {
+        let eq_tok = tokens[eq_idx];
+        let body_start_idx = eq_idx + 1;
+        if tokens[body_start_idx].kind == TokenKind::Eof {
+            return Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::TrailingOperator,
+                position: eq_tok.char_start,
+                length: eq_tok.char_len,
+            });
+        }
+        let body_byte_start = tokens[body_start_idx].byte_start;
+        let body_src = src[body_byte_start..].trim().to_string();
+        let mut parser = Parser {
+            tokens,
+            pos: body_start_idx,
+            mode,
+            limits,
+            cancel,
+            steps,
+        };
+        let body = parser.parse_root_expr()?;
+        return Ok(Stmt::DefineFunc {
+            name,
+            params,
+            body,
+            body_src,
+        });
     }
 
     let mut parser = Parser {
@@ -74,21 +164,66 @@ pub(crate) fn parse(
         cancel,
         steps,
     };
+    Ok(Stmt::Expr(parser.parse_root_expr()?))
+}
 
-    let parsed = parser.parse_expr(0, 0, None)?;
-    let next = parser.peek();
-    match next.kind {
-        TokenKind::Eof => Ok(parsed.expr),
-        TokenKind::RParen => Err(CalcError::Syntax {
-            kind: SyntaxErrorKind::UnexpectedClosingParenthesis,
-            position: next.char_start,
-            length: next.char_len,
-        }),
-        _ => Err(CalcError::Syntax {
-            kind: SyntaxErrorKind::UnexpectedToken,
-            position: next.char_start,
-            length: next.char_len,
-        }),
+pub(crate) fn parse_expr_only(
+    _src: &str,
+    tokens: &[Token],
+    mode: ParseMode,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<Expr, CalcError> {
+    if tokens.is_empty() || tokens[0].kind == TokenKind::Eof {
+        return Err(CalcError::EmptyInput);
+    }
+    let mut parser = Parser {
+        tokens,
+        pos: 0,
+        mode,
+        limits,
+        cancel,
+        steps,
+    };
+    parser.parse_root_expr()
+}
+
+fn slice_token(src: &str, tok: Token) -> &str {
+    &src[tok.byte_start..(tok.byte_start + tok.byte_len)]
+}
+
+fn detect_func_def_header(src: &str, tokens: &[Token]) -> Option<(String, Vec<String>, usize)> {
+    if tokens.len() < 4 || tokens[0].kind != TokenKind::Ident || tokens[1].kind != TokenKind::LParen
+    {
+        return None;
+    }
+
+    let mut idx = 2usize;
+    let mut params = Vec::new();
+    if tokens[idx].kind != TokenKind::RParen {
+        loop {
+            if tokens.get(idx)?.kind != TokenKind::Ident {
+                return None;
+            }
+            params.push(slice_token(src, tokens[idx]).to_string());
+            idx += 1;
+            match tokens.get(idx)?.kind {
+                TokenKind::Semicolon | TokenKind::Comma => {
+                    idx += 1;
+                }
+                TokenKind::RParen => break,
+                _ => return None,
+            }
+        }
+    }
+    // Consume RParen
+    idx += 1;
+    if tokens.get(idx)?.kind == TokenKind::Equals {
+        let name = slice_token(src, tokens[0]).to_string();
+        Some((name, params, idx))
+    } else {
+        None
     }
 }
 
@@ -115,6 +250,24 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_root_expr(&mut self) -> Result<Expr, CalcError> {
+        let parsed = self.parse_expr(0, 0, None)?;
+        let next = self.peek();
+        match next.kind {
+            TokenKind::Eof => Ok(parsed.expr),
+            TokenKind::RParen => Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::UnexpectedClosingParenthesis,
+                position: next.char_start,
+                length: next.char_len,
+            }),
+            _ => Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::UnexpectedToken,
+                position: next.char_start,
+                length: next.char_len,
+            }),
+        }
+    }
+
     fn parse_expr(
         &mut self,
         min_bp: u8,
@@ -130,13 +283,34 @@ impl<'a> Parser<'a> {
             tick_step(self.steps, self.limits, self.cancel)?;
             let next = self.peek();
 
+            // Postfix factorial `!` binds tighter than power (l_bp = 50)
+            if next.kind == TokenKind::Bang {
+                if 50 < min_bp {
+                    break;
+                }
+                self.advance();
+                let height = 1usize.saturating_add(lhs.height);
+                self.check_depth(height)?;
+                lhs = ParsedExpr {
+                    expr: Expr::Postfix {
+                        op: PostfixOp::Factorial,
+                        lhs: Box::new(lhs.expr),
+                    },
+                    height,
+                    ended_with_rparen: true,
+                };
+                continue;
+            }
+
             let (op, l_bp, r_bp, explicit_tok) = match next.kind {
                 TokenKind::Plus => (BinOp::Add, 10, 11, Some(next)),
                 TokenKind::Minus => (BinOp::Sub, 10, 11, Some(next)),
                 TokenKind::Star => (BinOp::Mul, 20, 21, Some(next)),
                 TokenKind::Slash => (BinOp::Div, 20, 21, Some(next)),
                 TokenKind::Caret => (BinOp::Pow, 41, 40, Some(next)),
-                TokenKind::LParen => (BinOp::Mul, 20, 21, None),
+                TokenKind::LParen | TokenKind::Ident | TokenKind::SqrtPrefix => {
+                    (BinOp::Mul, 20, 21, None)
+                }
                 TokenKind::Number if lhs.ended_with_rparen => (BinOp::Mul, 20, 21, None),
                 _ => break,
             };
@@ -195,6 +369,22 @@ impl<'a> Parser<'a> {
                     ended_with_rparen: false,
                 })
             }
+            TokenKind::Ident => {
+                self.advance();
+                if self.peek().kind == TokenKind::LParen {
+                    let lparen = self.advance();
+                    self.parse_call_args(tok, lparen, call_depth + 1)
+                } else {
+                    Ok(ParsedExpr {
+                        expr: Expr::Ident {
+                            byte_start: tok.byte_start,
+                            byte_len: tok.byte_len,
+                        },
+                        height: 1,
+                        ended_with_rparen: false,
+                    })
+                }
+            }
             TokenKind::LParen => {
                 let lparen = self.advance();
                 let next_depth = call_depth + 1;
@@ -242,7 +432,7 @@ impl<'a> Parser<'a> {
                     }),
                 }
             }
-            TokenKind::Plus | TokenKind::Minus => {
+            TokenKind::Plus | TokenKind::Minus | TokenKind::SqrtPrefix => {
                 let op_tok = self.advance();
                 let next_depth = call_depth + 1;
                 self.check_depth(next_depth)?;
@@ -259,10 +449,11 @@ impl<'a> Parser<'a> {
                 let height = 1usize.saturating_add(rhs.height);
                 self.check_depth(height)?;
 
-                let op = if op_tok.kind == TokenKind::Plus {
-                    UnaryOp::Plus
-                } else {
-                    UnaryOp::Neg
+                let op = match op_tok.kind {
+                    TokenKind::Plus => UnaryOp::Plus,
+                    TokenKind::Minus => UnaryOp::Neg,
+                    TokenKind::SqrtPrefix => UnaryOp::Sqrt,
+                    _ => unreachable!(),
                 };
                 let ended_with_rparen = rhs.ended_with_rparen;
                 Ok(ParsedExpr {
@@ -289,7 +480,13 @@ impl<'a> Parser<'a> {
                     })
                 }
             }
-            TokenKind::Star | TokenKind::Slash | TokenKind::Caret => Err(CalcError::Syntax {
+            TokenKind::Star
+            | TokenKind::Slash
+            | TokenKind::Caret
+            | TokenKind::Bang
+            | TokenKind::Semicolon
+            | TokenKind::Comma
+            | TokenKind::Equals => Err(CalcError::Syntax {
                 kind: SyntaxErrorKind::UnexpectedToken,
                 position: tok.char_start,
                 length: tok.char_len,
@@ -300,5 +497,90 @@ impl<'a> Parser<'a> {
                 length: 0,
             }),
         }
+    }
+
+    fn parse_call_args(
+        &mut self,
+        name_tok: Token,
+        lparen: Token,
+        call_depth: usize,
+    ) -> Result<ParsedExpr, CalcError> {
+        self.check_depth(call_depth)?;
+        let mut args = Vec::new();
+        let mut max_arg_height = 0usize;
+
+        if self.peek().kind == TokenKind::RParen {
+            self.advance();
+            return Ok(ParsedExpr {
+                expr: Expr::Call {
+                    name_start: name_tok.byte_start,
+                    name_len: name_tok.byte_len,
+                    args,
+                },
+                height: 1,
+                ended_with_rparen: true,
+            });
+        }
+
+        if self.peek().kind == TokenKind::Eof {
+            return Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::UnexpectedEof,
+                position: self.peek().char_start,
+                length: 0,
+            });
+        }
+
+        loop {
+            let arg = self.parse_expr(0, call_depth, Some(lparen))?;
+            max_arg_height = max_arg_height.max(arg.height);
+            args.push(arg.expr);
+
+            let next = self.peek();
+            match next.kind {
+                TokenKind::Semicolon | TokenKind::Comma => {
+                    let sep = self.advance();
+                    if self.peek().kind == TokenKind::Eof {
+                        return Err(CalcError::Syntax {
+                            kind: SyntaxErrorKind::TrailingOperator,
+                            position: sep.char_start,
+                            length: sep.char_len,
+                        });
+                    }
+                }
+                TokenKind::RParen => {
+                    self.advance();
+                    break;
+                }
+                TokenKind::Eof => match self.mode {
+                    ParseMode::Strict => {
+                        return Err(CalcError::Syntax {
+                            kind: SyntaxErrorKind::UnclosedParenthesis,
+                            position: lparen.char_start,
+                            length: lparen.char_len,
+                        });
+                    }
+                    ParseMode::LivePreview => break,
+                },
+                _ => {
+                    return Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::UnexpectedToken,
+                        position: next.char_start,
+                        length: next.char_len,
+                    });
+                }
+            }
+        }
+
+        let height = 1usize.saturating_add(max_arg_height);
+        self.check_depth(height)?;
+        Ok(ParsedExpr {
+            expr: Expr::Call {
+                name_start: name_tok.byte_start,
+                name_len: name_tok.byte_len,
+                args,
+            },
+            height,
+            ended_with_rparen: true,
+        })
     }
 }

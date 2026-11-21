@@ -1,6 +1,6 @@
 use std::io::{self, BufRead, Write};
 
-use math_kernel::{CalcError, CalcSession, CancellationToken, EvalValue};
+use math_kernel::{AngleMode, CalcError, CalcSession, CancellationToken, EvalValue};
 
 pub fn run_repl<R: BufRead, W: Write>(
     mut reader: R,
@@ -31,6 +31,18 @@ pub fn run_repl<R: BufRead, W: Write>(
 
         match trimmed {
             ":quit" | ":exit" | ":q" => break,
+            ":rad" => {
+                session.set_angle_mode(AngleMode::Radians);
+                writeln!(writer, "angle_mode: Radians")?;
+            }
+            ":deg" => {
+                session.set_angle_mode(AngleMode::Degrees);
+                writeln!(writer, "angle_mode: Degrees")?;
+            }
+            ":grad" => {
+                session.set_angle_mode(AngleMode::Gradians);
+                writeln!(writer, "angle_mode: Gradians")?;
+            }
             ":limits" => {
                 let l = session.limits();
                 writeln!(
@@ -47,7 +59,7 @@ pub fn run_repl<R: BufRead, W: Write>(
             ":help" | ":h" => {
                 writeln!(
                     writer,
-                    "commands: :preview <expr> | :limits | :help | :quit | :exit | <expr>"
+                    "commands: :preview <expr> | :rad | :deg | :grad | :limits | :help | :quit | :exit | <expr>"
                 )?;
             }
             _ if trimmed == ":preview"
@@ -85,6 +97,11 @@ fn write_eval_result<W: Write>(
                 writeln!(writer, "= {formatted}")
             }
         }
+        Ok(EvalValue::Complex {
+            formatted_rect,
+            formatted_polar,
+            ..
+        }) => writeln!(writer, "= {formatted_rect} [{formatted_polar}]"),
         Ok(_) => writeln!(writer, "= <unknown>"),
         Err(err) => writeln!(writer, "ERR {err:?}"),
     }

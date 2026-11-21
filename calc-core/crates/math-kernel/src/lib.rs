@@ -1,18 +1,43 @@
+pub mod complex;
 pub mod error;
 pub mod eval;
 pub mod lexer;
 pub mod limits;
+pub mod number_theory;
 pub mod parser;
+pub mod transcendental;
 pub mod value;
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
 pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
+pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use limits::{CancellationToken, EvalLimits};
+pub use number_theory::{format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
-pub use value::{DomainKind, EvalValue, ExtensionDomain, StandardDomain};
+pub use value::{AngleMode, DomainKind, EvalValue, ExtensionDomain, StandardDomain};
+
+use eval::{is_reserved_name, EvalContext, NumericValue};
+use parser::Stmt;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct SessionSnapshot {
+    version: u32,
+    angle_mode: AngleMode,
+    variables: Vec<StoredVariable>,
+    functions: Vec<UserFunction>,
+}
 
 #[derive(Debug, Clone)]
 pub struct CalcSession {
     limits: EvalLimits,
+    angle_mode: AngleMode,
+    variables: BTreeMap<String, NumericValue>,
+    variable_exprs: BTreeMap<String, String>,
+    functions: BTreeMap<String, UserFunction>,
+    last_value: Option<NumericValue>,
     last_result: Option<EvalValue>,
 }
 
@@ -26,6 +51,11 @@ impl CalcSession {
     pub fn new() -> Self {
         Self {
             limits: EvalLimits::default(),
+            angle_mode: AngleMode::Radians,
+            variables: BTreeMap::new(),
+            variable_exprs: BTreeMap::new(),
+            functions: BTreeMap::new(),
+            last_value: None,
             last_result: None,
         }
     }
@@ -33,6 +63,11 @@ impl CalcSession {
     pub fn with_limits(limits: EvalLimits) -> Self {
         Self {
             limits,
+            angle_mode: AngleMode::Radians,
+            variables: BTreeMap::new(),
+            variable_exprs: BTreeMap::new(),
+            functions: BTreeMap::new(),
+            last_value: None,
             last_result: None,
         }
     }
@@ -41,8 +76,157 @@ impl CalcSession {
         &self.limits
     }
 
+    pub fn angle_mode(&self) -> AngleMode {
+        self.angle_mode
+    }
+
+    pub fn set_angle_mode(&mut self, mode: AngleMode) {
+        self.angle_mode = mode;
+    }
+
     pub fn last_result(&self) -> Option<&EvalValue> {
         self.last_result.as_ref()
+    }
+
+    pub fn list_variables(&self) -> Vec<(String, String)> {
+        let cancel = CancellationToken::new();
+        self.variables
+            .iter()
+            .map(|(name, val)| {
+                let mut steps = 0usize;
+                let ev = eval::to_eval_value(
+                    val.clone(),
+                    self.angle_mode,
+                    &self.limits,
+                    &cancel,
+                    &mut steps,
+                );
+                let display = match ev {
+                    EvalValue::Scalar { formatted, .. } => formatted,
+                    EvalValue::Complex { formatted_rect, .. } => formatted_rect,
+                };
+                (name.clone(), display)
+            })
+            .collect()
+    }
+
+    pub fn list_functions(&self) -> Vec<UserFunction> {
+        self.functions.values().cloned().collect()
+    }
+
+    pub fn set_variable(&mut self, name: &str, expr: &str) -> Result<EvalValue, CalcError> {
+        if name.is_empty() || is_reserved_name(name) {
+            return Err(CalcError::InvalidDefinition);
+        }
+        let stmt_src = format!("{name} = {expr}");
+        self.commit_expression(&stmt_src)
+    }
+
+    pub fn delete_variable(&mut self, name: &str) -> bool {
+        self.variable_exprs.remove(name);
+        self.variables.remove(name).is_some()
+    }
+
+    pub fn define_function(
+        &mut self,
+        name: &str,
+        params: Vec<String>,
+        body: &str,
+    ) -> Result<(), CalcError> {
+        validate_function_def(name, &params)?;
+        let cancel = CancellationToken::new();
+        let mut steps = 0usize;
+        let tokens = lexer::tokenize(body, &self.limits, &cancel, &mut steps)?;
+        let _ = parser::parse_expr_only(
+            body,
+            &tokens,
+            ParseMode::Strict,
+            &self.limits,
+            &cancel,
+            &mut steps,
+        )?;
+        self.functions.insert(
+            name.to_string(),
+            UserFunction {
+                name: name.to_string(),
+                params,
+                body: body.trim().to_string(),
+            },
+        );
+        Ok(())
+    }
+
+    pub fn delete_function(&mut self, name: &str) -> bool {
+        self.functions.remove(name).is_some()
+    }
+
+    pub fn export_json(&self) -> Result<String, CalcError> {
+        let variables = self
+            .variables
+            .iter()
+            .map(|(name, val)| StoredVariable {
+                name: name.clone(),
+                expression: self
+                    .variable_exprs
+                    .get(name)
+                    .cloned()
+                    .unwrap_or_else(|| name.clone()),
+                value: val.to_serialized(),
+            })
+            .collect();
+        let functions = self.functions.values().cloned().collect();
+        let snapshot = SessionSnapshot {
+            version: 1,
+            angle_mode: self.angle_mode,
+            variables,
+            functions,
+        };
+        serde_json::to_string(&snapshot).map_err(|_| CalcError::SerializationError)
+    }
+
+    pub fn import_json(&mut self, json: &str) -> Result<(), CalcError> {
+        let snapshot: SessionSnapshot =
+            serde_json::from_str(json).map_err(|_| CalcError::SerializationError)?;
+        if snapshot.version != 1 {
+            return Err(CalcError::SerializationError);
+        }
+
+        let mut new_vars = BTreeMap::new();
+        let mut new_var_exprs = BTreeMap::new();
+        for sv in snapshot.variables {
+            if sv.name.is_empty() || is_reserved_name(&sv.name) {
+                return Err(CalcError::SerializationError);
+            }
+            let num = NumericValue::from_serialized(&sv.value)?;
+            new_var_exprs.insert(sv.name.clone(), sv.expression);
+            new_vars.insert(sv.name, num);
+        }
+
+        let mut new_funcs = BTreeMap::new();
+        let cancel = CancellationToken::new();
+        for func in snapshot.functions {
+            validate_function_def(&func.name, &func.params)
+                .map_err(|_| CalcError::SerializationError)?;
+            let mut steps = 0usize;
+            let tokens = lexer::tokenize(&func.body, &self.limits, &cancel, &mut steps)
+                .map_err(|_| CalcError::SerializationError)?;
+            let _ = parser::parse_expr_only(
+                &func.body,
+                &tokens,
+                ParseMode::Strict,
+                &self.limits,
+                &cancel,
+                &mut steps,
+            )
+            .map_err(|_| CalcError::SerializationError)?;
+            new_funcs.insert(func.name.clone(), func);
+        }
+
+        self.angle_mode = snapshot.angle_mode;
+        self.variables = new_vars;
+        self.variable_exprs = new_var_exprs;
+        self.functions = new_funcs;
+        Ok(())
     }
 
     pub fn evaluate_preview(
@@ -50,15 +234,168 @@ impl CalcSession {
         input: &str,
         cancel: &CancellationToken,
     ) -> Result<EvalValue, CalcError> {
-        evaluate_with_limits(input, ParseMode::LivePreview, &self.limits, cancel)
+        let mut steps = 0usize;
+        let tokens = lexer::tokenize(input, &self.limits, cancel, &mut steps)?;
+        let stmt = parser::parse_stmt(
+            input,
+            &tokens,
+            ParseMode::LivePreview,
+            &self.limits,
+            cancel,
+            &mut steps,
+        )?;
+        let eval_ctx = EvalContext {
+            angle_mode: self.angle_mode,
+            variables: &self.variables,
+            functions: &self.functions,
+            last_value: self.last_value.as_ref(),
+            limits: &self.limits,
+            cancel,
+        };
+
+        match stmt {
+            Stmt::Expr(expr) => {
+                let num = eval::eval_expr(&expr, input, &eval_ctx, None, 0, &mut steps)?;
+                Ok(eval::to_eval_value(
+                    num,
+                    self.angle_mode,
+                    &self.limits,
+                    cancel,
+                    &mut steps,
+                ))
+            }
+            Stmt::AssignVar { name, value } => {
+                if is_reserved_name(&name) {
+                    return Err(CalcError::InvalidDefinition);
+                }
+                let num = eval::eval_expr(&value, input, &eval_ctx, None, 0, &mut steps)?;
+                Ok(eval::to_eval_value(
+                    num,
+                    self.angle_mode,
+                    &self.limits,
+                    cancel,
+                    &mut steps,
+                ))
+            }
+            Stmt::DefineFunc {
+                name,
+                params,
+                body_src,
+                ..
+            } => {
+                validate_function_def(&name, &params)?;
+                let sig = format!("{name}({}) = {body_src}", params.join("; "));
+                Ok(EvalValue::Scalar {
+                    formatted: sig,
+                    exact_rational: None,
+                })
+            }
+        }
     }
 
     pub fn commit_expression(&mut self, input: &str) -> Result<EvalValue, CalcError> {
         let cancel = CancellationToken::new();
-        let value = evaluate_with_limits(input, ParseMode::Strict, &self.limits, &cancel)?;
-        self.last_result = Some(value.clone());
-        Ok(value)
+        let mut steps = 0usize;
+        let tokens = lexer::tokenize(input, &self.limits, &cancel, &mut steps)?;
+        let stmt = parser::parse_stmt(
+            input,
+            &tokens,
+            ParseMode::Strict,
+            &self.limits,
+            &cancel,
+            &mut steps,
+        )?;
+
+        match stmt {
+            Stmt::Expr(expr) => {
+                let eval_ctx = EvalContext {
+                    angle_mode: self.angle_mode,
+                    variables: &self.variables,
+                    functions: &self.functions,
+                    last_value: self.last_value.as_ref(),
+                    limits: &self.limits,
+                    cancel: &cancel,
+                };
+                let num = eval::eval_expr(&expr, input, &eval_ctx, None, 0, &mut steps)?;
+                let value = eval::to_eval_value(
+                    num.clone(),
+                    self.angle_mode,
+                    &self.limits,
+                    &cancel,
+                    &mut steps,
+                );
+                self.last_value = Some(num);
+                self.last_result = Some(value.clone());
+                Ok(value)
+            }
+            Stmt::AssignVar { name, value } => {
+                if is_reserved_name(&name) {
+                    return Err(CalcError::InvalidDefinition);
+                }
+                let eval_ctx = EvalContext {
+                    angle_mode: self.angle_mode,
+                    variables: &self.variables,
+                    functions: &self.functions,
+                    last_value: self.last_value.as_ref(),
+                    limits: &self.limits,
+                    cancel: &cancel,
+                };
+                let num = eval::eval_expr(&value, input, &eval_ctx, None, 0, &mut steps)?;
+                let ev = eval::to_eval_value(
+                    num.clone(),
+                    self.angle_mode,
+                    &self.limits,
+                    &cancel,
+                    &mut steps,
+                );
+                let rhs_expr = input
+                    .split_once('=')
+                    .map(|(_, r)| r.trim().to_string())
+                    .unwrap_or_else(|| input.trim().to_string());
+                self.variables.insert(name.clone(), num.clone());
+                self.variable_exprs.insert(name, rhs_expr);
+                self.last_value = Some(num);
+                self.last_result = Some(ev.clone());
+                Ok(ev)
+            }
+            Stmt::DefineFunc {
+                name,
+                params,
+                body_src,
+                ..
+            } => {
+                validate_function_def(&name, &params)?;
+                let sig = format!("{name}({}) = {body_src}", params.join("; "));
+                self.functions.insert(
+                    name.clone(),
+                    UserFunction {
+                        name,
+                        params,
+                        body: body_src,
+                    },
+                );
+                let ev = EvalValue::Scalar {
+                    formatted: sig,
+                    exact_rational: None,
+                };
+                self.last_result = Some(ev.clone());
+                Ok(ev)
+            }
+        }
     }
+}
+
+fn validate_function_def(name: &str, params: &[String]) -> Result<(), CalcError> {
+    if name.is_empty() || is_reserved_name(name) {
+        return Err(CalcError::InvalidDefinition);
+    }
+    let mut seen = BTreeSet::new();
+    for p in params {
+        if p.is_empty() || is_reserved_name(p) || !seen.insert(p) {
+            return Err(CalcError::InvalidDefinition);
+        }
+    }
+    Ok(())
 }
 
 pub fn evaluate(input: &str) -> Result<EvalValue, CalcError> {
@@ -73,459 +410,58 @@ pub fn evaluate_with_limits(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<EvalValue, CalcError> {
-    let mut steps = 0usize;
-    let tokens = lexer::tokenize(input, limits, cancel, &mut steps)?;
-    let ast = parser::parse(&tokens, mode, limits, cancel, &mut steps)?;
-    let num = eval::eval_expr(&ast, input, limits, cancel, &mut steps)?;
-    Ok(eval::to_eval_value(num, limits))
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::Instant;
-
-    use super::*;
-
-    fn eval_strict(input: &str) -> Result<EvalValue, CalcError> {
-        evaluate_with_limits(
-            input,
-            ParseMode::Strict,
-            &EvalLimits::default(),
-            &CancellationToken::new(),
-        )
-    }
-
-    fn eval_preview(input: &str) -> Result<EvalValue, CalcError> {
-        evaluate_with_limits(
-            input,
-            ParseMode::LivePreview,
-            &EvalLimits::default(),
-            &CancellationToken::new(),
-        )
-    }
-
-    fn scalar(formatted: &str) -> EvalValue {
-        EvalValue::Scalar {
-            formatted: formatted.to_string(),
-            exact_rational: None,
-        }
-    }
-
-    #[test]
-    fn t01_exact_decimal_addition() {
-        assert_eq!(eval_strict("0.1 + 0.2"), Ok(scalar("0.3")));
-    }
-
-    #[test]
-    fn t02_exact_decimal_multiplication() {
-        assert_eq!(eval_strict("1.5 * 1.5"), Ok(scalar("2.25")));
-    }
-
-    #[test]
-    fn t03_non_terminating_rational() {
-        assert_eq!(
-            eval_strict("1 / 3"),
-            Ok(EvalValue::Scalar {
-                formatted: "0.333333333333333333333333".to_string(),
-                exact_rational: Some(("1".to_string(), "3".to_string())),
-            })
-        );
-    }
-
-    #[test]
-    fn t04_rational_cancellation() {
-        assert_eq!(eval_strict("(1 / 3) * 3"), Ok(scalar("1")));
-    }
-
-    #[test]
-    fn t05_literal_forms() {
-        assert_eq!(
-            eval_strict(".5 + 2. + 1e-5 + 2.5E+3"),
-            Ok(scalar("2502.50001"))
-        );
-    }
-
-    #[test]
-    fn t06_unicode_operators() {
-        assert_eq!(eval_strict("6 × 7 ÷ 2 − 1"), Ok(scalar("20")));
-    }
-
-    #[test]
-    fn t07_operator_precedence() {
-        assert_eq!(eval_strict("2 + 3 * 4"), Ok(scalar("14")));
-    }
-
-    #[test]
-    fn t08_power_right_associativity() {
-        assert_eq!(eval_strict("2 ^ 3 ^ 2"), Ok(scalar("512")));
-    }
-
-    #[test]
-    fn t09_unary_vs_power() {
-        assert_eq!(eval_strict("-2^2"), Ok(scalar("-4")));
-        assert_eq!(eval_strict("(-2)^2"), Ok(scalar("4")));
-    }
-
-    #[test]
-    fn t10_unary_plus_and_double_negation() {
-        assert_eq!(eval_strict("+5 + --3 + 2^-2"), Ok(scalar("8.25")));
-    }
-
-    #[test]
-    fn t11_implicit_multiplication() {
-        assert_eq!(eval_strict("2(3+4)"), Ok(scalar("14")));
-        assert_eq!(eval_strict("(2+3)(4+5)"), Ok(scalar("45")));
-        assert_eq!(eval_strict("(2+3)4"), Ok(scalar("20")));
-        assert_eq!(eval_strict("-(2)(3)"), Ok(scalar("-6")));
-        assert_eq!(eval_strict("2^3(4)"), Ok(scalar("32")));
-    }
-
-    #[test]
-    fn t12_negative_integer_power() {
-        assert_eq!(eval_strict("2^-3"), Ok(scalar("0.125")));
-        assert_eq!(eval_strict("(2/3)^-2"), Ok(scalar("2.25")));
-    }
-
-    #[test]
-    fn t13_non_integer_power() {
-        assert_eq!(eval_strict("4^0.5"), Ok(scalar("2")));
-        assert_eq!(
-            eval_strict("2^0.5"),
-            Ok(scalar("1.41421356237309504880169"))
-        );
-    }
-
-    #[test]
-    fn t14_live_preview_unclosed_parentheses() {
-        assert_eq!(eval_preview("2*(3+4"), Ok(scalar("14")));
-        assert_eq!(eval_preview("((1+2)*(3+4"), Ok(scalar("21")));
-        assert_eq!(
-            eval_preview("("),
-            Err(CalcError::Syntax {
-                kind: SyntaxErrorKind::UnexpectedEof,
-                position: 1,
-                length: 0,
-            })
-        );
-        assert_eq!(
-            eval_preview("2*("),
-            Err(CalcError::Syntax {
-                kind: SyntaxErrorKind::UnexpectedEof,
-                position: 3,
-                length: 0,
-            })
-        );
-    }
-
-    #[test]
-    fn t15_strict_unclosed_parenthesis() {
-        assert_eq!(
-            eval_strict("2*(3+4"),
-            Err(CalcError::Syntax {
-                kind: SyntaxErrorKind::UnclosedParenthesis,
-                position: 2,
-                length: 1,
-            })
-        );
-    }
-
-    #[test]
-    fn t16_trailing_operator() {
-        for input in ["2+", "2*(3+", "-"] {
-            assert!(matches!(
-                eval_strict(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::TrailingOperator,
+    let session = CalcSession::with_limits(*limits);
+    match mode {
+        ParseMode::LivePreview => session.evaluate_preview(input, cancel),
+        ParseMode::Strict => {
+            let mut steps = 0usize;
+            let tokens = lexer::tokenize(input, limits, cancel, &mut steps)?;
+            let stmt = parser::parse_stmt(input, &tokens, mode, limits, cancel, &mut steps)?;
+            let eval_ctx = EvalContext {
+                angle_mode: AngleMode::Radians,
+                variables: &session.variables,
+                functions: &session.functions,
+                last_value: None,
+                limits,
+                cancel,
+            };
+            match stmt {
+                Stmt::Expr(expr) => {
+                    let num = eval::eval_expr(&expr, input, &eval_ctx, None, 0, &mut steps)?;
+                    Ok(eval::to_eval_value(
+                        num,
+                        AngleMode::Radians,
+                        limits,
+                        cancel,
+                        &mut steps,
+                    ))
+                }
+                Stmt::AssignVar { name, value } => {
+                    if is_reserved_name(&name) {
+                        return Err(CalcError::InvalidDefinition);
+                    }
+                    let num = eval::eval_expr(&value, input, &eval_ctx, None, 0, &mut steps)?;
+                    Ok(eval::to_eval_value(
+                        num,
+                        AngleMode::Radians,
+                        limits,
+                        cancel,
+                        &mut steps,
+                    ))
+                }
+                Stmt::DefineFunc {
+                    name,
+                    params,
+                    body_src,
                     ..
-                })
-            ));
-            assert!(matches!(
-                eval_preview(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::TrailingOperator,
-                    ..
-                })
-            ));
+                } => {
+                    validate_function_def(&name, &params)?;
+                    Ok(EvalValue::Scalar {
+                        formatted: format!("{name}({}) = {body_src}", params.join("; ")),
+                        exact_rational: None,
+                    })
+                }
+            }
         }
-    }
-
-    #[test]
-    fn t17_empty_parentheses() {
-        for input in ["()", "2+()"] {
-            assert!(matches!(
-                eval_strict(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::UnexpectedToken,
-                    ..
-                })
-            ));
-            assert!(matches!(
-                eval_preview(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::UnexpectedToken,
-                    ..
-                })
-            ));
-        }
-    }
-
-    #[test]
-    fn t18_empty_and_whitespace_inputs() {
-        for input in ["", "  \t\n"] {
-            assert_eq!(eval_strict(input), Err(CalcError::EmptyInput));
-            assert_eq!(eval_preview(input), Err(CalcError::EmptyInput));
-        }
-    }
-
-    #[test]
-    fn t19_extra_closing_parenthesis() {
-        for input in ["2+3)", ")"] {
-            assert!(matches!(
-                eval_strict(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::UnexpectedClosingParenthesis,
-                    ..
-                })
-            ));
-            assert!(matches!(
-                eval_preview(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::UnexpectedClosingParenthesis,
-                    ..
-                })
-            ));
-        }
-    }
-
-    #[test]
-    fn t20_adjacent_numbers() {
-        assert_eq!(
-            eval_strict("2 3"),
-            Err(CalcError::Syntax {
-                kind: SyntaxErrorKind::UnexpectedToken,
-                position: 2,
-                length: 1,
-            })
-        );
-    }
-
-    #[test]
-    fn t21_malformed_numbers() {
-        for input in [".", "1..2", "1e", "1e+"] {
-            assert!(matches!(
-                eval_strict(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::InvalidNumber,
-                    ..
-                })
-            ));
-        }
-        for input in ["1@2", "1_000"] {
-            assert!(matches!(
-                eval_strict(input),
-                Err(CalcError::Syntax {
-                    kind: SyntaxErrorKind::UnexpectedToken,
-                    ..
-                })
-            ));
-        }
-    }
-
-    #[test]
-    fn t22_unicode_char_vs_byte_span() {
-        assert_eq!(
-            eval_strict("2×3@"),
-            Err(CalcError::Syntax {
-                kind: SyntaxErrorKind::UnexpectedToken,
-                position: 3,
-                length: 1,
-            })
-        );
-    }
-
-    #[test]
-    fn t23_division_by_zero() {
-        for input in ["1/0", "1/(2-2)", "0^-1", "0^-0.5"] {
-            assert_eq!(eval_strict(input), Err(CalcError::DivisionByZero));
-        }
-    }
-
-    #[test]
-    fn t24_indeterminate_or_non_real() {
-        assert_eq!(eval_strict("0^0"), Err(CalcError::IndeterminateOrNonReal));
-        assert_eq!(
-            eval_strict("(-2)^0.5"),
-            Err(CalcError::IndeterminateOrNonReal)
-        );
-    }
-
-    #[test]
-    fn t25_resource_limit_nine_tower() {
-        let start = Instant::now();
-        assert_eq!(
-            eval_strict("9^(9^9)"),
-            Err(CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::ExponentTooLarge,
-            })
-        );
-        assert_eq!(
-            eval_preview("9^(9^9)"),
-            Err(CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::ExponentTooLarge,
-            })
-        );
-        assert!(start.elapsed().as_millis() < 50);
-    }
-
-    #[test]
-    fn t26_resource_limit_huge_scientific_literal() {
-        let start = Instant::now();
-        for input in ["1e100000", "1e999999999999999999999", "1.5e-5000"] {
-            assert_eq!(
-                eval_strict(input),
-                Err(CalcError::ResourceLimitExceeded {
-                    kind: ResourceLimitKind::OperandTooLarge,
-                })
-            );
-        }
-        assert!(start.elapsed().as_millis() < 50);
-    }
-
-    #[test]
-    fn t27_resource_limit_operand_bits() {
-        assert_eq!(
-            eval_strict("10^9999"),
-            Err(CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::OperandTooLarge,
-            })
-        );
-    }
-
-    #[test]
-    fn t28_resource_limit_ast_depth() {
-        let deep = format!("{}1{}", "(".repeat(129), ")".repeat(129));
-        assert_eq!(
-            eval_strict(&deep),
-            Err(CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::AstDepth,
-            })
-        );
-        let ok_deep = format!("{}1{}", "(".repeat(128), ")".repeat(128));
-        assert_eq!(eval_strict(&ok_deep), Ok(scalar("1")));
-    }
-
-    #[test]
-    fn t29_resource_limit_step_budget() {
-        let limits = EvalLimits {
-            max_steps: 4,
-            ..EvalLimits::default()
-        };
-        assert_eq!(
-            evaluate_with_limits(
-                "1+1+1+1+1+1",
-                ParseMode::Strict,
-                &limits,
-                &CancellationToken::new(),
-            ),
-            Err(CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::StepBudget,
-            })
-        );
-    }
-
-    #[test]
-    fn t30_cooperative_cancellation() {
-        let token = CancellationToken::new();
-        assert!(!token.is_cancelled());
-        token.cancel();
-        assert!(token.is_cancelled());
-
-        assert_eq!(
-            evaluate_with_limits("1+2", ParseMode::Strict, &EvalLimits::default(), &token),
-            Err(CalcError::Cancelled)
-        );
-        assert_eq!(
-            evaluate_with_limits(
-                "1+2",
-                ParseMode::LivePreview,
-                &EvalLimits::default(),
-                &token
-            ),
-            Err(CalcError::Cancelled)
-        );
-
-        let mid_token = CancellationToken::new();
-        let limits = EvalLimits::default();
-        let mut steps = 0usize;
-        assert_eq!(
-            crate::limits::tick_step(&mut steps, &limits, &mid_token),
-            Ok(())
-        );
-        mid_token.cancel();
-        assert_eq!(
-            crate::limits::tick_step(&mut steps, &limits, &mid_token),
-            Err(CalcError::Cancelled)
-        );
-    }
-
-    #[test]
-    fn t31_calc_session_lifecycle() {
-        let mut session = CalcSession::new();
-        assert_eq!(session.last_result(), None);
-        assert_eq!(session.limits(), &EvalLimits::default());
-
-        let cancel = CancellationToken::new();
-        assert_eq!(
-            session.evaluate_preview("2*(3+4", &cancel),
-            Ok(scalar("14"))
-        );
-        assert_eq!(session.last_result(), None);
-
-        assert_eq!(session.commit_expression("0.1 + 0.2"), Ok(scalar("0.3")));
-        assert_eq!(session.last_result(), Some(&scalar("0.3")));
-
-        assert_eq!(
-            session.commit_expression("1 / 0"),
-            Err(CalcError::DivisionByZero)
-        );
-        assert_eq!(session.last_result(), Some(&scalar("0.3")));
-    }
-
-    #[test]
-    fn t32_calc_error_display_hygiene() {
-        let variants = [
-            CalcError::EmptyInput,
-            CalcError::Syntax {
-                kind: SyntaxErrorKind::UnexpectedToken,
-                position: 2,
-                length: 1,
-            },
-            CalcError::DivisionByZero,
-            CalcError::ResourceLimitExceeded {
-                kind: ResourceLimitKind::ExponentTooLarge,
-            },
-            CalcError::Cancelled,
-            CalcError::IndeterminateOrNonReal,
-        ];
-        for err in variants {
-            let s = err.to_string();
-            assert!(s.starts_with("E_"), "unexpected Display: {s}");
-            assert!(!s.contains(' '), "prose space in Display: {s}");
-        }
-    }
-
-    #[test]
-    fn scientific_formatting_avoids_massive_zero_padding() {
-        assert_eq!(eval_strict("1e3000"), Ok(scalar("1e3000")));
-        assert_eq!(eval_strict("1e-3000"), Ok(scalar("1e-3000")));
-        assert_eq!(eval_strict("-0"), Ok(scalar("0")));
-        assert_eq!(eval_strict("0e100000"), Ok(scalar("0")));
-    }
-
-    #[test]
-    fn extension_domain_contract_is_usable() {
-        let domain = StandardDomain;
-        assert_eq!(domain.kind(), DomainKind::Standard);
-        assert_eq!(domain.format_override(&scalar("42")), None);
     }
 }

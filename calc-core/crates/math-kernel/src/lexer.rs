@@ -4,13 +4,19 @@ use crate::limits::{tick_step, CancellationToken, EvalLimits};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TokenKind {
     Number,
+    Ident,
     Plus,
     Minus,
     Star,
     Slash,
     Caret,
+    Bang,
+    SqrtPrefix,
     LParen,
     RParen,
+    Semicolon,
+    Comma,
+    Equals,
     Eof,
 }
 
@@ -48,6 +54,25 @@ impl<'a> Scanner<'a> {
         self.char_pos += 1;
         Some(ch)
     }
+}
+
+fn is_ident_start(ch: char) -> bool {
+    ch.is_ascii_alphabetic()
+        || matches!(
+            ch,
+            '\u{03C0}' // π
+                | '\u{03C4}' // τ
+                | '\u{03C6}' // φ
+                | '\u{03B8}' // θ
+                | '\u{03B1}' // α
+                | '\u{03B2}' // β
+                | '\u{03B3}' // γ
+                | '\u{03C3}' // σ
+        )
+}
+
+fn is_ident_continue(ch: char) -> bool {
+    is_ident_start(ch) || ch.is_ascii_digit() || ch == '_'
 }
 
 pub(crate) fn tokenize(
@@ -89,6 +114,14 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::Caret
             }
+            '!' => {
+                scanner.bump();
+                TokenKind::Bang
+            }
+            '\u{221A}' => {
+                scanner.bump();
+                TokenKind::SqrtPrefix
+            }
             '(' => {
                 scanner.bump();
                 TokenKind::LParen
@@ -97,7 +130,35 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::RParen
             }
+            ';' => {
+                scanner.bump();
+                TokenKind::Semicolon
+            }
+            ',' => {
+                scanner.bump();
+                TokenKind::Comma
+            }
+            '=' => {
+                scanner.bump();
+                TokenKind::Equals
+            }
             '0'..='9' | '.' => lex_number(&mut scanner, char_start)?,
+            c if is_ident_start(c) => {
+                scanner.bump();
+                // Single-char Greek constants (π, τ, φ) stand alone so e.g. `πx` splits cleanly.
+                if !c.is_ascii_alphabetic() {
+                    TokenKind::Ident
+                } else {
+                    while let Some(next_ch) = scanner.peek() {
+                        if is_ident_continue(next_ch) {
+                            scanner.bump();
+                        } else {
+                            break;
+                        }
+                    }
+                    TokenKind::Ident
+                }
+            }
             _ => {
                 return Err(CalcError::Syntax {
                     kind: SyntaxErrorKind::UnexpectedToken,

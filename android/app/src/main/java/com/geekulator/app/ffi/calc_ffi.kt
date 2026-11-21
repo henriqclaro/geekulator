@@ -679,7 +679,31 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_calc_ffi_checksum_method_calcengine_commit_expression(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_define_function(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_delete_function(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_delete_variable(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_format_scientific(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_list_functions(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_list_variables(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_prime_factorize(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_set_variable(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_cancelhandle_cancel(
     ): Int
@@ -717,7 +741,31 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_calc_ffi_fn_method_calcengine_commit_expression(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_define_function(`ptr`: Long,`name`: RustBuffer.ByValue,`params`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_delete_function(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_delete_variable(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_export_session_json(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_format_scientific(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_get_angle_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_list_functions(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_list_variables(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_prime_factorize(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_calc_ffi_fn_method_calcengine_set_variable(`ptr`: Long,`name`: RustBuffer.ByValue,`expr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_clone_cancelhandle(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
@@ -851,7 +899,43 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_commit_expression() and 0xFFFF) != 21410) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_define_function() and 0xFFFF) != 4678) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_delete_function() and 0xFFFF) != 2134) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_delete_variable() and 0xFFFF) != 39282) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview() and 0xFFFF) != 2120) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_export_session_json() and 0xFFFF) != 3226) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_scientific() and 0xFFFF) != 52477) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode() and 0xFFFF) != 33525) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_import_session_json() and 0xFFFF) != 61009) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_list_functions() and 0xFFFF) != 56530) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_list_variables() and 0xFFFF) != 24729) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_prime_factorize() and 0xFFFF) != 57144) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_variable() and 0xFFFF) != 4861) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_cancelhandle_cancel() and 0xFFFF) != 58726) {
@@ -1226,7 +1310,31 @@ public interface CalcEngineInterface {
     
     fun `commitExpression`(`input`: kotlin.String): EvalResult
     
+    fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean
+    
+    fun `deleteFunction`(`name`: kotlin.String): kotlin.Boolean
+    
+    fun `deleteVariable`(`name`: kotlin.String): kotlin.Boolean
+    
     fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult
+    
+    fun `exportSessionJson`(): kotlin.String?
+    
+    fun `formatScientific`(`input`: kotlin.String): kotlin.String?
+    
+    fun `getAngleMode`(): FfiAngleMode
+    
+    fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
+    
+    fun `listFunctions`(): List<FfiSessionFunction>
+    
+    fun `listVariables`(): List<FfiSessionVariable>
+    
+    fun `primeFactorize`(`input`: kotlin.String, `cancel`: CancelHandle): kotlin.String?
+    
+    fun `setAngleMode`(`mode`: FfiAngleMode)
+    
+    fun `setVariable`(`name`: kotlin.String, `expr`: kotlin.String): EvalResult
     
     companion object
 }
@@ -1354,6 +1462,50 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_define_function(
+        it,
+        
+        FfiConverterString.lower(`name`),
+        FfiConverterSequenceString.lower(`params`),
+        FfiConverterString.lower(`body`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `deleteFunction`(`name`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_delete_function(
+        it,
+        
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `deleteVariable`(`name`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_delete_variable(
+        it,
+        
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult {
             return FfiConverterTypeEvalResult.lift(
     callWithHandle {
@@ -1363,6 +1515,129 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         
         FfiConverterString.lower(`input`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `exportSessionJson`(): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_export_session_json(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `formatScientific`(`input`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_format_scientific(
+        it,
+        
+        FfiConverterString.lower(`input`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `getAngleMode`(): FfiAngleMode {
+            return FfiConverterTypeFfiAngleMode.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_get_angle_mode(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_import_session_json(
+        it,
+        
+        FfiConverterString.lower(`json`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `listFunctions`(): List<FfiSessionFunction> {
+            return FfiConverterSequenceTypeFfiSessionFunction.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_list_functions(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `listVariables`(): List<FfiSessionVariable> {
+            return FfiConverterSequenceTypeFfiSessionVariable.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_list_variables(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `primeFactorize`(`input`: kotlin.String, `cancel`: CancelHandle): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_prime_factorize(
+        it,
+        
+        FfiConverterString.lower(`input`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `setAngleMode`(`mode`: FfiAngleMode)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(
+        it,
+        
+        FfiConverterTypeFfiAngleMode.lower(`mode`),_status)
+}
+    }
+    
+    
+
+    override fun `setVariable`(`name`: kotlin.String, `expr`: kotlin.String): EvalResult {
+            return FfiConverterTypeEvalResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_set_variable(
+        it,
+        
+        FfiConverterString.lower(`name`),
+        FfiConverterString.lower(`expr`),_status)
 }
     }
     )
@@ -1729,6 +2004,124 @@ public object FfiConverterTypeEvalResult: FfiConverterRustBuffer<EvalResult> {
 
 
 
+data class FfiSessionFunction (
+    val `name`: kotlin.String
+    , 
+    val `params`: List<kotlin.String>
+    , 
+    val `body`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSessionFunction: FfiConverterRustBuffer<FfiSessionFunction> {
+    override fun read(buf: ByteBuffer): FfiSessionFunction {
+        return FfiSessionFunction(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSessionFunction) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterSequenceString.allocationSize(value.`params`) +
+            FfiConverterString.allocationSize(value.`body`)
+    )
+
+    override fun write(value: FfiSessionFunction, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterSequenceString.write(value.`params`, buf)
+            FfiConverterString.write(value.`body`, buf)
+    }
+}
+
+
+
+data class FfiSessionVariable (
+    val `name`: kotlin.String
+    , 
+    val `displayValue`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSessionVariable: FfiConverterRustBuffer<FfiSessionVariable> {
+    override fun read(buf: ByteBuffer): FfiSessionVariable {
+        return FfiSessionVariable(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSessionVariable) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`displayValue`)
+    )
+
+    override fun write(value: FfiSessionVariable, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`displayValue`, buf)
+    }
+}
+
+
+
+
+enum class FfiAngleMode {
+    
+    RADIANS,
+    DEGREES,
+    GRADIANS;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiAngleMode: FfiConverterRustBuffer<FfiAngleMode> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiAngleMode.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiAngleMode) = 4UL
+
+    override fun write(value: FfiAngleMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 sealed class FfiCalcError {
     
     object EmptyInput : FfiCalcError()
@@ -1763,6 +2156,35 @@ sealed class FfiCalcError {
     object IndeterminateOrNonReal : FfiCalcError()
     
     
+    data class UndefinedIdentifier(
+        val `name`: kotlin.String) : FfiCalcError()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class WrongArgumentCount(
+        val `name`: kotlin.String, 
+        val `expected`: kotlin.UInt, 
+        val `found`: kotlin.UInt) : FfiCalcError()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object DomainError : FfiCalcError()
+    
+    
+    object InvalidDefinition : FfiCalcError()
+    
+    
+    object SerializationError : FfiCalcError()
+    
+    
     object InternalError : FfiCalcError()
     
     
@@ -1794,7 +2216,18 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 )
             5 -> FfiCalcError.Cancelled
             6 -> FfiCalcError.IndeterminateOrNonReal
-            7 -> FfiCalcError.InternalError
+            7 -> FfiCalcError.UndefinedIdentifier(
+                FfiConverterString.read(buf),
+                )
+            8 -> FfiCalcError.WrongArgumentCount(
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            9 -> FfiCalcError.DomainError
+            10 -> FfiCalcError.InvalidDefinition
+            11 -> FfiCalcError.SerializationError
+            12 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -1840,6 +2273,40 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 4UL
             )
         }
+        is FfiCalcError.UndefinedIdentifier -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`name`)
+            )
+        }
+        is FfiCalcError.WrongArgumentCount -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`name`)
+                + FfiConverterUInt.allocationSize(value.`expected`)
+                + FfiConverterUInt.allocationSize(value.`found`)
+            )
+        }
+        is FfiCalcError.DomainError -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiCalcError.InvalidDefinition -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiCalcError.SerializationError -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is FfiCalcError.InternalError -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -1878,8 +2345,32 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 buf.putInt(6)
                 Unit
             }
-            is FfiCalcError.InternalError -> {
+            is FfiCalcError.UndefinedIdentifier -> {
                 buf.putInt(7)
+                FfiConverterString.write(value.`name`, buf)
+                Unit
+            }
+            is FfiCalcError.WrongArgumentCount -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`name`, buf)
+                FfiConverterUInt.write(value.`expected`, buf)
+                FfiConverterUInt.write(value.`found`, buf)
+                Unit
+            }
+            is FfiCalcError.DomainError -> {
+                buf.putInt(9)
+                Unit
+            }
+            is FfiCalcError.InvalidDefinition -> {
+                buf.putInt(10)
+                Unit
+            }
+            is FfiCalcError.SerializationError -> {
+                buf.putInt(11)
+                Unit
+            }
+            is FfiCalcError.InternalError -> {
+                buf.putInt(12)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1895,6 +2386,20 @@ sealed class FfiEvalValue {
     data class Scalar(
         val `formatted`: kotlin.String, 
         val `exactRational`: kotlin.String?) : FfiEvalValue()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Complex(
+        val `re`: kotlin.String, 
+        val `im`: kotlin.String, 
+        val `formattedRect`: kotlin.String, 
+        val `formattedPolar`: kotlin.String, 
+        val `magnitude`: kotlin.String, 
+        val `angle`: kotlin.String) : FfiEvalValue()
         
     {
         
@@ -1922,6 +2427,14 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterString.read(buf),
                 FfiConverterOptionalString.read(buf),
                 )
+            2 -> FfiEvalValue.Complex(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -1935,6 +2448,18 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 + FfiConverterOptionalString.allocationSize(value.`exactRational`)
             )
         }
+        is FfiEvalValue.Complex -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`re`)
+                + FfiConverterString.allocationSize(value.`im`)
+                + FfiConverterString.allocationSize(value.`formattedRect`)
+                + FfiConverterString.allocationSize(value.`formattedPolar`)
+                + FfiConverterString.allocationSize(value.`magnitude`)
+                + FfiConverterString.allocationSize(value.`angle`)
+            )
+        }
     }
 
     override fun write(value: FfiEvalValue, buf: ByteBuffer) {
@@ -1943,6 +2468,16 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 buf.putInt(1)
                 FfiConverterString.write(value.`formatted`, buf)
                 FfiConverterOptionalString.write(value.`exactRational`, buf)
+                Unit
+            }
+            is FfiEvalValue.Complex -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`re`, buf)
+                FfiConverterString.write(value.`im`, buf)
+                FfiConverterString.write(value.`formattedRect`, buf)
+                FfiConverterString.write(value.`formattedPolar`, buf)
+                FfiConverterString.write(value.`magnitude`, buf)
+                FfiConverterString.write(value.`angle`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1959,7 +2494,8 @@ enum class FfiResourceLimitKind {
     AST_DEPTH,
     EXPONENT_TOO_LARGE,
     OPERAND_TOO_LARGE,
-    STEP_BUDGET;
+    STEP_BUDGET,
+    CALL_DEPTH;
 
     
 
@@ -2121,6 +2657,90 @@ public object FfiConverterOptionalTypeFfiEvalValue: FfiConverterRustBuffer<FfiEv
         } else {
             buf.put(1)
             FfiConverterTypeFfiEvalValue.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiSessionFunction: FfiConverterRustBuffer<List<FfiSessionFunction>> {
+    override fun read(buf: ByteBuffer): List<FfiSessionFunction> {
+        val len = buf.getInt()
+        return List<FfiSessionFunction>(len) {
+            FfiConverterTypeFfiSessionFunction.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiSessionFunction>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiSessionFunction.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiSessionFunction>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiSessionFunction.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiSessionVariable: FfiConverterRustBuffer<List<FfiSessionVariable>> {
+    override fun read(buf: ByteBuffer): List<FfiSessionVariable> {
+        val len = buf.getInt()
+        return List<FfiSessionVariable>(len) {
+            FfiConverterTypeFfiSessionVariable.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiSessionVariable>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiSessionVariable.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiSessionVariable>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiSessionVariable.write(it, buf)
         }
     }
 }

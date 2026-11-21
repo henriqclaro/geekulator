@@ -350,6 +350,8 @@ dependencies = [
  "dashu-float",
  "dashu-int",
  "dashu-ratio",
+ "serde",
+ "serde_json",
  "thiserror",
 ]
 

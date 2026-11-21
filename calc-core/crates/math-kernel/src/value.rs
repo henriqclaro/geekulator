@@ -1,4 +1,13 @@
 use dashu_float::DBig;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AngleMode {
+    #[default]
+    Radians,
+    Degrees,
+    Gradians,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DomainKind {
@@ -13,6 +22,14 @@ pub enum EvalValue {
     Scalar {
         formatted: String,
         exact_rational: Option<(String, String)>,
+    },
+    Complex {
+        re: String,
+        im: String,
+        formatted_rect: String,
+        formatted_polar: String,
+        magnitude: String,
+        angle: String,
     },
 }
 
@@ -73,6 +90,63 @@ pub(crate) fn format_dbig(dbig: DBig, display_precision: usize) -> String {
     };
 
     canonicalize_formatted(&raw)
+}
+
+pub(crate) fn format_scientific_dbig(dbig: DBig, display_precision: usize) -> String {
+    if dbig.repr().significand().is_zero() {
+        return "0".to_string();
+    }
+    let prec = display_precision.max(1);
+    let rounded = if dbig.digits() > prec {
+        dbig.with_precision(prec).value()
+    } else {
+        dbig
+    };
+    if rounded.repr().significand().is_zero() {
+        return "0".to_string();
+    }
+    let raw = format!("{rounded:e}");
+    canonicalize_formatted(&raw)
+}
+
+pub(crate) fn format_complex_rect(re_str: &str, im_str: &str) -> String {
+    let re_zero = re_str == "0";
+    let im_zero = im_str == "0";
+    if im_zero {
+        return re_str.to_string();
+    }
+
+    let (im_neg, im_abs) = match im_str.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, im_str),
+    };
+
+    let im_term = if im_abs == "1" {
+        "i".to_string()
+    } else {
+        format!("{im_abs}i")
+    };
+
+    if re_zero {
+        if im_neg {
+            format!("-{im_term}")
+        } else {
+            im_term
+        }
+    } else if im_neg {
+        format!("{re_str} - {im_term}")
+    } else {
+        format!("{re_str} + {im_term}")
+    }
+}
+
+pub(crate) fn format_complex_polar(mag_str: &str, angle_str: &str, mode: AngleMode) -> String {
+    let suffix = match mode {
+        AngleMode::Radians => " rad",
+        AngleMode::Degrees => "°",
+        AngleMode::Gradians => " grad",
+    };
+    format!("{mag_str} ∠ {angle_str}{suffix}")
 }
 
 fn canonicalize_formatted(raw: &str) -> String {

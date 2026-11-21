@@ -17,5 +17,7 @@ dashu-base = "0.6.1"
 dashu-int = "0.6.2"
 dashu-ratio = "0.6.1"
 dashu-float = "0.6.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 thiserror = "2.0.21"
 uniffi = { version = "0.32.2", default-features = false }

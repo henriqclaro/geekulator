@@ -16,6 +16,7 @@ pub enum ResourceLimitKind {
     ExponentTooLarge,
     OperandTooLarge,
     StepBudget,
+    CallDepth,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -41,4 +42,23 @@ pub enum CalcError {
 
     #[error("E_INDETERMINATE_OR_NON_REAL")]
     IndeterminateOrNonReal,
+
+    #[error("E_UNDEFINED_IDENTIFIER:{name}")]
+    UndefinedIdentifier { name: String },
+
+    #[error("E_WRONG_ARG_COUNT:{name}:{expected}:{found}")]
+    WrongArgumentCount {
+        name: String,
+        expected: usize,
+        found: usize,
+    },
+
+    #[error("E_DOMAIN_ERROR")]
+    DomainError,
+
+    #[error("E_INVALID_DEFINITION")]
+    InvalidDefinition,
+
+    #[error("E_SERIALIZATION_ERROR")]
+    SerializationError,
 }
