@@ -319,6 +319,38 @@ class CalculatorViewModel(
         }
     }
 
+    fun onConvertCommittedUnit(targetUnit: String) {
+        if (targetUnit.isBlank()) return
+        disclosureJob?.cancel()
+        val expr = _uiState.value.expression.trim()
+        val convertExpr = if (expr.isNotEmpty()) "($expr) to $targetUnit" else "ans to $targetUnit"
+
+        disclosureJob = viewModelScope.launch {
+            val outcome = withContext(evalDispatcher) {
+                engine.commitExpression(convertExpr)
+            }
+            if (!isActive) return@launch
+            if (outcome is EvalOutcome.Success) {
+                val value = outcome.value
+                val displayStr = when (value) {
+                    is CalcValue.Scalar -> value.formatted
+                    is CalcValue.Complex -> value.formattedRect
+                    is CalcValue.Quantity -> value.formatted
+                }
+                _uiState.update {
+                    it.copy(
+                        committedValue = value,
+                        committedDisplay = displayStr,
+                        committedAlternateDisplay = null,
+                        committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                        error = null,
+                        errorSpan = null,
+                    )
+                }
+            }
+        }
+    }
+
     fun onDeleteVariable(name: String) {
         viewModelScope.launch {
             val (vars, funcs) = withContext(evalDispatcher) {
@@ -523,6 +555,18 @@ class CalculatorViewModel(
                                 )
                             }
                         }
+
+                        is CalcValue.Quantity -> {
+                            _uiState.update {
+                                it.copy(
+                                    previewDisplay = value.formatted,
+                                    previewExactRational = null,
+                                    error = null,
+                                    errorSpan = null,
+                                    isEvaluating = false,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -582,6 +626,7 @@ class CalculatorViewModel(
                     val displayStr = when (value) {
                         is CalcValue.Scalar -> value.formatted
                         is CalcValue.Complex -> value.formattedRect
+                        is CalcValue.Quantity -> value.formatted
                     }
                     val exactRational = (value as? CalcValue.Scalar)?.exactRational
 

@@ -22,6 +22,7 @@
     <string name="error_wrong_arg_count">%1$s erwartet %2$d Argumente, %3$d erhalten</string>
     <string name="error_domain">Wert außerhalb des Definitionsbereichs</string>
     <string name="error_invalid_definition">Ungültige Variablen- oder Funktionsdefinition</string>
+    <string name="error_dimension_mismatch">Inkompatible Einheiten: erwartet %1$s, gefunden %2$s</string>
     <string name="error_serialization">Gespeicherte Sitzung konnte nicht wiederhergestellt werden</string>
     <string name="error_internal">Interner Fehler der Rechen-Engine</string>
 
@@ -44,6 +45,7 @@
     <string name="action_polar_form">Polarform (r ∠ θ)</string>
     <string name="action_rectangular_form">Kartesisch (a + bi)</string>
     <string name="cd_result_format_menu">Weitere Ergebnisformat-Optionen</string>
+    <string name="cd_unit_conversion_badge">Einheit %1$s. Tippen zum Umrechnen in kompatible Einheiten</string>
     <string name="result_prime_unavailable">Ganzzahlige Faktorisierung nicht verfügbar</string>
 
     <!-- Kontextleiste und Symbolübersicht -->

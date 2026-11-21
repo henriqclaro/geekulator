@@ -22,6 +22,7 @@
     <string name="error_wrong_arg_count">%1$s expects %2$d arguments, got %3$d</string>
     <string name="error_domain">Value outside function domain</string>
     <string name="error_invalid_definition">Invalid variable or function definition</string>
+    <string name="error_dimension_mismatch">Incompatible units: expected %1$s, found %2$s</string>
     <string name="error_serialization">Could not restore saved session</string>
     <string name="error_internal">Internal calculation engine error</string>
 
@@ -44,6 +45,7 @@
     <string name="action_polar_form">Polar Form (r ∠ θ)</string>
     <string name="action_rectangular_form">Rectangular (a + bi)</string>
     <string name="cd_result_format_menu">More result format options</string>
+    <string name="cd_unit_conversion_badge">Unit %1$s. Tap to convert to compatible units</string>
     <string name="result_prime_unavailable">Integer factorization unavailable</string>
 
     <!-- Contextual Strip & More Sheet -->

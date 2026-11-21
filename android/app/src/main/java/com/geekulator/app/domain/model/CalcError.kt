@@ -33,6 +33,11 @@ sealed interface CalcError {
 
     data object InvalidDefinition : CalcError
 
+    data class DimensionMismatch(
+        val expected: String,
+        val found: String,
+    ) : CalcError
+
     data object SerializationError : CalcError
 
     data object InternalError : CalcError

@@ -212,6 +212,14 @@ class UniFFiCalcEngineGateway(
                 magnitude = value.magnitude,
                 angle = value.angle,
             )
+
+            is FfiEvalValue.Quantity -> CalcValue.Quantity(
+                value = value.value,
+                unit = value.unit,
+                formatted = value.formatted,
+                dimension = value.dimension,
+                compatibleUnits = value.compatibleUnits,
+            )
         }
 
     private fun mapError(error: FfiCalcError): CalcError =
@@ -242,6 +250,11 @@ class UniFFiCalcEngineGateway(
 
             FfiCalcError.DomainError -> CalcError.DomainError
             FfiCalcError.InvalidDefinition -> CalcError.InvalidDefinition
+            is FfiCalcError.DimensionMismatch -> CalcError.DimensionMismatch(
+                expected = error.expected,
+                found = error.found,
+            )
+
             FfiCalcError.SerializationError -> CalcError.SerializationError
             FfiCalcError.InternalError -> CalcError.InternalError
         }

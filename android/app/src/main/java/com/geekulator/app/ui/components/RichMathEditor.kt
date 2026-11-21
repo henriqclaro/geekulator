@@ -120,6 +120,7 @@ fun RichMathEditor(
     onSelectArgumentSlot: (ArgumentSlotSpan) -> Unit,
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
+    onConvertUnit: (String) -> Unit = {},
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -337,6 +338,7 @@ fun RichMathEditor(
                 committedDisclosureMode = committedDisclosureMode,
                 error = error,
                 onSelectDisclosureMode = onSelectDisclosureMode,
+                onConvertUnit = onConvertUnit,
             )
         }
     }
@@ -533,6 +535,7 @@ private fun ReadoutFooter(
     committedDisclosureMode: ResultDisclosureMode,
     error: LocalizedError?,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
+    onConvertUnit: (String) -> Unit,
 ) {
     val footerState = remember(
         previewDisplay,
@@ -623,6 +626,7 @@ private fun ReadoutFooter(
                         committedValue = state.committedValue,
                         disclosureMode = state.committedDisclosureMode,
                         onSelectDisclosureMode = onSelectDisclosureMode,
+                        onConvertUnit = onConvertUnit,
                     )
                 }
 
@@ -671,8 +675,85 @@ private fun ProgressiveDisclosureBar(
     committedValue: CalcValue?,
     disclosureMode: ResultDisclosureMode,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
+    onConvertUnit: (String) -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+
+    // Clickable Unit Badge for EvalValue::Quantity with compatible unit conversion menu
+    if (committedValue is CalcValue.Quantity) {
+        val badgeDesc = stringResource(R.string.cd_unit_conversion_badge, committedValue.unit)
+        val unitLabel = committedValue.unit
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                SplitButtonLayout(
+                    leadingButton = {
+                        SplitButtonDefaults.TonalLeadingButton(
+                            onClick = { menuExpanded = !menuExpanded },
+                            modifier = Modifier.semantics {
+                                contentDescription = badgeDesc
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ),
+                        ) {
+                            Text(
+                                text = unitLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    },
+                    trailingButton = {
+                        SplitButtonDefaults.TonalTrailingButton(
+                            checked = menuExpanded,
+                            onCheckedChange = { menuExpanded = it },
+                            modifier = Modifier.semantics {
+                                contentDescription = badgeDesc
+                            },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = if (menuExpanded) {
+                                    GeekulatorIcons.ChevronUp
+                                } else {
+                                    GeekulatorIcons.ChevronDown
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    },
+                )
+
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    committedValue.compatibleUnits.forEach { targetUnit ->
+                        val unitText = targetUnit
+                        DropdownMenuItem(
+                            text = { Text(text = unitText) },
+                            onClick = {
+                                menuExpanded = false
+                                onConvertUnit(targetUnit)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val isComplex = committedValue is CalcValue.Complex
     val menuDesc = stringResource(R.string.cd_result_format_menu)
 

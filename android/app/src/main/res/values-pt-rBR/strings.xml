@@ -22,6 +22,7 @@
     <string name="error_wrong_arg_count">%1$s espera %2$d argumentos, recebeu %3$d</string>
     <string name="error_domain">Valor fora do domínio da função</string>
     <string name="error_invalid_definition">Definição inválida de variável ou função</string>
+    <string name="error_dimension_mismatch">Unidades incompatíveis: esperado %1$s, encontrado %2$s</string>
     <string name="error_serialization">Não foi possível restaurar a sessão salva</string>
     <string name="error_internal">Erro interno do motor de cálculo</string>
 
@@ -44,6 +45,7 @@
     <string name="action_polar_form">Forma Polar (r ∠ θ)</string>
     <string name="action_rectangular_form">Retangular (a + bi)</string>
     <string name="cd_result_format_menu">Mais opções de formato do resultado</string>
+    <string name="cd_unit_conversion_badge">Unidade %1$s. Toque para converter para unidades compatíveis</string>
     <string name="result_prime_unavailable">Fatoração inteira indisponível</string>
 
     <!-- Faixa Contextual e Painel Completo -->

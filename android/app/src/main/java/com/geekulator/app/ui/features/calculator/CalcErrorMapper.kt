@@ -47,6 +47,11 @@ class CalcErrorMapper {
 
             CalcError.DomainError -> LocalizedError(R.string.error_domain)
             CalcError.InvalidDefinition -> LocalizedError(R.string.error_invalid_definition)
+            is CalcError.DimensionMismatch -> LocalizedError(
+                messageRes = R.string.error_dimension_mismatch,
+                formatArgs = listOf(error.expected, error.found),
+            )
+
             CalcError.SerializationError -> LocalizedError(R.string.error_serialization)
             CalcError.InternalError -> LocalizedError(R.string.error_internal)
         }

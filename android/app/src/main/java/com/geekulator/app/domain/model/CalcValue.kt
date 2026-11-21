@@ -14,4 +14,12 @@ sealed interface CalcValue {
         val magnitude: String,
         val angle: String,
     ) : CalcValue
+
+    data class Quantity(
+        val value: String,
+        val unit: String,
+        val formatted: String,
+        val dimension: String,
+        val compatibleUnits: List<String> = emptyList(),
+    ) : CalcValue
 }
