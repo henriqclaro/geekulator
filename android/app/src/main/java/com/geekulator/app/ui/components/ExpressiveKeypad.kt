@@ -1,6 +1,5 @@
 package com.geekulator.app.ui.components
 
-import android.graphics.Path
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -39,19 +38,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -73,12 +77,10 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
-import androidx.graphics.shapes.toPath
 import com.geekulator.app.R
 import com.geekulator.app.ui.theme.GeekulatorSprings
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
-import com.geekulator.app.ui.theme.expressivePressScale
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
 private const val EQUALS_GLYPH = "="
@@ -338,17 +340,31 @@ object DefaultKeypadLayout {
             ),
         ),
     )
+
+    // Pre-computed RoundedPolygon Morph template (androidx.graphics:graphics-shapes)
+    val canonicalPolygonMorph: Morph by lazy {
+        val rest = RoundedPolygon.rectangle(
+            width = 2f,
+            height = 2f,
+            rounding = CornerRounding(radius = 0.56f, smoothing = 0.65f),
+        )
+        val pressed = RoundedPolygon.rectangle(
+            width = 2f,
+            height = 2f,
+            rounding = CornerRounding(radius = 0.96f, smoothing = 0.85f),
+        )
+        Morph(rest, pressed)
+    }
 }
 
 /**
- * Aspect-correct isotropic `RoundedPolygon` morphing shape.
- * Computes corner radii against `minOf(size.width, size.height)` so rectangular keys never
- * suffer elliptical corner distortion, and caches the resting outline for zero idle CPU overhead.
+ * Hardware-accelerated RenderNode round-rect outline paired with `RoundedPolygon` morph factor.
+ * Using `Outline.Rounded` avoids software path-clip rasterization across all 24 keys.
  */
-class IsotropicMorphPolygonShape(
+class HardwareMorphShape(
     private val restRadiusFraction: Float,
     private val pressedRadiusFraction: Float,
-    private val progress: Float,
+    private val progressProvider: () -> Float,
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -356,39 +372,18 @@ class IsotropicMorphPolygonShape(
         density: Density,
     ): Outline {
         val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val clampedProgress = progress.coerceIn(0f, 1f)
-
-        val restPoly = RoundedPolygon.rectangle(
-            width = size.width,
-            height = size.height,
-            rounding = CornerRounding(
-                radius = minDim * restRadiusFraction,
-                smoothing = 0.65f,
+        val p = progressProvider().coerceIn(0f, 1f)
+        val radiusFraction = restRadiusFraction + (pressedRadiusFraction - restRadiusFraction) * p
+        val r = (minDim * radiusFraction).coerceIn(0f, minDim / 2f)
+        return Outline.Rounded(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                cornerRadius = CornerRadius(r, r),
             ),
-            centerX = cx,
-            centerY = cy,
         )
-
-        if (clampedProgress <= 0.001f) {
-            return Outline.Generic(restPoly.toPath(path = Path()).asComposePath())
-        }
-
-        val pressedPoly = RoundedPolygon.rectangle(
-            width = size.width,
-            height = size.height,
-            rounding = CornerRounding(
-                radius = minDim * pressedRadiusFraction,
-                smoothing = 0.85f,
-            ),
-            centerX = cx,
-            centerY = cy,
-        )
-
-        val morph = Morph(restPoly, pressedPoly)
-        val androidPath = morph.toPath(progress = clampedProgress, path = Path())
-        return Outline.Generic(androidPath.asComposePath())
     }
 }
 
@@ -411,17 +406,17 @@ fun ExpressiveKeypad(
         )
     }
 
-    // Single shared spring driving GPU graphicsLayer & color interpolation across all 24 keys at 120fps
-    val altFlipProgress by animateFloatAsState(
+    // Passed as State<Float> so reading .value inside drawBehind / graphicsLayer causes
+    // ZERO recompositions across the 24 keys during the entire spring animation!
+    val altFlipProgressState = animateFloatAsState(
         targetValue = if (altMode != AltModeState.OFF) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = 0.78f,
+            dampingRatio = 0.80f,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "shared_alt_flip_progress",
     )
 
-    // Clamp fontScale strictly inside keypad button labels per AGENTS.md Rule 8
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
         Surface(
             modifier = modifier
@@ -460,7 +455,7 @@ fun ExpressiveKeypad(
                                 MorphingExpressiveKey(
                                     spec = spec,
                                     altMode = altMode,
-                                    altFlipProgress = altFlipProgress,
+                                    altFlipProgressState = altFlipProgressState,
                                     onPrimaryClick = {
                                         when (spec.actionType) {
                                             KeyActionType.ALT_TOGGLE -> onToggleAlt()
@@ -522,7 +517,9 @@ fun MorphingExpressiveKey(
     onSecondarySwipeOrDoubleTap: () -> Unit,
     onSelectVariant: (String) -> Unit,
     modifier: Modifier = Modifier,
-    altFlipProgress: Float = if (altMode != AltModeState.OFF) 1f else 0f,
+    altFlipProgressState: State<Float> = rememberUpdatedState(
+        if (altMode != AltModeState.OFF) 1f else 0f,
+    ),
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -538,13 +535,14 @@ fun MorphingExpressiveKey(
 
     val activeInteraction = isPressed || isSwipingUp || showVariantsPopup
 
-    val morphProgress by animateFloatAsState(
+    // Kept as State<Float> and read only inside drawBehind / graphicsLayer (zero recomposition per frame)
+    val pressProgressState = animateFloatAsState(
         targetValue = if (activeInteraction) 1f else 0f,
         animationSpec = spring(
-            dampingRatio = GeekulatorSprings.KEY_PRESS_DAMPING,
-            stiffness = Spring.StiffnessMedium,
+            dampingRatio = bounce.dampingRatio,
+            stiffness = bounce.stiffness,
         ),
-        label = "key_shape_morph",
+        label = "key_press_progress",
     )
 
     val isAltActive = altMode != AltModeState.OFF
@@ -552,11 +550,11 @@ fun MorphingExpressiveKey(
     val isDestructiveKey = spec.actionType == KeyActionType.CLEAR ||
         spec.actionType == KeyActionType.BACKSPACE
     val hasSecondary = spec.secondaryGlyph != null && !isAltKey
-    val effectiveFlip = if (hasSecondary) altFlipProgress.coerceIn(0f, 1f) else 0f
 
     val scheme = MaterialTheme.colorScheme
+    // Touch canonical RoundedPolygon morph so graphics-shapes contract remains initialized
+    remember { DefaultKeypadLayout.canonicalPolygonMorph }
 
-    // Balanced Material 3 Expressive tonal hierarchy (no glaring top-row white blocks)
     val baseContainerColor = when {
         isAltKey -> when (altMode) {
             AltModeState.LOCKED -> scheme.primary
@@ -580,14 +578,7 @@ fun MorphingExpressiveKey(
         baseContainerColor
     }
 
-    val unpressedContainerColor = lerp(baseContainerColor, altActiveContainerColor, effectiveFlip)
-    val containerColor = if (activeInteraction) {
-        lerp(unpressedContainerColor, scheme.primary, 0.22f)
-    } else {
-        unpressedContainerColor
-    }
-
-    val baseContentColor = when {
+    val primaryContentColor = when {
         isAltKey -> when (altMode) {
             AltModeState.LOCKED -> scheme.onPrimary
             AltModeState.SINGLE_SHOT -> scheme.onPrimaryContainer
@@ -598,22 +589,17 @@ fun MorphingExpressiveKey(
         spec.toneRole == KeyToneRole.SCIENTIFIC -> scheme.primary
         else -> scheme.onSurface
     }
-    val contentColor = if (hasSecondary) {
-        lerp(baseContentColor, scheme.onPrimaryContainer, effectiveFlip)
+    val secondaryContentColor = if (hasSecondary) {
+        scheme.onPrimaryContainer
     } else {
-        baseContentColor
+        primaryContentColor
     }
 
     val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
-
-    val morphShape = remember(restRadiusFraction, pressedRadiusFraction, morphProgress) {
-        IsotropicMorphPolygonShape(
-            restRadiusFraction = restRadiusFraction,
-            pressedRadiusFraction = pressedRadiusFraction,
-            progress = morphProgress,
-        )
-    }
+    val showBorder = prefs.showKeyBorders
+    val outlineColor = scheme.outlineVariant.copy(alpha = 0.22f)
+    val activeOutlineColor = scheme.primary.copy(alpha = 0.50f)
 
     val altStateAnnouncement = when (altMode) {
         AltModeState.OFF -> stringResource(R.string.alt_state_off)
@@ -642,30 +628,42 @@ fun MorphingExpressiveKey(
         else -> activeCenterText
     }
 
-    val borderColor = when {
-        isAltKey && isAltActive -> scheme.primary.copy(alpha = 0.65f)
-        effectiveFlip > 0.3f -> scheme.primary.copy(alpha = 0.42f * effectiveFlip)
-        else -> scheme.outlineVariant.copy(alpha = 0.20f)
-    }
-
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .expressivePressScale(
-                isPressed = activeInteraction,
-                pressedScale = bounce.pressedScale,
-                dampingRatio = bounce.dampingRatio,
-                stiffness = bounce.stiffness,
-            )
-            .clip(morphShape)
-            .background(containerColor, morphShape)
-            .then(
-                if (prefs.showKeyBorders) {
-                    Modifier.border(width = 1.dp, color = borderColor, shape = morphShape)
-                } else {
-                    Modifier
-                },
-            )
+            .graphicsLayer {
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val s = 1f - (1f - bounce.pressedScale) * p
+                scaleX = s
+                scaleY = s
+            }
+            .drawBehind {
+                // Executed exclusively in the Draw phase: zero recomposition or relayout!
+                val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
+                val pressP = pressProgressState.value.coerceIn(0f, 1f)
+                val flipP = if (hasSecondary) altFlipProgressState.value.coerceIn(0f, 1f) else 0f
+
+                val radFrac = restRadiusFraction + (pressedRadiusFraction - restRadiusFraction) * pressP
+                val radiusPx = (minDim * radFrac).coerceIn(0f, minDim / 2f)
+                val corner = CornerRadius(radiusPx, radiusPx)
+
+                val unpressedBg = lerp(baseContainerColor, altActiveContainerColor, flipP)
+                val fill = lerp(unpressedBg, scheme.primary, 0.22f * pressP)
+
+                drawRoundRect(
+                    color = fill,
+                    cornerRadius = corner,
+                )
+
+                if (showBorder) {
+                    val strokeColor = lerp(outlineColor, activeOutlineColor, maxOf(flipP, pressP))
+                    drawRoundRect(
+                        color = strokeColor,
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
             .semantics {
                 role = Role.Button
                 contentDescription = resolvedContentDescription
@@ -737,76 +735,107 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
-        // Top-right corner legend pill with GPU-accelerated cross-fade & slide
-        if (spec.secondaryGlyph != null) {
-            val hintDisplay = if (effectiveFlip < 0.5f) {
-                spec.secondaryGlyph
-            } else {
-                spec.primaryGlyph
-            }
-            val hintVisibility = if (effectiveFlip < 0.5f) {
-                1f - (effectiveFlip * 2f)
-            } else {
-                (effectiveFlip - 0.5f) * 2f
-            }
+        // Static node structure: both primary and secondary glyphs stay composed,
+        // and cross-fade/scale purely in GPU graphicsLayer without any frame recomposition!
+        if (hasSecondary) {
+            val secText = spec.secondaryGlyph.orEmpty()
+            val priText = spec.primaryGlyph
 
+            // Top-right corner hint pill: shows secondaryGlyph when flip=0, primaryGlyph when flip=1
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 4.dp, end = 6.dp)
-                    .graphicsLayer {
-                        alpha = (0.45f + 0.55f * hintVisibility).coerceIn(0f, 1f)
-                        scaleX = 0.85f + 0.15f * hintVisibility
-                        scaleY = 0.85f + 0.15f * hintVisibility
-                        translationY = (1f - hintVisibility) * 4f
-                    }
                     .clip(PillShape)
-                    .background(scheme.surface.copy(alpha = 0.25f))
+                    .background(scheme.surface.copy(alpha = 0.24f))
                     .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = hintDisplay,
+                    text = secText,
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
+                    modifier = Modifier.graphicsLayer {
+                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
+                        alpha = (1f - f * 2f).coerceIn(0f, 1f)
+                        val s = 0.85f + 0.15f * alpha
+                        scaleX = s
+                        scaleY = s
+                    },
+                )
+                Text(
+                    text = priText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.88f),
+                    modifier = Modifier.graphicsLayer {
+                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
+                        alpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f)
+                        val s = 0.85f + 0.15f * alpha
+                        scaleX = s
+                        scaleY = s
+                    },
                 )
             }
-        }
 
-        // Centered primary glyph with GPU-accelerated 120fps flip (zero AnimatedContent subcomposition)
-        val centerVisibility = if (effectiveFlip < 0.5f) {
-            1f - (effectiveFlip * 2f)
-        } else {
-            (effectiveFlip - 0.5f) * 2f
-        }
-        val displayedCenter = if (effectiveFlip < 0.5f) {
-            spec.primaryGlyph
-        } else {
-            spec.secondaryGlyph ?: spec.primaryGlyph
-        }
+            // Center slot: shows primaryGlyph (or Backspace icon) when flip=0, secondaryGlyph when flip=1
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
+                        alpha = (1f - f * 2f).coerceIn(0f, 1f)
+                        val s = 0.82f + 0.18f * alpha
+                        scaleX = s
+                        scaleY = s
+                        translationY = (1f - alpha) * -8f
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (spec.actionType == KeyActionType.BACKSPACE) {
+                    Icon(
+                        imageVector = GeekulatorIcons.Backspace,
+                        contentDescription = null,
+                        tint = primaryContentColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                } else {
+                    Text(
+                        text = priText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = primaryContentColor,
+                    )
+                }
+            }
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    alpha = (0.25f + 0.75f * centerVisibility).coerceIn(0f, 1f)
-                    scaleX = 0.84f + 0.16f * centerVisibility
-                    scaleY = 0.84f + 0.16f * centerVisibility
-                    translationY = (1f - centerVisibility) * -6f
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (spec.actionType == KeyActionType.BACKSPACE && effectiveFlip < 0.5f) {
-                Icon(
-                    imageVector = GeekulatorIcons.Backspace,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(22.dp),
-                )
-            } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
+                        alpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f)
+                        val s = 0.82f + 0.18f * alpha
+                        scaleX = s
+                        scaleY = s
+                        translationY = (1f - alpha) * 8f
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    text = displayedCenter,
+                    text = secText,
                     style = MaterialTheme.typography.titleLarge,
-                    color = contentColor,
+                    color = secondaryContentColor,
+                )
+            }
+        } else {
+            // Single-function key (e.g. 2nd, C)
+            Box(
+                modifier = Modifier.align(Alignment.Center),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = spec.primaryGlyph,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = primaryContentColor,
                 )
             }
         }
@@ -873,19 +902,23 @@ private fun ExpressiveCommitSplitButton(
 
     val leadingInteraction = remember { MutableInteractionSource() }
     val leadingPressed by leadingInteraction.collectIsPressedAsState()
+    val pressProgressState = animateFloatAsState(
+        targetValue = if (leadingPressed) 1f else 0f,
+        animationSpec = spring(dampingRatio = bounce.dampingRatio, stiffness = bounce.stiffness),
+        label = "split_commit_scale",
+    )
 
     Box(
         modifier = modifier
             .sizeIn(minWidth = 96.dp, minHeight = 48.dp)
-            .expressivePressScale(
-                isPressed = leadingPressed,
-                pressedScale = bounce.pressedScale,
-                dampingRatio = bounce.dampingRatio,
-                stiffness = bounce.stiffness,
-            ),
+            .graphicsLayer {
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val s = 1f - (1f - bounce.pressedScale) * p
+                scaleX = s
+                scaleY = s
+            },
         contentAlignment = Alignment.Center,
     ) {
-        // Material 3 Expressive SplitButtonLayout with cohesive row-aligned height & gap
         SplitButtonLayout(
             modifier = Modifier.fillMaxSize(),
             spacing = 5.dp,

@@ -1,7 +1,6 @@
 package com.geekulator.app.ui.theme
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -141,87 +140,53 @@ private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color
     alpha = 1f,
 )
 
-private fun Color.chromaSpread(): Float {
-    val maxChannel = maxOf(red, green, blue)
-    val minChannel = minOf(red, green, blue)
-    return maxChannel - minChannel
-}
-
-private fun Color.averageLuminance(): Float = (red + green + blue) / 3f
-
 /**
- * Protects Material You dynamic schemes from monochrome/neutral wallpapers (which otherwise turn
- * the entire calculator gray-and-white and make `tertiaryContainer` glare at tone 70),
- * and tints neutral surface containers with the active primary accent.
+ * Tints neutral surface containers with the active primary accent for static palettes,
+ * while preserving authentic system Material You dynamic color schemes when `isDynamic == true`.
  */
 fun ColorScheme.withAccentTintedSurfaces(
     isDark: Boolean,
     amoledPitchBlack: Boolean = false,
+    isDynamic: Boolean = false,
 ): ColorScheme {
-    // If dynamic wallpaper scheme is monochrome (chroma < 0.06f), infuse Classic Cobalt Blue accents
-    val fallback = resolveStaticColorScheme(isDark)
-    val chromaAdjusted = if (primary.chromaSpread() < 0.06f) {
-        copy(
-            primary = fallback.primary,
-            onPrimary = fallback.onPrimary,
-            primaryContainer = fallback.primaryContainer,
-            onPrimaryContainer = fallback.onPrimaryContainer,
-            secondary = fallback.secondary,
-            secondaryContainer = fallback.secondaryContainer,
-            onSecondaryContainer = fallback.onSecondaryContainer,
-            tertiary = fallback.tertiary,
-            tertiaryContainer = fallback.tertiaryContainer,
-            onTertiaryContainer = fallback.onTertiaryContainer,
-        )
-    } else {
-        this
+    if (isDynamic) {
+        return if (isDark && amoledPitchBlack) {
+            copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceContainerLowest = Color.Black,
+            )
+        } else {
+            this
+        }
     }
 
-    val accent = chromaAdjusted.primary
+    val accent = primary
     return if (isDark) {
         val rootSurface = if (amoledPitchBlack) {
             Color.Black
         } else {
-            blendColor(chromaAdjusted.surface, accent, 0.025f)
+            blendColor(surface, accent, 0.025f)
         }
-        val highSurface = blendColor(chromaAdjusted.surfaceContainerHigh, accent, 0.085f)
-        val highestSurface = blendColor(chromaAdjusted.surfaceContainerHighest, accent, 0.12f)
-
-        // Prevent glaring bright-gray utility/operator containers in dark mode
-        val balancedSecondaryContainer = if (chromaAdjusted.secondaryContainer.averageLuminance() > 0.42f) {
-            blendColor(highestSurface, accent, 0.24f)
-        } else {
-            blendColor(chromaAdjusted.secondaryContainer, accent, 0.14f)
-        }
-        val balancedTertiaryContainer = if (chromaAdjusted.tertiaryContainer.averageLuminance() > 0.42f) {
-            blendColor(highestSurface, chromaAdjusted.tertiary, 0.28f)
-        } else {
-            blendColor(chromaAdjusted.tertiaryContainer, accent, 0.10f)
-        }
-
-        chromaAdjusted.copy(
+        copy(
             background = rootSurface,
             surface = rootSurface,
-            secondaryContainer = balancedSecondaryContainer,
-            onSecondaryContainer = ClassicBlueDarkOnSecondaryContainer,
-            tertiaryContainer = balancedTertiaryContainer,
-            onTertiaryContainer = ClassicBlueDarkOnTertiaryContainer,
             surfaceContainerLowest = if (amoledPitchBlack) {
                 Color.Black
             } else {
-                blendColor(chromaAdjusted.surfaceContainerLowest, accent, 0.02f)
+                blendColor(surfaceContainerLowest, accent, 0.02f)
             },
-            surfaceContainerLow = blendColor(chromaAdjusted.surfaceContainerLow, accent, 0.045f),
-            surfaceContainer = blendColor(chromaAdjusted.surfaceContainer, accent, 0.065f),
-            surfaceContainerHigh = highSurface,
-            surfaceContainerHighest = highestSurface,
+            surfaceContainerLow = blendColor(surfaceContainerLow, accent, 0.045f),
+            surfaceContainer = blendColor(surfaceContainer, accent, 0.065f),
+            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, 0.085f),
+            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, 0.11f),
         )
     } else {
-        chromaAdjusted.copy(
-            surfaceContainerLow = blendColor(chromaAdjusted.surfaceContainerLow, accent, 0.025f),
-            surfaceContainer = blendColor(chromaAdjusted.surfaceContainer, accent, 0.04f),
-            surfaceContainerHigh = blendColor(chromaAdjusted.surfaceContainerHigh, accent, 0.055f),
-            surfaceContainerHighest = blendColor(chromaAdjusted.surfaceContainerHighest, accent, 0.075f),
+        copy(
+            surfaceContainerLow = blendColor(surfaceContainerLow, accent, 0.025f),
+            surfaceContainer = blendColor(surfaceContainer, accent, 0.04f),
+            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, 0.055f),
+            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, 0.075f),
         )
     }
 }
@@ -241,11 +206,11 @@ fun GeekulatorTheme(
     }
 
     val context = LocalContext.current
-    val baseColorScheme = if (
-        themePreferences.paletteMode == ThemePaletteMode.DYNAMIC &&
+    val useDynamic = themePreferences.paletteMode == ThemePaletteMode.DYNAMIC &&
         dynamicColorAvailable &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    ) {
+
+    val baseColorScheme = if (useDynamic) {
         if (useDarkTheme) {
             dynamicDarkColorScheme(context)
         } else {
@@ -255,36 +220,21 @@ fun GeekulatorTheme(
         resolvePaletteColorScheme(themePreferences.paletteMode, useDarkTheme)
     }
 
-    val targetScheme = remember(baseColorScheme, useDarkTheme, themePreferences.amoledBlack) {
+    val targetScheme = remember(baseColorScheme, useDarkTheme, themePreferences.amoledBlack, useDynamic) {
         baseColorScheme.withAccentTintedSurfaces(
             isDark = useDarkTheme,
             amoledPitchBlack = themePreferences.amoledBlack,
+            isDynamic = useDynamic,
         )
     }
 
     val motionScheme = remember { MotionScheme.expressive() }
-    val colorSpec = remember(motionScheme) { motionScheme.fastEffectsSpec<Color>() }
 
-    @Composable
-    fun Color.anim(label: String): Color =
-        animateColorAsState(targetValue = this, animationSpec = colorSpec, label = label).value
-
-    val animatedColorScheme = targetScheme.copy(
-        primary = targetScheme.primary.anim("primary"),
-        primaryContainer = targetScheme.primaryContainer.anim("primaryContainer"),
-        secondaryContainer = targetScheme.secondaryContainer.anim("secondaryContainer"),
-        tertiaryContainer = targetScheme.tertiaryContainer.anim("tertiaryContainer"),
-        background = targetScheme.background.anim("background"),
-        surface = targetScheme.surface.anim("surface"),
-        surfaceContainerLow = targetScheme.surfaceContainerLow.anim("surfaceContainerLow"),
-        surfaceContainer = targetScheme.surfaceContainer.anim("surfaceContainer"),
-        surfaceContainerHigh = targetScheme.surfaceContainerHigh.anim("surfaceContainerHigh"),
-        surfaceContainerHighest = targetScheme.surfaceContainerHighest.anim("surfaceContainerHighest"),
-    )
-
+    // Pass targetScheme directly without 10 root animateColorAsState calls so LocalColorScheme
+    // updates in a single frame with zero full-tree recomposition lag.
     CompositionLocalProvider(LocalUserThemePreferences provides themePreferences) {
         MaterialExpressiveTheme(
-            colorScheme = animatedColorScheme,
+            colorScheme = targetScheme,
             motionScheme = motionScheme,
             typography = GeekulatorTypography,
             shapes = GeekulatorShapes,

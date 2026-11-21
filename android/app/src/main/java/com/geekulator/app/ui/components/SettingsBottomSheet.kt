@@ -41,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -98,6 +100,13 @@ fun SettingsBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptic = LocalHapticFeedback.current
 
+    var localCornerRoundness by remember {
+        mutableFloatStateOf(themePreferences.cornerRoundness)
+    }
+    LaunchedEffect(themePreferences.cornerRoundness) {
+        localCornerRoundness = themePreferences.cornerRoundness
+    }
+
     val titleText = stringResource(R.string.settings_title)
     val subtitleText = stringResource(R.string.settings_subtitle)
     val previewHeading = stringResource(R.string.settings_preview_heading)
@@ -109,7 +118,7 @@ fun SettingsBottomSheet(
     val amoledTitle = stringResource(R.string.settings_amoled_title)
     val amoledSubtitle = stringResource(R.string.settings_amoled_subtitle)
     val geometryHeading = stringResource(R.string.settings_geometry_heading)
-    val roundnessPercent = (themePreferences.cornerRoundness * 100f + 0.5f).toInt()
+    val roundnessPercent = (localCornerRoundness * 100f + 0.5f).toInt()
     val cornerTitle = stringResource(R.string.settings_corner_roundness_title, roundnessPercent)
     val cornerSubtitle = stringResource(R.string.settings_corner_roundness_subtitle)
     val bounceTitle = stringResource(R.string.settings_bounce_title)
@@ -162,7 +171,7 @@ fun SettingsBottomSheet(
             // 1. Live Interactive Playground Card
             InteractiveAppearancePlaygroundCard(
                 heading = previewHeading,
-                preferences = themePreferences,
+                preferences = themePreferences.copy(cornerRoundness = localCornerRoundness),
             )
 
             // 2. Aperture 8-Palette Tri-Color Swatch Grid
@@ -339,26 +348,23 @@ fun SettingsBottomSheet(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
-                        AnimatedContent(
-                            targetState = cornerTitle,
-                            transitionSpec = { expressiveContentTransform() },
-                            label = "corner_title_anim",
-                        ) { targetTitle ->
-                            Text(
-                                text = targetTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                        Text(
+                            text = cornerTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
                         Text(
                             text = cornerSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Slider(
-                            value = themePreferences.cornerRoundness,
+                            value = localCornerRoundness,
                             onValueChange = { newVal ->
-                                onChangeCornerRoundness(newVal)
+                                localCornerRoundness = newVal
+                            },
+                            onValueChangeFinished = {
+                                onChangeCornerRoundness(localCornerRoundness)
                             },
                             valueRange = 0.20f..1.00f,
                             modifier = Modifier.fillMaxWidth(),

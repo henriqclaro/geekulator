@@ -12,6 +12,8 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -40,8 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.MotionBounceMode
@@ -83,6 +89,9 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import kotlinx.coroutines.delay
+
+private const val TOOLBAR_AUTO_COLLAPSE_MS = 3_000L
 
 @Composable
 fun CalculatorScreen(
@@ -235,70 +244,108 @@ private fun CompactPortraitCalculatorLayout(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    Column(
+    // Retracted by default so unused bottom space disappears; expands as an overlay over the keypad
+    // and auto-retracts after 3 seconds OR on any touch/interaction outside the toolbar container.
+    var isToolbarExpanded by rememberSaveable { mutableStateOf(false) }
+    var toolbarInteractionTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isToolbarExpanded, toolbarInteractionTick) {
+        if (isToolbarExpanded) {
+            delay(TOOLBAR_AUTO_COLLAPSE_MS)
+            isToolbarExpanded = false
+        }
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding(),
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        RichMathEditor(
-            expression = uiState.expression,
-            cursorPosition = uiState.cursorPosition,
-            activeSlotRange = uiState.activeSlotRange,
-            previewDisplay = uiState.previewDisplay,
-            previewExactRational = uiState.previewExactRational,
-            committedDisplay = uiState.committedDisplay,
-            committedExactRational = uiState.committedExactRational,
-            error = uiState.error,
-            errorSpan = uiState.errorSpan,
-            angleUnit = uiState.angleUnit,
-            autocompleteSuggestions = autocompleteSuggestions,
-            argumentSlots = argumentSlots,
-            onCursorChange = onCursorChange,
-            onSelectArgumentSlot = onSelectArgumentSlot,
-            onApplyAutocomplete = onApplyAutocomplete,
-            onCycleAngleUnit = onCycleAngleUnit,
-            onOpenHistory = onOpenHistory,
-            onOpenVariables = onOpenVariables,
-            onOpenSettings = onOpenSettings,
+        // Main calculator stack extends right down to the slim 38.dp retracted capsule (zero wasted gap)
+        Column(
             modifier = Modifier
-                .weight(0.33f)
-                .fillMaxWidth(),
-        )
+                .fillMaxSize()
+                .padding(bottom = 42.dp)
+                .pointerInput(isToolbarExpanded) {
+                    if (!isToolbarExpanded) return@pointerInput
+                    awaitEachGesture {
+                        awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        isToolbarExpanded = false
+                    }
+                },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            RichMathEditor(
+                expression = uiState.expression,
+                cursorPosition = uiState.cursorPosition,
+                activeSlotRange = uiState.activeSlotRange,
+                previewDisplay = uiState.previewDisplay,
+                previewExactRational = uiState.previewExactRational,
+                committedDisplay = uiState.committedDisplay,
+                committedExactRational = uiState.committedExactRational,
+                error = uiState.error,
+                errorSpan = uiState.errorSpan,
+                angleUnit = uiState.angleUnit,
+                autocompleteSuggestions = autocompleteSuggestions,
+                argumentSlots = argumentSlots,
+                onCursorChange = onCursorChange,
+                onSelectArgumentSlot = onSelectArgumentSlot,
+                onApplyAutocomplete = onApplyAutocomplete,
+                onCycleAngleUnit = onCycleAngleUnit,
+                onOpenHistory = onOpenHistory,
+                onOpenVariables = onOpenVariables,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .weight(0.36f)
+                    .fillMaxWidth(),
+            )
 
-        ContextualFunctionStrip(
-            hasArgumentSlots = argumentSlots.isNotEmpty(),
-            onNextSlot = onNextArgumentSlot,
-            onInsertSymbol = { token -> onInsertToken(token, false) },
-            onOpenMoreSheet = onOpenMoreSheet,
-            modifier = Modifier
-                .weight(0.07f)
-                .fillMaxWidth(),
-        )
+            ContextualFunctionStrip(
+                hasArgumentSlots = argumentSlots.isNotEmpty(),
+                onNextSlot = onNextArgumentSlot,
+                onInsertSymbol = { token -> onInsertToken(token, false) },
+                onOpenMoreSheet = onOpenMoreSheet,
+                modifier = Modifier
+                    .weight(0.07f)
+                    .fillMaxWidth(),
+            )
 
-        ExpressiveKeypad(
-            altMode = uiState.altMode,
-            onInsertToken = onInsertToken,
-            onToggleAlt = onToggleAltMode,
-            onLockAlt = onLockAltMode,
-            onClear = onClear,
-            onBackspace = onBackspace,
-            onCommit = onCommit,
-            modifier = Modifier
-                .weight(0.49f)
-                .fillMaxWidth(),
-        )
+            ExpressiveKeypad(
+                altMode = uiState.altMode,
+                onInsertToken = onInsertToken,
+                onToggleAlt = onToggleAltMode,
+                onLockAlt = onLockAltMode,
+                onClear = onClear,
+                onBackspace = onBackspace,
+                onCommit = onCommit,
+                modifier = Modifier
+                    .weight(0.57f)
+                    .fillMaxWidth(),
+            )
+        }
 
+        // Floating Toolbar Dock: flush at the bottom when retracted (38.dp), and overlaps the keypad when expanded
         Box(
             modifier = Modifier
-                .weight(0.11f)
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
+                .align(Alignment.BottomCenter)
+                .zIndex(2f)
+                .padding(bottom = 2.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
             WorkspaceFloatingToolbar(
                 activeFeature = uiState.activeFeature,
-                onSelectFeature = onSelectFeature,
+                isExpanded = isToolbarExpanded,
+                onExpandedChange = { expanded ->
+                    isToolbarExpanded = expanded
+                    toolbarInteractionTick++
+                },
+                onSelectFeature = { feature ->
+                    onSelectFeature(feature)
+                    toolbarInteractionTick++
+                },
             )
         }
     }
@@ -326,35 +373,54 @@ private fun ExpandedLandscapeCalculatorLayout(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    var isToolbarExpanded by rememberSaveable { mutableStateOf(false) }
+    var toolbarInteractionTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isToolbarExpanded, toolbarInteractionTick) {
+        if (isToolbarExpanded) {
+            delay(TOOLBAR_AUTO_COLLAPSE_MS)
+            isToolbarExpanded = false
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .weight(0.42f)
                 .fillMaxHeight()
-                .padding(start = 12.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         ) {
             PersistentScientificSidePanel(
                 onInsertSymbol = { token -> onInsertToken(token, false) },
                 hasArgumentSlots = argumentSlots.isNotEmpty(),
                 onNextSlot = onNextArgumentSlot,
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(bottom = 42.dp),
             )
 
             Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .zIndex(2f),
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 WorkspaceFloatingToolbar(
                     activeFeature = uiState.activeFeature,
-                    onSelectFeature = onSelectFeature,
+                    isExpanded = isToolbarExpanded,
+                    onExpandedChange = { expanded ->
+                        isToolbarExpanded = expanded
+                        toolbarInteractionTick++
+                    },
+                    onSelectFeature = { feature ->
+                        onSelectFeature(feature)
+                        toolbarInteractionTick++
+                    },
                 )
             }
         }
@@ -363,7 +429,17 @@ private fun ExpandedLandscapeCalculatorLayout(
             modifier = Modifier
                 .weight(0.58f)
                 .fillMaxHeight()
-                .padding(end = 12.dp, bottom = 8.dp),
+                .padding(end = 12.dp, bottom = 8.dp)
+                .pointerInput(isToolbarExpanded) {
+                    if (!isToolbarExpanded) return@pointerInput
+                    awaitEachGesture {
+                        awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        isToolbarExpanded = false
+                    }
+                },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             RichMathEditor(
@@ -421,10 +497,10 @@ private fun ExpandedLandscapeCalculatorLayout(
  * Retractable & Expandable Gesture-Driven FloatingToolbar (Apple Dynamic Capsule fluidity
  * paired with Material 3 Expressive geometry, colors, and spring motion).
  *
- * - Expanded state: displays all 4 workspace destinations, supports horizontal drag scrubbing
- *   across tabs with haptic ticks, and collapses on swipe-down, collapse button tap, or active-tab re-tap.
- * - Retracted (compact) capsule state: displays active workspace icon, label, and mini page dots;
- *   tapping or swiping up expands the dock, while swiping left/right switches workspaces directly.
+ * - Retracted capsule state (`38.dp` height): sits flush below the keypad with virtually zero
+ *   wasted space. Tapping or swiping up expands the dock; swiping left/right switches workspaces.
+ * - Expanded overlay state (`56.dp` height): overlaps the bottom of the keypad and auto-retracts
+ *   after 3 seconds of inactivity or immediately upon any touch outside the dock.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -432,23 +508,24 @@ fun WorkspaceFloatingToolbar(
     activeFeature: CalculatorFeature,
     onSelectFeature: (CalculatorFeature) -> Unit,
     modifier: Modifier = Modifier,
+    isExpanded: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
     val bounce = prefs.motionBounceMode
     val density = LocalDensity.current
 
-    var isExpanded by rememberSaveable { mutableStateOf(true) }
     var horizontalDragSum by remember { mutableFloatStateOf(0f) }
     var verticalDragSum by remember { mutableFloatStateOf(0f) }
     val scrubStepPx = remember(density) { with(density) { 46.dp.toPx() } }
-    val verticalThresholdPx = remember(density) { with(density) { 20.dp.toPx() } }
+    val verticalThresholdPx = remember(density) { with(density) { 18.dp.toPx() } }
 
     val features = CalculatorFeature.entries
     val activeIndex = features.indexOf(activeFeature).coerceAtLeast(0)
 
     val toolbarHeight by animateDpAsState(
-        targetValue = if (isExpanded) 56.dp else 42.dp,
+        targetValue = if (isExpanded) 56.dp else 38.dp,
         animationSpec = expressiveSpringSpec(),
         label = "floating_toolbar_height",
     )
@@ -465,7 +542,9 @@ fun WorkspaceFloatingToolbar(
                 if (prefs.showKeyBorders) {
                     Modifier.border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(
+                            alpha = if (isExpanded) 0.45f else 0.25f,
+                        ),
                         shape = PillShape,
                     )
                 } else {
@@ -500,14 +579,14 @@ fun WorkspaceFloatingToolbar(
                         verticalDragSum += dragAmount
                         if (verticalDragSum <= -verticalThresholdPx && !isExpanded) {
                             change.consume()
-                            isExpanded = true
+                            onExpandedChange(true)
                             verticalDragSum = 0f
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                         } else if (verticalDragSum >= verticalThresholdPx && isExpanded) {
                             change.consume()
-                            isExpanded = false
+                            onExpandedChange(false)
                             verticalDragSum = 0f
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -518,16 +597,19 @@ fun WorkspaceFloatingToolbar(
             },
         shape = PillShape,
         colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-            toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            toolbarContainerColor = if (isExpanded) {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
             toolbarContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
         contentPadding = PaddingValues(
             horizontal = if (isExpanded) 8.dp else 14.dp,
-            vertical = 4.dp,
+            vertical = if (isExpanded) 4.dp else 2.dp,
         ),
     ) {
         if (!isExpanded) {
-            // Compact Retracted Capsule State (Apple-inspired minimal floating pill in M3 Expressive)
             val activeLabel = featureDisplayName(activeFeature)
             val activeIcon = featureIconVector(activeFeature)
             val capsuleInteraction = remember { MutableInteractionSource() }
@@ -553,7 +635,7 @@ fun WorkspaceFloatingToolbar(
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        isExpanded = true
+                        onExpandedChange(true)
                     }
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -563,7 +645,7 @@ fun WorkspaceFloatingToolbar(
                     imageVector = activeIcon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 AnimatedContent(
                     targetState = activeLabel,
@@ -572,12 +654,11 @@ fun WorkspaceFloatingToolbar(
                 ) { targetLabel ->
                     Text(
                         text = targetLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                // Mini page indicator dots
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -597,7 +678,7 @@ fun WorkspaceFloatingToolbar(
                         Box(
                             modifier = Modifier
                                 .width(dotWidth)
-                                .height(5.dp)
+                                .height(4.dp)
                                 .clip(CircleShape)
                                 .background(dotColor),
                         )
@@ -608,11 +689,10 @@ fun WorkspaceFloatingToolbar(
                     imageVector = GeekulatorIcons.ChevronUp,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(13.dp),
                 )
             }
         } else {
-            // Expanded Full Workspace Dock State
             features.forEach { feature ->
                 val isSelected = feature == activeFeature
                 val labelText = featureDisplayName(feature)
@@ -626,7 +706,7 @@ fun WorkspaceFloatingToolbar(
                     targetValue = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
+                        MaterialTheme.colorScheme.surfaceContainerHighest
                     },
                     label = "nav_pill_bg",
                 )
@@ -662,8 +742,7 @@ fun WorkspaceFloatingToolbar(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                             if (isSelected) {
-                                // Tapping the already-active tab retracts the dock into the compact capsule
-                                isExpanded = false
+                                onExpandedChange(false)
                             } else {
                                 onSelectFeature(feature)
                             }
@@ -695,7 +774,6 @@ fun WorkspaceFloatingToolbar(
                 }
             }
 
-            // Dedicated retract handle button at the trailing end of the expanded dock
             val collapseInteraction = remember { MutableInteractionSource() }
             val collapsePressed by collapseInteraction.collectIsPressedAsState()
             Box(
@@ -720,7 +798,7 @@ fun WorkspaceFloatingToolbar(
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        isExpanded = false
+                        onExpandedChange(false)
                     },
                 contentAlignment = Alignment.Center,
             ) {
