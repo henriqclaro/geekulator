@@ -172,6 +172,7 @@ pub(crate) fn sample_plots(
         angle_mode,
         variables,
         functions: user_functions,
+        extensions: None,
         last_value,
         limits,
         cancel,

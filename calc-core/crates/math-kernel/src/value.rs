@@ -50,24 +50,6 @@ pub enum EvalValue {
     },
 }
 
-pub trait ExtensionDomain: Send + Sync {
-    fn kind(&self) -> DomainKind;
-
-    fn format_override(&self, value: &EvalValue) -> Option<String> {
-        let _ = value;
-        None
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub struct StandardDomain;
-
-impl ExtensionDomain for StandardDomain {
-    fn kind(&self) -> DomainKind {
-        DomainKind::Standard
-    }
-}
-
 pub(crate) fn format_dbig(dbig: DBig, display_precision: usize) -> String {
     if dbig.repr().significand().is_zero() {
         return "0".to_string();

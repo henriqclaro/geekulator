@@ -16,6 +16,7 @@ use crate::complex::{
     c_sin, c_sinh, c_sqrt, c_sub, c_tan, c_tanh, ComplexBig,
 };
 use crate::error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
+use crate::extensions::ExtensionRegistry;
 use crate::lexer;
 use crate::limits::{tick_step, CancellationToken, EvalLimits};
 use crate::linalg::{
@@ -231,6 +232,7 @@ pub(crate) struct EvalContext<'a> {
     pub(crate) angle_mode: AngleMode,
     pub(crate) variables: &'a BTreeMap<String, NumericValue>,
     pub(crate) functions: &'a BTreeMap<String, UserFunction>,
+    pub(crate) extensions: Option<&'a ExtensionRegistry>,
     pub(crate) last_value: Option<&'a NumericValue>,
     pub(crate) limits: &'a EvalLimits,
     pub(crate) cancel: &'a CancellationToken,
@@ -1050,6 +1052,22 @@ fn eval_call(
 ) -> Result<NumericValue, CalcError> {
     if let Some(res) = try_eval_builtin(name, &args, ctx, wp, steps)? {
         return Ok(res);
+    }
+
+    if let Some(registry) = ctx.extensions {
+        if !registry.is_empty() {
+            if let Ok(f_args) = args
+                .iter()
+                .map(numeric_to_f64)
+                .collect::<Result<Vec<f64>, CalcError>>()
+            {
+                if let Some(ext_res) =
+                    registry.dispatch_function(name, &f_args, ctx.limits, ctx.cancel)
+                {
+                    return f64_to_numeric(ext_res?);
+                }
+            }
+        }
     }
 
     if let Some(func) = ctx.functions.get(name) {

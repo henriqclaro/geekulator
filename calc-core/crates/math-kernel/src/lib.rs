@@ -3,6 +3,7 @@ pub mod cas;
 pub mod complex;
 pub mod error;
 pub mod eval;
+pub mod extensions;
 pub mod lexer;
 pub mod limits;
 pub mod linalg;
@@ -15,11 +16,13 @@ pub mod units;
 pub mod value;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
+pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
 pub use limits::{CancellationToken, EvalLimits};
 pub use number_theory::{format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
@@ -29,7 +32,7 @@ pub use plot::{
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
 pub use units::Dimension;
-pub use value::{AngleMode, DomainKind, EvalValue, ExtensionDomain, StandardDomain};
+pub use value::{AngleMode, DomainKind, EvalValue};
 
 use eval::{is_reserved_name, EvalContext, NumericValue};
 use parser::Stmt;
@@ -49,6 +52,7 @@ pub struct CalcSession {
     variables: BTreeMap<String, NumericValue>,
     variable_exprs: BTreeMap<String, String>,
     functions: BTreeMap<String, UserFunction>,
+    extensions: ExtensionRegistry,
     last_value: Option<NumericValue>,
     last_result: Option<EvalValue>,
 }
@@ -67,6 +71,7 @@ impl CalcSession {
             variables: BTreeMap::new(),
             variable_exprs: BTreeMap::new(),
             functions: BTreeMap::new(),
+            extensions: ExtensionRegistry::new(),
             last_value: None,
             last_result: None,
         }
@@ -79,9 +84,18 @@ impl CalcSession {
             variables: BTreeMap::new(),
             variable_exprs: BTreeMap::new(),
             functions: BTreeMap::new(),
+            extensions: ExtensionRegistry::new(),
             last_value: None,
             last_result: None,
         }
+    }
+
+    pub fn register_extension(&mut self, domain: Arc<dyn ExtensionDomain>) {
+        self.extensions.register(domain);
+    }
+
+    pub fn extensions(&self) -> &ExtensionRegistry {
+        &self.extensions
     }
 
     pub fn limits(&self) -> &EvalLimits {
@@ -317,6 +331,7 @@ impl CalcSession {
             angle_mode: self.angle_mode,
             variables: &self.variables,
             functions: &self.functions,
+            extensions: Some(&self.extensions),
             last_value: self.last_value.as_ref(),
             limits: &self.limits,
             cancel,
@@ -381,6 +396,7 @@ impl CalcSession {
                     angle_mode: self.angle_mode,
                     variables: &self.variables,
                     functions: &self.functions,
+                    extensions: Some(&self.extensions),
                     last_value: self.last_value.as_ref(),
                     limits: &self.limits,
                     cancel: &cancel,
@@ -405,6 +421,7 @@ impl CalcSession {
                     angle_mode: self.angle_mode,
                     variables: &self.variables,
                     functions: &self.functions,
+                    extensions: Some(&self.extensions),
                     last_value: self.last_value.as_ref(),
                     limits: &self.limits,
                     cancel: &cancel,
@@ -490,6 +507,7 @@ pub fn evaluate_with_limits(
                 angle_mode: AngleMode::Radians,
                 variables: &session.variables,
                 functions: &session.functions,
+                extensions: Some(&session.extensions),
                 last_value: None,
                 limits,
                 cancel,
