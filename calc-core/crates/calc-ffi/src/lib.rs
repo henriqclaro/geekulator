@@ -93,6 +93,7 @@ pub enum FfiResourceLimitKind {
     OperandTooLarge,
     StepBudget,
     CallDepth,
+    MatrixTooLarge,
 }
 
 impl From<ResourceLimitKind> for FfiResourceLimitKind {
@@ -103,6 +104,7 @@ impl From<ResourceLimitKind> for FfiResourceLimitKind {
             ResourceLimitKind::OperandTooLarge => Self::OperandTooLarge,
             ResourceLimitKind::StepBudget => Self::StepBudget,
             ResourceLimitKind::CallDepth => Self::CallDepth,
+            ResourceLimitKind::MatrixTooLarge => Self::MatrixTooLarge,
         }
     }
 }
@@ -135,6 +137,8 @@ pub enum FfiCalcError {
         expected: String,
         found: String,
     },
+    SingularMatrix,
+    InvalidMatrixDimensions,
     SerializationError,
     InternalError,
 }
@@ -173,6 +177,8 @@ impl From<CalcError> for FfiCalcError {
             CalcError::DimensionMismatch { expected, found } => {
                 Self::DimensionMismatch { expected, found }
             }
+            CalcError::SingularMatrix => Self::SingularMatrix,
+            CalcError::InvalidMatrixDimensions => Self::InvalidMatrixDimensions,
             CalcError::SerializationError => Self::SerializationError,
         }
     }
@@ -203,6 +209,11 @@ pub enum FfiEvalValue {
         expression: String,
         pretty: String,
         variables: Vec<String>,
+    },
+    Matrix {
+        rows: u32,
+        cols: u32,
+        cells: Vec<String>,
     },
 }
 
@@ -289,6 +300,11 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
             expression,
             pretty,
             variables,
+        }),
+        Ok(EvalValue::Matrix { rows, cols, cells }) => EvalResult::success(FfiEvalValue::Matrix {
+            rows: u32::try_from(rows).unwrap_or(u32::MAX),
+            cols: u32::try_from(cols).unwrap_or(u32::MAX),
+            cells,
         }),
         Ok(_) => EvalResult::failure(FfiCalcError::InternalError),
         Err(err) => EvalResult::failure(err.into()),

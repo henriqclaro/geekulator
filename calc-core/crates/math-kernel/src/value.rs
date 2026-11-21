@@ -43,6 +43,11 @@ pub enum EvalValue {
         pretty: String,
         variables: Vec<String>,
     },
+    Matrix {
+        rows: usize,
+        cols: usize,
+        cells: Vec<String>,
+    },
 }
 
 pub trait ExtensionDomain: Send + Sync {

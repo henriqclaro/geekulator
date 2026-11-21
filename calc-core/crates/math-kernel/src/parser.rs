@@ -63,6 +63,7 @@ pub(crate) enum Expr {
         name_len: usize,
         args: Vec<Expr>,
     },
+    List(Vec<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -359,9 +360,10 @@ impl<'a> Parser<'a> {
                 // Implicit `Number Ident` (e.g. `120 km / 1.5 h`) binds tighter than `/`
                 // so `120 km / 1.5 h` parses cleanly as `(120 km) / (1.5 h)`.
                 TokenKind::Ident if lhs.is_plain_number => (BinOp::Mul, 25, 26, None),
-                TokenKind::LParen | TokenKind::Ident | TokenKind::SqrtPrefix => {
-                    (BinOp::Mul, 20, 21, None)
-                }
+                TokenKind::LParen
+                | TokenKind::LBracket
+                | TokenKind::Ident
+                | TokenKind::SqrtPrefix => (BinOp::Mul, 20, 21, None),
                 TokenKind::Number if lhs.ended_with_rparen => (BinOp::Mul, 20, 21, None),
                 _ => break,
             };
@@ -465,6 +467,15 @@ impl<'a> Parser<'a> {
                 let mut inner = self.parse_expr(0, next_depth, Some(lparen))?;
                 let close = self.peek();
                 match close.kind {
+                    TokenKind::LBracket => {
+                        let lbrack = self.advance();
+                        self.parse_list_literal(lbrack, call_depth + 1)
+                    }
+                    TokenKind::RBracket => Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::UnexpectedToken,
+                        position: tok.char_start,
+                        length: tok.char_len,
+                    }),
                     TokenKind::RParen => {
                         self.advance();
                         inner.ended_with_rparen = true;
@@ -526,6 +537,15 @@ impl<'a> Parser<'a> {
                     is_plain_number,
                 })
             }
+            TokenKind::LBracket => {
+                let lbrack = self.advance();
+                self.parse_list_literal(lbrack, call_depth + 1)
+            }
+            TokenKind::RBracket => Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::UnexpectedToken,
+                position: tok.char_start,
+                length: tok.char_len,
+            }),
             TokenKind::RParen => {
                 if open_paren.is_none() {
                     Err(CalcError::Syntax {
@@ -641,6 +661,84 @@ impl<'a> Parser<'a> {
                 name_len: name_tok.byte_len,
                 args,
             },
+            height,
+            ended_with_rparen: true,
+            is_plain_number: false,
+        })
+    }
+
+    fn parse_list_literal(
+        &mut self,
+        lbrack: Token,
+        call_depth: usize,
+    ) -> Result<ParsedExpr, CalcError> {
+        self.check_depth(call_depth)?;
+        let mut items = Vec::new();
+        let mut max_height = 0usize;
+
+        if self.peek().kind == TokenKind::RBracket {
+            self.advance();
+            return Ok(ParsedExpr {
+                expr: Expr::List(items),
+                height: 1,
+                ended_with_rparen: true,
+                is_plain_number: false,
+            });
+        }
+
+        if self.peek().kind == TokenKind::Eof {
+            return Err(CalcError::Syntax {
+                kind: SyntaxErrorKind::UnexpectedEof,
+                position: self.peek().char_start,
+                length: 0,
+            });
+        }
+
+        loop {
+            let elem = self.parse_expr(0, call_depth, Some(lbrack))?;
+            max_height = max_height.max(elem.height);
+            items.push(elem.expr);
+
+            let next = self.peek();
+            match next.kind {
+                TokenKind::Comma | TokenKind::Semicolon => {
+                    let sep = self.advance();
+                    if self.peek().kind == TokenKind::Eof {
+                        return Err(CalcError::Syntax {
+                            kind: SyntaxErrorKind::TrailingOperator,
+                            position: sep.char_start,
+                            length: sep.char_len,
+                        });
+                    }
+                }
+                TokenKind::RBracket => {
+                    self.advance();
+                    break;
+                }
+                TokenKind::Eof => match self.mode {
+                    ParseMode::Strict => {
+                        return Err(CalcError::Syntax {
+                            kind: SyntaxErrorKind::UnclosedParenthesis,
+                            position: lbrack.char_start,
+                            length: lbrack.char_len,
+                        });
+                    }
+                    ParseMode::LivePreview => break,
+                },
+                _ => {
+                    return Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::UnexpectedToken,
+                        position: next.char_start,
+                        length: next.char_len,
+                    });
+                }
+            }
+        }
+
+        let height = 1usize.saturating_add(max_height);
+        self.check_depth(height)?;
+        Ok(ParsedExpr {
+            expr: Expr::List(items),
             height,
             ended_with_rparen: true,
             is_plain_number: false,

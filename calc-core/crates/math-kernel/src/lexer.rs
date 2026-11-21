@@ -14,6 +14,8 @@ pub(crate) enum TokenKind {
     SqrtPrefix,
     LParen,
     RParen,
+    LBracket,
+    RBracket,
     Semicolon,
     Comma,
     Equals,
@@ -135,6 +137,14 @@ pub(crate) fn tokenize(
             ')' => {
                 scanner.bump();
                 TokenKind::RParen
+            }
+            '[' => {
+                scanner.bump();
+                TokenKind::LBracket
+            }
+            ']' => {
+                scanner.bump();
+                TokenKind::RBracket
             }
             ';' => {
                 scanner.bump();

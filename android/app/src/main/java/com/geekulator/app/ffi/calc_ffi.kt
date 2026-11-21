@@ -2192,6 +2192,12 @@ sealed class FfiCalcError {
         companion object
     }
     
+    object SingularMatrix : FfiCalcError()
+    
+    
+    object InvalidMatrixDimensions : FfiCalcError()
+    
+    
     object SerializationError : FfiCalcError()
     
     
@@ -2240,8 +2246,10 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            12 -> FfiCalcError.SerializationError
-            13 -> FfiCalcError.InternalError
+            12 -> FfiCalcError.SingularMatrix
+            13 -> FfiCalcError.InvalidMatrixDimensions
+            14 -> FfiCalcError.SerializationError
+            15 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -2323,6 +2331,18 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 + FfiConverterString.allocationSize(value.`found`)
             )
         }
+        is FfiCalcError.SingularMatrix -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiCalcError.InvalidMatrixDimensions -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is FfiCalcError.SerializationError -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -2393,12 +2413,20 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 FfiConverterString.write(value.`found`, buf)
                 Unit
             }
-            is FfiCalcError.SerializationError -> {
+            is FfiCalcError.SingularMatrix -> {
                 buf.putInt(12)
                 Unit
             }
-            is FfiCalcError.InternalError -> {
+            is FfiCalcError.InvalidMatrixDimensions -> {
                 buf.putInt(13)
+                Unit
+            }
+            is FfiCalcError.SerializationError -> {
+                buf.putInt(14)
+                Unit
+            }
+            is FfiCalcError.InternalError -> {
+                buf.putInt(15)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2459,6 +2487,17 @@ sealed class FfiEvalValue {
         companion object
     }
     
+    data class Matrix(
+        val `rows`: kotlin.UInt, 
+        val `cols`: kotlin.UInt, 
+        val `cells`: List<kotlin.String>) : FfiEvalValue()
+        
+    {
+        
+
+        companion object
+    }
+    
 
     
 
@@ -2497,6 +2536,11 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
             4 -> FfiEvalValue.Symbolic(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
+                FfiConverterSequenceString.read(buf),
+                )
+            5 -> FfiEvalValue.Matrix(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
                 FfiConverterSequenceString.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
@@ -2544,6 +2588,15 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 + FfiConverterSequenceString.allocationSize(value.`variables`)
             )
         }
+        is FfiEvalValue.Matrix -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`rows`)
+                + FfiConverterUInt.allocationSize(value.`cols`)
+                + FfiConverterSequenceString.allocationSize(value.`cells`)
+            )
+        }
     }
 
     override fun write(value: FfiEvalValue, buf: ByteBuffer) {
@@ -2580,6 +2633,13 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterSequenceString.write(value.`variables`, buf)
                 Unit
             }
+            is FfiEvalValue.Matrix -> {
+                buf.putInt(5)
+                FfiConverterUInt.write(value.`rows`, buf)
+                FfiConverterUInt.write(value.`cols`, buf)
+                FfiConverterSequenceString.write(value.`cells`, buf)
+                Unit
+            }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
@@ -2595,7 +2655,8 @@ enum class FfiResourceLimitKind {
     EXPONENT_TOO_LARGE,
     OPERAND_TOO_LARGE,
     STEP_BUDGET,
-    CALL_DEPTH;
+    CALL_DEPTH,
+    MATRIX_TOO_LARGE;
 
     
 

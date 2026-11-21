@@ -104,6 +104,9 @@ fn write_eval_result<W: Write>(
         }) => writeln!(writer, "= {formatted_rect} [{formatted_polar}]"),
         Ok(EvalValue::Quantity { formatted, .. }) => writeln!(writer, "= {formatted}"),
         Ok(EvalValue::Symbolic { pretty, .. }) => writeln!(writer, "= {pretty}"),
+        Ok(EvalValue::Matrix { rows, cols, cells }) => {
+            writeln!(writer, "= Matrix({rows}x{cols}): [{}]", cells.join(", "))
+        }
         Ok(_) => writeln!(writer, "= <unknown>"),
         Err(err) => writeln!(writer, "ERR {err:?}"),
     }

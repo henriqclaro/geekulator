@@ -18,6 +18,10 @@ use crate::complex::{
 use crate::error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 use crate::lexer;
 use crate::limits::{tick_step, CancellationToken, EvalLimits};
+use crate::linalg::{
+    mat_add, mat_det, mat_eigenvals, mat_inv, mat_linsolve, mat_mul, mat_pow, mat_rref, mat_scale,
+    mat_trace, mat_transpose, MatrixBig,
+};
 use crate::parser::{self, BinOp, Expr, ParseMode, PostfixOp, UnaryOp};
 use crate::transcendental::{
     angle_to_radians, atan2_rad, atan_rad, cbrt_real, cosh_real, e_dbig, exp_real, fp_ctx, fp_div,
@@ -42,6 +46,7 @@ pub(crate) enum NumericValue {
         affine_temp: Option<AffineTemp>,
     },
     Symbolic(SymExpr),
+    Matrix(MatrixBig),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,6 +82,11 @@ pub enum SerializedValue {
         dim: Dimension,
         display_unit: Option<String>,
     },
+    Matrix {
+        rows: usize,
+        cols: usize,
+        cells: Vec<SerializedValue>,
+    },
 }
 
 impl NumericValue {
@@ -102,7 +112,7 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) => Err(CalcError::DomainError),
+            Self::Symbolic(_) | Self::Matrix(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -115,7 +125,7 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) => Err(CalcError::DomainError),
+            Self::Symbolic(_) | Self::Matrix(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -158,6 +168,11 @@ impl NumericValue {
             Self::Symbolic(sym) => SerializedValue::Approx {
                 value: sym.format_plain(),
             },
+            Self::Matrix(m) => SerializedValue::Matrix {
+                rows: m.rows,
+                cols: m.cols,
+                cells: m.data.iter().map(Self::to_serialized).collect(),
+            },
         }
     }
 
@@ -193,6 +208,14 @@ impl NumericValue {
                     display_scale: None,
                     affine_temp: None,
                 })
+            }
+            SerializedValue::Matrix { rows, cols, cells } => {
+                let mut data = Vec::with_capacity(cells.len());
+                for c in cells {
+                    data.push(Self::from_serialized(c)?);
+                }
+                let m = MatrixBig::new(*rows, *cols, data, &EvalLimits::default())?;
+                Ok(Self::Matrix(m))
             }
         }
     }
@@ -251,6 +274,14 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "sum"
             | "prod"
             | "solve"
+            | "transpose"
+            | "trace"
+            | "det"
+            | "inv"
+            | "rref"
+            | "rank"
+            | "linsolve"
+            | "eigenvals"
     )
 }
 
@@ -291,6 +322,7 @@ fn expr_has_unknown_call(expr: &Expr, src: &str, ctx: &EvalContext<'_>) -> bool 
         Expr::Convert { lhs, rhs, .. } => {
             expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
         }
+        Expr::List(items) => items.iter().any(|e| expr_has_unknown_call(e, src, ctx)),
         Expr::Call {
             name_start,
             name_len,
@@ -392,6 +424,89 @@ fn eval_expr_mode(
             }
             eval_call(name, eval_args, ctx, locals, call_depth, wp, steps)
         }
+        Expr::List(items) => eval_matrix_literal(items, src, ctx, locals, call_depth, steps),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_matrix_literal(
+    items: &[Expr],
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    if items.is_empty() {
+        return Err(CalcError::InvalidMatrixDimensions);
+    }
+    let all_nested = items.iter().all(|e| matches!(e, Expr::List(_)));
+    let any_nested = items.iter().any(|e| matches!(e, Expr::List(_)));
+    if any_nested && !all_nested {
+        return Err(CalcError::InvalidMatrixDimensions);
+    }
+
+    if all_nested {
+        let rows = items.len();
+        if rows > ctx.limits.max_matrix_dim {
+            return Err(CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::MatrixTooLarge,
+            });
+        }
+        let mut expected_cols: Option<usize> = None;
+        let mut data = Vec::new();
+        for row_expr in items {
+            let Expr::List(row_items) = row_expr else {
+                unreachable!();
+            };
+            if row_items.is_empty() {
+                return Err(CalcError::InvalidMatrixDimensions);
+            }
+            if row_items.len() > ctx.limits.max_matrix_dim {
+                return Err(CalcError::ResourceLimitExceeded {
+                    kind: ResourceLimitKind::MatrixTooLarge,
+                });
+            }
+            match expected_cols {
+                None => expected_cols = Some(row_items.len()),
+                Some(c) if c != row_items.len() => {
+                    return Err(CalcError::InvalidMatrixDimensions);
+                }
+                _ => {}
+            }
+            for cell_expr in row_items {
+                tick_step(steps, ctx.limits, ctx.cancel)?;
+                let cell = eval_expr_mode(cell_expr, src, ctx, locals, call_depth, false, steps)?;
+                if matches!(cell, NumericValue::Matrix(_)) {
+                    return Err(CalcError::InvalidMatrixDimensions);
+                }
+                data.push(cell);
+            }
+        }
+        let cols = expected_cols.unwrap_or(0);
+        Ok(NumericValue::Matrix(MatrixBig::new(
+            rows, cols, data, ctx.limits,
+        )?))
+    } else {
+        // 1×n row vector literal `[1, 2, 3]`
+        let cols = items.len();
+        if cols > ctx.limits.max_matrix_dim {
+            return Err(CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::MatrixTooLarge,
+            });
+        }
+        let mut data = Vec::with_capacity(cols);
+        for cell_expr in items {
+            tick_step(steps, ctx.limits, ctx.cancel)?;
+            let cell = eval_expr_mode(cell_expr, src, ctx, locals, call_depth, false, steps)?;
+            if matches!(cell, NumericValue::Matrix(_)) {
+                return Err(CalcError::InvalidMatrixDimensions);
+            }
+            data.push(cell);
+        }
+        Ok(NumericValue::Matrix(MatrixBig::new(
+            1, cols, data, ctx.limits,
+        )?))
     }
 }
 
@@ -654,6 +769,15 @@ fn negate_value(
             affine_temp,
         }),
         NumericValue::Symbolic(sym) => Ok(NumericValue::Symbolic(SymExpr::Neg(Box::new(sym)))),
+        NumericValue::Matrix(m) => {
+            let mut neg_data = Vec::with_capacity(m.data.len());
+            for cell in m.data {
+                neg_data.push(negate_value(cell, wp, limits)?);
+            }
+            Ok(NumericValue::Matrix(MatrixBig::new(
+                m.rows, m.cols, neg_data, limits,
+            )?))
+        }
     }
 }
 
@@ -1354,7 +1478,9 @@ fn try_eval_builtin(
                         NumericValue::Complex(c) => {
                             NumericValue::Approx(c_abs(c, wp, limits, cancel, steps)?)
                         }
-                        NumericValue::Quantity { .. } | NumericValue::Symbolic(_) => unreachable!(),
+                        NumericValue::Quantity { .. }
+                        | NumericValue::Symbolic(_)
+                        | NumericValue::Matrix(_) => unreachable!(),
                     };
                     NumericValue::Quantity {
                         si_value: Box::new(abs_inner),
@@ -1367,6 +1493,7 @@ fn try_eval_builtin(
                 NumericValue::Symbolic(sym) => {
                     NumericValue::Symbolic(SymExpr::Call("abs".to_string(), vec![sym.clone()]))
                 }
+                NumericValue::Matrix(_) => return Err(CalcError::InvalidMatrixDimensions),
             }
         }
         "factorial" => {
@@ -1405,6 +1532,64 @@ fn try_eval_builtin(
             expect_arity(name, args, 1)?;
             let c = args[0].clone().into_complex(wp)?;
             NumericValue::from_complex(ComplexBig::new(c.re, -c.im), wp)
+        }
+        "transpose" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            NumericValue::Matrix(mat_transpose(m, limits, cancel, steps)?)
+        }
+        "trace" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            mat_trace(m, limits, cancel, steps)?
+        }
+        "det" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            mat_det(m, limits, cancel, steps)?
+        }
+        "inv" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            NumericValue::Matrix(mat_inv(m, limits, cancel, steps)?)
+        }
+        "rref" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            let (reduced, _) = mat_rref(m, limits, cancel, steps)?;
+            NumericValue::Matrix(reduced)
+        }
+        "rank" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            let (_, r) = mat_rref(m, limits, cancel, steps)?;
+            NumericValue::Exact(RBig::from(r))
+        }
+        "linsolve" => {
+            expect_arity(name, args, 2)?;
+            let (NumericValue::Matrix(a), NumericValue::Matrix(b)) = (&args[0], &args[1]) else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            NumericValue::Matrix(mat_linsolve(a, b, limits, cancel, steps)?)
+        }
+        "eigenvals" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            NumericValue::Matrix(mat_eigenvals(m, limits, cancel, steps)?)
         }
         _ => return Ok(None),
     };
@@ -1581,6 +1766,7 @@ pub(crate) fn to_eval_value(
                 EvalValue::Complex { formatted_rect, .. } => format!("({formatted_rect})"),
                 EvalValue::Quantity { formatted, .. } => formatted,
                 EvalValue::Symbolic { pretty, .. } => pretty,
+                EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
             };
             let formatted = format!("{value_str} {unit_str}");
             EvalValue::Quantity {
@@ -1596,6 +1782,26 @@ pub(crate) fn to_eval_value(
             pretty: sym.format_pretty(),
             variables: sym.free_variables(),
         },
+        NumericValue::Matrix(m) => {
+            let cells = m
+                .data
+                .into_iter()
+                .map(
+                    |cell| match to_eval_value(cell, angle_mode, limits, cancel, steps) {
+                        EvalValue::Scalar { formatted, .. } => formatted,
+                        EvalValue::Complex { formatted_rect, .. } => formatted_rect,
+                        EvalValue::Quantity { formatted, .. } => formatted,
+                        EvalValue::Symbolic { pretty, .. } => pretty,
+                        EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
+                    },
+                )
+                .collect();
+            EvalValue::Matrix {
+                rows: m.rows,
+                cols: m.cols,
+                cells,
+            }
+        }
     }
 }
 
@@ -1608,6 +1814,10 @@ fn eval_binary(
     cancel: &CancellationToken,
     steps: &mut usize,
 ) -> Result<NumericValue, CalcError> {
+    if matches!(lhs, NumericValue::Matrix(_)) || matches!(rhs, NumericValue::Matrix(_)) {
+        return eval_binary_matrix(op, lhs, rhs, wp, limits, cancel, steps);
+    }
+
     if matches!(lhs, NumericValue::Quantity { .. }) || matches!(rhs, NumericValue::Quantity { .. })
     {
         return eval_binary_quantity(op, lhs, rhs, wp, limits, cancel, steps);
@@ -1660,6 +1870,51 @@ fn eval_binary(
             };
             Ok(NumericValue::Approx(snap_zero(res, wp)))
         }
+    }
+}
+
+fn eval_binary_matrix(
+    op: BinOp,
+    lhs: NumericValue,
+    rhs: NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    match (op, lhs, rhs) {
+        (BinOp::Add, NumericValue::Matrix(a), NumericValue::Matrix(b)) => Ok(NumericValue::Matrix(
+            mat_add(&a, &b, 1, limits, cancel, steps)?,
+        )),
+        (BinOp::Sub, NumericValue::Matrix(a), NumericValue::Matrix(b)) => Ok(NumericValue::Matrix(
+            mat_add(&a, &b, -1, limits, cancel, steps)?,
+        )),
+        (BinOp::Mul, NumericValue::Matrix(a), NumericValue::Matrix(b)) => Ok(NumericValue::Matrix(
+            mat_mul(&a, &b, limits, cancel, steps)?,
+        )),
+        (BinOp::Mul, NumericValue::Matrix(m), scalar)
+        | (BinOp::Mul, scalar, NumericValue::Matrix(m)) => Ok(NumericValue::Matrix(mat_scale(
+            &m, &scalar, limits, cancel, steps,
+        )?)),
+        (BinOp::Div, NumericValue::Matrix(m), scalar) => {
+            let inv_s = eval_binary(
+                BinOp::Div,
+                NumericValue::Exact(RBig::ONE),
+                scalar,
+                wp,
+                limits,
+                cancel,
+                steps,
+            )?;
+            Ok(NumericValue::Matrix(mat_scale(
+                &m, &inv_s, limits, cancel, steps,
+            )?))
+        }
+        (BinOp::Pow, NumericValue::Matrix(m), exp) => {
+            let e = numeric_to_i64(&exp)?;
+            Ok(NumericValue::Matrix(mat_pow(&m, e, limits, cancel, steps)?))
+        }
+        _ => Err(CalcError::InvalidMatrixDimensions),
     }
 }
 

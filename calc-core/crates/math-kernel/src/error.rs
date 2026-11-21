@@ -17,6 +17,7 @@ pub enum ResourceLimitKind {
     OperandTooLarge,
     StepBudget,
     CallDepth,
+    MatrixTooLarge,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -61,6 +62,12 @@ pub enum CalcError {
 
     #[error("E_DIMENSION_MISMATCH:{expected}:{found}")]
     DimensionMismatch { expected: String, found: String },
+
+    #[error("E_SINGULAR_MATRIX")]
+    SingularMatrix,
+
+    #[error("E_INVALID_MATRIX_DIMENSIONS")]
+    InvalidMatrixDimensions,
 
     #[error("E_SERIALIZATION_ERROR")]
     SerializationError,

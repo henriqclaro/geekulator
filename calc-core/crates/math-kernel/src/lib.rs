@@ -5,6 +5,7 @@ pub mod error;
 pub mod eval;
 pub mod lexer;
 pub mod limits;
+pub mod linalg;
 pub mod number_theory;
 pub mod parser;
 pub mod transcendental;
@@ -110,6 +111,7 @@ impl CalcSession {
                     EvalValue::Complex { formatted_rect, .. } => formatted_rect,
                     EvalValue::Quantity { formatted, .. } => formatted,
                     EvalValue::Symbolic { pretty, .. } => pretty,
+                    EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
                 };
                 (name.clone(), display)
             })

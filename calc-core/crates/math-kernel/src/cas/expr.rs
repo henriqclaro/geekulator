@@ -164,6 +164,7 @@ impl SymExpr {
                 }
                 Ok(Self::Call(name.to_string(), sym_args))
             }
+            Expr::List(_) => Err(CalcError::InvalidMatrixDimensions),
         }
     }
 

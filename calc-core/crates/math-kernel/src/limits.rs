@@ -9,6 +9,7 @@ pub struct EvalLimits {
     pub max_steps: usize,
     pub max_operand_bits: usize,
     pub max_exponent_abs: u64,
+    pub max_matrix_dim: usize,
     pub working_precision: usize,
     pub display_precision: usize,
 }
@@ -20,6 +21,7 @@ impl Default for EvalLimits {
             max_steps: 10_000,
             max_operand_bits: 16_384,
             max_exponent_abs: 10_000,
+            max_matrix_dim: 32,
             working_precision: 64,
             display_precision: 24,
         }
