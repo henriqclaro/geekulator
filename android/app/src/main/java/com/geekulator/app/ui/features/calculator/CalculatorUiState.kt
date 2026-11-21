@@ -3,10 +3,46 @@ package com.geekulator.app.ui.features.calculator
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.DescriptiveStats
+import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.AltModeState
+
+data class GraphingUiState(
+    val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
+    val viewport: Viewport2D = Viewport2D(),
+    val batch: PlotBatchResult? = null,
+    val isSampling: Boolean = false,
+    val selectedFeature: PlotFeaturePoint? = null,
+)
+
+data class StatisticsUiState(
+    val rows: List<Pair<String, String>> = listOf(
+        "1" to "2.1",
+        "2" to "4.0",
+        "3" to "5.8",
+        "4" to "8.2",
+        "5" to "9.9",
+    ),
+    val statsX: DescriptiveStats? = null,
+    val statsY: DescriptiveStats? = null,
+    val regressionKind: RegressionKind = RegressionKind.LINEAR,
+    val regressionDegree: Int = 2,
+    val regressionResult: RegressionResult? = null,
+    val distributionKind: DistributionKind = DistributionKind.NORMAL_CDF,
+    val distX: String = "1.96",
+    val distParam1: String = "0",
+    val distParam2: String = "1",
+    val distributionValue: Double? = null,
+    val distributionHasError: Boolean = false,
+)
 
 data class CalculatorUiState(
     val expression: String = "",
@@ -28,4 +64,6 @@ data class CalculatorUiState(
     val committedHistory: List<Pair<String, String>> = emptyList(),
     val savedVariables: List<SessionVariable> = emptyList(),
     val savedFunctions: List<SessionFunction> = emptyList(),
+    val graphing: GraphingUiState = GraphingUiState(),
+    val statistics: StatisticsUiState = StatisticsUiState(),
 )

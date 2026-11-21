@@ -174,4 +174,52 @@
     <string name="cd_matrix_inc_rows">Zeilen erhöhen</string>
     <string name="cd_matrix_dec_cols">Spalten verringern</string>
     <string name="cd_matrix_inc_cols">Spalten erhöhen</string>
+
+    <!-- Grafik-Arbeitsbereich -->
+    <string name="graph_workspace_title">2D-Graphen</string>
+    <string name="graph_reset_view">Zurücksetzen</string>
+    <string name="cd_graph_collapse_functions">Funktionen einklappen</string>
+    <string name="cd_graph_expand_functions">Funktionen ausklappen</string>
+    <string name="graph_fn_prefix">f%1$d(x)</string>
+    <string name="graph_add_function">+ Funktion hinzufügen</string>
+    <string name="graph_point_root">Nullstelle</string>
+    <string name="graph_point_min">Min</string>
+    <string name="graph_point_max">Max</string>
+    <string name="graph_point_intersection">Schnittpunkt</string>
+
+    <!-- Statistik-Arbeitsbereich -->
+    <string name="stats_workspace_title">Statistik &amp; Regression</string>
+    <string name="stats_dataset_heading">Datensatz (X, Y)</string>
+    <string name="stats_add_row">+ Zeile</string>
+    <string name="stats_col_x">X</string>
+    <string name="stats_col_y">Y</string>
+    <string name="cd_stats_cell_x">X-Wert Zeile %1$d</string>
+    <string name="cd_stats_cell_y">Y-Wert Zeile %1$d</string>
+    <string name="stats_summary_heading">Übersicht (n = %1$d)</string>
+    <string name="stats_metric_mean">Mittelwert</string>
+    <string name="stats_metric_median">Median</string>
+    <string name="stats_metric_stdev">Std.-Abw. (s)</string>
+    <string name="stats_metric_pop_stdev">Pop.-Std.-Abw. (σ)</string>
+    <string name="stats_metric_variance">Varianz (s²)</string>
+    <string name="stats_metric_iqr">IQR</string>
+    <string name="stats_metric_quartiles">Q1 / Q2 / Q3</string>
+    <string name="stats_metric_min_max">Min / Max</string>
+    <string name="stats_regression_heading">Regressionsanalyse</string>
+    <string name="stats_reg_linear">Linear</string>
+    <string name="stats_reg_poly">Polynomiell</string>
+    <string name="stats_reg_exp">Exponentiell</string>
+    <string name="stats_poly_degree">Grad</string>
+    <string name="stats_r_squared">R² = %1$s</string>
+    <string name="stats_distributions_heading">Wahrscheinlichkeitsverteilungen</string>
+    <string name="stats_dist_normal_pdf">Normal PDF</string>
+    <string name="stats_dist_normal_cdf">Normal CDF</string>
+    <string name="stats_dist_binomial">Binomial PMF</string>
+    <string name="stats_dist_poisson">Poisson PMF</string>
+    <string name="stats_param_x">x</string>
+    <string name="stats_param_mu">μ</string>
+    <string name="stats_param_sigma">σ</string>
+    <string name="stats_param_k">k</string>
+    <string name="stats_param_n">n</string>
+    <string name="stats_param_p">p</string>
+    <string name="stats_param_lambda">λ</string>
 </resources>

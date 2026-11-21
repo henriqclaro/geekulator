@@ -5,19 +5,36 @@ import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.DescriptiveStats
+import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.FeaturePointKind
+import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.PlotPoint
+import com.geekulator.app.domain.model.PlotPolyline
+import com.geekulator.app.domain.model.PlottedCurve
+import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.ResourceLimitKind
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.SyntaxErrorKind
+import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ffi.CalcEngine
 import com.geekulator.app.ffi.CancelHandle
 import com.geekulator.app.ffi.EvalResult
 import com.geekulator.app.ffi.FfiAngleMode
 import com.geekulator.app.ffi.FfiCalcError
+import com.geekulator.app.ffi.FfiDistributionKind
 import com.geekulator.app.ffi.FfiEvalValue
+import com.geekulator.app.ffi.FfiFeaturePointKind
+import com.geekulator.app.ffi.FfiPlotFeaturePoint
+import com.geekulator.app.ffi.FfiRegressionKind
 import com.geekulator.app.ffi.FfiResourceLimitKind
 import com.geekulator.app.ffi.FfiSyntaxErrorKind
+import com.geekulator.app.ffi.FfiViewport2D
 import com.geekulator.app.ffi.InternalException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -167,6 +184,193 @@ class UniFFiCalcEngineGateway(
             null
         }
     }
+
+    override fun samplePlots(
+        functions: List<String>,
+        viewport: Viewport2D,
+        cancelToken: CancelToken,
+    ): PlotBatchResult {
+        if (cancelToken.isCancelled()) {
+            return PlotBatchResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return PlotBatchResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return PlotBatchResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiVp = FfiViewport2D(
+                xMin = viewport.xMin,
+                xMax = viewport.xMax,
+                yMin = viewport.yMin,
+                yMax = viewport.yMax,
+                maxPointsPerCurve = viewport.maxPointsPerCurve.coerceIn(64, 4096).toUInt(),
+            )
+            val batch = engineLazy.value.samplePlots(functions, ffiVp, ffiHandle)
+            PlotBatchResult(
+                ok = batch.ok,
+                curves = batch.curves.map { curve ->
+                    PlottedCurve(
+                        expression = curve.expression,
+                        segments = curve.segments.map { seg ->
+                            PlotPolyline(seg.points.map { p -> PlotPoint(p.x, p.y) })
+                        },
+                        roots = curve.roots.map { r -> PlotPoint(r.x, r.y) },
+                        extrema = curve.extrema.map(::mapFeaturePoint),
+                        totalPoints = curve.totalPoints.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+                        error = curve.error?.let(::mapError),
+                    )
+                },
+                intersections = batch.intersections.map(::mapFeaturePoint),
+                error = batch.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            PlotBatchResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) {
+                cancelToken.detach()
+            }
+            ffiHandle.close()
+        }
+    }
+
+    override fun computeDescriptiveStats(
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): DescriptiveStats? {
+        if (cancelToken.isCancelled()) return null
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return null
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return null
+        }
+        return try {
+            val res = engineLazy.value.computeDescriptiveStats(data, ffiHandle)
+            val s = res.stats
+            if (res.ok && s != null) {
+                DescriptiveStats(
+                    count = s.count.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+                    sum = s.sum,
+                    mean = s.mean,
+                    median = s.median,
+                    mode = s.mode,
+                    min = s.min,
+                    max = s.max,
+                    variance = s.variance,
+                    stdev = s.stdev,
+                    popStdev = s.popStdev,
+                    q1 = s.q1,
+                    q2 = s.q2,
+                    q3 = s.q3,
+                    iqr = s.iqr,
+                )
+            } else {
+                null
+            }
+        } catch (_: InternalException) {
+            null
+        } finally {
+            if (cancelToken is UniFFiCancelToken) {
+                cancelToken.detach()
+            }
+            ffiHandle.close()
+        }
+    }
+
+    override fun computeRegression(
+        xs: List<Double>,
+        ys: List<Double>,
+        kind: RegressionKind,
+        degree: Int,
+        cancelToken: CancelToken,
+    ): RegressionResult {
+        if (cancelToken.isCancelled()) {
+            return RegressionResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return RegressionResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return RegressionResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiKind = when (kind) {
+                RegressionKind.LINEAR -> FfiRegressionKind.LINEAR
+                RegressionKind.POLYNOMIAL -> FfiRegressionKind.POLYNOMIAL
+                RegressionKind.EXPONENTIAL -> FfiRegressionKind.EXPONENTIAL
+            }
+            val res = engineLazy.value.computeRegression(
+                xs = xs,
+                ys = ys,
+                kind = ffiKind,
+                degree = degree.coerceIn(1, 8).toUInt(),
+                cancel = ffiHandle,
+            )
+            RegressionResult(
+                ok = res.ok,
+                coefficients = res.coefficients,
+                rSquared = res.rSquared,
+                equation = res.equation,
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            RegressionResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) {
+                cancelToken.detach()
+            }
+            ffiHandle.close()
+        }
+    }
+
+    override fun computeDistribution(
+        kind: DistributionKind,
+        x: Double,
+        param1: Double,
+        param2: Double,
+    ): DistributionResult {
+        return try {
+            val ffiKind = when (kind) {
+                DistributionKind.NORMAL_PDF -> FfiDistributionKind.NORMAL_PDF
+                DistributionKind.NORMAL_CDF -> FfiDistributionKind.NORMAL_CDF
+                DistributionKind.BINOMIAL_PMF -> FfiDistributionKind.BINOMIAL_PMF
+                DistributionKind.POISSON_PMF -> FfiDistributionKind.POISSON_PMF
+            }
+            val res = engineLazy.value.computeDistribution(ffiKind, x, param1, param2)
+            DistributionResult(
+                ok = res.ok,
+                value = res.value,
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            DistributionResult(ok = false, error = CalcError.InternalError)
+        }
+    }
+
+    private fun mapFeaturePoint(p: FfiPlotFeaturePoint): PlotFeaturePoint =
+        PlotFeaturePoint(
+            kind = when (p.kind) {
+                FfiFeaturePointKind.ROOT -> FeaturePointKind.ROOT
+                FfiFeaturePointKind.LOCAL_MIN -> FeaturePointKind.LOCAL_MIN
+                FfiFeaturePointKind.LOCAL_MAX -> FeaturePointKind.LOCAL_MAX
+                FfiFeaturePointKind.INTERSECTION -> FeaturePointKind.INTERSECTION
+            },
+            x = p.x,
+            y = p.y,
+            curveIndex = p.curveIndex.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
+            otherCurveIndex = p.otherCurveIndex?.coerceAtMost(Int.MAX_VALUE.toUInt())?.toInt(),
+        )
 
     override fun close() {
         if (engineLazy.isInitialized()) {

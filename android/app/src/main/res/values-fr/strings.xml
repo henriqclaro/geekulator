@@ -174,4 +174,52 @@
     <string name="cd_matrix_inc_rows">Augmenter les lignes</string>
     <string name="cd_matrix_dec_cols">Réduire les colonnes</string>
     <string name="cd_matrix_inc_cols">Augmenter les colonnes</string>
+
+    <!-- Espace Graphique -->
+    <string name="graph_workspace_title">Graphiques 2D</string>
+    <string name="graph_reset_view">Réinitialiser</string>
+    <string name="cd_graph_collapse_functions">Réduire les fonctions</string>
+    <string name="cd_graph_expand_functions">Développer les fonctions</string>
+    <string name="graph_fn_prefix">f%1$d(x)</string>
+    <string name="graph_add_function">+ Ajouter une fonction</string>
+    <string name="graph_point_root">Racine</string>
+    <string name="graph_point_min">Min</string>
+    <string name="graph_point_max">Max</string>
+    <string name="graph_point_intersection">Intersection</string>
+
+    <!-- Espace Statistiques -->
+    <string name="stats_workspace_title">Statistiques et Régression</string>
+    <string name="stats_dataset_heading">Jeu de Données (X, Y)</string>
+    <string name="stats_add_row">+ Ligne</string>
+    <string name="stats_col_x">X</string>
+    <string name="stats_col_y">Y</string>
+    <string name="cd_stats_cell_x">Valeur X ligne %1$d</string>
+    <string name="cd_stats_cell_y">Valeur Y ligne %1$d</string>
+    <string name="stats_summary_heading">Résumé (n = %1$d)</string>
+    <string name="stats_metric_mean">Moyenne</string>
+    <string name="stats_metric_median">Médiane</string>
+    <string name="stats_metric_stdev">Écart-type (s)</string>
+    <string name="stats_metric_pop_stdev">Écart-type pop. (σ)</string>
+    <string name="stats_metric_variance">Variance (s²)</string>
+    <string name="stats_metric_iqr">EIQ</string>
+    <string name="stats_metric_quartiles">Q1 / Q2 / Q3</string>
+    <string name="stats_metric_min_max">Min / Max</string>
+    <string name="stats_regression_heading">Ajustement de Régression</string>
+    <string name="stats_reg_linear">Linéaire</string>
+    <string name="stats_reg_poly">Polynomiale</string>
+    <string name="stats_reg_exp">Exponentielle</string>
+    <string name="stats_poly_degree">Degré</string>
+    <string name="stats_r_squared">R² = %1$s</string>
+    <string name="stats_distributions_heading">Lois de Probabilité</string>
+    <string name="stats_dist_normal_pdf">Normale PDF</string>
+    <string name="stats_dist_normal_cdf">Normale CDF</string>
+    <string name="stats_dist_binomial">Binomiale PMF</string>
+    <string name="stats_dist_poisson">Poisson PMF</string>
+    <string name="stats_param_x">x</string>
+    <string name="stats_param_mu">μ</string>
+    <string name="stats_param_sigma">σ</string>
+    <string name="stats_param_k">k</string>
+    <string name="stats_param_n">n</string>
+    <string name="stats_param_p">p</string>
+    <string name="stats_param_lambda">λ</string>
 </resources>

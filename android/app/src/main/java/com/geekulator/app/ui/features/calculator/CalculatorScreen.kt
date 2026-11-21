@@ -66,13 +66,17 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.ContextualFunctionStrip
 import com.geekulator.app.ui.components.ExpressiveKeypad
@@ -85,7 +89,9 @@ import com.geekulator.app.ui.components.PersistentScientificSidePanel
 import com.geekulator.app.ui.components.RichMathEditor
 import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SettingsBottomSheet
+import com.geekulator.app.ui.features.graphing.GraphingWorkspaceScreen
 import com.geekulator.app.ui.features.matrix.MatrixWorkspaceScreen
+import com.geekulator.app.ui.features.statistics.StatisticsWorkspaceScreen
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressivePressScale
@@ -126,6 +132,14 @@ fun CalculatorScreen(
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
     onExecuteDirectExpression: (String) -> Unit = {},
+    onPlotViewportChanged: (Viewport2D, Long) -> Unit = { _, _ -> },
+    onPlotFunctionsChanged: (List<String>) -> Unit = {},
+    onResetPlotViewport: () -> Unit = {},
+    onSelectPlotFeature: (PlotFeaturePoint?) -> Unit = {},
+    onUpdateStatsRows: (List<Pair<String, String>>) -> Unit = {},
+    onSelectRegressionKind: (RegressionKind) -> Unit = {},
+    onSetRegressionDegree: (Int) -> Unit = {},
+    onUpdateDistribution: (DistributionKind, String, String, String) -> Unit = { _, _, _, _ -> },
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
     onDeleteFunction: (String) -> Unit = {},
@@ -167,6 +181,14 @@ fun CalculatorScreen(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
                 onExecuteDirectExpression = onExecuteDirectExpression,
+                onPlotViewportChanged = onPlotViewportChanged,
+                onPlotFunctionsChanged = onPlotFunctionsChanged,
+                onResetPlotViewport = onResetPlotViewport,
+                onSelectPlotFeature = onSelectPlotFeature,
+                onUpdateStatsRows = onUpdateStatsRows,
+                onSelectRegressionKind = onSelectRegressionKind,
+                onSetRegressionDegree = onSetRegressionDegree,
+                onUpdateDistribution = onUpdateDistribution,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -193,6 +215,14 @@ fun CalculatorScreen(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
                 onExecuteDirectExpression = onExecuteDirectExpression,
+                onPlotViewportChanged = onPlotViewportChanged,
+                onPlotFunctionsChanged = onPlotFunctionsChanged,
+                onResetPlotViewport = onResetPlotViewport,
+                onSelectPlotFeature = onSelectPlotFeature,
+                onUpdateStatsRows = onUpdateStatsRows,
+                onSelectRegressionKind = onSelectRegressionKind,
+                onSetRegressionDegree = onSetRegressionDegree,
+                onUpdateDistribution = onUpdateDistribution,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
                 onOpenVariables = { showVariablesSheet = true },
@@ -267,6 +297,14 @@ private fun CompactPortraitCalculatorLayout(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onExecuteDirectExpression: (String) -> Unit,
+    onPlotViewportChanged: (Viewport2D, Long) -> Unit,
+    onPlotFunctionsChanged: (List<String>) -> Unit,
+    onResetPlotViewport: () -> Unit,
+    onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
+    onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
+    onSelectRegressionKind: (RegressionKind) -> Unit,
+    onSetRegressionDegree: (Int) -> Unit,
+    onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -290,44 +328,59 @@ private fun CompactPortraitCalculatorLayout(
             .navigationBarsPadding()
             .padding(bottom = 10.dp),
     ) {
-        // Main calculator stack sits above the compact 36.dp retracted capsule with minimal gap
-        if (uiState.activeFeature == CalculatorFeature.MATRIX) {
-            MatrixWorkspaceScreen(
-                resultValue = uiState.committedValue,
-                resultDisplay = uiState.committedDisplay,
-                error = uiState.error,
-                onExecuteExpression = onExecuteDirectExpression,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 40.dp)
-                    .pointerInput(isToolbarExpanded) {
-                        if (!isToolbarExpanded) return@pointerInput
-                        awaitEachGesture {
-                            awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                            isToolbarExpanded = false
-                        }
-                    },
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 40.dp)
-                    .pointerInput(isToolbarExpanded) {
-                        if (!isToolbarExpanded) return@pointerInput
-                        awaitEachGesture {
-                            awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial,
-                            )
-                            isToolbarExpanded = false
-                        }
-                    },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+        val dismissToolbarModifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 40.dp)
+            .pointerInput(isToolbarExpanded) {
+                if (!isToolbarExpanded) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    isToolbarExpanded = false
+                }
+            }
+
+        // Main workspace sits above the compact 36.dp retracted capsule with minimal gap
+        when (uiState.activeFeature) {
+            CalculatorFeature.MATRIX -> {
+                MatrixWorkspaceScreen(
+                    resultValue = uiState.committedValue,
+                    resultDisplay = uiState.committedDisplay,
+                    error = uiState.error,
+                    onExecuteExpression = onExecuteDirectExpression,
+                    modifier = dismissToolbarModifier,
+                )
+            }
+
+            CalculatorFeature.GRAPHING -> {
+                GraphingWorkspaceScreen(
+                    state = uiState.graphing,
+                    onViewportChanged = onPlotViewportChanged,
+                    onFunctionsChanged = onPlotFunctionsChanged,
+                    onResetViewport = onResetPlotViewport,
+                    onSelectFeature = onSelectPlotFeature,
+                    modifier = dismissToolbarModifier,
+                )
+            }
+
+            CalculatorFeature.STATISTICS -> {
+                StatisticsWorkspaceScreen(
+                    state = uiState.statistics,
+                    onUpdateRows = onUpdateStatsRows,
+                    onSelectRegressionKind = onSelectRegressionKind,
+                    onSetRegressionDegree = onSetRegressionDegree,
+                    onUpdateDistribution = onUpdateDistribution,
+                    modifier = dismissToolbarModifier,
+                )
+            }
+
+            CalculatorFeature.EXPRESSION -> {
+                Column(
+                    modifier = dismissToolbarModifier,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                 RichMathEditor(
                     expression = uiState.expression,
                     cursorPosition = uiState.cursorPosition,
@@ -381,6 +434,7 @@ private fun CompactPortraitCalculatorLayout(
                         .weight(0.57f)
                         .fillMaxWidth(),
                 )
+                }
             }
         }
 
@@ -428,6 +482,14 @@ private fun ExpandedLandscapeCalculatorLayout(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onExecuteDirectExpression: (String) -> Unit,
+    onPlotViewportChanged: (Viewport2D, Long) -> Unit,
+    onPlotFunctionsChanged: (List<String>) -> Unit,
+    onResetPlotViewport: () -> Unit,
+    onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
+    onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
+    onSelectRegressionKind: (RegressionKind) -> Unit,
+    onSetRegressionDegree: (Int) -> Unit,
+    onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,

@@ -12,14 +12,18 @@ import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.AltModeState
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.MathAutocompleteCandidate
@@ -28,6 +32,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,8 +60,14 @@ class CalculatorViewModel(
 
     private var evalJob: Job? = null
     private var disclosureJob: Job? = null
+    private var plotJob: Job? = null
+    private var statsJob: Job? = null
     private var activeCancelToken: CancelToken? = null
+    private var activePlotCancelToken: CancelToken? = null
+    private var activeStatsCancelToken: CancelToken? = null
     private val requestGeneration = AtomicLong(0L)
+    private val plotGeneration = AtomicLong(0L)
+    private val statsGeneration = AtomicLong(0L)
 
     fun syncSessionFromStorage() {
         viewModelScope.launch {
@@ -358,7 +369,23 @@ class CalculatorViewModel(
         val sym = _uiState.value.committedValue as? CalcValue.Symbolic ?: return
         when (action) {
             SymbolicAction.PLOT_2D -> {
-                _uiState.update { it.copy(activeFeature = CalculatorFeature.GRAPHING) }
+                val exprToPlot = sym.expression
+                _uiState.update { state ->
+                    val existing = state.graphing.functions
+                    val updated = if (existing.contains(exprToPlot)) {
+                        existing
+                    } else {
+                        listOf(exprToPlot) + existing.take(3)
+                    }
+                    state.copy(
+                        activeFeature = CalculatorFeature.GRAPHING,
+                        graphing = state.graphing.copy(
+                            functions = updated,
+                            selectedFeature = null,
+                        ),
+                    )
+                }
+                schedulePlotSample(debounceMs = 0L)
             }
 
             SymbolicAction.DIFFERENTIATE -> {
@@ -417,6 +444,244 @@ class CalculatorViewModel(
     fun onSelectFeature(feature: CalculatorFeature) {
         _uiState.update { state ->
             state.copy(activeFeature = feature)
+        }
+        when (feature) {
+            CalculatorFeature.GRAPHING -> {
+                if (_uiState.value.graphing.batch == null) {
+                    schedulePlotSample(debounceMs = 0L)
+                }
+            }
+
+            CalculatorFeature.STATISTICS -> {
+                if (_uiState.value.statistics.statsX == null) {
+                    recomputeStatistics()
+                    recomputeDistribution()
+                }
+            }
+
+            else -> Unit
+        }
+    }
+
+    fun onPlotViewportChanged(viewport: Viewport2D, debounceMs: Long = 45L) {
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    viewport = viewport,
+                    selectedFeature = null,
+                ),
+            )
+        }
+        schedulePlotSample(debounceMs = debounceMs)
+    }
+
+    fun onPlotFunctionsChanged(functions: List<String>) {
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    functions = functions,
+                    selectedFeature = null,
+                ),
+            )
+        }
+        schedulePlotSample(debounceMs = 120L)
+    }
+
+    fun onResetPlotViewport() {
+        onPlotViewportChanged(Viewport2D(), debounceMs = 0L)
+    }
+
+    fun onSelectPlotFeature(feature: PlotFeaturePoint?) {
+        _uiState.update { state ->
+            state.copy(graphing = state.graphing.copy(selectedFeature = feature))
+        }
+    }
+
+    private fun schedulePlotSample(debounceMs: Long) {
+        activePlotCancelToken?.cancel()
+        activePlotCancelToken = null
+        plotJob?.cancel()
+
+        val gen = plotGeneration.incrementAndGet()
+        val snapshot = _uiState.value.graphing
+        val activeFunctions = snapshot.functions.map { it.trim() }.filter { it.isNotEmpty() }
+
+        if (activeFunctions.isEmpty()) {
+            _uiState.update { state ->
+                state.copy(
+                    graphing = state.graphing.copy(
+                        batch = null,
+                        isSampling = false,
+                        selectedFeature = null,
+                    ),
+                )
+            }
+            return
+        }
+
+        _uiState.update { state ->
+            state.copy(graphing = state.graphing.copy(isSampling = true))
+        }
+
+        val token = engine.createCancelToken()
+        activePlotCancelToken = token
+
+        plotJob = viewModelScope.launch {
+            if (debounceMs > 0L) {
+                delay(debounceMs)
+            }
+            if (!isActive || gen != plotGeneration.get()) return@launch
+
+            val batch = withContext(evalDispatcher) {
+                engine.samplePlots(activeFunctions, snapshot.viewport, token)
+            }
+            if (!isActive || gen != plotGeneration.get()) return@launch
+            if (activePlotCancelToken === token) {
+                activePlotCancelToken = null
+            }
+            _uiState.update { state ->
+                state.copy(
+                    graphing = state.graphing.copy(
+                        batch = if (batch.ok) batch else state.graphing.batch,
+                        isSampling = false,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun onUpdateStatsRows(rows: List<Pair<String, String>>) {
+        _uiState.update { state ->
+            state.copy(statistics = state.statistics.copy(rows = rows))
+        }
+        recomputeStatistics()
+    }
+
+    fun onSelectRegressionKind(kind: RegressionKind) {
+        _uiState.update { state ->
+            state.copy(statistics = state.statistics.copy(regressionKind = kind))
+        }
+        recomputeStatistics()
+    }
+
+    fun onSetRegressionDegree(degree: Int) {
+        _uiState.update { state ->
+            state.copy(statistics = state.statistics.copy(regressionDegree = degree.coerceIn(1, 6)))
+        }
+        recomputeStatistics()
+    }
+
+    fun onUpdateDistribution(
+        kind: DistributionKind,
+        x: String,
+        param1: String,
+        param2: String,
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                statistics = state.statistics.copy(
+                    distributionKind = kind,
+                    distX = x,
+                    distParam1 = param1,
+                    distParam2 = param2,
+                ),
+            )
+        }
+        recomputeDistribution()
+    }
+
+    private fun recomputeStatistics() {
+        activeStatsCancelToken?.cancel()
+        activeStatsCancelToken = null
+        statsJob?.cancel()
+
+        val gen = statsGeneration.incrementAndGet()
+        val snap = _uiState.value.statistics
+        val xsAll = snap.rows.mapNotNull { it.first.trim().toDoubleOrNull() }
+        val ysAll = snap.rows.mapNotNull { it.second.trim().toDoubleOrNull() }
+        val paired = snap.rows.mapNotNull { (xStr, yStr) ->
+            val x = xStr.trim().toDoubleOrNull()
+            val y = yStr.trim().toDoubleOrNull()
+            if (x != null && y != null) x to y else null
+        }
+
+        val token = engine.createCancelToken()
+        activeStatsCancelToken = token
+
+        statsJob = viewModelScope.launch {
+            val (sx, sy, reg) = withContext(evalDispatcher) {
+                val statsX = if (xsAll.isNotEmpty()) {
+                    engine.computeDescriptiveStats(xsAll, token)
+                } else {
+                    null
+                }
+                val statsY = if (ysAll.isNotEmpty()) {
+                    engine.computeDescriptiveStats(ysAll, token)
+                } else {
+                    null
+                }
+                val regRes = if (paired.size >= 2) {
+                    val deg = if (snap.regressionKind == RegressionKind.POLYNOMIAL) {
+                        snap.regressionDegree
+                    } else {
+                        1
+                    }
+                    engine.computeRegression(
+                        xs = paired.map { it.first },
+                        ys = paired.map { it.second },
+                        kind = snap.regressionKind,
+                        degree = deg,
+                        cancelToken = token,
+                    )
+                } else {
+                    null
+                }
+                Triple(statsX, statsY, regRes)
+            }
+            if (!isActive || gen != statsGeneration.get()) return@launch
+            if (activeStatsCancelToken === token) {
+                activeStatsCancelToken = null
+            }
+            _uiState.update { state ->
+                state.copy(
+                    statistics = state.statistics.copy(
+                        statsX = sx,
+                        statsY = sy,
+                        regressionResult = reg,
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun recomputeDistribution() {
+        val snap = _uiState.value.statistics
+        val x = snap.distX.trim().toDoubleOrNull()
+        val p1 = snap.distParam1.trim().toDoubleOrNull()
+        val p2 = snap.distParam2.trim().toDoubleOrNull() ?: 1.0
+        if (x == null || p1 == null) {
+            _uiState.update { state ->
+                state.copy(
+                    statistics = state.statistics.copy(
+                        distributionValue = null,
+                        distributionHasError = true,
+                    ),
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            val res = withContext(evalDispatcher) {
+                engine.computeDistribution(snap.distributionKind, x, p1, p2)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    statistics = state.statistics.copy(
+                        distributionValue = if (res.ok) res.value else null,
+                        distributionHasError = !res.ok,
+                    ),
+                )
+            }
         }
     }
 
@@ -751,12 +1016,20 @@ class CalculatorViewModel(
                 committedHistory = state.committedHistory,
                 savedVariables = state.savedVariables,
                 savedFunctions = state.savedFunctions,
+                graphing = state.graphing,
+                statistics = state.statistics,
             )
         }
     }
 
     override fun onCleared() {
         cancelInFlightEvaluation()
+        activePlotCancelToken?.cancel()
+        activePlotCancelToken = null
+        plotJob?.cancel()
+        activeStatsCancelToken?.cancel()
+        activeStatsCancelToken = null
+        statsJob?.cancel()
         super.onCleared()
     }
 

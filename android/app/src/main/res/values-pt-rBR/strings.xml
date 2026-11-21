@@ -174,4 +174,52 @@
     <string name="cd_matrix_inc_rows">Aumentar linhas</string>
     <string name="cd_matrix_dec_cols">Diminuir colunas</string>
     <string name="cd_matrix_inc_cols">Aumentar colunas</string>
+
+    <!-- Espaço de Gráficos -->
+    <string name="graph_workspace_title">Gráficos 2D</string>
+    <string name="graph_reset_view">Redefinir</string>
+    <string name="cd_graph_collapse_functions">Recolher funções</string>
+    <string name="cd_graph_expand_functions">Expandir funções</string>
+    <string name="graph_fn_prefix">f%1$d(x)</string>
+    <string name="graph_add_function">+ Adicionar função</string>
+    <string name="graph_point_root">Raiz</string>
+    <string name="graph_point_min">Mín</string>
+    <string name="graph_point_max">Máx</string>
+    <string name="graph_point_intersection">Interseção</string>
+
+    <!-- Espaço de Estatística -->
+    <string name="stats_workspace_title">Estatística e Regressão</string>
+    <string name="stats_dataset_heading">Conjunto de Dados (X, Y)</string>
+    <string name="stats_add_row">+ Linha</string>
+    <string name="stats_col_x">X</string>
+    <string name="stats_col_y">Y</string>
+    <string name="cd_stats_cell_x">Valor X linha %1$d</string>
+    <string name="cd_stats_cell_y">Valor Y linha %1$d</string>
+    <string name="stats_summary_heading">Resumo (n = %1$d)</string>
+    <string name="stats_metric_mean">Média</string>
+    <string name="stats_metric_median">Mediana</string>
+    <string name="stats_metric_stdev">Desvio Padrão (s)</string>
+    <string name="stats_metric_pop_stdev">Desvio Pop. (σ)</string>
+    <string name="stats_metric_variance">Variância (s²)</string>
+    <string name="stats_metric_iqr">AIQ</string>
+    <string name="stats_metric_quartiles">Q1 / Q2 / Q3</string>
+    <string name="stats_metric_min_max">Mín / Máx</string>
+    <string name="stats_regression_heading">Ajuste de Regressão</string>
+    <string name="stats_reg_linear">Linear</string>
+    <string name="stats_reg_poly">Polinomial</string>
+    <string name="stats_reg_exp">Exponencial</string>
+    <string name="stats_poly_degree">Grau</string>
+    <string name="stats_r_squared">R² = %1$s</string>
+    <string name="stats_distributions_heading">Distribuições de Probabilidade</string>
+    <string name="stats_dist_normal_pdf">Normal PDF</string>
+    <string name="stats_dist_normal_cdf">Normal CDF</string>
+    <string name="stats_dist_binomial">Binomial PMF</string>
+    <string name="stats_dist_poisson">Poisson PMF</string>
+    <string name="stats_param_x">x</string>
+    <string name="stats_param_mu">μ</string>
+    <string name="stats_param_sigma">σ</string>
+    <string name="stats_param_k">k</string>
+    <string name="stats_param_n">n</string>
+    <string name="stats_param_p">p</string>
+    <string name="stats_param_lambda">λ</string>
 </resources>

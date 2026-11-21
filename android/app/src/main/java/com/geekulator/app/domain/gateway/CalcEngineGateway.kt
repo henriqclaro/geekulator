@@ -2,9 +2,16 @@ package com.geekulator.app.domain.gateway
 
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.DescriptiveStats
+import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.Viewport2D
 
 interface CalcEngineGateway {
     fun createCancelToken(): CancelToken
@@ -32,4 +39,30 @@ interface CalcEngineGateway {
     fun primeFactorize(input: String, cancelToken: CancelToken): String? = null
 
     fun formatScientific(input: String): String? = null
+
+    fun samplePlots(
+        functions: List<String>,
+        viewport: Viewport2D,
+        cancelToken: CancelToken,
+    ): PlotBatchResult = PlotBatchResult(ok = false)
+
+    fun computeDescriptiveStats(
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): DescriptiveStats? = null
+
+    fun computeRegression(
+        xs: List<Double>,
+        ys: List<Double>,
+        kind: RegressionKind,
+        degree: Int,
+        cancelToken: CancelToken,
+    ): RegressionResult = RegressionResult(ok = false)
+
+    fun computeDistribution(
+        kind: DistributionKind,
+        x: Double,
+        param1: Double,
+        param2: Double,
+    ): DistributionResult = DistributionResult(ok = false)
 }

@@ -1,0 +1,607 @@
+package com.geekulator.app.ui.features.statistics
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.geekulator.app.R
+import com.geekulator.app.domain.model.DescriptiveStats
+import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.ui.features.calculator.StatisticsUiState
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
+import com.geekulator.app.ui.theme.PillShape
+import java.util.Locale
+
+@Composable
+fun StatisticsWorkspaceScreen(
+    state: StatisticsUiState,
+    onUpdateRows: (List<Pair<String, String>>) -> Unit,
+    onSelectRegressionKind: (RegressionKind) -> Unit,
+    onSetRegressionDegree: (Int) -> Unit,
+    onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .verticalScroll(scroll)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.stats_workspace_title),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSurface,
+        )
+
+        // 1. Tabular X / Y Dataset Editor
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.surfaceContainerLow)
+                .border(
+                    width = 1.dp,
+                    color = colors.outlineVariant.copy(alpha = 0.3f),
+                    shape = RoundedCornerShape(22.dp),
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_dataset_heading),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .background(colors.primaryContainer)
+                        .clickable {
+                            val nextIdx = state.rows.size + 1
+                            onUpdateRows(state.rows + ("$nextIdx" to "0"))
+                        }
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_add_row),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = colors.onPrimaryContainer,
+                    )
+                }
+            }
+
+            // Column headers
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_col_x),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(R.string.stats_col_y),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.tertiary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(modifier = Modifier.size(28.dp))
+            }
+
+            state.rows.forEachIndexed { idx, (xVal, yVal) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatsCellField(
+                        value = xVal,
+                        onValueChange = { updated ->
+                            val next = state.rows.toMutableList()
+                            next[idx] = updated to yVal
+                            onUpdateRows(next)
+                        },
+                        contentDesc = stringResource(R.string.cd_stats_cell_x, idx + 1),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatsCellField(
+                        value = yVal,
+                        onValueChange = { updated ->
+                            val next = state.rows.toMutableList()
+                            next[idx] = xVal to updated
+                            onUpdateRows(next)
+                        },
+                        contentDesc = stringResource(R.string.cd_stats_cell_y, idx + 1),
+                        modifier = Modifier.weight(1f),
+                    )
+                    val deleteDesc = stringResource(R.string.cd_delete_item, "${idx + 1}")
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceContainerHigh)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = deleteDesc
+                            }
+                            .clickable(enabled = state.rows.size > 2) {
+                                val next = state.rows.toMutableList()
+                                next.removeAt(idx)
+                                onUpdateRows(next)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "×",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2. Descriptive Summary Cards (for Y column when available, else X column)
+        val summaryStats = state.statsY ?: state.statsX
+        if (summaryStats != null) {
+            DescriptiveSummarySection(stats = summaryStats)
+        }
+
+        // 3. Regression Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.surfaceContainerLow)
+                .border(
+                    width = 1.dp,
+                    color = colors.outlineVariant.copy(alpha = 0.3f),
+                    shape = RoundedCornerShape(22.dp),
+                )
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.stats_regression_heading),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_reg_linear),
+                    selected = state.regressionKind == RegressionKind.LINEAR,
+                    onClick = { onSelectRegressionKind(RegressionKind.LINEAR) },
+                )
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_reg_poly),
+                    selected = state.regressionKind == RegressionKind.POLYNOMIAL,
+                    onClick = { onSelectRegressionKind(RegressionKind.POLYNOMIAL) },
+                )
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_reg_exp),
+                    selected = state.regressionKind == RegressionKind.EXPONENTIAL,
+                    onClick = { onSelectRegressionKind(RegressionKind.EXPONENTIAL) },
+                )
+            }
+
+            if (state.regressionKind == RegressionKind.POLYNOMIAL) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_poly_degree),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                    for (deg in 2..4) {
+                        StatsFilterPill(
+                            label = "$deg",
+                            selected = state.regressionDegree == deg,
+                            onClick = { onSetRegressionDegree(deg) },
+                        )
+                    }
+                }
+            }
+
+            val reg = state.regressionResult
+            if (reg != null && reg.ok) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceContainerLowest)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = reg.equation,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = colors.primary,
+                    )
+                    val r2Formatted = fmtStat6(reg.rSquared)
+                    Text(
+                        text = stringResource(R.string.stats_r_squared, r2Formatted),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // 4. Probability Distributions Calculator
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(colors.surfaceContainerLow)
+                .border(
+                    width = 1.dp,
+                    color = colors.outlineVariant.copy(alpha = 0.3f),
+                    shape = RoundedCornerShape(22.dp),
+                )
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.stats_distributions_heading),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_dist_normal_pdf),
+                    selected = state.distributionKind == DistributionKind.NORMAL_PDF,
+                    onClick = {
+                        onUpdateDistribution(
+                            DistributionKind.NORMAL_PDF,
+                            state.distX,
+                            state.distParam1,
+                            state.distParam2,
+                        )
+                    },
+                )
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_dist_normal_cdf),
+                    selected = state.distributionKind == DistributionKind.NORMAL_CDF,
+                    onClick = {
+                        onUpdateDistribution(
+                            DistributionKind.NORMAL_CDF,
+                            state.distX,
+                            state.distParam1,
+                            state.distParam2,
+                        )
+                    },
+                )
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_dist_binomial),
+                    selected = state.distributionKind == DistributionKind.BINOMIAL_PMF,
+                    onClick = {
+                        onUpdateDistribution(
+                            DistributionKind.BINOMIAL_PMF,
+                            "3",
+                            "5",
+                            "0.5",
+                        )
+                    },
+                )
+                StatsFilterPill(
+                    label = stringResource(R.string.stats_dist_poisson),
+                    selected = state.distributionKind == DistributionKind.POISSON_PMF,
+                    onClick = {
+                        onUpdateDistribution(
+                            DistributionKind.POISSON_PMF,
+                            "2",
+                            "3",
+                            "1",
+                        )
+                    },
+                )
+            }
+
+            val (lblX, lblP1, lblP2) = when (state.distributionKind) {
+                DistributionKind.NORMAL_PDF, DistributionKind.NORMAL_CDF -> Triple(
+                    stringResource(R.string.stats_param_x),
+                    stringResource(R.string.stats_param_mu),
+                    stringResource(R.string.stats_param_sigma),
+                )
+
+                DistributionKind.BINOMIAL_PMF -> Triple(
+                    stringResource(R.string.stats_param_k),
+                    stringResource(R.string.stats_param_n),
+                    stringResource(R.string.stats_param_p),
+                )
+
+                DistributionKind.POISSON_PMF -> Triple(
+                    stringResource(R.string.stats_param_k),
+                    stringResource(R.string.stats_param_lambda),
+                    null,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LabeledDistInput(
+                    label = lblX,
+                    value = state.distX,
+                    onValueChange = {
+                        onUpdateDistribution(
+                            state.distributionKind,
+                            it,
+                            state.distParam1,
+                            state.distParam2,
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                LabeledDistInput(
+                    label = lblP1,
+                    value = state.distParam1,
+                    onValueChange = {
+                        onUpdateDistribution(
+                            state.distributionKind,
+                            state.distX,
+                            it,
+                            state.distParam2,
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                if (lblP2 != null) {
+                    LabeledDistInput(
+                        label = lblP2,
+                        value = state.distParam2,
+                        onValueChange = {
+                            onUpdateDistribution(
+                                state.distributionKind,
+                                state.distX,
+                                state.distParam1,
+                                it,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            val distVal = state.distributionValue
+            val distDisplay = if (distVal != null && !state.distributionHasError) {
+                fmtStat8(distVal)
+            } else {
+                stringResource(R.string.error_domain)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceContainerLowest)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = distDisplay,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (state.distributionHasError) colors.error else colors.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DescriptiveSummarySection(stats: DescriptiveStats) {
+    val colors = MaterialTheme.colorScheme
+    val metrics = listOf(
+        stringResource(R.string.stats_metric_mean) to fmtStat(stats.mean),
+        stringResource(R.string.stats_metric_median) to fmtStat(stats.median),
+        stringResource(R.string.stats_metric_stdev) to (stats.stdev?.let(::fmtStat) ?: "—"),
+        stringResource(R.string.stats_metric_pop_stdev) to fmtStat(stats.popStdev),
+        stringResource(R.string.stats_metric_variance) to (stats.variance?.let(::fmtStat) ?: "—"),
+        stringResource(R.string.stats_metric_iqr) to fmtStat(stats.iqr),
+        stringResource(R.string.stats_metric_quartiles) to
+            "${fmtStat(stats.q1)} / ${fmtStat(stats.q2)} / ${fmtStat(stats.q3)}",
+        stringResource(R.string.stats_metric_min_max) to
+            "${fmtStat(stats.min)} / ${fmtStat(stats.max)}",
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = stringResource(R.string.stats_summary_heading, stats.count),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        metrics.chunked(2).forEachIndexed { rowIdx, pair ->
+            val shape = ExpressiveShapeDefaults.byIndex(
+                index = rowIdx,
+                size = (metrics.size + 1) / 2,
+                outerCorner = 20.dp,
+                innerCorner = 6.dp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(colors.surfaceContainerLow)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                pair.forEach { (label, value) ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsCellField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    contentDesc: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surfaceContainerLowest)
+            .border(
+                width = 1.dp,
+                color = colors.outlineVariant.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .semantics { contentDescription = contentDesc }
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Medium,
+            ),
+            cursorBrush = SolidColor(colors.primary),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun LabeledDistInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+        )
+        StatsCellField(
+            value = value,
+            onValueChange = onValueChange,
+            contentDesc = label,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun StatsFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .clip(PillShape)
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        )
+    }
+}
+
+private fun fmtStat(v: Double): String = String.format(Locale.US, "%.4f", v)
+
+private fun fmtStat6(v: Double): String = String.format(Locale.US, "%.6f", v)
+
+private fun fmtStat8(v: Double): String = String.format(Locale.US, "%.8f", v)
