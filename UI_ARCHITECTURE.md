@@ -2,18 +2,20 @@
 
 ## 1. Three-Layer Spatial Layout
 
-- **Macro Navigation (`FloatingToolbar`):** Centered floating pill at the bottom of the screen respecting `navigationBarsPadding()`. Switches between independent workspaces: `Expression`, `Graphing`, `Matrix`, and `Statistics` (plus future `CalculatorFeature` plugins such as `Programmer` and `Financial`). Never use top `TabRow` tabs to split basic math buttons.
+- **Macro Navigation (Retractable & Expandable `FloatingToolbar`):** Centered floating pill dock at the bottom of the screen respecting `navigationBarsPadding()`. Supports two fluid, gesture-responsive states:
+  - **Compact (Retracted) Capsule:** Displays the active workspace icon, label, and subtle page dots in a minimal pill to maximize keypad breathing room. Tapping or swiping up expands the dock.
+  - **Expanded Workspace Dock:** Displays all workspace destinations (`Expression`, `Graphing`, `Matrix`, and `Statistics`, plus future `CalculatorFeature` plugins). Supports horizontal drag scrubbing across tabs with synchronized haptic ticks (`HapticFeedbackType.TextHandleMove`), and retracts back to the compact capsule on swipe-down, collapse tap, or active-tab re-tap. Never use top `TabRow` tabs to split basic math buttons.
 - **Responsive Adaptation (`WindowSizeClass`):**
-  - **Compact (Portrait Phone):** Vertical split — Expression Display (`~34%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~45%`) + Bottom `FloatingToolbar` (`~8%`).
+  - **Compact (Portrait Phone):** Vertical split — Expression Display (`~33%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~49%`) + Retractable Bottom `FloatingToolbar` (`~11%`).
   - **Medium / Expanded (Landscape / Tablet / Foldable):** GNOME-inspired side-by-side split — Left pane holds the persistent Scientific/Calculus/Units palette; Right pane holds the Expression Display and `5×5` Keypad.
 
 ## 2. Accessible Hybrid Keypad (`5×5` Grid)
 
-- **Geometry & Legibility:** Maximum `5×5` visible grid with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, and `fontScale` clamped to `1.15f` inside key labels. Each dual-function key renders its primary symbol centered and a subtle secondary hint glyph in the top-right corner.
+- **Geometry, Tonal Hierarchy & Legibility:** Maximum `5×5` visible grid with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, aspect-correct isotropic `RoundedPolygon` squircle geometry, and `fontScale` clamped to `1.15f` inside key labels. Dual-function keys render their primary symbol centered and a crisp secondary hint badge in the top-right corner, with balanced luminance across numeric, operator, and top-row utility keys.
 - **Three-Way Input Parity (Zero Gesture-Only Features):**
   1. **Tap:** Inserts the primary symbol.
   2. **Swipe-Up (`detectVerticalDragGestures`):** Fast power-user shortcut inserting the secondary glyph with synchronized `HapticFeedbackType.TextHandleMove` and `RoundedPolygon` spring morph.
-  3. **`ALT` / `2nd` Key (Accessibility Toggle):** Dedicated toggle key. Single tap activates one-shot `ALT` mode (flips all dual-keys in place to their secondary glyphs using `primaryContainer` fill, auto-reverting after one key press); double-tap locks `ALT` mode. Announces state changes via `Modifier.semantics` for TalkBack.
+  3. **`ALT` / `2nd` Key (Accessibility Toggle):** Dedicated toggle key. Single tap activates one-shot `ALT` mode (smoothly interpolating all dual-keys in place to their secondary glyphs via a single shared spring and GPU `graphicsLayer` transforms, auto-reverting after one key press); double-tap locks `ALT` mode. Announces state changes via `Modifier.semantics` for TalkBack.
   4. **Long-Press Key Popups & `...` Overflow Drawer (Gboard Pattern):**
      - Long-pressing keys with symbol families (e.g., `(`, `=`, `π`, `^`, `<`) displays a floating Gboard-style variant selector pill directly above the finger.
      - Tapping the `...` (More) button on the contextual strip opens a full, searchable categorized symbol/function sheet (`Trig`, `Hyperbolic`, `Calculus`, `CAS`, `Units`, `Constants`, `Greek`) so 100% of functions are discoverable by tap alone.

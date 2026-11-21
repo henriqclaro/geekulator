@@ -13,8 +13,8 @@
 Before implementing any feature, consult:
 
 - `AGENTS.md` (this file): Core architecture, guardrails, Definition of Done, and Git workflow.
-- `UI_ARCHITECTURE.md`: 3-layer spatial layout, responsive adaptation (`WindowSizeClass`), and three-way accessible input parity.
-- `DESIGN.md`: Material 3 Expressive & Material You color tokens, tabular typography (`tnum`), `RoundedPolygon` morphing, and spring physics.
+- `UI_ARCHITECTURE.md`: 3-layer spatial layout, retractable/expandable `FloatingToolbar`, responsive adaptation (`WindowSizeClass`), and three-way accessible input parity.
+- `DESIGN.md`: Material 3 Expressive & Material You color tokens, Aperture expressive palettes, ImageToolbox mandatory animation/shape snippets, tabular typography (`tnum`), `RoundedPolygon` morphing, and spring physics.
 
 ## Repository Layout
 
@@ -53,9 +53,9 @@ Before implementing any feature, consult:
    - Live preview evaluation must cancel any in-flight `Job` on new keystrokes (triggering Rust's `CancellationToken`) and execute on `Dispatchers.Default`.
 
 7. **Material 3 Expressive & Material You Standard:**
-   - Follow `DESIGN.md` strictly for all colors, typography, shape morphing, and spring motion.
-   - Prioritize Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme`) with a Classic Cobalt Blue (`#1967D2`) Light/Dark fallback palette and user theme toggle.
-   - Rely on Material 3 tonal surface stepping (`surfaceContainerLowest`–`surfaceContainerHighest`), tabular numerals (`tnum`), `RoundedPolygon` press morphing, and well-damped `spring()` animations—avoiding drop shadows, gradients, or decorative status badges.
+   - Follow `DESIGN.md` strictly for all colors, typography, shape morphing, reusable code snippets (`Aperture` & `ImageToolbox`), and mandatory state animations.
+   - Prioritize Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme` with chroma protection against monochrome wallpapers) alongside the Classic Cobalt Blue (`#1967D2`) fallback and Aperture expressive palettes in the interactive customization studio.
+   - Rely on `MaterialExpressiveTheme`, accent-tinted Material 3 tonal surface stepping (`surfaceContainerLowest`–`surfaceContainerHighest`), subtle luminance key outlines, tabular numerals (`tnum`), aspect-correct `RoundedPolygon` press morphing, and GPU-accelerated `graphicsLayer` spring animations—avoiding drop shadows or decorative status badges.
 
 8. **Spatial UI Architecture & Accessible Input Parity:**
    - Follow `UI_ARCHITECTURE.md`: never overcrowd the main keypad beyond a `5×5` grid (`>= 48dp` touch targets) and never use top `TabRow` tabs to split math buttons.

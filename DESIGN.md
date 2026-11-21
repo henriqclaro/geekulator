@@ -348,10 +348,26 @@ fun ExpressiveToggle(
 ### `5×5` Tactile Expressive Keypad
 - Maintain `8.dp` uniform spacing between keys and a minimum `48.dp × 48.dp` touch target.
 - Every key combines:
-  1. **`RoundedPolygon` shape morphing** (`androidx.graphics:graphics-shapes`) scaled by the user's configured corner roundness (`cornerRoundness` in `0.20f..1.00f`) and morphing to a fuller squircle/circle on press.
-  2. **Spring press scale physics** (`expressivePressScale`) controlled by the user's selected `MotionBounceMode` (`SUBTLE`, `EXPRESSIVE`, `BOUNCY`).
-  3. **Optional subtle tonal border** (`1.dp` `outlineVariant` at `16%` alpha, ImageToolbox `Container.kt` pattern) giving keys crisp physical definition even in dark/AMOLED themes.
-  4. **`AnimatedContent` glyph morphing** when `2nd` (`ALT`) mode flips primary and secondary labels.
+  1. **Aspect-Correct Isotropic `RoundedPolygon` Morphing** (`androidx.graphics:graphics-shapes`) where corner radii are computed against `minOf(size.width, size.height)` so rectangular keys never distort into ellipses, and cached at rest (`progress == 0f`) to avoid redundant per-frame path allocations.
+  2. **Single-Spring GPU-Accelerated `2nd` (`ALT`) Glyph Interpolation:** Rather than spawning 48 `AnimatedContent` subcompositions when toggling `2nd`, `ExpressiveKeypad` animates a single shared `altFlipProgress: Float` (`0f..1f`) and interpolates primary and secondary glyph scale, opacity, and vertical offset via `Modifier.graphicsLayer`.
+  3. **Spring press scale physics** (`expressivePressScale`) controlled by the user's selected `MotionBounceMode` (`SUBTLE`, `EXPRESSIVE`, `BOUNCY`).
+  4. **Balanced Luminance & Tonal Border Hierarchy:** Safeguards against monochrome Material You wallpapers by ensuring `primary` and container roles preserve expressive contrast, and prevents top-row utility keys (`2nd`, `(`, `)`, `C`, `⌫`) from glaring brighter than the primary `=` commit button.
+
+### Retractable & Expandable Gesture-Driven `FloatingToolbar`
+
+```kotlin
+@Composable
+fun RetractableExpressiveToolbar(
+    activeFeature: CalculatorFeature,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelectFeature: (CalculatorFeature) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Supports tap-to-expand, vertical swipe up/down to expand/retract,
+    // and horizontal drag scrubbing across workspace tabs with haptic ticks.
+}
+```
 
 ### Interactive Visual Customization Studio (`SettingsBottomSheet`)
 - Features an **Interactive Live Preview Mini-Keypad & Readout Card** at the top so users can tap preview keys and immediately feel their chosen palette, corner geometry, border style, and bounce physics.
