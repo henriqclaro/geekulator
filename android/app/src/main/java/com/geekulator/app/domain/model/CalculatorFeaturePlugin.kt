@@ -38,6 +38,12 @@ object DefaultFeatureRegistry {
             icon = GeekulatorIcons.Expression,
         ),
         StandardFeaturePlugin(
+            id = "converter",
+            feature = CalculatorFeature.CONVERTER,
+            labelResId = R.string.nav_converter,
+            icon = GeekulatorIcons.Converter,
+        ),
+        StandardFeaturePlugin(
             id = "graphing",
             feature = CalculatorFeature.GRAPHING,
             labelResId = R.string.nav_graphing,

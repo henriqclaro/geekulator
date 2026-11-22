@@ -3,7 +3,10 @@ package com.geekulator.app.di
 import android.content.Context
 import com.geekulator.app.data.engine.UniFFiCalcEngineGateway
 import com.geekulator.app.data.local.db.GeekulatorDatabase
+import com.geekulator.app.data.local.prefs.ConverterPreferencesRepository
+import com.geekulator.app.data.local.prefs.DataStoreConverterPreferencesRepository
 import com.geekulator.app.data.local.prefs.DataStoreThemePreferencesRepository
+import com.geekulator.app.data.local.prefs.InMemoryConverterPreferencesRepository
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
@@ -21,6 +24,7 @@ interface AppContainer {
     val calcErrorMapper: CalcErrorMapper
     val evalDispatcher: CoroutineDispatcher
     val themePreferencesRepository: ThemePreferencesRepository
+    val converterPreferencesRepository: ConverterPreferencesRepository
     val sessionPersistenceRepository: SessionPersistenceRepository
     val registeredFeatures: List<CalculatorFeaturePlugin>
 }
@@ -43,6 +47,14 @@ class DefaultAppContainer(
             DataStoreThemePreferencesRepository(context.applicationContext)
         } else {
             InMemoryThemePreferencesRepository()
+        }
+    }
+
+    override val converterPreferencesRepository: ConverterPreferencesRepository by lazy {
+        if (context != null) {
+            DataStoreConverterPreferencesRepository(context.applicationContext)
+        } else {
+            InMemoryConverterPreferencesRepository()
         }
     }
 

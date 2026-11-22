@@ -2,6 +2,7 @@ package com.geekulator.app.domain.gateway
 
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.ConversionBatchResult
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
@@ -11,6 +12,7 @@ import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.Viewport2D
 
 interface CalcEngineGateway {
@@ -65,4 +67,10 @@ interface CalcEngineGateway {
         param1: Double,
         param2: Double,
     ): DistributionResult = DistributionResult(ok = false)
+
+    fun convertUnitBatch(
+        valueInput: String,
+        fromUnitId: String,
+        category: UnitCategory,
+    ): ConversionBatchResult = ConversionBatchResult(ok = false)
 }

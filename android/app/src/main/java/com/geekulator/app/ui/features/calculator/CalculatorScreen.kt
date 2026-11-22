@@ -80,6 +80,7 @@ import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
+import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.ArgumentSlotSpan
@@ -94,6 +95,7 @@ import com.geekulator.app.ui.components.PersistentScientificSidePanel
 import com.geekulator.app.ui.components.RichMathEditor
 import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SettingsBottomSheet
+import com.geekulator.app.ui.features.converter.ConverterScreen
 import com.geekulator.app.ui.features.graphing.GraphingWorkspaceScreen
 import com.geekulator.app.ui.features.matrix.MatrixWorkspaceScreen
 import com.geekulator.app.ui.features.statistics.StatisticsWorkspaceScreen
@@ -145,6 +147,15 @@ fun CalculatorScreen(
     onSelectRegressionKind: (RegressionKind) -> Unit = {},
     onSetRegressionDegree: (Int) -> Unit = {},
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit = { _, _, _, _ -> },
+    onConverterSelectCategory: (UnitCategory) -> Unit = {},
+    onConverterSelectFromUnit: (String) -> Unit = {},
+    onConverterSelectToUnit: (String) -> Unit = {},
+    onConverterSwapUnits: () -> Unit = {},
+    onConverterInputToken: (String) -> Unit = {},
+    onConverterBackspace: () -> Unit = {},
+    onConverterClear: () -> Unit = {},
+    onConverterToggleSign: () -> Unit = {},
+    onSendConvertedToExpression: (String, String) -> Unit = { _, _ -> },
     registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
@@ -195,6 +206,15 @@ fun CalculatorScreen(
                 onSelectRegressionKind = onSelectRegressionKind,
                 onSetRegressionDegree = onSetRegressionDegree,
                 onUpdateDistribution = onUpdateDistribution,
+                onConverterSelectCategory = onConverterSelectCategory,
+                onConverterSelectFromUnit = onConverterSelectFromUnit,
+                onConverterSelectToUnit = onConverterSelectToUnit,
+                onConverterSwapUnits = onConverterSwapUnits,
+                onConverterInputToken = onConverterInputToken,
+                onConverterBackspace = onConverterBackspace,
+                onConverterClear = onConverterClear,
+                onConverterToggleSign = onConverterToggleSign,
+                onSendConvertedToExpression = onSendConvertedToExpression,
                 registeredFeatures = registeredFeatures,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
@@ -230,6 +250,15 @@ fun CalculatorScreen(
                 onSelectRegressionKind = onSelectRegressionKind,
                 onSetRegressionDegree = onSetRegressionDegree,
                 onUpdateDistribution = onUpdateDistribution,
+                onConverterSelectCategory = onConverterSelectCategory,
+                onConverterSelectFromUnit = onConverterSelectFromUnit,
+                onConverterSelectToUnit = onConverterSelectToUnit,
+                onConverterSwapUnits = onConverterSwapUnits,
+                onConverterInputToken = onConverterInputToken,
+                onConverterBackspace = onConverterBackspace,
+                onConverterClear = onConverterClear,
+                onConverterToggleSign = onConverterToggleSign,
+                onSendConvertedToExpression = onSendConvertedToExpression,
                 registeredFeatures = registeredFeatures,
                 onOpenMoreSheet = { showMoreSheet = true },
                 onOpenHistory = { showHistorySheet = true },
@@ -313,6 +342,15 @@ private fun CompactPortraitCalculatorLayout(
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
+    onConverterSelectCategory: (UnitCategory) -> Unit,
+    onConverterSelectFromUnit: (String) -> Unit,
+    onConverterSelectToUnit: (String) -> Unit,
+    onConverterSwapUnits: () -> Unit,
+    onConverterInputToken: (String) -> Unit,
+    onConverterBackspace: () -> Unit,
+    onConverterClear: () -> Unit,
+    onConverterToggleSign: () -> Unit,
+    onSendConvertedToExpression: (String, String) -> Unit,
     registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -362,6 +400,22 @@ private fun CompactPortraitCalculatorLayout(
             modifier = dismissToolbarModifier,
         ) { feature ->
             when (feature) {
+                CalculatorFeature.CONVERTER -> {
+                    ConverterScreen(
+                        state = uiState.converter,
+                        onSelectCategory = onConverterSelectCategory,
+                        onSelectFromUnit = onConverterSelectFromUnit,
+                        onSelectToUnit = onConverterSelectToUnit,
+                        onSwapUnits = onConverterSwapUnits,
+                        onInputToken = onConverterInputToken,
+                        onBackspace = onConverterBackspace,
+                        onClear = onConverterClear,
+                        onToggleSign = onConverterToggleSign,
+                        onSendToExpression = onSendConvertedToExpression,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 CalculatorFeature.MATRIX -> {
                     MatrixWorkspaceScreen(
                         resultValue = uiState.committedValue,
@@ -511,6 +565,15 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
+    onConverterSelectCategory: (UnitCategory) -> Unit,
+    onConverterSelectFromUnit: (String) -> Unit,
+    onConverterSelectToUnit: (String) -> Unit,
+    onConverterSwapUnits: () -> Unit,
+    onConverterInputToken: (String) -> Unit,
+    onConverterBackspace: () -> Unit,
+    onConverterClear: () -> Unit,
+    onConverterToggleSign: () -> Unit,
+    onSendConvertedToExpression: (String, String) -> Unit,
     registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -595,6 +658,22 @@ private fun ExpandedLandscapeCalculatorLayout(
             modifier = rightPaneModifier,
         ) { feature ->
             when (feature) {
+                CalculatorFeature.CONVERTER -> {
+                    ConverterScreen(
+                        state = uiState.converter,
+                        onSelectCategory = onConverterSelectCategory,
+                        onSelectFromUnit = onConverterSelectFromUnit,
+                        onSelectToUnit = onConverterSelectToUnit,
+                        onSwapUnits = onConverterSwapUnits,
+                        onInputToken = onConverterInputToken,
+                        onBackspace = onConverterBackspace,
+                        onClear = onConverterClear,
+                        onToggleSign = onConverterToggleSign,
+                        onSendToExpression = onSendConvertedToExpression,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 CalculatorFeature.MATRIX -> {
                     MatrixWorkspaceScreen(
                         resultValue = uiState.committedValue,
@@ -975,6 +1054,49 @@ fun WorkspaceFloatingToolbar(
                         }
 
                         Spacer(modifier = Modifier.width(trailingSlotGap))
+                    }
+                }
+            }
+
+            // Compact 5-dot page indicator visible only in retracted mode (slides away smoothly on expand)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isExpanded,
+                enter = fadeIn(tween(150)) + expandHorizontally(
+                    expandFrom = Alignment.CenterHorizontally,
+                    animationSpec = layoutSpringIntSize,
+                ),
+                exit = fadeOut(tween(110)) + shrinkHorizontally(
+                    shrinkTowards = Alignment.CenterHorizontally,
+                    animationSpec = layoutSpringIntSize,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(end = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    features.forEach { plugin ->
+                        val isActive = plugin.feature == activeFeature
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (isActive) 10.dp else 4.dp,
+                            animationSpec = layoutSpringDp,
+                            label = "toolbar_dot_width",
+                        )
+                        val dotColor by animateColorAsState(
+                            targetValue = if (isActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)
+                            },
+                            animationSpec = tween(160),
+                            label = "toolbar_dot_color",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = dotWidth, height = 4.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
                     }
                 }
             }

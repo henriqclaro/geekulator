@@ -331,6 +331,114 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val Converter: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Converter",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 8.5f)
+                lineTo(19f, 8.5f)
+                moveTo(15.5f, 5f)
+                lineTo(19f, 8.5f)
+                lineTo(15.5f, 12f)
+                moveTo(19f, 15.5f)
+                lineTo(5f, 15.5f)
+                moveTo(8.5f, 12f)
+                lineTo(5f, 15.5f)
+                lineTo(8.5f, 19f)
+            }
+        }.build()
+    }
+
+    val SwapVertical: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SwapVertical",
+            defaultWidth = 22.dp,
+            defaultHeight = 22.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(8.5f, 4.5f)
+                lineTo(8.5f, 19.5f)
+                moveTo(5f, 8f)
+                lineTo(8.5f, 4.5f)
+                lineTo(12f, 8f)
+                moveTo(15.5f, 19.5f)
+                lineTo(15.5f, 4.5f)
+                moveTo(12f, 16f)
+                lineTo(15.5f, 19.5f)
+                lineTo(19f, 16f)
+            }
+        }.build()
+    }
+
+    val SendToExpression: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SendToExpression",
+            defaultWidth = 22.dp,
+            defaultHeight = 22.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 19f)
+                lineTo(19f, 5f)
+                moveTo(10.5f, 5f)
+                lineTo(19f, 5f)
+                lineTo(19f, 13.5f)
+            }
+        }.build()
+    }
+
+    val Search: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Search",
+            defaultWidth = 22.dp,
+            defaultHeight = 22.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(11f, 4.5f)
+                curveTo(14.6f, 4.5f, 17.5f, 7.4f, 17.5f, 11f)
+                curveTo(17.5f, 14.6f, 14.6f, 17.5f, 11f, 17.5f)
+                curveTo(7.4f, 17.5f, 4.5f, 14.6f, 4.5f, 11f)
+                curveTo(4.5f, 7.4f, 7.4f, 4.5f, 11f, 4.5f)
+                moveTo(15.8f, 15.8f)
+                lineTo(20f, 20f)
+            }
+        }.build()
+    }
 }
 
 /**

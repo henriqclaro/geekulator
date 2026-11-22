@@ -234,4 +234,33 @@
     <string name="keypad_ctx_units">Einheiten &amp; SI</string>
     <string name="keypad_ctx_units_desc">Einheitenumrechnung, SI &amp; Konstanten</string>
     <string name="cd_key_mode_cycle">Tastaturmodus: %1$s. Tippen zum Wechseln, lang drücken zum Auswählen</string>
+
+    <!-- Einheitenumrechner -->
+    <string name="nav_converter">Umrechner</string>
+    <string name="unit_cat_digital_storage">Speicher</string>
+    <string name="unit_cat_data_rate">Datenrate</string>
+    <string name="unit_cat_length">Länge</string>
+    <string name="unit_cat_mass">Masse</string>
+    <string name="unit_cat_time">Zeit</string>
+    <string name="unit_cat_frequency">Frequenz</string>
+    <string name="unit_cat_area">Fläche</string>
+    <string name="unit_cat_volume">Volumen</string>
+    <string name="unit_cat_speed">Geschwindigkeit</string>
+    <string name="unit_cat_temperature">Temperatur</string>
+    <string name="unit_cat_pressure">Druck</string>
+    <string name="unit_cat_energy">Energie</string>
+    <string name="unit_cat_power">Leistung</string>
+    <string name="unit_cat_force">Kraft</string>
+    <string name="unit_cat_angle">Winkel</string>
+    <string name="unit_cat_fuel_economy">Verbrauch</string>
+    <string name="converter_from_label">Von</string>
+    <string name="converter_to_label">Nach</string>
+    <string name="converter_all_units_heading">Alle Einheiten</string>
+    <string name="converter_pick_category_title">Kategorie wählen</string>
+    <string name="converter_pick_unit_title">Einheit wählen</string>
+    <string name="converter_search_hint">Kategorien oder Einheiten suchen…</string>
+    <string name="cd_converter_search">Einheitenkategorien suchen</string>
+    <string name="cd_converter_swap">Quell- und Zieleinheit tauschen</string>
+    <string name="cd_converter_send_expression">Wert und Einheit an Rechner senden</string>
+    <string name="cd_converter_toggle_sign">Vorzeichen wechseln</string>
 </resources>

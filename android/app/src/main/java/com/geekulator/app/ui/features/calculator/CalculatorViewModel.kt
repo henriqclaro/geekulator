@@ -2,6 +2,8 @@ package com.geekulator.app.ui.features.calculator
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.geekulator.app.data.local.prefs.ConverterPreferencesRepository
+import com.geekulator.app.data.local.prefs.InMemoryConverterPreferencesRepository
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
@@ -22,6 +24,7 @@ import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
+import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.ArgumentSlotSpan
@@ -46,6 +49,8 @@ class CalculatorViewModel(
     private val evalDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val themePreferencesRepository: ThemePreferencesRepository =
         InMemoryThemePreferencesRepository(),
+    private val converterPreferencesRepository: ConverterPreferencesRepository =
+        InMemoryConverterPreferencesRepository(),
     private val sessionPersistenceRepository: SessionPersistenceRepository =
         InMemorySessionPersistenceRepository(),
 ) : ViewModel() {
@@ -70,8 +75,9 @@ class CalculatorViewModel(
 
     fun syncSessionFromStorage() {
         viewModelScope.launch {
-            val restored = withContext(evalDispatcher) {
-                sessionPersistenceRepository.restoreIntoEngine(engine)
+            val (restored, convPrefs) = withContext(evalDispatcher) {
+                sessionPersistenceRepository.restoreIntoEngine(engine) to
+                    converterPreferencesRepository.getSavedPreferences()
             }
             _uiState.update { state ->
                 state.copy(
@@ -89,8 +95,14 @@ class CalculatorViewModel(
                     } else {
                         state.statistics
                     },
+                    converter = state.converter.copy(
+                        category = convPrefs.category,
+                        fromUnitId = convPrefs.fromUnitId,
+                        toUnitId = convPrefs.toUnitId,
+                    ),
                 )
             }
+            recomputeConverterBatch()
         }
     }
 
@@ -454,7 +466,144 @@ class CalculatorViewModel(
                 }
             }
 
+            CalculatorFeature.CONVERTER -> {
+                if (_uiState.value.converter.items.isEmpty()) {
+                    recomputeConverterBatch()
+                }
+            }
+
             else -> Unit
+        }
+    }
+
+    fun onConverterSelectCategory(category: UnitCategory) {
+        val from = category.defaultFromUnitId
+        val to = category.defaultToUnitId
+        _uiState.update { state ->
+            state.copy(
+                converter = state.converter.copy(
+                    category = category,
+                    fromUnitId = from,
+                    toUnitId = to,
+                ),
+            )
+        }
+        persistConverterSelection(category, from, to)
+        recomputeConverterBatch()
+    }
+
+    fun onConverterSelectFromUnit(unitId: String) {
+        val cur = _uiState.value.converter
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(fromUnitId = unitId))
+        }
+        persistConverterSelection(cur.category, unitId, cur.toUnitId)
+        recomputeConverterBatch()
+    }
+
+    fun onConverterSelectToUnit(unitId: String) {
+        val cur = _uiState.value.converter
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(toUnitId = unitId))
+        }
+        persistConverterSelection(cur.category, cur.fromUnitId, unitId)
+    }
+
+    fun onConverterSwapUnits() {
+        val cur = _uiState.value.converter
+        val newFrom = cur.toUnitId
+        val newTo = cur.fromUnitId
+        _uiState.update { state ->
+            state.copy(
+                converter = state.converter.copy(
+                    fromUnitId = newFrom,
+                    toUnitId = newTo,
+                ),
+            )
+        }
+        persistConverterSelection(cur.category, newFrom, newTo)
+        recomputeConverterBatch()
+    }
+
+    fun onConverterInputToken(token: String) {
+        val cur = _uiState.value.converter.inputText
+        val updated = when (token) {
+            "." -> if (cur.contains(".")) cur else if (cur.isEmpty() || cur == "-") "${cur}0." else "$cur."
+            "00" -> if (cur == "0") "0" else "$cur$token"
+            else -> if (cur == "0") token else if (cur == "-0") "-$token" else "$cur$token"
+        }.take(24)
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(inputText = updated))
+        }
+        recomputeConverterBatch()
+    }
+
+    fun onConverterBackspace() {
+        val cur = _uiState.value.converter.inputText
+        val updated = if (cur.length <= 1 || (cur.length == 2 && cur.startsWith("-"))) {
+            "0"
+        } else {
+            cur.dropLast(1)
+        }
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(inputText = updated))
+        }
+        recomputeConverterBatch()
+    }
+
+    fun onConverterClear() {
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(inputText = "0"))
+        }
+        recomputeConverterBatch()
+    }
+
+    fun onConverterToggleSign() {
+        val cur = _uiState.value.converter.inputText
+        val updated = when {
+            cur == "0" || cur.isEmpty() -> cur
+            cur.startsWith("-") -> cur.removePrefix("-")
+            else -> "-$cur"
+        }
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(inputText = updated))
+        }
+        recomputeConverterBatch()
+    }
+
+    fun onSendConvertedToExpression(valueText: String, exprToken: String) {
+        val cleanVal = valueText.trim().ifEmpty { "0" }
+        val expr = "$cleanVal $exprToken"
+        _uiState.update { state ->
+            state.copy(activeFeature = CalculatorFeature.EXPRESSION)
+        }
+        onExpressionChanged(expr)
+    }
+
+    private fun persistConverterSelection(
+        category: UnitCategory,
+        fromUnitId: String,
+        toUnitId: String,
+    ) {
+        viewModelScope.launch(evalDispatcher) {
+            converterPreferencesRepository.saveSelection(category, fromUnitId, toUnitId)
+        }
+    }
+
+    private fun recomputeConverterBatch() {
+        val snap = _uiState.value.converter
+        viewModelScope.launch {
+            val res = withContext(evalDispatcher) {
+                engine.convertUnitBatch(snap.inputText, snap.fromUnitId, snap.category)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    converter = state.converter.copy(
+                        items = if (res.ok) res.items else state.converter.items,
+                        hasError = !res.ok,
+                    ),
+                )
+            }
         }
     }
 
@@ -1020,6 +1169,7 @@ class CalculatorViewModel(
                 savedFunctions = state.savedFunctions,
                 graphing = state.graphing,
                 statistics = state.statistics,
+                converter = state.converter,
             )
         }
     }

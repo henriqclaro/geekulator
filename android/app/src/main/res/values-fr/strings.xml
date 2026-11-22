@@ -234,4 +234,33 @@
     <string name="keypad_ctx_units">Unités et SI</string>
     <string name="keypad_ctx_units_desc">Conversions d\'unités, SI et constantes</string>
     <string name="cd_key_mode_cycle">Mode du clavier : %1$s. Appuyez pour changer, maintenez pour choisir</string>
+
+    <!-- Convertisseur d\'Unités -->
+    <string name="nav_converter">Convertisseur</string>
+    <string name="unit_cat_digital_storage">Stockage</string>
+    <string name="unit_cat_data_rate">Débit de Données</string>
+    <string name="unit_cat_length">Longueur</string>
+    <string name="unit_cat_mass">Masse</string>
+    <string name="unit_cat_time">Temps</string>
+    <string name="unit_cat_frequency">Fréquence</string>
+    <string name="unit_cat_area">Surface</string>
+    <string name="unit_cat_volume">Volume</string>
+    <string name="unit_cat_speed">Vitesse</string>
+    <string name="unit_cat_temperature">Température</string>
+    <string name="unit_cat_pressure">Pression</string>
+    <string name="unit_cat_energy">Énergie</string>
+    <string name="unit_cat_power">Puissance</string>
+    <string name="unit_cat_force">Force</string>
+    <string name="unit_cat_angle">Angle</string>
+    <string name="unit_cat_fuel_economy">Consommation</string>
+    <string name="converter_from_label">De</string>
+    <string name="converter_to_label">Vers</string>
+    <string name="converter_all_units_heading">Toutes les Unités</string>
+    <string name="converter_pick_category_title">Choisir une Catégorie</string>
+    <string name="converter_pick_unit_title">Choisir une Unité</string>
+    <string name="converter_search_hint">Rechercher catégories ou unités…</string>
+    <string name="cd_converter_search">Rechercher des catégories d\'unités</string>
+    <string name="cd_converter_swap">Inverser les unités source et cible</string>
+    <string name="cd_converter_send_expression">Envoyer la valeur et l\'unité à la calculatrice</string>
+    <string name="cd_converter_toggle_sign">Inverser le signe positif ou négatif</string>
 </resources>

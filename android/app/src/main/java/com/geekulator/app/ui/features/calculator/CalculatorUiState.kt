@@ -3,6 +3,7 @@ package com.geekulator.app.ui.features.calculator
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.PlotBatchResult
@@ -12,7 +13,17 @@ import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.Viewport2D
+
+data class ConverterUiState(
+    val category: UnitCategory = UnitCategory.DIGITAL_STORAGE,
+    val fromUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultFromUnitId,
+    val toUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultToUnitId,
+    val inputText: String = "1",
+    val items: List<ConvertedUnitItem> = emptyList(),
+    val hasError: Boolean = false,
+)
 
 data class GraphingUiState(
     val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
@@ -65,4 +76,5 @@ data class CalculatorUiState(
     val savedFunctions: List<SessionFunction> = emptyList(),
     val graphing: GraphingUiState = GraphingUiState(),
     val statistics: StatisticsUiState = StatisticsUiState(),
+    val converter: ConverterUiState = ConverterUiState(),
 )

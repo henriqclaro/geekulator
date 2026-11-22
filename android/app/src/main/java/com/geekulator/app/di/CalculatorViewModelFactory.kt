@@ -15,6 +15,7 @@ class CalculatorViewModelFactory(
                 errorMapper = container.calcErrorMapper,
                 evalDispatcher = container.evalDispatcher,
                 themePreferencesRepository = container.themePreferencesRepository,
+                converterPreferencesRepository = container.converterPreferencesRepository,
                 sessionPersistenceRepository = container.sessionPersistenceRepository,
             ) as T
         }

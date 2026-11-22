@@ -37,10 +37,11 @@ class Phase6ExtensionAndPersistenceTest {
     @Test
     fun defaultFeatureRegistryRegistersAllFourBuiltInWorkspaces() {
         val plugins = DefaultFeatureRegistry.builtInFeatures()
-        assertEquals(4, plugins.size)
+        assertEquals(5, plugins.size)
         assertEquals(
             listOf(
                 CalculatorFeature.EXPRESSION,
+                CalculatorFeature.CONVERTER,
                 CalculatorFeature.GRAPHING,
                 CalculatorFeature.MATRIX,
                 CalculatorFeature.STATISTICS,

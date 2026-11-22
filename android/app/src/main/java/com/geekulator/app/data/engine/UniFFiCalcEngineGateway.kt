@@ -5,6 +5,8 @@ import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.ConversionBatchResult
+import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
@@ -21,6 +23,7 @@ import com.geekulator.app.domain.model.ResourceLimitKind
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.SyntaxErrorKind
+import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ffi.CalcEngine
 import com.geekulator.app.ffi.CancelHandle
@@ -34,6 +37,7 @@ import com.geekulator.app.ffi.FfiPlotFeaturePoint
 import com.geekulator.app.ffi.FfiRegressionKind
 import com.geekulator.app.ffi.FfiResourceLimitKind
 import com.geekulator.app.ffi.FfiSyntaxErrorKind
+import com.geekulator.app.ffi.FfiUnitCategory
 import com.geekulator.app.ffi.FfiViewport2D
 import com.geekulator.app.ffi.InternalException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -355,6 +359,48 @@ class UniFFiCalcEngineGateway(
             )
         } catch (_: InternalException) {
             DistributionResult(ok = false, error = CalcError.InternalError)
+        }
+    }
+
+    override fun convertUnitBatch(
+        valueInput: String,
+        fromUnitId: String,
+        category: UnitCategory,
+    ): ConversionBatchResult {
+        return try {
+            val ffiCat = when (category) {
+                UnitCategory.DIGITAL_STORAGE -> FfiUnitCategory.DIGITAL_STORAGE
+                UnitCategory.DATA_TRANSFER_RATE -> FfiUnitCategory.DATA_TRANSFER_RATE
+                UnitCategory.LENGTH -> FfiUnitCategory.LENGTH
+                UnitCategory.MASS -> FfiUnitCategory.MASS
+                UnitCategory.TIME -> FfiUnitCategory.TIME
+                UnitCategory.FREQUENCY -> FfiUnitCategory.FREQUENCY
+                UnitCategory.AREA -> FfiUnitCategory.AREA
+                UnitCategory.VOLUME -> FfiUnitCategory.VOLUME
+                UnitCategory.SPEED -> FfiUnitCategory.SPEED
+                UnitCategory.TEMPERATURE -> FfiUnitCategory.TEMPERATURE
+                UnitCategory.PRESSURE -> FfiUnitCategory.PRESSURE
+                UnitCategory.ENERGY -> FfiUnitCategory.ENERGY
+                UnitCategory.POWER -> FfiUnitCategory.POWER
+                UnitCategory.FORCE -> FfiUnitCategory.FORCE
+                UnitCategory.ANGLE -> FfiUnitCategory.ANGLE
+                UnitCategory.FUEL_ECONOMY -> FfiUnitCategory.FUEL_ECONOMY
+            }
+            val res = engineLazy.value.convertUnitBatch(valueInput, fromUnitId, ffiCat)
+            ConversionBatchResult(
+                ok = res.ok,
+                items = res.items.map {
+                    ConvertedUnitItem(
+                        unitId = it.unitId,
+                        symbol = it.symbol,
+                        exprToken = it.exprToken,
+                        formattedValue = it.formattedValue,
+                    )
+                },
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            ConversionBatchResult(ok = false, error = CalcError.InternalError)
         }
     }
 
