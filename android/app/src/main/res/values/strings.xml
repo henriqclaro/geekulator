@@ -263,4 +263,6 @@
     <string name="cd_converter_swap">Swap source and target units</string>
     <string name="cd_converter_send_expression">Send value and unit to Expression calculator</string>
     <string name="cd_converter_toggle_sign">Toggle positive or negative sign</string>
+    <string name="cd_converter_collapse_keypad">Collapse converter keypad</string>
+    <string name="cd_converter_expand_keypad">Expand converter keypad</string>
 </resources>

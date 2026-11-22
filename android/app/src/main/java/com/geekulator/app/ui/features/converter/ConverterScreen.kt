@@ -1,11 +1,19 @@
 package com.geekulator.app.ui.features.converter
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -42,13 +49,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +69,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
@@ -108,12 +119,24 @@ fun ConverterScreen(
     val bounce = prefs.motionBounceMode
 
     var pickerTarget by remember { mutableStateOf(UnitPickerTarget.NONE) }
+    var isKeypadExpanded by rememberSaveable { mutableStateOf(true) }
     var swapRotationTarget by remember { mutableFloatStateOf(0f) }
     val swapRotation by animateFloatAsState(
         targetValue = swapRotationTarget,
         animationSpec = expressiveSpringSpec(),
         label = "converter_swap_rotation",
     )
+    val keypadChevronRotation by animateFloatAsState(
+        targetValue = if (isKeypadExpanded) 0f else 180f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "converter_keypad_chevron_rot",
+    )
+    val density = LocalDensity.current
+    val dragThresholdPx = remember(density) { with(density) { 18.dp.toPx() } }
+    var handleDragSum by remember { mutableFloatStateOf(0f) }
 
     val fromItem = remember(state.items, state.fromUnitId) {
         state.items.firstOrNull { it.unitId == state.fromUnitId } ?: state.items.firstOrNull()
@@ -226,6 +249,9 @@ fun ConverterScreen(
                     displayValue = fromFormatted,
                     emphasized = false,
                     onPickUnit = { pickerTarget = UnitPickerTarget.FROM },
+                    onTapCard = {
+                        if (!isKeypadExpanded) isKeypadExpanded = true
+                    },
                 )
 
                 ConverterValueCard(
@@ -234,6 +260,7 @@ fun ConverterScreen(
                     displayValue = toFormatted,
                     emphasized = true,
                     onPickUnit = { pickerTarget = UnitPickerTarget.TO },
+                    onTapCard = {},
                 )
             }
 
@@ -284,10 +311,10 @@ fun ConverterScreen(
             }
         }
 
-        // 3. Live "All Units" Comparison List with Positional Grouped Shapes
+        // 3. Live "All Units" Comparison List with Positional Grouped Shapes (expands smoothly when keypad retracts)
         Column(
             modifier = Modifier
-                .weight(0.42f)
+                .weight(1f)
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -323,11 +350,22 @@ fun ConverterScreen(
                         } else {
                             colors.surfaceContainerLow
                         },
-                        animationSpec = tween(160),
+                        animationSpec = tween(170),
                         label = "conv_row_bg",
+                    )
+                    val symbolColor by animateColorAsState(
+                        targetValue = if (isTarget) colors.onPrimaryContainer else colors.primary,
+                        animationSpec = tween(170),
+                        label = "conv_row_sym_fg",
+                    )
+                    val valueColor by animateColorAsState(
+                        targetValue = if (isTarget) colors.onPrimaryContainer else colors.onSurface,
+                        animationSpec = tween(170),
+                        label = "conv_row_val_fg",
                     )
                     Row(
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
                             .clip(rowShape)
                             .background(rowBg)
@@ -347,7 +385,7 @@ fun ConverterScreen(
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
-                            color = if (isTarget) colors.onPrimaryContainer else colors.primary,
+                            color = symbolColor,
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -355,7 +393,7 @@ fun ConverterScreen(
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontWeight = if (isTarget) FontWeight.SemiBold else FontWeight.Medium,
                             ),
-                            color = if (isTarget) colors.onPrimaryContainer else colors.onSurface,
+                            color = valueColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.End,
@@ -366,23 +404,129 @@ fun ConverterScreen(
             }
         }
 
-        // 4. Tactile 4x4 Numeric Keypad + "Send to Expression" ImageVector Action
-        ConverterNumericKeypad(
-            onInputToken = onInputToken,
-            onBackspace = onBackspace,
-            onClear = onClear,
-            onToggleSign = onToggleSign,
-            onSendToExpression = {
-                val targetToken = toItem?.exprToken ?: fromItem?.exprToken ?: ""
-                val targetVal = toItem?.formattedValue ?: state.inputText
-                if (targetToken.isNotEmpty()) {
-                    onSendToExpression(targetVal, targetToken)
+        // 4. Minimalist Retract / Expand Keypad Handle + Collapsible 4x4 Numeric Keypad
+        val toggleKeypadDesc = if (isKeypadExpanded) {
+            stringResource(R.string.cd_converter_collapse_keypad)
+        } else {
+            stringResource(R.string.cd_converter_expand_keypad)
+        }
+        val handleInteraction = remember { MutableInteractionSource() }
+        val handlePressed by handleInteraction.collectIsPressedAsState()
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .expressivePressScale(
+                        isPressed = handlePressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    )
+                    .clip(PillShape)
+                    .background(colors.surfaceContainerHigh)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = toggleKeypadDesc
+                    }
+                    .clickable(
+                        interactionSource = handleInteraction,
+                        indication = null,
+                    ) {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        isKeypadExpanded = !isKeypadExpanded
+                    }
+                    .pointerInput(isKeypadExpanded, prefs.hapticsEnabled) {
+                        detectVerticalDragGestures(
+                            onDragStart = { handleDragSum = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                handleDragSum += dragAmount
+                                if (handleDragSum >= dragThresholdPx && isKeypadExpanded) {
+                                    change.consume()
+                                    isKeypadExpanded = false
+                                    handleDragSum = 0f
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                } else if (handleDragSum <= -dragThresholdPx && !isKeypadExpanded) {
+                                    change.consume()
+                                    isKeypadExpanded = true
+                                    handleDragSum = 0f
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 22.dp, height = 3.dp)
+                            .clip(CircleShape)
+                            .background(colors.onSurfaceVariant.copy(alpha = 0.45f)),
+                    )
+                    Icon(
+                        imageVector = GeekulatorIcons.ChevronDown,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier
+                            .size(15.dp)
+                            .graphicsLayer { rotationZ = keypadChevronRotation },
+                    )
                 }
-            },
-            modifier = Modifier
-                .weight(0.58f)
-                .fillMaxWidth(),
-        )
+            }
+
+            AnimatedVisibility(
+                visible = isKeypadExpanded,
+                enter = fadeIn(tween(150)) + expandVertically(
+                    expandFrom = Alignment.Bottom,
+                    animationSpec = spring<IntSize>(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                ),
+                exit = fadeOut(tween(110)) + shrinkVertically(
+                    shrinkTowards = Alignment.Bottom,
+                    animationSpec = spring<IntSize>(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                ),
+            ) {
+                ConverterNumericKeypad(
+                    onInputToken = onInputToken,
+                    onBackspace = onBackspace,
+                    onClear = onClear,
+                    onToggleSign = onToggleSign,
+                    onSendToExpression = {
+                        val targetToken = toItem?.exprToken ?: fromItem?.exprToken ?: ""
+                        val targetVal = toItem?.formattedValue ?: state.inputText
+                        if (targetToken.isNotEmpty()) {
+                            onSendToExpression(targetVal, targetToken)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(256.dp),
+                )
+            }
+        }
     }
 
     if (pickerTarget != UnitPickerTarget.NONE) {
@@ -414,6 +558,7 @@ private fun ConverterValueCard(
     displayValue: String,
     emphasized: Boolean,
     onPickUnit: () -> Unit,
+    onTapCard: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -434,6 +579,11 @@ private fun ConverterValueCard(
                 },
                 drawBorder = prefs.showKeyBorders,
                 borderAlpha = 0.24f,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onTapCard,
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -466,11 +616,19 @@ private fun ConverterValueCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = unitSymbol,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (emphasized) colors.onPrimaryContainer else colors.onSurface,
-                )
+                AnimatedContent(
+                    targetState = unitSymbol,
+                    transitionSpec = { expressiveContentTransform() },
+                    label = "converter_unit_pill_anim",
+                ) { sym ->
+                    Text(
+                        text = sym,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = if (emphasized) colors.onPrimaryContainer else colors.onSurface,
+                    )
+                }
                 Icon(
                     imageVector = GeekulatorIcons.ChevronDown,
                     contentDescription = null,

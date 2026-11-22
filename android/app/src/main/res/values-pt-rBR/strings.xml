@@ -263,4 +263,6 @@
     <string name="cd_converter_swap">Inverter unidades de origem e destino</string>
     <string name="cd_converter_send_expression">Enviar valor e unidade para a calculadora</string>
     <string name="cd_converter_toggle_sign">Alternar sinal positivo ou negativo</string>
+    <string name="cd_converter_collapse_keypad">Recolher teclado do conversor</string>
+    <string name="cd_converter_expand_keypad">Expandir teclado do conversor</string>
 </resources>
