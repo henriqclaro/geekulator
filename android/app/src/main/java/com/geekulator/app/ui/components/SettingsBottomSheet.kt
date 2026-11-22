@@ -92,7 +92,7 @@ private val PLAYGROUND_EXPRESSIONS = listOf(
     "0.1 + 0.2 = 0.3",
     "integrate(x^2; x; 0; 3) = 9",
 )
-private val PLAYGROUND_KEYS = listOf("2nd", "π", "sin", "=")
+private val PLAYGROUND_KEYS = listOf("Sci", "π", "sin", "=")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

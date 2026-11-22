@@ -222,4 +222,16 @@
     <string name="stats_param_n">n</string>
     <string name="stats_param_p">p</string>
     <string name="stats_param_lambda">λ</string>
+
+    <!-- Modos Contextuales del Teclado -->
+    <string name="keypad_mode_picker_title">Modo del Teclado</string>
+    <string name="keypad_ctx_scientific">Científico</string>
+    <string name="keypad_ctx_scientific_desc">Trig, logs, potencias, π, e</string>
+    <string name="keypad_ctx_complex">Complejos</string>
+    <string name="keypad_ctx_complex_desc">Imaginario i, polar ∠, conj, arg</string>
+    <string name="keypad_ctx_calculus">Cálculo y CAS</string>
+    <string name="keypad_ctx_calculus_desc">d/dx, ∫, ∑, ∏, solve, expand</string>
+    <string name="keypad_ctx_units">Unidades y SI</string>
+    <string name="keypad_ctx_units_desc">Conversiones de unidades, SI y constantes</string>
+    <string name="cd_key_mode_cycle">Modo del teclado: %1$s. Toca para cambiar, mantén para elegir</string>
 </resources>

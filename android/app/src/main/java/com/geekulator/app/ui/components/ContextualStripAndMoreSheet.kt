@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
+import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
@@ -59,6 +60,7 @@ import com.geekulator.app.ui.theme.expressivePressScale
 
 @Composable
 fun ContextualFunctionStrip(
+    keypadContext: KeypadContext = KeypadContext.SCIENTIFIC,
     hasArgumentSlots: Boolean,
     onNextSlot: () -> Unit,
     onInsertSymbol: (String) -> Unit,
@@ -69,6 +71,7 @@ fun ContextualFunctionStrip(
     val nextSlotDesc = stringResource(R.string.cd_next_slot)
     val moreLabel = stringResource(R.string.action_more_symbols)
     val moreDesc = stringResource(R.string.cd_more_symbols)
+    val stripItems = remember(keypadContext) { MathSymbolCatalog.contextualItemsFor(keypadContext) }
 
     Row(
         modifier = modifier
@@ -98,7 +101,7 @@ fun ContextualFunctionStrip(
                 )
             }
 
-            MathSymbolCatalog.contextualQuickItems.forEach { item ->
+            stripItems.forEach { item ->
                 val itemLabel = item.label
                 ExpressiveStripChip(
                     label = itemLabel,

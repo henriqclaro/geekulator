@@ -24,7 +24,6 @@ import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.domain.model.Viewport2D
-import com.geekulator.app.ui.components.AltModeState
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.MathAutocompleteCandidate
 import com.geekulator.app.ui.components.MathSymbolCatalog
@@ -138,10 +137,6 @@ class CalculatorViewModel(
         }
         val finalCursor = nextActiveSlot?.let { it.last + 1 } ?: afterInsertCursor
 
-        if (consumeSingleShotAlt && current.altMode == AltModeState.SINGLE_SHOT) {
-            _uiState.update { it.copy(altMode = AltModeState.OFF) }
-        }
-
         updateExpressionInternal(
             newExpression = updatedExpr,
             newCursor = finalCursor,
@@ -237,25 +232,15 @@ class CalculatorViewModel(
         )
     }
 
-    fun onToggleAltMode() {
+    fun onCycleKeypadContext() {
         _uiState.update { state ->
-            val next = when (state.altMode) {
-                AltModeState.OFF -> AltModeState.SINGLE_SHOT
-                AltModeState.SINGLE_SHOT -> AltModeState.OFF
-                AltModeState.LOCKED -> AltModeState.OFF
-            }
-            state.copy(altMode = next)
+            state.copy(keypadContext = state.keypadContext.next())
         }
     }
 
-    fun onLockAltMode() {
+    fun onSelectKeypadContext(context: KeypadContext) {
         _uiState.update { state ->
-            val next = if (state.altMode == AltModeState.LOCKED) {
-                AltModeState.OFF
-            } else {
-                AltModeState.LOCKED
-            }
-            state.copy(altMode = next)
+            state.copy(keypadContext = context)
         }
     }
 
@@ -1027,6 +1012,7 @@ class CalculatorViewModel(
         requestGeneration.incrementAndGet()
         _uiState.update { state ->
             CalculatorUiState(
+                keypadContext = state.keypadContext,
                 angleUnit = state.angleUnit,
                 activeFeature = state.activeFeature,
                 committedHistory = state.committedHistory,

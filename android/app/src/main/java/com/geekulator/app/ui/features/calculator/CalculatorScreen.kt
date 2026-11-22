@@ -114,8 +114,8 @@ fun CalculatorScreen(
     onSelectArgumentSlot: (ArgumentSlotSpan) -> Unit,
     onNextArgumentSlot: () -> Unit,
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
-    onToggleAltMode: () -> Unit,
-    onLockAltMode: () -> Unit,
+    onCycleKeypadContext: () -> Unit,
+    onSelectKeypadContext: (KeypadContext) -> Unit,
     onCycleAngleUnit: () -> Unit,
     onSelectFeature: (CalculatorFeature) -> Unit,
     onSelectPaletteMode: (ThemePaletteMode) -> Unit,
@@ -176,8 +176,8 @@ fun CalculatorScreen(
                 onSelectArgumentSlot = onSelectArgumentSlot,
                 onNextArgumentSlot = onNextArgumentSlot,
                 onApplyAutocomplete = onApplyAutocomplete,
-                onToggleAltMode = onToggleAltMode,
-                onLockAltMode = onLockAltMode,
+                onCycleKeypadContext = onCycleKeypadContext,
+                onSelectKeypadContext = onSelectKeypadContext,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onSelectFeature = onSelectFeature,
                 onSelectDisclosureMode = onSelectDisclosureMode,
@@ -211,8 +211,8 @@ fun CalculatorScreen(
                 onSelectArgumentSlot = onSelectArgumentSlot,
                 onNextArgumentSlot = onNextArgumentSlot,
                 onApplyAutocomplete = onApplyAutocomplete,
-                onToggleAltMode = onToggleAltMode,
-                onLockAltMode = onLockAltMode,
+                onCycleKeypadContext = onCycleKeypadContext,
+                onSelectKeypadContext = onSelectKeypadContext,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onSelectFeature = onSelectFeature,
                 onSelectDisclosureMode = onSelectDisclosureMode,
@@ -294,8 +294,8 @@ private fun CompactPortraitCalculatorLayout(
     onSelectArgumentSlot: (ArgumentSlotSpan) -> Unit,
     onNextArgumentSlot: () -> Unit,
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
-    onToggleAltMode: () -> Unit,
-    onLockAltMode: () -> Unit,
+    onCycleKeypadContext: () -> Unit,
+    onSelectKeypadContext: (KeypadContext) -> Unit,
     onCycleAngleUnit: () -> Unit,
     onSelectFeature: (CalculatorFeature) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
@@ -419,6 +419,7 @@ private fun CompactPortraitCalculatorLayout(
                 )
 
                 ContextualFunctionStrip(
+                    keypadContext = uiState.keypadContext,
                     hasArgumentSlots = argumentSlots.isNotEmpty(),
                     onNextSlot = onNextArgumentSlot,
                     onInsertSymbol = { token -> onInsertToken(token, false) },
@@ -429,10 +430,10 @@ private fun CompactPortraitCalculatorLayout(
                 )
 
                 ExpressiveKeypad(
-                    altMode = uiState.altMode,
+                    keypadContext = uiState.keypadContext,
                     onInsertToken = onInsertToken,
-                    onToggleAlt = onToggleAltMode,
-                    onLockAlt = onLockAltMode,
+                    onCycleKeypadContext = onCycleKeypadContext,
+                    onSelectKeypadContext = onSelectKeypadContext,
                     onClear = onClear,
                     onBackspace = onBackspace,
                     onCommit = onCommit,
@@ -481,8 +482,8 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSelectArgumentSlot: (ArgumentSlotSpan) -> Unit,
     onNextArgumentSlot: () -> Unit,
     onApplyAutocomplete: (MathAutocompleteCandidate) -> Unit,
-    onToggleAltMode: () -> Unit,
-    onLockAltMode: () -> Unit,
+    onCycleKeypadContext: () -> Unit,
+    onSelectKeypadContext: (KeypadContext) -> Unit,
     onCycleAngleUnit: () -> Unit,
     onSelectFeature: (CalculatorFeature) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
@@ -641,6 +642,7 @@ private fun ExpandedLandscapeCalculatorLayout(
             )
 
             ContextualFunctionStrip(
+                keypadContext = uiState.keypadContext,
                 hasArgumentSlots = argumentSlots.isNotEmpty(),
                 onNextSlot = onNextArgumentSlot,
                 onInsertSymbol = { token -> onInsertToken(token, false) },
@@ -651,10 +653,10 @@ private fun ExpandedLandscapeCalculatorLayout(
             )
 
             ExpressiveKeypad(
-                altMode = uiState.altMode,
+                keypadContext = uiState.keypadContext,
                 onInsertToken = onInsertToken,
-                onToggleAlt = onToggleAltMode,
-                onLockAlt = onLockAltMode,
+                onCycleKeypadContext = onCycleKeypadContext,
+                onSelectKeypadContext = onSelectKeypadContext,
                 onClear = onClear,
                 onBackspace = onBackspace,
                 onCommit = onCommit,

@@ -11,7 +11,6 @@ import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
-import com.geekulator.app.ui.components.AltModeState
 import com.geekulator.app.ui.components.DefaultKeypadLayout
 import com.geekulator.app.ui.components.KeyToneRole
 import com.geekulator.app.ui.components.MathSymbolCatalog
@@ -164,32 +163,58 @@ class CalculatorExpressiveUiTest {
     }
 
     @Test
-    fun alt_mode_supports_single_shot_auto_reset_and_double_tap_lock() {
+    fun keypad_context_modes_keep_20_core_keys_invariant_and_swap_contextual_slots_and_strip() {
         val vm = createViewModel()
+        assertEquals(KeypadContext.SCIENTIFIC, vm.uiState.value.keypadContext)
 
-        assertEquals(AltModeState.OFF, vm.uiState.value.altMode)
+        // Single tap cycles SCIENTIFIC -> COMPLEX -> CALCULUS -> UNITS -> SCIENTIFIC
+        vm.onCycleKeypadContext()
+        assertEquals(KeypadContext.COMPLEX, vm.uiState.value.keypadContext)
+        vm.onCycleKeypadContext()
+        assertEquals(KeypadContext.CALCULUS, vm.uiState.value.keypadContext)
+        vm.onCycleKeypadContext()
+        assertEquals(KeypadContext.UNITS, vm.uiState.value.keypadContext)
+        vm.onCycleKeypadContext()
+        assertEquals(KeypadContext.SCIENTIFIC, vm.uiState.value.keypadContext)
 
-        // Single tap activates SINGLE_SHOT
-        vm.onToggleAltMode()
-        assertEquals(AltModeState.SINGLE_SHOT, vm.uiState.value.altMode)
+        // Direct selection jumps immediately to chosen context
+        vm.onSelectKeypadContext(KeypadContext.CALCULUS)
+        assertEquals(KeypadContext.CALCULUS, vm.uiState.value.keypadContext)
 
-        // Pressing a dual key consumes SINGLE_SHOT and resets to OFF
-        vm.onInsertToken("sin(", consumeSingleShotAlt = true)
-        scheduler.advanceUntilIdle()
-        assertEquals(AltModeState.OFF, vm.uiState.value.altMode)
-        assertEquals("sin(", vm.uiState.value.expression)
+        // Verify the 20 invariant core keys stay at identical coordinates across all 4 modes
+        val baseRows = DefaultKeypadLayout.rowsFor(KeypadContext.SCIENTIFIC)
+        val contextualCoords = setOf(0 to 0, 1 to 4, 2 to 4, 4 to 2)
+        KeypadContext.entries.forEach { ctx ->
+            val rows = DefaultKeypadLayout.rowsFor(ctx)
+            assertEquals(5, rows.size)
+            for (r in rows.indices) {
+                for (c in rows[r].indices) {
+                    if ((r to c) !in contextualCoords) {
+                        assertEquals(
+                            "Core key at ($r,$c) must remain invariant in $ctx",
+                            baseRows[r][c].primaryGlyph,
+                            rows[r][c].primaryGlyph,
+                        )
+                    }
+                }
+            }
+            // Verify mode cycle key label and 6 contextual strip items per mode
+            assertEquals(ctx.compactLabel, rows[0][0].primaryGlyph)
+            assertEquals(6, MathSymbolCatalog.contextualItemsFor(ctx).size)
+        }
 
-        // Double-tap locks ALT mode; dual keys do not reset LOCKED state
-        vm.onLockAltMode()
-        assertEquals(AltModeState.LOCKED, vm.uiState.value.altMode)
-        vm.onInsertToken("cos(", consumeSingleShotAlt = true)
-        scheduler.advanceUntilIdle()
-        assertEquals(AltModeState.LOCKED, vm.uiState.value.altMode)
-        assertEquals("sin(cos(", vm.uiState.value.expression)
+        // Verify exact contextual slots for each mode
+        val complexRows = DefaultKeypadLayout.rowsFor(KeypadContext.COMPLEX)
+        assertEquals("∠", complexRows[2][4].primaryGlyph)
+        assertEquals("i", complexRows[4][2].primaryGlyph)
 
-        // Single tap while locked unlocks back to OFF
-        vm.onToggleAltMode()
-        assertEquals(AltModeState.OFF, vm.uiState.value.altMode)
+        val calculusRows = DefaultKeypadLayout.rowsFor(KeypadContext.CALCULUS)
+        assertEquals(";", calculusRows[2][4].primaryGlyph)
+        assertEquals("x", calculusRows[4][2].primaryGlyph)
+
+        val unitsRows = DefaultKeypadLayout.rowsFor(KeypadContext.UNITS)
+        assertEquals("to", unitsRows[2][4].primaryGlyph)
+        assertEquals("Ans", unitsRows[4][2].primaryGlyph)
     }
 
     @Test
@@ -312,6 +337,7 @@ class CalculatorExpressiveUiTest {
         assertEquals(AngleUnit.RAD, vm.uiState.value.angleUnit)
 
         vm.onSelectFeature(CalculatorFeature.GRAPHING)
+        scheduler.advanceUntilIdle()
         assertEquals(CalculatorFeature.GRAPHING, vm.uiState.value.activeFeature)
     }
 

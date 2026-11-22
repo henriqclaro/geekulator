@@ -37,7 +37,8 @@ class Phase3SymbolicAndCalculusTest {
 
     @Test
     fun contextualStripContainsCalculusAndCasTemplatesWithArgumentChips() {
-        val labels = MathSymbolCatalog.contextualQuickItems.map { it.label }.toSet()
+        val calculusItems = MathSymbolCatalog.contextualItemsFor(KeypadContext.CALCULUS)
+        val labels = calculusItems.map { it.label }.toSet()
         assertTrue(labels.contains("d/dx"))
         assertTrue(labels.contains("∫"))
         assertTrue(labels.contains("∑"))
@@ -45,7 +46,7 @@ class Phase3SymbolicAndCalculusTest {
         assertTrue(labels.contains("expand"))
         assertTrue(labels.contains("solve"))
 
-        val integralTemplate = MathSymbolCatalog.contextualQuickItems
+        val integralTemplate = calculusItems
             .first { it.label == "∫" }.insertToken
         val slots = MathSymbolCatalog.findArgumentSlots(integralTemplate)
         assertEquals(listOf("[expr]", "[var]", "[a]", "[b]"), slots.map { it.token })

@@ -222,4 +222,16 @@
     <string name="stats_param_n">n</string>
     <string name="stats_param_p">p</string>
     <string name="stats_param_lambda">λ</string>
+
+    <!-- Contextual Keypad Modes -->
+    <string name="keypad_mode_picker_title">Keypad Mode</string>
+    <string name="keypad_ctx_scientific">Scientific</string>
+    <string name="keypad_ctx_scientific_desc">Trig, logs, powers, π, e</string>
+    <string name="keypad_ctx_complex">Complex</string>
+    <string name="keypad_ctx_complex_desc">Imaginary i, polar ∠, conj, arg</string>
+    <string name="keypad_ctx_calculus">Calculus &amp; CAS</string>
+    <string name="keypad_ctx_calculus_desc">d/dx, ∫, ∑, ∏, solve, expand</string>
+    <string name="keypad_ctx_units">Units &amp; SI</string>
+    <string name="keypad_ctx_units_desc">Unit conversions, SI &amp; constants</string>
+    <string name="cd_key_mode_cycle">Keypad mode: %1$s. Tap to cycle, long-press to choose</string>
 </resources>

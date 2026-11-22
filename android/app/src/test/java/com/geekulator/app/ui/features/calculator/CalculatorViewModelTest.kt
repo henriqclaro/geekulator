@@ -198,8 +198,10 @@ class CalculatorViewModelTest {
             assertFalse(state.isEvaluating)
         } finally {
             allowFirstFinish.countDown()
+            pool.shutdown()
+            pool.awaitTermination(5, TimeUnit.SECONDS)
+            scheduler.advanceUntilIdle()
             poolDispatcher.close()
-            pool.shutdownNow()
         }
     }
 

@@ -2,6 +2,7 @@ package com.geekulator.app.ui.components
 
 import androidx.annotation.StringRes
 import com.geekulator.app.R
+import com.geekulator.app.ui.features.calculator.KeypadContext
 
 data class ArgumentSlotSpan(
     val token: String,
@@ -42,15 +43,44 @@ object MathSymbolCatalog {
         CatalogSymbolItem("sin", "sin(", SymbolCategory.TRIG, "sine trig"),
         CatalogSymbolItem("cos", "cos(", SymbolCategory.TRIG, "cosine trig"),
         CatalogSymbolItem("tan", "tan(", SymbolCategory.TRIG, "tangent trig"),
-        CatalogSymbolItem("√", "sqrt(", SymbolCategory.CAS, "square root radical"),
         CatalogSymbolItem("ln", "ln(", SymbolCategory.CAS, "natural logarithm"),
+        CatalogSymbolItem("log", "log(", SymbolCategory.CAS, "logarithm base 10"),
+        CatalogSymbolItem("√", "sqrt(", SymbolCategory.CAS, "square root radical"),
+    )
+
+    private val complexQuickItems: List<CatalogSymbolItem> = listOf(
+        CatalogSymbolItem("re", "re(", SymbolCategory.CAS, "real part complex"),
+        CatalogSymbolItem("im", "im(", SymbolCategory.CAS, "imaginary part complex"),
+        CatalogSymbolItem("conj", "conj(", SymbolCategory.CAS, "complex conjugate"),
+        CatalogSymbolItem("arg", "arg(", SymbolCategory.CAS, "complex argument phase"),
+        CatalogSymbolItem("|z|", "abs(", SymbolCategory.CAS, "modulus magnitude"),
+        CatalogSymbolItem("polar", "∠", SymbolCategory.CAS, "polar angle phasor"),
+    )
+
+    private val calculusQuickItems: List<CatalogSymbolItem> = listOf(
         CatalogSymbolItem("d/dx", "diff([expr]; [var])", SymbolCategory.CALCULUS, "derivative diff"),
         CatalogSymbolItem("∫", "integrate([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "integral integrate"),
         CatalogSymbolItem("∑", "sum([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "summation sum sigma"),
         CatalogSymbolItem("∏", "prod([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "product prod pi"),
-        CatalogSymbolItem("expand", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
         CatalogSymbolItem("solve", "solve([expr]; [var]; [a])", SymbolCategory.CALCULUS, "root finding solve equation"),
+        CatalogSymbolItem("expand", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
     )
+
+    private val unitsQuickItems: List<CatalogSymbolItem> = listOf(
+        CatalogSymbolItem("km", " km", SymbolCategory.UNITS, "kilometer distance length"),
+        CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second velocity"),
+        CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton force"),
+        CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule energy work"),
+        CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt power"),
+        CatalogSymbolItem("c", "c", SymbolCategory.CONSTANTS, "speed of light constant"),
+    )
+
+    fun contextualItemsFor(context: KeypadContext): List<CatalogSymbolItem> = when (context) {
+        KeypadContext.SCIENTIFIC -> contextualQuickItems
+        KeypadContext.COMPLEX -> complexQuickItems
+        KeypadContext.CALCULUS -> calculusQuickItems
+        KeypadContext.UNITS -> unitsQuickItems
+    }
 
     val autocompleteCandidates: List<MathAutocompleteCandidate> = listOf(
         MathAutocompleteCandidate("sin", "sin(x)", "sin("),

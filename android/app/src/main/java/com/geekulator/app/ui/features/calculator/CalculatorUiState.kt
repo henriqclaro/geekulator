@@ -13,7 +13,6 @@ import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.Viewport2D
-import com.geekulator.app.ui.components.AltModeState
 
 data class GraphingUiState(
     val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
@@ -58,7 +57,7 @@ data class CalculatorUiState(
     val error: LocalizedError? = null,
     val errorSpan: IntRange? = null,
     val isEvaluating: Boolean = false,
-    val altMode: AltModeState = AltModeState.OFF,
+    val keypadContext: KeypadContext = KeypadContext.SCIENTIFIC,
     val angleUnit: AngleUnit = AngleUnit.RAD,
     val activeFeature: CalculatorFeature = CalculatorFeature.EXPRESSION,
     val committedHistory: List<Pair<String, String>> = emptyList(),

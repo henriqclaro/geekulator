@@ -1,8 +1,8 @@
 package com.geekulator.app.ui.components
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -41,12 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +53,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -81,31 +79,27 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.geekulator.app.R
-import com.geekulator.app.ui.theme.GeekulatorSprings
+import com.geekulator.app.ui.features.calculator.KeypadContext
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressiveContentTransform
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
 private const val EQUALS_GLYPH = "="
-
-enum class AltModeState {
-    OFF,
-    SINGLE_SHOT,
-    LOCKED,
-}
 
 enum class KeyToneRole {
     NUMERIC,
     OPERATOR,
     UTILITY,
-    SCIENTIFIC,
-    ALT_TOGGLE,
+    CONTEXTUAL,
+    MODE_CYCLE,
     COMMIT_SPLIT,
 }
 
 enum class KeyActionType {
     INSERT_TOKEN,
-    ALT_TOGGLE,
+    MODE_CYCLE,
     CLEAR,
     BACKSPACE,
     COMMIT,
@@ -124,225 +118,329 @@ data class KeypadKeySpec(
 )
 
 object DefaultKeypadLayout {
-    // Strictly 5x5 grid per AGENTS.md Rule 8 & UI_ARCHITECTURE.md §2
-    val rows: List<List<KeypadKeySpec>> = listOf(
-        // Row 1: ALT/2nd, (, ), C, ⌫
-        listOf(
-            KeypadKeySpec(
-                id = "alt",
-                primaryGlyph = "2nd",
-                toneRole = KeyToneRole.ALT_TOGGLE,
-                actionType = KeyActionType.ALT_TOGGLE,
-                contentDescRes = R.string.cd_key_alt,
+    // 20 permanently anchored invariant core keys + 1 Mode Cycle Key + 3 contextual slots = 5x5 grid.
+    val rows: List<List<KeypadKeySpec>>
+        get() = rowsFor(KeypadContext.SCIENTIFIC)
+
+    fun rowsFor(context: KeypadContext): List<List<KeypadKeySpec>> {
+        val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
+
+        return listOf(
+            // Row 1: Mode Cycle Key, (, ), C, ⌫ (zero duplicate C)
+            listOf(
+                KeypadKeySpec(
+                    id = "mode_cycle",
+                    primaryGlyph = context.compactLabel,
+                    toneRole = KeyToneRole.MODE_CYCLE,
+                    actionType = KeyActionType.MODE_CYCLE,
+                ),
+                KeypadKeySpec(
+                    id = "lparen",
+                    primaryGlyph = "(",
+                    primaryInsert = "(",
+                    secondaryGlyph = "|x|",
+                    secondaryInsert = "abs(",
+                    variants = listOf("[", "{", "abs("),
+                    toneRole = KeyToneRole.UTILITY,
+                ),
+                KeypadKeySpec(
+                    id = "rparen",
+                    primaryGlyph = ")",
+                    primaryInsert = ")",
+                    secondaryGlyph = ";",
+                    secondaryInsert = "; ",
+                    variants = listOf("]", "}", "; "),
+                    toneRole = KeyToneRole.UTILITY,
+                ),
+                KeypadKeySpec(
+                    id = "clear",
+                    primaryGlyph = "C",
+                    toneRole = KeyToneRole.UTILITY,
+                    actionType = KeyActionType.CLEAR,
+                    contentDescRes = R.string.cd_key_clear,
+                ),
+                KeypadKeySpec(
+                    id = "backspace",
+                    primaryGlyph = "⌫",
+                    toneRole = KeyToneRole.UTILITY,
+                    actionType = KeyActionType.BACKSPACE,
+                    contentDescRes = R.string.cd_key_backspace,
+                ),
             ),
-            KeypadKeySpec(
-                id = "lparen",
-                primaryGlyph = "(",
-                primaryInsert = "(",
-                secondaryGlyph = "|x|",
-                secondaryInsert = "abs(",
-                variants = listOf("[", "{", "abs("),
-                toneRole = KeyToneRole.UTILITY,
+            // Row 2: 7, 8, 9, ÷, [Contextual Slot 1]
+            listOf(
+                KeypadKeySpec(
+                    id = "num7",
+                    primaryGlyph = "7",
+                    secondaryGlyph = "sin",
+                    secondaryInsert = "sin(",
+                    variants = listOf("sin(", "sinh(", "asin("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num8",
+                    primaryGlyph = "8",
+                    secondaryGlyph = "cos",
+                    secondaryInsert = "cos(",
+                    variants = listOf("cos(", "cosh(", "acos("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num9",
+                    primaryGlyph = "9",
+                    secondaryGlyph = "tan",
+                    secondaryInsert = "tan(",
+                    variants = listOf("tan(", "tanh(", "atan("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "div",
+                    primaryGlyph = "÷",
+                    primaryInsert = "÷",
+                    secondaryGlyph = "to",
+                    secondaryInsert = " to ",
+                    variants = listOf("/", " to "),
+                    toneRole = KeyToneRole.OPERATOR,
+                ),
+                slotRow2Col5,
             ),
-            KeypadKeySpec(
-                id = "rparen",
-                primaryGlyph = ")",
-                primaryInsert = ")",
-                secondaryGlyph = ";",
-                secondaryInsert = "; ",
-                variants = listOf("]", "}", "; "),
-                toneRole = KeyToneRole.UTILITY,
+            // Row 3: 4, 5, 6, ×, [Contextual Slot 2]
+            listOf(
+                KeypadKeySpec(
+                    id = "num4",
+                    primaryGlyph = "4",
+                    secondaryGlyph = "ln",
+                    secondaryInsert = "ln(",
+                    variants = listOf("ln(", "log("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num5",
+                    primaryGlyph = "5",
+                    secondaryGlyph = "log",
+                    secondaryInsert = "log(",
+                    variants = listOf("log(", "10^"),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num6",
+                    primaryGlyph = "6",
+                    secondaryGlyph = "eˣ",
+                    secondaryInsert = "exp(",
+                    variants = listOf("exp("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "mul",
+                    primaryGlyph = "×",
+                    primaryInsert = "×",
+                    secondaryGlyph = "d/dx",
+                    secondaryInsert = "diff([expr]; [var])",
+                    variants = listOf("*", "diff([expr]; [var])"),
+                    toneRole = KeyToneRole.OPERATOR,
+                ),
+                slotRow3Col5,
             ),
-            KeypadKeySpec(
-                id = "clear",
-                primaryGlyph = "C",
-                toneRole = KeyToneRole.UTILITY,
-                actionType = KeyActionType.CLEAR,
-                contentDescRes = R.string.cd_key_clear,
+            // Row 4: 1, 2, 3, −, +
+            listOf(
+                KeypadKeySpec(
+                    id = "num1",
+                    primaryGlyph = "1",
+                    secondaryGlyph = "asin",
+                    secondaryInsert = "asin(",
+                    variants = listOf("asin(", "asinh("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num2",
+                    primaryGlyph = "2",
+                    secondaryGlyph = "acos",
+                    secondaryInsert = "acos(",
+                    variants = listOf("acos(", "acosh("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num3",
+                    primaryGlyph = "3",
+                    secondaryGlyph = "atan",
+                    secondaryInsert = "atan(",
+                    variants = listOf("atan(", "atanh("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "sub",
+                    primaryGlyph = "−",
+                    primaryInsert = "−",
+                    secondaryGlyph = "∫",
+                    secondaryInsert = "integrate([expr]; [var]; [a]; [b])",
+                    variants = listOf("-", "integrate([expr]; [var]; [a]; [b])"),
+                    toneRole = KeyToneRole.OPERATOR,
+                ),
+                KeypadKeySpec(
+                    id = "add",
+                    primaryGlyph = "+",
+                    primaryInsert = "+",
+                    secondaryGlyph = "expd",
+                    secondaryInsert = "expand([expr])",
+                    variants = listOf("expand([expr])", "simplify([expr])"),
+                    toneRole = KeyToneRole.OPERATOR,
+                ),
             ),
-            KeypadKeySpec(
-                id = "backspace",
-                primaryGlyph = "⌫",
-                secondaryGlyph = "C",
-                secondaryInsert = "",
-                toneRole = KeyToneRole.UTILITY,
-                actionType = KeyActionType.BACKSPACE,
-                contentDescRes = R.string.cd_key_backspace,
+            // Row 5: 0, ., [Contextual Slot 3], SplitButton = (zero duplicate ;)
+            listOf(
+                KeypadKeySpec(
+                    id = "num0",
+                    primaryGlyph = "0",
+                    secondaryGlyph = "ans",
+                    secondaryInsert = "ans",
+                    variants = listOf("00", "1e"),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "dot",
+                    primaryGlyph = ".",
+                    secondaryGlyph = ",",
+                    secondaryInsert = ",",
+                    variants = listOf(",", "1e"),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                slotRow5Col3,
+                KeypadKeySpec(
+                    id = "commit_equals",
+                    primaryGlyph = EQUALS_GLYPH,
+                    primaryInsert = EQUALS_GLYPH,
+                    variants = listOf("≈", "≠", "≤", "≥", "<", ">"),
+                    toneRole = KeyToneRole.COMMIT_SPLIT,
+                    actionType = KeyActionType.COMMIT,
+                    contentDescRes = R.string.cd_key_commit,
+                ),
             ),
-        ),
-        // Row 2: 7 (sin), 8 (cos), 9 (tan), ÷ (to), ^ (√)
-        listOf(
+        )
+    }
+
+    private fun contextualSlotsFor(
+        context: KeypadContext,
+    ): Triple<KeypadKeySpec, KeypadKeySpec, KeypadKeySpec> = when (context) {
+        KeypadContext.SCIENTIFIC -> Triple(
             KeypadKeySpec(
-                id = "num7",
-                primaryGlyph = "7",
-                secondaryGlyph = "sin",
-                secondaryInsert = "sin(",
-                variants = listOf("sin(", "sinh(", "asin("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "num8",
-                primaryGlyph = "8",
-                secondaryGlyph = "cos",
-                secondaryInsert = "cos(",
-                variants = listOf("cos(", "cosh(", "acos("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "num9",
-                primaryGlyph = "9",
-                secondaryGlyph = "tan",
-                secondaryInsert = "tan(",
-                variants = listOf("tan(", "tanh(", "atan("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "div",
-                primaryGlyph = "÷",
-                primaryInsert = "÷",
-                secondaryGlyph = "to",
-                secondaryInsert = " to ",
-                variants = listOf("/", " to "),
-                toneRole = KeyToneRole.OPERATOR,
-            ),
-            KeypadKeySpec(
-                id = "pow",
+                id = "ctx_r2c5",
                 primaryGlyph = "^",
                 primaryInsert = "^",
                 secondaryGlyph = "√",
                 secondaryInsert = "sqrt(",
                 variants = listOf("^2", "^3", "sqrt(", "cbrt("),
-                toneRole = KeyToneRole.OPERATOR,
-            ),
-        ),
-        // Row 3: 4 (ln), 5 (log), 6 (exp), × (d/dx), π (e)
-        listOf(
-            KeypadKeySpec(
-                id = "num4",
-                primaryGlyph = "4",
-                secondaryGlyph = "ln",
-                secondaryInsert = "ln(",
-                variants = listOf("ln(", "log("),
-                toneRole = KeyToneRole.NUMERIC,
+                toneRole = KeyToneRole.CONTEXTUAL,
             ),
             KeypadKeySpec(
-                id = "num5",
-                primaryGlyph = "5",
-                secondaryGlyph = "log",
-                secondaryInsert = "log(",
-                variants = listOf("log(", "10^"),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "num6",
-                primaryGlyph = "6",
-                secondaryGlyph = "eˣ",
-                secondaryInsert = "exp(",
-                variants = listOf("exp("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "mul",
-                primaryGlyph = "×",
-                primaryInsert = "×",
-                secondaryGlyph = "d/dx",
-                secondaryInsert = "diff([expr]; [var])",
-                variants = listOf("*", "diff([expr]; [var])"),
-                toneRole = KeyToneRole.OPERATOR,
-            ),
-            KeypadKeySpec(
-                id = "pi",
+                id = "ctx_r3c5",
                 primaryGlyph = "π",
                 primaryInsert = "π",
                 secondaryGlyph = "e",
                 secondaryInsert = "e",
                 variants = listOf("e", "φ", "τ", "i"),
-                toneRole = KeyToneRole.SCIENTIFIC,
-            ),
-        ),
-        // Row 4: 1 (asin), 2 (acos), 3 (atan), − (∫), + (expand)
-        listOf(
-            KeypadKeySpec(
-                id = "num1",
-                primaryGlyph = "1",
-                secondaryGlyph = "asin",
-                secondaryInsert = "asin(",
-                variants = listOf("asin(", "asinh("),
-                toneRole = KeyToneRole.NUMERIC,
+                toneRole = KeyToneRole.CONTEXTUAL,
             ),
             KeypadKeySpec(
-                id = "num2",
-                primaryGlyph = "2",
-                secondaryGlyph = "acos",
-                secondaryInsert = "acos(",
-                variants = listOf("acos(", "acosh("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "num3",
-                primaryGlyph = "3",
-                secondaryGlyph = "atan",
-                secondaryInsert = "atan(",
-                variants = listOf("atan(", "atanh("),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "sub",
-                primaryGlyph = "−",
-                primaryInsert = "−",
-                secondaryGlyph = "∫",
-                secondaryInsert = "integrate([expr]; [var]; [a]; [b])",
-                variants = listOf("-", "integrate([expr]; [var]; [a]; [b])"),
-                toneRole = KeyToneRole.OPERATOR,
-            ),
-            KeypadKeySpec(
-                id = "add",
-                primaryGlyph = "+",
-                primaryInsert = "+",
-                secondaryGlyph = "expd",
-                secondaryInsert = "expand([expr])",
-                variants = listOf("expand([expr])", "simplify([expr])"),
-                toneRole = KeyToneRole.OPERATOR,
-            ),
-        ),
-        // Row 5: 0 (ans), . (,), x (y), SplitButton = (relational variants ≈, ≠, ≤, ≥)
-        listOf(
-            KeypadKeySpec(
-                id = "num0",
-                primaryGlyph = "0",
-                secondaryGlyph = "ans",
-                secondaryInsert = "ans",
-                variants = listOf("00", "1e"),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "dot",
-                primaryGlyph = ".",
-                secondaryGlyph = ";",
-                secondaryInsert = "; ",
-                variants = listOf("; ", ","),
-                toneRole = KeyToneRole.NUMERIC,
-            ),
-            KeypadKeySpec(
-                id = "var_x",
+                id = "ctx_r5c3",
                 primaryGlyph = "x",
                 primaryInsert = "x",
                 secondaryGlyph = "y",
                 secondaryInsert = "y",
                 variants = listOf("y", "t", "θ", "n"),
-                toneRole = KeyToneRole.SCIENTIFIC,
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+        )
+
+        KeypadContext.COMPLEX -> Triple(
+            KeypadKeySpec(
+                id = "ctx_r2c5",
+                primaryGlyph = "^",
+                primaryInsert = "^",
+                secondaryGlyph = "π",
+                secondaryInsert = "π",
+                variants = listOf("^2", "^3", "π", "e"),
+                toneRole = KeyToneRole.CONTEXTUAL,
             ),
             KeypadKeySpec(
-                id = "commit_equals",
-                primaryGlyph = EQUALS_GLYPH,
-                primaryInsert = EQUALS_GLYPH,
-                variants = listOf("≈", "≠", "≤", "≥", "<", ">"),
-                toneRole = KeyToneRole.COMMIT_SPLIT,
-                actionType = KeyActionType.COMMIT,
-                contentDescRes = R.string.cd_key_commit,
+                id = "ctx_r3c5",
+                primaryGlyph = "∠",
+                primaryInsert = "∠",
+                secondaryGlyph = "°",
+                secondaryInsert = "°",
+                variants = listOf("°", "arg(", "conj("),
+                toneRole = KeyToneRole.CONTEXTUAL,
             ),
-        ),
-    )
+            KeypadKeySpec(
+                id = "ctx_r5c3",
+                primaryGlyph = "i",
+                primaryInsert = "i",
+                secondaryGlyph = "|z|",
+                secondaryInsert = "abs(",
+                variants = listOf("abs(", "re(", "im(", "conj("),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+        )
+
+        KeypadContext.CALCULUS -> Triple(
+            KeypadKeySpec(
+                id = "ctx_r2c5",
+                primaryGlyph = "^",
+                primaryInsert = "^",
+                secondaryGlyph = "√",
+                secondaryInsert = "sqrt(",
+                variants = listOf("^2", "^3", "sqrt(", "cbrt("),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r3c5",
+                primaryGlyph = ";",
+                primaryInsert = "; ",
+                secondaryGlyph = "=",
+                secondaryInsert = " = ",
+                variants = listOf(" = ", ",", "x", "t"),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r5c3",
+                primaryGlyph = "x",
+                primaryInsert = "x",
+                secondaryGlyph = "y",
+                secondaryInsert = "y",
+                variants = listOf("y", "t", "n", "k"),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+        )
+
+        KeypadContext.UNITS -> Triple(
+            KeypadKeySpec(
+                id = "ctx_r2c5",
+                primaryGlyph = "^",
+                primaryInsert = "^",
+                secondaryGlyph = "e",
+                secondaryInsert = "e",
+                variants = listOf("^2", "^3", "e", "10^"),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r3c5",
+                primaryGlyph = "to",
+                primaryInsert = " to ",
+                secondaryGlyph = "π",
+                secondaryInsert = "π",
+                variants = listOf(" to ", " in ", "π", "c"),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r5c3",
+                primaryGlyph = "Ans",
+                primaryInsert = "ans",
+                secondaryGlyph = "x",
+                secondaryInsert = "x",
+                variants = listOf("x", "y", "c", "G"),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+        )
+    }
 
     // Pre-computed RoundedPolygon Morph template (androidx.graphics:graphics-shapes)
     val canonicalPolygonMorph: Morph by lazy {
@@ -392,10 +490,10 @@ class HardwareMorphShape(
 
 @Composable
 fun ExpressiveKeypad(
-    altMode: AltModeState,
+    keypadContext: KeypadContext,
     onInsertToken: (String, Boolean) -> Unit,
-    onToggleAlt: () -> Unit,
-    onLockAlt: () -> Unit,
+    onCycleKeypadContext: () -> Unit,
+    onSelectKeypadContext: (KeypadContext) -> Unit,
     onClear: () -> Unit,
     onBackspace: () -> Unit,
     onCommit: () -> Unit,
@@ -409,16 +507,7 @@ fun ExpressiveKeypad(
         )
     }
 
-    // Passed as State<Float> so reading .value inside drawBehind / graphicsLayer causes
-    // ZERO recompositions across the 24 keys during the entire spring animation!
-    val altFlipProgressState = animateFloatAsState(
-        targetValue = if (altMode != AltModeState.OFF) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.80f,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "shared_alt_flip_progress",
-    )
+    val rows = remember(keypadContext) { DefaultKeypadLayout.rowsFor(keypadContext) }
 
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
         Surface(
@@ -434,7 +523,7 @@ fun ExpressiveKeypad(
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                DefaultKeypadLayout.rows.forEach { rowSpecs ->
+                rows.forEach { rowSpecs ->
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -443,66 +532,336 @@ fun ExpressiveKeypad(
                     ) {
                         rowSpecs.forEach { spec ->
                             val cellWeight = if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) 2f else 1f
-                            if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) {
-                                ExpressiveCommitSplitButton(
-                                    spec = spec,
-                                    onCommit = onCommit,
-                                    onSelectVariant = { variant ->
-                                        onInsertToken(variant, false)
-                                    },
-                                    modifier = Modifier
-                                        .weight(cellWeight)
-                                        .fillMaxHeight(),
-                                )
-                            } else {
-                                MorphingExpressiveKey(
-                                    spec = spec,
-                                    altMode = altMode,
-                                    altFlipProgressState = altFlipProgressState,
-                                    onPrimaryClick = {
-                                        when (spec.actionType) {
-                                            KeyActionType.ALT_TOGGLE -> onToggleAlt()
-                                            KeyActionType.CLEAR -> onClear()
-                                            KeyActionType.BACKSPACE -> {
-                                                if (altMode != AltModeState.OFF) {
-                                                    onClear()
-                                                } else {
-                                                    onBackspace()
+                            when (spec.toneRole) {
+                                KeyToneRole.COMMIT_SPLIT -> {
+                                    ExpressiveCommitSplitButton(
+                                        spec = spec,
+                                        onCommit = onCommit,
+                                        onSelectVariant = { variant ->
+                                            onInsertToken(variant, false)
+                                        },
+                                        modifier = Modifier
+                                            .weight(cellWeight)
+                                            .fillMaxHeight(),
+                                    )
+                                }
+
+                                KeyToneRole.MODE_CYCLE -> {
+                                    ContextualModeCycleKey(
+                                        activeContext = keypadContext,
+                                        onCycleContext = onCycleKeypadContext,
+                                        onSelectContext = onSelectKeypadContext,
+                                        modifier = Modifier
+                                            .weight(cellWeight)
+                                            .fillMaxHeight(),
+                                    )
+                                }
+
+                                else -> {
+                                    MorphingExpressiveKey(
+                                        spec = spec,
+                                        onPrimaryClick = {
+                                            when (spec.actionType) {
+                                                KeyActionType.CLEAR -> onClear()
+                                                KeyActionType.BACKSPACE -> onBackspace()
+                                                KeyActionType.COMMIT -> onCommit()
+                                                KeyActionType.MODE_CYCLE -> onCycleKeypadContext()
+                                                KeyActionType.INSERT_TOKEN -> {
+                                                    onInsertToken(spec.primaryInsert, false)
                                                 }
                                             }
-                                            KeyActionType.COMMIT -> onCommit()
-                                            KeyActionType.INSERT_TOKEN -> {
-                                                val useSecondary = altMode != AltModeState.OFF &&
-                                                    spec.secondaryInsert != null
-                                                val token = if (useSecondary) {
-                                                    spec.secondaryInsert.orEmpty()
-                                                } else {
-                                                    spec.primaryInsert
-                                                }
-                                                onInsertToken(token, useSecondary)
+                                        },
+                                        onSecondarySwipe = {
+                                            val sec = spec.secondaryInsert
+                                            if (sec != null) {
+                                                onInsertToken(sec, true)
                                             }
-                                        }
-                                    },
-                                    onSecondarySwipeOrDoubleTap = {
-                                        when (spec.actionType) {
-                                            KeyActionType.ALT_TOGGLE -> onLockAlt()
-                                            KeyActionType.BACKSPACE -> onClear()
-                                            else -> {
-                                                val sec = spec.secondaryInsert
-                                                if (sec != null) {
-                                                    onInsertToken(sec, true)
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onSelectVariant = { variant ->
-                                        onInsertToken(variant, false)
-                                    },
-                                    modifier = Modifier
-                                        .weight(cellWeight)
-                                        .fillMaxHeight(),
-                                )
+                                        },
+                                        onSelectVariant = { variant ->
+                                            onInsertToken(variant, false)
+                                        },
+                                        modifier = Modifier
+                                            .weight(cellWeight)
+                                            .fillMaxHeight(),
+                                    )
+                                }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContextualModeCycleKey(
+    activeContext: KeypadContext,
+    onCycleContext: () -> Unit,
+    onSelectContext: (KeypadContext) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val scheme = MaterialTheme.colorScheme
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var showModePicker by remember { mutableStateOf(false) }
+
+    // Cache canonical RoundedPolygon Morph and keep spring progress in State<Float>
+    // read solely inside graphicsLayer / drawBehind for 120 Hz zero-recomposition smoothness.
+    remember { DefaultKeypadLayout.canonicalPolygonMorph }
+    val pressProgressState = animateFloatAsState(
+        targetValue = if (isPressed || showModePicker) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.80f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "mode_cycle_press_morph",
+    )
+
+    val isDefaultScientific = activeContext == KeypadContext.SCIENTIFIC
+    val containerColor = if (isDefaultScientific) {
+        scheme.primaryContainer
+    } else {
+        scheme.tertiaryContainer
+    }
+    val contentColor = if (isDefaultScientific) {
+        scheme.onPrimaryContainer
+    } else {
+        scheme.onTertiaryContainer
+    }
+    val accentOutline = if (isDefaultScientific) {
+        scheme.primary.copy(alpha = 0.42f)
+    } else {
+        scheme.tertiary.copy(alpha = 0.50f)
+    }
+
+    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
+    val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+    val showBorder = prefs.showKeyBorders
+
+    val activeTitle = stringResource(activeContext.titleRes)
+    val keyContentDesc = stringResource(R.string.cd_key_mode_cycle, activeTitle)
+
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer {
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val s = 1f - (1f - bounce.pressedScale) * p
+                scaleX = s
+                scaleY = s
+            }
+            .drawBehind {
+                val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val radFrac = restRadiusFraction + (pressedRadiusFraction - restRadiusFraction) * p
+                val radiusPx = (minDim * radFrac).coerceIn(0f, minDim / 2f)
+                val corner = CornerRadius(radiusPx, radiusPx)
+                val fill = lerp(containerColor, scheme.primary, 0.18f * p)
+
+                drawRoundRect(
+                    color = fill,
+                    cornerRadius = corner,
+                )
+                if (showBorder) {
+                    drawRoundRect(
+                        color = accentOutline,
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = keyContentDesc
+                stateDescription = activeTitle
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onCycleContext()
+                },
+                onLongClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    showModePicker = true
+                },
+            ),
+    ) {
+        Box(
+            modifier = Modifier.align(Alignment.Center),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = activeContext.compactLabel,
+                transitionSpec = { expressiveContentTransform() },
+                label = "mode_cycle_label",
+            ) { label ->
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = contentColor,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Subtle 4-dot cycle progress indicator along the bottom edge
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KeypadContext.entries.forEach { ctx ->
+                val isActive = ctx == activeContext
+                Box(
+                    modifier = Modifier
+                        .size(width = if (isActive) 8.dp else 3.dp, height = 3.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isActive) contentColor else contentColor.copy(alpha = 0.30f),
+                        ),
+                )
+            }
+        }
+
+        if (showModePicker) {
+            KeypadContextSelectorPopup(
+                activeContext = activeContext,
+                onSelectContext = { chosen ->
+                    showModePicker = false
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onSelectContext(chosen)
+                },
+                onDismiss = { showModePicker = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeypadContextSelectorPopup(
+    activeContext: KeypadContext,
+    onSelectContext: (KeypadContext) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val verticalOffsetPx = remember(density) { with(density) { (-236).dp.roundToPx() } }
+    val colors = MaterialTheme.colorScheme
+    val cardShape = RoundedCornerShape(22.dp)
+    val pickerTitle = stringResource(R.string.keypad_mode_picker_title)
+
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(0, verticalOffsetPx),
+        onDismissRequest = onDismiss,
+    ) {
+        Surface(
+            shape = cardShape,
+            color = colors.surfaceContainerHighest,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .width(236.dp)
+                .border(
+                    width = 1.dp,
+                    color = colors.primary.copy(alpha = 0.35f),
+                    shape = cardShape,
+                ),
+        ) {
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = pickerTitle,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                val allContexts = KeypadContext.entries
+                allContexts.forEachIndexed { idx, ctx ->
+                    val isSelected = ctx == activeContext
+                    val rowShape = ExpressiveShapeDefaults.byIndex(
+                        index = idx,
+                        size = allContexts.size,
+                        outerCorner = 16.dp,
+                        innerCorner = 6.dp,
+                    )
+                    val title = stringResource(ctx.titleRes)
+                    val subtitle = stringResource(ctx.subtitleRes)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(
+                                if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
+                            )
+                            .clickable { onSelectContext(ctx) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 40.dp, minHeight = 28.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSelected) {
+                                        colors.primary
+                                    } else {
+                                        colors.surfaceContainerHigh
+                                    },
+                                )
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = ctx.compactLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = if (isSelected) colors.onPrimary else colors.onSurface,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = if (isSelected) {
+                                    colors.onPrimaryContainer
+                                } else {
+                                    colors.onSurface
+                                },
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) {
+                                    colors.onPrimaryContainer.copy(alpha = 0.80f)
+                                } else {
+                                    colors.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                            )
                         }
                     }
                 }
@@ -515,14 +874,10 @@ fun ExpressiveKeypad(
 @Composable
 fun MorphingExpressiveKey(
     spec: KeypadKeySpec,
-    altMode: AltModeState,
     onPrimaryClick: () -> Unit,
-    onSecondarySwipeOrDoubleTap: () -> Unit,
+    onSecondarySwipe: () -> Unit,
     onSelectVariant: (String) -> Unit,
     modifier: Modifier = Modifier,
-    altFlipProgressState: State<Float> = rememberUpdatedState(
-        if (altMode != AltModeState.OFF) 1f else 0f,
-    ),
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -548,54 +903,30 @@ fun MorphingExpressiveKey(
         label = "key_press_progress",
     )
 
-    val isAltActive = altMode != AltModeState.OFF
-    val isAltKey = spec.actionType == KeyActionType.ALT_TOGGLE
     val isDestructiveKey = spec.actionType == KeyActionType.CLEAR ||
         spec.actionType == KeyActionType.BACKSPACE
-    val hasSecondary = spec.secondaryGlyph != null && !isAltKey
+    val hasSecondary = spec.secondaryGlyph != null
 
     val scheme = MaterialTheme.colorScheme
-    // Touch canonical RoundedPolygon morph so graphics-shapes contract remains initialized
     remember { DefaultKeypadLayout.canonicalPolygonMorph }
 
     val baseContainerColor = when {
-        isAltKey -> when (altMode) {
-            AltModeState.LOCKED -> scheme.primary
-            AltModeState.SINGLE_SHOT -> scheme.primaryContainer
-            AltModeState.OFF -> lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.35f)
-        }
         isDestructiveKey -> lerp(scheme.surfaceContainerHighest, scheme.errorContainer, 0.32f)
         spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
-        spec.toneRole == KeyToneRole.SCIENTIFIC -> lerp(
+        spec.toneRole == KeyToneRole.CONTEXTUAL -> lerp(
             scheme.surfaceContainerHigh,
             scheme.tertiaryContainer,
-            0.42f,
+            0.46f,
         )
         else -> scheme.surfaceContainerHigh
     }
 
-    val altActiveContainerColor = if (hasSecondary) {
-        lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.65f)
-    } else {
-        baseContainerColor
-    }
-
     val primaryContentColor = when {
-        isAltKey -> when (altMode) {
-            AltModeState.LOCKED -> scheme.onPrimary
-            AltModeState.SINGLE_SHOT -> scheme.onPrimaryContainer
-            AltModeState.OFF -> scheme.primary
-        }
         isDestructiveKey -> lerp(scheme.onSurface, scheme.error, 0.55f)
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
-        spec.toneRole == KeyToneRole.SCIENTIFIC -> scheme.primary
+        spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
         else -> scheme.onSurface
-    }
-    val secondaryContentColor = if (hasSecondary) {
-        scheme.onPrimaryContainer
-    } else {
-        primaryContentColor
     }
 
     val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
@@ -604,31 +935,14 @@ fun MorphingExpressiveKey(
     val outlineColor = scheme.outlineVariant.copy(alpha = 0.22f)
     val activeOutlineColor = scheme.primary.copy(alpha = 0.50f)
 
-    val altStateAnnouncement = when (altMode) {
-        AltModeState.OFF -> stringResource(R.string.alt_state_off)
-        AltModeState.SINGLE_SHOT -> stringResource(R.string.alt_state_single_shot)
-        AltModeState.LOCKED -> stringResource(R.string.alt_state_locked)
-    }
-
-    val activeCenterText = if (isAltActive && hasSecondary) {
-        spec.secondaryGlyph.orEmpty()
-    } else {
-        spec.primaryGlyph
-    }
-    val activeHintText = if (isAltActive && hasSecondary) {
-        spec.primaryGlyph
-    } else {
-        spec.secondaryGlyph
-    }
-
     val resolvedContentDescription = when {
         spec.contentDescRes != null -> stringResource(spec.contentDescRes)
         spec.secondaryGlyph != null -> stringResource(
             R.string.cd_key_dual_template,
-            activeCenterText,
-            activeHintText.orEmpty(),
+            spec.primaryGlyph,
+            spec.secondaryGlyph,
         )
-        else -> activeCenterText
+        else -> spec.primaryGlyph
     }
 
     Box(
@@ -644,14 +958,11 @@ fun MorphingExpressiveKey(
                 // Executed exclusively in the Draw phase: zero recomposition or relayout!
                 val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
                 val pressP = pressProgressState.value.coerceIn(0f, 1f)
-                val flipP = if (hasSecondary) altFlipProgressState.value.coerceIn(0f, 1f) else 0f
 
                 val radFrac = restRadiusFraction + (pressedRadiusFraction - restRadiusFraction) * pressP
                 val radiusPx = (minDim * radFrac).coerceIn(0f, minDim / 2f)
                 val corner = CornerRadius(radiusPx, radiusPx)
-
-                val unpressedBg = lerp(baseContainerColor, altActiveContainerColor, flipP)
-                val fill = lerp(unpressedBg, scheme.primary, 0.22f * pressP)
+                val fill = lerp(baseContainerColor, scheme.primary, 0.22f * pressP)
 
                 drawRoundRect(
                     color = fill,
@@ -659,7 +970,7 @@ fun MorphingExpressiveKey(
                 )
 
                 if (showBorder) {
-                    val strokeColor = lerp(outlineColor, activeOutlineColor, maxOf(flipP, pressP))
+                    val strokeColor = lerp(outlineColor, activeOutlineColor, pressP)
                     drawRoundRect(
                         color = strokeColor,
                         cornerRadius = corner,
@@ -670,9 +981,6 @@ fun MorphingExpressiveKey(
             .semantics {
                 role = Role.Button
                 contentDescription = resolvedContentDescription
-                if (isAltKey) {
-                    stateDescription = altStateAnnouncement
-                }
             }
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -683,31 +991,19 @@ fun MorphingExpressiveKey(
                     }
                     onPrimaryClick()
                 },
-                onDoubleClick = if (isAltKey) {
-                    {
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        onSecondarySwipeOrDoubleTap()
-                    }
-                } else {
-                    null
-                },
                 onLongClick = {
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
-                    if (isAltKey) {
-                        onSecondarySwipeOrDoubleTap()
-                    } else if (spec.variants.isNotEmpty()) {
+                    if (spec.variants.isNotEmpty()) {
                         showVariantsPopup = true
                     } else if (spec.secondaryInsert != null) {
-                        onSecondarySwipeOrDoubleTap()
+                        onSecondarySwipe()
                     }
                 },
             )
-            .pointerInput(spec.id, prefs.hapticsEnabled) {
-                if (spec.secondaryInsert != null || spec.actionType == KeyActionType.BACKSPACE) {
+            .pointerInput(spec.id, spec.secondaryInsert, prefs.hapticsEnabled) {
+                if (spec.secondaryInsert != null) {
                     detectVerticalDragGestures(
                         onDragStart = {
                             verticalDragSum = 0f
@@ -726,7 +1022,7 @@ fun MorphingExpressiveKey(
                         onDragEnd = {
                             if (isSwipingUp) {
                                 isSwipingUp = false
-                                onSecondarySwipeOrDoubleTap()
+                                onSecondarySwipe()
                             }
                             verticalDragSum = 0f
                         },
@@ -738,13 +1034,7 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
-        // Static node structure: both primary and secondary glyphs stay composed,
-        // and cross-fade/scale purely in GPU graphicsLayer without any frame recomposition!
         if (hasSecondary) {
-            val secText = spec.secondaryGlyph.orEmpty()
-            val priText = spec.primaryGlyph
-
-            // Top-right corner hint pill: shows secondaryGlyph when flip=0, primaryGlyph when flip=1
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -755,119 +1045,31 @@ fun MorphingExpressiveKey(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = secText,
+                    text = spec.secondaryGlyph.orEmpty(),
                     style = MaterialTheme.typography.labelSmall,
                     color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
-                    modifier = Modifier.graphicsLayer {
-                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
-                        alpha = (1f - f * 2f).coerceIn(0f, 1f)
-                        val s = 0.85f + 0.15f * alpha
-                        scaleX = s
-                        scaleY = s
-                    },
-                )
-                Text(
-                    text = priText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onPrimaryContainer.copy(alpha = 0.88f),
-                    modifier = Modifier.graphicsLayer {
-                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
-                        alpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f)
-                        val s = 0.85f + 0.15f * alpha
-                        scaleX = s
-                        scaleY = s
-                    },
                 )
             }
+        }
 
-            // Center slot: shows primaryGlyph (or Backspace icon) when flip=0, secondaryGlyph when flip=1
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .graphicsLayer {
-                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
-                        alpha = (1f - f * 2f).coerceIn(0f, 1f)
-                        val s = 0.82f + 0.18f * alpha
-                        scaleX = s
-                        scaleY = s
-                        translationY = (1f - alpha) * -8f
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (spec.actionType == KeyActionType.BACKSPACE) {
-                    Icon(
-                        imageVector = GeekulatorIcons.Backspace,
-                        contentDescription = null,
-                        tint = primaryContentColor,
-                        modifier = Modifier.size(22.dp),
-                    )
-                } else {
-                    Text(
-                        text = priText,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = primaryContentColor,
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .graphicsLayer {
-                        val f = altFlipProgressState.value.coerceIn(0f, 1f)
-                        alpha = ((f - 0.5f) * 2f).coerceIn(0f, 1f)
-                        val s = 0.82f + 0.18f * alpha
-                        scaleX = s
-                        scaleY = s
-                        translationY = (1f - alpha) * 8f
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = secText,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = secondaryContentColor,
+        Box(
+            modifier = Modifier.align(Alignment.Center),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (spec.actionType == KeyActionType.BACKSPACE) {
+                Icon(
+                    imageVector = GeekulatorIcons.Backspace,
+                    contentDescription = null,
+                    tint = primaryContentColor,
+                    modifier = Modifier.size(22.dp),
                 )
-            }
-        } else {
-            // Single-function key (e.g. 2nd, C)
-            Box(
-                modifier = Modifier.align(Alignment.Center),
-                contentAlignment = Alignment.Center,
-            ) {
+            } else {
                 Text(
                     text = spec.primaryGlyph,
                     style = MaterialTheme.typography.titleLarge,
                     color = primaryContentColor,
                 )
             }
-        }
-
-        // Expressive status indicator bar at the bottom of the 2nd (ALT) toggle key
-        if (isAltKey) {
-            val indicatorWidth by animateDpAsState(
-                targetValue = when (altMode) {
-                    AltModeState.LOCKED -> 24.dp
-                    AltModeState.SINGLE_SHOT -> 16.dp
-                    AltModeState.OFF -> 8.dp
-                },
-                animationSpec = GeekulatorSprings.keyPress(),
-                label = "alt_indicator_width",
-            )
-            val indicatorColor = when (altMode) {
-                AltModeState.LOCKED -> scheme.onPrimary
-                AltModeState.SINGLE_SHOT -> scheme.primary
-                AltModeState.OFF -> scheme.primary.copy(alpha = 0.45f)
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp)
-                    .width(indicatorWidth)
-                    .height(3.dp)
-                    .clip(CircleShape)
-                    .background(indicatorColor),
-            )
         }
 
         // Gboard-style Long-Press Variant Selector Pill
@@ -911,7 +1113,6 @@ private fun ExpressiveCommitSplitButton(
         label = "split_commit_scale",
     )
 
-    // Match outer corners to the keypad's cornerRoundness so '=' aligns with adjacent keys
     val outerCornerDp = (prefs.cornerRoundness * 26f).dp.coerceIn(10.dp, 26.dp)
     val pressedOuterDp = (outerCornerDp + 6.dp).coerceAtMost(28.dp)
     val innerSeamDp = 7.dp
@@ -1101,7 +1302,6 @@ fun GboardVariantPopup(
             ),
         ) {
             if (isMultiRowGrid) {
-                // Balanced 3-per-row tactile grid so 4-6 relational/math variants never clip off-screen
                 val rows = remember(variants) { variants.chunked(3) }
                 Column(
                     modifier = Modifier.padding(8.dp),
