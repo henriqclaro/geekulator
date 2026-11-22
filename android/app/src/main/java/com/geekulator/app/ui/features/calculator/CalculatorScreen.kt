@@ -2,6 +2,7 @@ package com.geekulator.app.ui.features.calculator
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -23,6 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +69,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppLanguageMode
@@ -104,6 +108,7 @@ import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressivePressScale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val TOOLBAR_AUTO_COLLAPSE_MS = 3_000L
 
@@ -222,6 +227,8 @@ fun CalculatorScreen(
                     onOpenHistory = { showHistorySheet = true },
                     onOpenVariables = { showVariablesSheet = true },
                     onOpenSettings = { showSettingsSheet = true },
+                    onSelectHistoryEntry = onReplaceExpression,
+                    onClearHistory = onClearHistory,
                 )
             } else {
                 ExpandedLandscapeCalculatorLayout(
@@ -266,6 +273,8 @@ fun CalculatorScreen(
                     onOpenHistory = { showHistorySheet = true },
                     onOpenVariables = { showVariablesSheet = true },
                     onOpenSettings = { showSettingsSheet = true },
+                    onSelectHistoryEntry = onReplaceExpression,
+                    onClearHistory = onClearHistory,
                 )
             }
 
@@ -360,6 +369,8 @@ private fun CompactPortraitCalculatorLayout(
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSelectHistoryEntry: (String) -> Unit = {},
+    onClearHistory: () -> Unit = {},
 ) {
     // Retracted by default so unused bottom space disappears; expands as an overlay over the keypad
     // and auto-retracts after 3 seconds OR on any touch/interaction outside the toolbar container.
@@ -453,64 +464,154 @@ private fun CompactPortraitCalculatorLayout(
                 }
 
                 CalculatorFeature.EXPRESSION -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                RichMathEditor(
-                    expression = uiState.expression,
-                    cursorPosition = uiState.cursorPosition,
-                    activeSlotRange = uiState.activeSlotRange,
-                    previewDisplay = uiState.previewDisplay,
-                    previewExactRational = uiState.previewExactRational,
-                    committedDisplay = uiState.committedDisplay,
-                    committedExactRational = uiState.committedExactRational,
-                    committedValue = uiState.committedValue,
-                    committedAlternateDisplay = uiState.committedAlternateDisplay,
-                    committedDisclosureMode = uiState.committedDisclosureMode,
-                    error = uiState.error,
-                    errorSpan = uiState.errorSpan,
-                    angleUnit = uiState.angleUnit,
-                    autocompleteSuggestions = autocompleteSuggestions,
-                    argumentSlots = argumentSlots,
-                    onCursorChange = onCursorChange,
-                    onSelectArgumentSlot = onSelectArgumentSlot,
-                    onApplyAutocomplete = onApplyAutocomplete,
-                    onSelectDisclosureMode = onSelectDisclosureMode,
-                    onConvertUnit = onConvertUnit,
-                    onSymbolicAction = onSymbolicAction,
-                    onCycleAngleUnit = onCycleAngleUnit,
-                    onOpenHistory = onOpenHistory,
-                    onOpenVariables = onOpenVariables,
-                    onOpenSettings = onOpenSettings,
-                    modifier = Modifier
-                        .weight(0.36f)
-                        .fillMaxWidth(),
-                )
+                    val coroutineScope = rememberCoroutineScope()
+                    val morphDensity = LocalDensity.current
+                    val historyProgress = remember { Animatable(0f) }
+                    val morphSpring = remember {
+                        spring<Float>(
+                            dampingRatio = 0.84f,
+                            stiffness = 380f,
+                        )
+                    }
 
-                ContextualFunctionStrip(
-                    keypadContext = uiState.keypadContext,
-                    hasArgumentSlots = argumentSlots.isNotEmpty(),
-                    onNextSlot = onNextArgumentSlot,
-                    onInsertSymbol = { token -> onInsertToken(token, false) },
-                    onOpenMoreSheet = onOpenMoreSheet,
-                    modifier = Modifier
-                        .weight(0.07f)
-                        .fillMaxWidth(),
-                )
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val collapsedDisplayHeight = maxHeight * 0.36f
+                        val expandedHistoryHeight = maxHeight * 0.86f
+                        val morphRangePx = remember(collapsedDisplayHeight, expandedHistoryHeight, morphDensity) {
+                            with(morphDensity) {
+                                (expandedHistoryHeight - collapsedDisplayHeight).toPx().coerceAtLeast(1f)
+                            }
+                        }
+                        val currentDisplayHeight = lerp(
+                            collapsedDisplayHeight,
+                            expandedHistoryHeight,
+                            historyProgress.value.coerceIn(0f, 1f),
+                        )
 
-                ExpressiveKeypad(
-                    keypadContext = uiState.keypadContext,
-                    onInsertToken = onInsertToken,
-                    onCycleKeypadContext = onCycleKeypadContext,
-                    onSelectKeypadContext = onSelectKeypadContext,
-                    onClear = onClear,
-                    onBackspace = onBackspace,
-                    onCommit = onCommit,
-                    modifier = Modifier
-                        .weight(0.57f)
-                        .fillMaxWidth(),
-                )
+                        // Anchored keypad & contextual strip stay stationary underneath the morphing display
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Spacer(
+                                modifier = Modifier
+                                    .height(collapsedDisplayHeight)
+                                    .fillMaxWidth(),
+                            )
+
+                            ContextualFunctionStrip(
+                                keypadContext = uiState.keypadContext,
+                                hasArgumentSlots = argumentSlots.isNotEmpty(),
+                                onNextSlot = onNextArgumentSlot,
+                                onInsertSymbol = { token -> onInsertToken(token, false) },
+                                onOpenMoreSheet = onOpenMoreSheet,
+                                modifier = Modifier
+                                    .weight(0.07f)
+                                    .fillMaxWidth(),
+                            )
+
+                            ExpressiveKeypad(
+                                keypadContext = uiState.keypadContext,
+                                onInsertToken = onInsertToken,
+                                onCycleKeypadContext = onCycleKeypadContext,
+                                onSelectKeypadContext = onSelectKeypadContext,
+                                onClear = onClear,
+                                onBackspace = onBackspace,
+                                onCommit = onCommit,
+                                modifier = Modifier
+                                    .weight(0.57f)
+                                    .fillMaxWidth(),
+                            )
+                        }
+
+                        // Dimmed scrim over keypad as the display container morphs downward into History
+                        if (historyProgress.value > 0.01f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .zIndex(1f)
+                                    .background(
+                                        MaterialTheme.colorScheme.scrim.copy(
+                                            alpha = historyProgress.value.coerceIn(0f, 1f) * 0.45f,
+                                        ),
+                                    )
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        coroutineScope.launch {
+                                            historyProgress.animateTo(0f, morphSpring)
+                                        }
+                                    },
+                            )
+                        }
+
+                        // Single morphing Surface: seamlessly stretches from Display -> History Drawer
+                        RichMathEditor(
+                            expression = uiState.expression,
+                            cursorPosition = uiState.cursorPosition,
+                            activeSlotRange = uiState.activeSlotRange,
+                            previewDisplay = uiState.previewDisplay,
+                            previewExactRational = uiState.previewExactRational,
+                            committedDisplay = uiState.committedDisplay,
+                            committedExactRational = uiState.committedExactRational,
+                            committedValue = uiState.committedValue,
+                            committedAlternateDisplay = uiState.committedAlternateDisplay,
+                            committedDisclosureMode = uiState.committedDisclosureMode,
+                            error = uiState.error,
+                            errorSpan = uiState.errorSpan,
+                            angleUnit = uiState.angleUnit,
+                            autocompleteSuggestions = autocompleteSuggestions,
+                            argumentSlots = argumentSlots,
+                            onCursorChange = onCursorChange,
+                            onSelectArgumentSlot = onSelectArgumentSlot,
+                            onApplyAutocomplete = onApplyAutocomplete,
+                            onSelectDisclosureMode = onSelectDisclosureMode,
+                            onConvertUnit = onConvertUnit,
+                            onSymbolicAction = onSymbolicAction,
+                            onCycleAngleUnit = onCycleAngleUnit,
+                            onOpenHistory = {
+                                coroutineScope.launch {
+                                    historyProgress.animateTo(1f, morphSpring)
+                                }
+                            },
+                            onOpenVariables = onOpenVariables,
+                            onOpenSettings = onOpenSettings,
+                            historyProgress = historyProgress.value,
+                            historyEntries = uiState.committedHistory,
+                            onSelectHistoryEntry = onSelectHistoryEntry,
+                            onClearHistory = onClearHistory,
+                            onCloseHistory = {
+                                coroutineScope.launch {
+                                    historyProgress.animateTo(0f, morphSpring)
+                                }
+                            },
+                            onHistoryDragDelta = { deltaPx ->
+                                coroutineScope.launch {
+                                    val target = (historyProgress.value + deltaPx / morphRangePx)
+                                        .coerceIn(0f, 1f)
+                                    historyProgress.snapTo(target)
+                                }
+                            },
+                            onHistoryDragEnd = { velocityY ->
+                                coroutineScope.launch {
+                                    val shouldOpen = when {
+                                        velocityY > 600f -> true
+                                        velocityY < -600f -> false
+                                        else -> historyProgress.value > 0.30f
+                                    }
+                                    historyProgress.animateTo(
+                                        targetValue = if (shouldOpen) 1f else 0f,
+                                        animationSpec = morphSpring,
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .zIndex(2f)
+                                .fillMaxWidth()
+                                .height(currentDisplayHeight),
+                        )
                     }
                 }
             }
@@ -539,9 +640,11 @@ private fun CompactPortraitCalculatorLayout(
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
                             dockHorizontalDragSum += dragAmount
-                            val stepCount = (dockHorizontalDragSum / dockScrubStepPx).toInt()
+                            // Natural carousel physics: swiping left brings the next tab (+1),
+                            // swiping right brings the previous tab (-1).
+                            val stepCount = (-dockHorizontalDragSum / dockScrubStepPx).toInt()
                             if (stepCount != 0) {
-                                dockHorizontalDragSum -= stepCount * dockScrubStepPx
+                                dockHorizontalDragSum += stepCount * dockScrubStepPx
                                 val curIdx = dockFeatures
                                     .indexOfFirst { it.feature == uiState.activeFeature }
                                     .coerceAtLeast(0)
@@ -650,6 +753,8 @@ private fun ExpandedLandscapeCalculatorLayout(
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSelectHistoryEntry: (String) -> Unit = {},
+    onClearHistory: () -> Unit = {},
 ) {
     var isToolbarExpanded by rememberSaveable { mutableStateOf(false) }
     var toolbarInteractionTick by remember { mutableIntStateOf(0) }
@@ -952,9 +1057,9 @@ fun WorkspaceFloatingToolbar(
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
                         horizontalDragSum += dragAmount
-                        val stepCount = (horizontalDragSum / scrubStepPx).toInt()
+                        val stepCount = (-horizontalDragSum / scrubStepPx).toInt()
                         if (stepCount != 0) {
-                            horizontalDragSum -= stepCount * scrubStepPx
+                            horizontalDragSum += stepCount * scrubStepPx
                             val curIdx = features.indexOfFirst { it.feature == activeFeature }
                                 .coerceAtLeast(0)
                             val targetIdx = (curIdx + stepCount).coerceIn(0, features.lastIndex)

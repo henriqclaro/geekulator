@@ -1,5 +1,15 @@
 package com.geekulator.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,12 +24,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -39,6 +51,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -56,25 +69,18 @@ fun CategorizedSymbolExplorer(
     var selectedCategory by remember { mutableStateOf<SymbolCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
 
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
     val sheetTitle = stringResource(R.string.more_sheet_title)
     val searchHint = stringResource(R.string.more_sheet_search_hint)
 
-    val sectionedItems = remember(selectedCategory, searchQuery) {
-        val query = searchQuery.trim().lowercase()
-        val filtered = MathSymbolCatalog.allCatalogSymbols.filter { item ->
-            val categoryMatch = selectedCategory == null || item.category == selectedCategory
-            val queryMatch = query.isEmpty() ||
-                item.label.lowercase().contains(query) ||
-                item.insertToken.lowercase().contains(query) ||
-                item.keywords.lowercase().contains(query) ||
-                (item.signature?.lowercase()?.contains(query) == true) ||
-                (item.exampleExpression?.lowercase()?.contains(query) == true)
-            categoryMatch && queryMatch
-        }
-        SymbolCategory.entries.mapNotNull { category ->
-            val items = filtered.filter { it.category == category }
-            if (items.isEmpty()) null else category to items
-        }
+    val query = searchQuery.trim().lowercase()
+
+    val itemPlacementSpec = remember {
+        spring<IntOffset>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        )
     }
 
     Column(modifier = modifier) {
@@ -107,102 +113,187 @@ fun CategorizedSymbolExplorer(
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             SymbolCategory.entries.forEach { category ->
                 val isSelected = selectedCategory == category
                 val categoryTitle = stringResource(category.titleRes)
-                FilterChip(
+                CatalogCategoryFilterPill(
+                    label = categoryTitle,
                     selected = isSelected,
                     onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         selectedCategory = if (isSelected) null else category
                     },
-                    label = {
-                        Text(
-                            text = categoryTitle,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            sectionedItems.forEach { (category, items) ->
-                item(key = "section_${category.name}") {
-                    CatalogCategorySection(
-                        category = category,
-                        items = items,
-                        onInsertSymbol = onInsertSymbol,
-                    )
+        // Stable vertical bounds prevent abrupt bottom-sheet height jumps when switching
+        // between categories with different item counts or filtering via search.
+        AnimatedContent(
+            targetState = selectedCategory,
+            transitionSpec = {
+                (fadeIn(tween(180)) + slideInVertically(tween(200)) { it / 24 }) togetherWith
+                    fadeOut(tween(110))
+            },
+            label = "catalog_category_transition",
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 420.dp, max = 560.dp)
+                .clip(RoundedCornerShape(20.dp)),
+        ) { targetCategory ->
+            val sectionedItems = remember(targetCategory, query) {
+                val filtered = MathSymbolCatalog.allCatalogSymbols.filter { item ->
+                    val categoryMatch = targetCategory == null || item.category == targetCategory
+                    val queryMatch = query.isEmpty() ||
+                        item.label.lowercase().contains(query) ||
+                        item.insertToken.lowercase().contains(query) ||
+                        item.keywords.lowercase().contains(query) ||
+                        (item.signature?.lowercase()?.contains(query) == true) ||
+                        (item.exampleExpression?.lowercase()?.contains(query) == true)
+                    categoryMatch && queryMatch
+                }
+                SymbolCategory.entries.mapNotNull { category ->
+                    val items = filtered.filter { it.category == category }
+                    if (items.isEmpty()) null else category to items
+                }
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                sectionedItems.forEachIndexed { sectionIdx, (category, items) ->
+                    val multiArgCards = items.filter { it.isMultiArgCard }
+                    val elementaryPills = items.filter { !it.isMultiArgCard }
+
+                    item(key = "header_${category.name}") {
+                        val sectionHeader = stringResource(category.titleRes)
+                        Text(
+                            text = sectionHeader,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(180),
+                                    placementSpec = itemPlacementSpec,
+                                    fadeOutSpec = tween(120),
+                                )
+                                .padding(
+                                    top = if (sectionIdx == 0) 2.dp else 10.dp,
+                                    bottom = 2.dp,
+                                    start = 2.dp,
+                                ),
+                        )
+                    }
+
+                    if (multiArgCards.isNotEmpty()) {
+                        itemsIndexed(
+                            items = multiArgCards,
+                            key = { _, item -> "card_${item.category.name}_${item.label}" },
+                        ) { idx, item ->
+                            CatalogMultiArgCard(
+                                item = item,
+                                index = idx,
+                                totalCount = multiArgCards.size,
+                                onInsertTemplate = { onInsertSymbol(item.insertToken) },
+                                onInsertExample = { example -> onInsertSymbol(example) },
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(180),
+                                    placementSpec = itemPlacementSpec,
+                                    fadeOutSpec = tween(120),
+                                ),
+                            )
+                        }
+                    }
+
+                    if (elementaryPills.isNotEmpty()) {
+                        item(key = "pills_${category.name}") {
+                            FlowRow(
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(180),
+                                        placementSpec = itemPlacementSpec,
+                                        fadeOutSpec = tween(120),
+                                    )
+                                    .fillMaxWidth()
+                                    .padding(top = if (multiArgCards.isNotEmpty()) 4.dp else 0.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                elementaryPills.forEach { item ->
+                                    CatalogElementaryPill(
+                                        item = item,
+                                        onClick = { onInsertSymbol(item.insertToken) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CatalogCategorySection(
-    category: SymbolCategory,
-    items: List<CatalogSymbolItem>,
-    onInsertSymbol: (String) -> Unit,
+private fun CatalogCategoryFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    val sectionHeader = stringResource(category.titleRes)
-    val multiArgCards = remember(items) { items.filter { it.isMultiArgCard } }
-    val elementaryPills = remember(items) { items.filter { !it.isMultiArgCard } }
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = tween(170),
+        label = "catalog_cat_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        animationSpec = tween(170),
+        label = "catalog_cat_fg",
+    )
+
+    Box(
+        modifier = Modifier
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(bg)
+            .semantics {
+                role = Role.Tab
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = sectionHeader,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = fg,
+            maxLines = 1,
         )
-
-        if (multiArgCards.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                multiArgCards.forEachIndexed { index, item ->
-                    CatalogMultiArgCard(
-                        item = item,
-                        index = index,
-                        totalCount = multiArgCards.size,
-                        onInsertTemplate = { onInsertSymbol(item.insertToken) },
-                        onInsertExample = { example -> onInsertSymbol(example) },
-                    )
-                }
-            }
-        }
-
-        if (elementaryPills.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                elementaryPills.forEach { item ->
-                    CatalogElementaryPill(
-                        item = item,
-                        onClick = { onInsertSymbol(item.insertToken) },
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -264,6 +355,7 @@ private fun CatalogMultiArgCard(
     totalCount: Int,
     onInsertTemplate: () -> Unit,
     onInsertExample: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -277,7 +369,7 @@ private fun CatalogMultiArgCard(
     val signatureText = item.signature ?: item.label
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .expressivePressScale(
                 isPressed = cardPressed,

@@ -99,7 +99,6 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.swatchColorsForPalette
-import com.geekulator.app.ui.theme.verticalFadingEdge
 
 private const val EQUALS_JOINER = " = "
 private val PLAYGROUND_EXPRESSIONS = listOf(
@@ -1051,7 +1050,7 @@ fun HistoryTopSheet(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalFadingEdge(topFade = 10.dp, bottomFade = 18.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),

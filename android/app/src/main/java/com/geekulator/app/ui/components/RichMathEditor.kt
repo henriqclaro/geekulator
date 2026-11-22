@@ -21,17 +21,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -45,18 +50,26 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,8 +88,10 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.lerp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
@@ -85,6 +100,7 @@ import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContainer
@@ -134,63 +150,140 @@ fun RichMathEditor(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    historyProgress: Float = 0f,
+    historyEntries: List<Pair<String, String>> = emptyList(),
+    onSelectHistoryEntry: (String) -> Unit = {},
+    onClearHistory: () -> Unit = {},
+    onCloseHistory: () -> Unit = {},
+    onHistoryDragDelta: ((Float) -> Unit)? = null,
+    onHistoryDragEnd: ((Float) -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
     val density = LocalDensity.current
     val scrubStepPx = remember(density) { with(density) { 18.dp.toPx() } }
-    val pullHistoryThresholdPx = remember(density) { with(density) { 28.dp.toPx() } }
     var dragAccumulatorPx by remember(expression) { mutableFloatStateOf(0f) }
-    var pullDownSumPx by remember { mutableFloatStateOf(0f) }
 
     val formulaEditorDescription = stringResource(R.string.cd_formula_editor)
     val placeholderText = stringResource(R.string.expression_placeholder)
+    val historyTitle = stringResource(R.string.history_sheet_title)
+    val historyEmpty = stringResource(R.string.history_empty)
+    val historyClear = stringResource(R.string.history_clear_all)
+    val closeText = stringResource(R.string.action_close)
     val expressionStyle = selectDynamicExpressionTextStyle(expression.length)
     val verticalScrollState = rememberScrollState()
 
-    // Expressive accent-tinted surfaceContainerLow container with 28.dp bottom corners
-    // Pulling down on the top display container reveals the History Top Sheet.
+    val p = historyProgress.coerceIn(0f, 1f)
+    val morphedBg = lerp(
+        MaterialTheme.colorScheme.surfaceContainerLow,
+        MaterialTheme.colorScheme.surfaceContainerHigh,
+        p,
+    )
+    val morphedElevation = lerp(0.dp, 6.dp, p)
+    val expressionAlpha = (1f - p * 2.15f).coerceIn(0f, 1f)
+    val historyAlpha = ((p - 0.18f) / 0.82f).coerceIn(0f, 1f)
+
+    // Coordinates vertical pull-down across the ENTIRE display (including the scrollable formula
+    // area) and pull-up dismissal inside the morphed history list.
+    val currentProgress by rememberUpdatedState(p)
+    val currentDragDelta by rememberUpdatedState(onHistoryDragDelta)
+    val currentDragEnd by rememberUpdatedState(onHistoryDragEnd)
+    val morphNestedScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val deltaCb = currentDragDelta ?: return Offset.Zero
+                val dy = available.y
+                val prog = currentProgress
+                // While actively mid-morph, consume vertical drag to track finger 1:1
+                if (prog > 0.001f && prog < 0.999f && dy != 0f) {
+                    deltaCb(dy)
+                    return Offset(0f, dy)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val deltaCb = currentDragDelta ?: return Offset.Zero
+                val dy = available.y
+                val prog = currentProgress
+                // Pull down from top of expression scroll -> morph display into history
+                if (dy > 0f && prog < 1f) {
+                    deltaCb(dy)
+                    return Offset(0f, dy)
+                }
+                // Pull up past bottom of history list -> morph history back into display
+                if (dy < 0f && prog > 0f) {
+                    deltaCb(dy)
+                    return Offset(0f, dy)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                val endCb = currentDragEnd ?: return Velocity.Zero
+                val prog = currentProgress
+                if (prog > 0.001f && prog < 0.999f) {
+                    endCb(available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val directDragModifier = if (onHistoryDragDelta != null) {
+        Modifier
+            .nestedScroll(morphNestedScroll)
+            .pointerInput(onHistoryDragDelta, onHistoryDragEnd) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        onHistoryDragDelta(dragAmount)
+                    },
+                    onDragEnd = { onHistoryDragEnd?.invoke(0f) },
+                    onDragCancel = { onHistoryDragEnd?.invoke(0f) },
+                )
+            }
+    } else {
+        Modifier
+    }
+
+    // Expressive accent-tinted surface container that physically expands & morphs into History
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .expressiveContainer(
                 shape = ExpressionDisplayShape,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor = morphedBg,
                 drawBorder = prefs.showKeyBorders,
                 borderAlpha = 0.22f,
             )
-            .pointerInput(prefs.hapticsEnabled) {
-                detectVerticalDragGestures(
-                    onDragStart = { pullDownSumPx = 0f },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (dragAmount > 0f && verticalScrollState.value == 0) {
-                            pullDownSumPx += dragAmount
-                            if (pullDownSumPx >= pullHistoryThresholdPx) {
-                                change.consume()
-                                pullDownSumPx = 0f
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.TextHandleMove,
-                                    )
-                                }
-                                onOpenHistory()
-                            }
-                        } else if (dragAmount < 0f) {
-                            pullDownSumPx = 0f
-                        }
-                    },
-                )
-            },
+            .then(directDragModifier),
         shape = ExpressionDisplayShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = morphedBg,
+        tonalElevation = morphedElevation,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .statusBarsPadding(),
         ) {
+            // Layer 1: Expression Display (fades & drifts slightly as container morphs into History)
+            if (p < 0.65f) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = expressionAlpha
+                            translationY = p * 26f
+                        }
+                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
             // Top Utility Row with animated Angle Unit Pill & Tonal Vector Icon Wells
             TopUtilityRow(
                 angleUnit = angleUnit,
@@ -377,19 +470,133 @@ fun RichMathEditor(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
             )
+                }
+            }
 
-            // Subtle pull-down drag pill affordance for revealing the top History drawer
+            // Layer 2: Morphed History Content (emerges smoothly as display stretches downward)
+            if (p > 0.12f) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = historyAlpha
+                            translationY = (1f - historyAlpha) * -22f
+                        }
+                        .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 26.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = historyTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (historyEntries.isNotEmpty()) {
+                                TextButton(onClick = onClearHistory) {
+                                    Text(text = historyClear)
+                                }
+                            }
+                            TextButton(onClick = onCloseHistory) {
+                                Text(text = closeText)
+                            }
+                        }
+                    }
+
+                    if (historyEntries.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = historyEmpty,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp)),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            itemsIndexed(
+                                items = historyEntries,
+                                key = { idx, (expr, res) -> "${idx}_${expr}_$res" },
+                            ) { idx, (expr, result) ->
+                                val entryText = "$expr = $result"
+                                val cardShape = ExpressiveShapeDefaults.byIndex(
+                                    index = idx,
+                                    size = historyEntries.size,
+                                    outerCorner = 20.dp,
+                                    innerCorner = 6.dp,
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = cardShape,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(cardShape)
+                                        .clickable {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(
+                                                    HapticFeedbackType.TextHandleMove,
+                                                )
+                                            }
+                                            onSelectHistoryEntry(expr)
+                                            onCloseHistory()
+                                        },
+                                ) {
+                                    Text(
+                                        text = entryText,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(14.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Drag Handle anchored to the morphing container's bottom edge
             Box(
                 modifier = Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
+                    .heightIn(min = 20.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (p > 0.5f) onCloseHistory() else onOpenHistory()
+                    }
+                    .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(width = 32.dp, height = 3.5.dp)
+                        .size(width = 34.dp, height = 3.5.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f)),
+                        .background(
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.28f + 0.16f * p,
+                            ),
+                        ),
                 )
             }
         }

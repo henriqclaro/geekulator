@@ -70,7 +70,6 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
-import com.geekulator.app.ui.theme.verticalFadingEdge
 
 private val MATRIX_SLOTS = listOf("A", "B", "C")
 private const val MIN_MATRIX_DIM = 1
@@ -158,7 +157,7 @@ fun MatrixWorkspaceScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalFadingEdge(bottomFade = 22.dp)
+            .clip(RoundedCornerShape(24.dp))
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

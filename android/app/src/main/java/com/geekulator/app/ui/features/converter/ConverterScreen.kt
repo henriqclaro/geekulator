@@ -91,7 +91,6 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
-import com.geekulator.app.ui.theme.verticalFadingEdge
 
 private enum class UnitPickerTarget {
     NONE,
@@ -330,8 +329,8 @@ fun ConverterScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalFadingEdge(topFade = 14.dp, bottomFade = 18.dp),
-                contentPadding = PaddingValues(vertical = 6.dp),
+                    .clip(RoundedCornerShape(20.dp)),
+                contentPadding = PaddingValues(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 itemsIndexed(
