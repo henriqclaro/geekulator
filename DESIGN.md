@@ -264,6 +264,11 @@ fun Modifier.expressiveContainer(
 }
 ```
 
+### Motion & Clipping Guardrails (Anti-Regression)
+
+- **Zero Final-Frame Layout Jumps on `AnimatedVisibility`:** Never apply spacing for a collapsible child via the parent container's `Arrangement.spacedBy(...)`. Place the `Spacer` or `padding` **inside** the `AnimatedVisibility` content block so spacing collapses smoothly to `0.dp` alongside the child instead of snapping abruptly on the final frame.
+- **No Sharp Clipping Edges on Scrollable Containers:** Apply `Modifier.verticalFadingEdge(topFade, bottomFade)` (using an offscreen `BlendMode.DstIn` gradient layer in `Shape.kt`) to scrollable lists and workspace content sitting above the floating bottom dock so scrolled cards fade softly across Light, Dark, Material You, and AMOLED themes.
+
 ### Reusable Snippet 6: Tactile `ExpressiveToggle` (`Aperture`)
 
 ```kotlin
