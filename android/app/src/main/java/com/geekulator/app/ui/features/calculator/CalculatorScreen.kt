@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,7 +88,7 @@ import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.ContextualFunctionStrip
 import com.geekulator.app.ui.components.ExpressiveKeypad
 import com.geekulator.app.ui.components.GeekulatorIcons
-import com.geekulator.app.ui.components.HistoryBottomSheet
+import com.geekulator.app.ui.components.HistoryTopSheet
 import com.geekulator.app.ui.components.MathAutocompleteCandidate
 import com.geekulator.app.ui.components.MathSymbolCatalog
 import com.geekulator.app.ui.components.MoreSymbolsBottomSheet
@@ -177,93 +178,105 @@ fun CalculatorScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface,
     ) {
-        if (widthSizeClass == WindowWidthSizeClass.Compact) {
-            CompactPortraitCalculatorLayout(
-                uiState = uiState,
-                argumentSlots = argumentSlots,
-                autocompleteSuggestions = autocompleteSuggestions,
-                onInsertToken = onInsertToken,
-                onBackspace = onBackspace,
-                onClear = onClear,
-                onCommit = onCommit,
-                onCursorChange = onCursorChange,
-                onSelectArgumentSlot = onSelectArgumentSlot,
-                onNextArgumentSlot = onNextArgumentSlot,
-                onApplyAutocomplete = onApplyAutocomplete,
-                onCycleKeypadContext = onCycleKeypadContext,
-                onSelectKeypadContext = onSelectKeypadContext,
-                onCycleAngleUnit = onCycleAngleUnit,
-                onSelectFeature = onSelectFeature,
-                onSelectDisclosureMode = onSelectDisclosureMode,
-                onConvertUnit = onConvertUnit,
-                onSymbolicAction = onSymbolicAction,
-                onExecuteDirectExpression = onExecuteDirectExpression,
-                onPlotViewportChanged = onPlotViewportChanged,
-                onPlotFunctionsChanged = onPlotFunctionsChanged,
-                onResetPlotViewport = onResetPlotViewport,
-                onSelectPlotFeature = onSelectPlotFeature,
-                onUpdateStatsRows = onUpdateStatsRows,
-                onSelectRegressionKind = onSelectRegressionKind,
-                onSetRegressionDegree = onSetRegressionDegree,
-                onUpdateDistribution = onUpdateDistribution,
-                onConverterSelectCategory = onConverterSelectCategory,
-                onConverterSelectFromUnit = onConverterSelectFromUnit,
-                onConverterSelectToUnit = onConverterSelectToUnit,
-                onConverterSwapUnits = onConverterSwapUnits,
-                onConverterInputToken = onConverterInputToken,
-                onConverterBackspace = onConverterBackspace,
-                onConverterClear = onConverterClear,
-                onConverterToggleSign = onConverterToggleSign,
-                onSendConvertedToExpression = onSendConvertedToExpression,
-                registeredFeatures = registeredFeatures,
-                onOpenMoreSheet = { showMoreSheet = true },
-                onOpenHistory = { showHistorySheet = true },
-                onOpenVariables = { showVariablesSheet = true },
-                onOpenSettings = { showSettingsSheet = true },
-            )
-        } else {
-            ExpandedLandscapeCalculatorLayout(
-                uiState = uiState,
-                argumentSlots = argumentSlots,
-                autocompleteSuggestions = autocompleteSuggestions,
-                onInsertToken = onInsertToken,
-                onBackspace = onBackspace,
-                onClear = onClear,
-                onCommit = onCommit,
-                onCursorChange = onCursorChange,
-                onSelectArgumentSlot = onSelectArgumentSlot,
-                onNextArgumentSlot = onNextArgumentSlot,
-                onApplyAutocomplete = onApplyAutocomplete,
-                onCycleKeypadContext = onCycleKeypadContext,
-                onSelectKeypadContext = onSelectKeypadContext,
-                onCycleAngleUnit = onCycleAngleUnit,
-                onSelectFeature = onSelectFeature,
-                onSelectDisclosureMode = onSelectDisclosureMode,
-                onConvertUnit = onConvertUnit,
-                onSymbolicAction = onSymbolicAction,
-                onExecuteDirectExpression = onExecuteDirectExpression,
-                onPlotViewportChanged = onPlotViewportChanged,
-                onPlotFunctionsChanged = onPlotFunctionsChanged,
-                onResetPlotViewport = onResetPlotViewport,
-                onSelectPlotFeature = onSelectPlotFeature,
-                onUpdateStatsRows = onUpdateStatsRows,
-                onSelectRegressionKind = onSelectRegressionKind,
-                onSetRegressionDegree = onSetRegressionDegree,
-                onUpdateDistribution = onUpdateDistribution,
-                onConverterSelectCategory = onConverterSelectCategory,
-                onConverterSelectFromUnit = onConverterSelectFromUnit,
-                onConverterSelectToUnit = onConverterSelectToUnit,
-                onConverterSwapUnits = onConverterSwapUnits,
-                onConverterInputToken = onConverterInputToken,
-                onConverterBackspace = onConverterBackspace,
-                onConverterClear = onConverterClear,
-                onConverterToggleSign = onConverterToggleSign,
-                onSendConvertedToExpression = onSendConvertedToExpression,
-                registeredFeatures = registeredFeatures,
-                onOpenMoreSheet = { showMoreSheet = true },
-                onOpenHistory = { showHistorySheet = true },
-                onOpenVariables = { showVariablesSheet = true },
-                onOpenSettings = { showSettingsSheet = true },
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (widthSizeClass == WindowWidthSizeClass.Compact) {
+                CompactPortraitCalculatorLayout(
+                    uiState = uiState,
+                    argumentSlots = argumentSlots,
+                    autocompleteSuggestions = autocompleteSuggestions,
+                    onInsertToken = onInsertToken,
+                    onBackspace = onBackspace,
+                    onClear = onClear,
+                    onCommit = onCommit,
+                    onCursorChange = onCursorChange,
+                    onSelectArgumentSlot = onSelectArgumentSlot,
+                    onNextArgumentSlot = onNextArgumentSlot,
+                    onApplyAutocomplete = onApplyAutocomplete,
+                    onCycleKeypadContext = onCycleKeypadContext,
+                    onSelectKeypadContext = onSelectKeypadContext,
+                    onCycleAngleUnit = onCycleAngleUnit,
+                    onSelectFeature = onSelectFeature,
+                    onSelectDisclosureMode = onSelectDisclosureMode,
+                    onConvertUnit = onConvertUnit,
+                    onSymbolicAction = onSymbolicAction,
+                    onExecuteDirectExpression = onExecuteDirectExpression,
+                    onPlotViewportChanged = onPlotViewportChanged,
+                    onPlotFunctionsChanged = onPlotFunctionsChanged,
+                    onResetPlotViewport = onResetPlotViewport,
+                    onSelectPlotFeature = onSelectPlotFeature,
+                    onUpdateStatsRows = onUpdateStatsRows,
+                    onSelectRegressionKind = onSelectRegressionKind,
+                    onSetRegressionDegree = onSetRegressionDegree,
+                    onUpdateDistribution = onUpdateDistribution,
+                    onConverterSelectCategory = onConverterSelectCategory,
+                    onConverterSelectFromUnit = onConverterSelectFromUnit,
+                    onConverterSelectToUnit = onConverterSelectToUnit,
+                    onConverterSwapUnits = onConverterSwapUnits,
+                    onConverterInputToken = onConverterInputToken,
+                    onConverterBackspace = onConverterBackspace,
+                    onConverterClear = onConverterClear,
+                    onConverterToggleSign = onConverterToggleSign,
+                    onSendConvertedToExpression = onSendConvertedToExpression,
+                    registeredFeatures = registeredFeatures,
+                    onOpenMoreSheet = { showMoreSheet = true },
+                    onOpenHistory = { showHistorySheet = true },
+                    onOpenVariables = { showVariablesSheet = true },
+                    onOpenSettings = { showSettingsSheet = true },
+                )
+            } else {
+                ExpandedLandscapeCalculatorLayout(
+                    uiState = uiState,
+                    argumentSlots = argumentSlots,
+                    autocompleteSuggestions = autocompleteSuggestions,
+                    onInsertToken = onInsertToken,
+                    onBackspace = onBackspace,
+                    onClear = onClear,
+                    onCommit = onCommit,
+                    onCursorChange = onCursorChange,
+                    onSelectArgumentSlot = onSelectArgumentSlot,
+                    onNextArgumentSlot = onNextArgumentSlot,
+                    onApplyAutocomplete = onApplyAutocomplete,
+                    onCycleKeypadContext = onCycleKeypadContext,
+                    onSelectKeypadContext = onSelectKeypadContext,
+                    onCycleAngleUnit = onCycleAngleUnit,
+                    onSelectFeature = onSelectFeature,
+                    onSelectDisclosureMode = onSelectDisclosureMode,
+                    onConvertUnit = onConvertUnit,
+                    onSymbolicAction = onSymbolicAction,
+                    onExecuteDirectExpression = onExecuteDirectExpression,
+                    onPlotViewportChanged = onPlotViewportChanged,
+                    onPlotFunctionsChanged = onPlotFunctionsChanged,
+                    onResetPlotViewport = onResetPlotViewport,
+                    onSelectPlotFeature = onSelectPlotFeature,
+                    onUpdateStatsRows = onUpdateStatsRows,
+                    onSelectRegressionKind = onSelectRegressionKind,
+                    onSetRegressionDegree = onSetRegressionDegree,
+                    onUpdateDistribution = onUpdateDistribution,
+                    onConverterSelectCategory = onConverterSelectCategory,
+                    onConverterSelectFromUnit = onConverterSelectFromUnit,
+                    onConverterSelectToUnit = onConverterSelectToUnit,
+                    onConverterSwapUnits = onConverterSwapUnits,
+                    onConverterInputToken = onConverterInputToken,
+                    onConverterBackspace = onConverterBackspace,
+                    onConverterClear = onConverterClear,
+                    onConverterToggleSign = onConverterToggleSign,
+                    onSendConvertedToExpression = onSendConvertedToExpression,
+                    registeredFeatures = registeredFeatures,
+                    onOpenMoreSheet = { showMoreSheet = true },
+                    onOpenHistory = { showHistorySheet = true },
+                    onOpenVariables = { showVariablesSheet = true },
+                    onOpenSettings = { showSettingsSheet = true },
+                )
+            }
+
+            // Top-anchored History Drawer (slides down from top + drag-up-to-dismiss)
+            HistoryTopSheet(
+                visible = showHistorySheet,
+                historyEntries = uiState.committedHistory,
+                onSelectEntry = onReplaceExpression,
+                onClearHistory = onClearHistory,
+                onDismiss = { showHistorySheet = false },
+                modifier = Modifier.zIndex(4f),
             )
         }
     }
@@ -289,15 +302,6 @@ fun CalculatorScreen(
             onSelectNumberFormatStyle = onSelectNumberFormatStyle,
             onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
-        )
-    }
-
-    if (showHistorySheet) {
-        HistoryBottomSheet(
-            historyEntries = uiState.committedHistory,
-            onSelectEntry = onReplaceExpression,
-            onClearHistory = onClearHistory,
-            onDismiss = { showHistorySheet = false },
         )
     }
 
@@ -512,11 +516,78 @@ private fun CompactPortraitCalculatorLayout(
             }
         }
 
-        // Floating Toolbar Dock: compact minimal pill at rest (36.dp), overlaps the keypad when expanded
+        // Floating Toolbar Dock: full-width bottom gesture strip so horizontal tab-switching swipe
+        // and vertical expand/collapse work across the entire bottom bar container (not just the pill).
+        val dockHaptic = LocalHapticFeedback.current
+        val dockPrefs = LocalUserThemePreferences.current
+        val dockDensity = LocalDensity.current
+        val dockScrubStepPx = remember(dockDensity) { with(dockDensity) { 46.dp.toPx() } }
+        val dockVerticalThresholdPx = remember(dockDensity) { with(dockDensity) { 18.dp.toPx() } }
+        var dockHorizontalDragSum by remember { mutableFloatStateOf(0f) }
+        var dockVerticalDragSum by remember { mutableFloatStateOf(0f) }
+        val dockFeatures = registeredFeatures.ifEmpty { DefaultFeatureRegistry.builtInFeatures() }
+
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .zIndex(2f),
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .zIndex(2f)
+                .pointerInput(uiState.activeFeature, isToolbarExpanded, dockPrefs.hapticsEnabled) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dockHorizontalDragSum = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dockHorizontalDragSum += dragAmount
+                            val stepCount = (dockHorizontalDragSum / dockScrubStepPx).toInt()
+                            if (stepCount != 0) {
+                                dockHorizontalDragSum -= stepCount * dockScrubStepPx
+                                val curIdx = dockFeatures
+                                    .indexOfFirst { it.feature == uiState.activeFeature }
+                                    .coerceAtLeast(0)
+                                val targetIdx = (curIdx + stepCount).coerceIn(0, dockFeatures.lastIndex)
+                                if (targetIdx != curIdx) {
+                                    if (dockPrefs.hapticsEnabled) {
+                                        dockHaptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectFeature(dockFeatures[targetIdx].feature)
+                                    toolbarInteractionTick++
+                                }
+                            }
+                        },
+                    )
+                }
+                .pointerInput(isToolbarExpanded, dockPrefs.hapticsEnabled) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dockVerticalDragSum = 0f },
+                        onVerticalDrag = { change, dragAmount ->
+                            dockVerticalDragSum += dragAmount
+                            if (dockVerticalDragSum <= -dockVerticalThresholdPx && !isToolbarExpanded) {
+                                change.consume()
+                                isToolbarExpanded = true
+                                toolbarInteractionTick++
+                                dockVerticalDragSum = 0f
+                                if (dockPrefs.hapticsEnabled) {
+                                    dockHaptic.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
+                                    )
+                                }
+                            } else if (dockVerticalDragSum >= dockVerticalThresholdPx && isToolbarExpanded) {
+                                change.consume()
+                                isToolbarExpanded = false
+                                toolbarInteractionTick++
+                                dockVerticalDragSum = 0f
+                                if (dockPrefs.hapticsEnabled) {
+                                    dockHaptic.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                },
             contentAlignment = Alignment.BottomCenter,
         ) {
             WorkspaceFloatingToolbar(
@@ -848,6 +919,21 @@ fun WorkspaceFloatingToolbar(
         modifier = modifier
             .height(toolbarHeight)
             .then(
+                if (!isExpanded) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onExpandedChange(true)
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .then(
                 if (prefs.showKeyBorders) {
                     Modifier.border(
                         width = 1.dp,
@@ -1071,7 +1157,17 @@ fun WorkspaceFloatingToolbar(
                 ),
             ) {
                 Row(
-                    modifier = Modifier.padding(end = 4.dp),
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onExpandedChange(true)
+                        }
+                        .padding(end = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

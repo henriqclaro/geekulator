@@ -24,7 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
@@ -192,3 +196,45 @@ fun Modifier.expressiveContainer(
             },
         )
 }
+
+/**
+ * Theme-agnostic vertical fading edge using an offscreen compositing layer (`BlendMode.DstIn`).
+ * Eliminates harsh rectangular clipping edges on scrollable lists and above floating docks
+ * across Light, Dark, Material You, and Pure Black AMOLED themes.
+ */
+fun Modifier.verticalFadingEdge(
+    topFade: Dp = 0.dp,
+    bottomFade: Dp = 0.dp,
+): Modifier = this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val height = size.height
+        if (height <= 0f) return@drawWithContent
+        val topPx = topFade.toPx().coerceIn(0f, height * 0.45f)
+        val bottomPx = bottomFade.toPx().coerceIn(0f, height * 0.45f)
+        if (topPx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black),
+                    startY = 0f,
+                    endY = topPx,
+                ),
+                topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                size = androidx.compose.ui.geometry.Size(size.width, topPx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (bottomPx > 0f) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Black, Color.Transparent),
+                    startY = height - bottomPx,
+                    endY = height,
+                ),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, height - bottomPx),
+                size = androidx.compose.ui.geometry.Size(size.width, bottomPx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }

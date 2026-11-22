@@ -59,6 +59,7 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.verticalFadingEdge
 import java.util.Locale
 
 @Composable
@@ -77,8 +78,9 @@ fun StatisticsWorkspaceScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
+            .verticalFadingEdge(topFade = 8.dp, bottomFade = 24.dp)
             .verticalScroll(scroll)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -138,7 +139,9 @@ fun RichMathEditor(
     val prefs = LocalUserThemePreferences.current
     val density = LocalDensity.current
     val scrubStepPx = remember(density) { with(density) { 18.dp.toPx() } }
+    val pullHistoryThresholdPx = remember(density) { with(density) { 28.dp.toPx() } }
     var dragAccumulatorPx by remember(expression) { mutableFloatStateOf(0f) }
+    var pullDownSumPx by remember { mutableFloatStateOf(0f) }
 
     val formulaEditorDescription = stringResource(R.string.cd_formula_editor)
     val placeholderText = stringResource(R.string.expression_placeholder)
@@ -146,6 +149,7 @@ fun RichMathEditor(
     val verticalScrollState = rememberScrollState()
 
     // Expressive accent-tinted surfaceContainerLow container with 28.dp bottom corners
+    // Pulling down on the top display container reveals the History Top Sheet.
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -154,7 +158,29 @@ fun RichMathEditor(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 drawBorder = prefs.showKeyBorders,
                 borderAlpha = 0.22f,
-            ),
+            )
+            .pointerInput(prefs.hapticsEnabled) {
+                detectVerticalDragGestures(
+                    onDragStart = { pullDownSumPx = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (dragAmount > 0f && verticalScrollState.value == 0) {
+                            pullDownSumPx += dragAmount
+                            if (pullDownSumPx >= pullHistoryThresholdPx) {
+                                change.consume()
+                                pullDownSumPx = 0f
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
+                                    )
+                                }
+                                onOpenHistory()
+                            }
+                        } else if (dragAmount < 0f) {
+                            pullDownSumPx = 0f
+                        }
+                    },
+                )
+            },
         shape = ExpressionDisplayShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -351,6 +377,21 @@ fun RichMathEditor(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
             )
+
+            // Subtle pull-down drag pill affordance for revealing the top History drawer
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 32.dp, height = 3.5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.26f)),
+                )
+            }
         }
     }
 }

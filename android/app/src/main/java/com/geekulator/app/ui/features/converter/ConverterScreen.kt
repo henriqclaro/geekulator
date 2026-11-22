@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -90,6 +91,7 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.verticalFadingEdge
 
 private enum class UnitPickerTarget {
     NONE,
@@ -326,7 +328,10 @@ fun ConverterScreen(
             )
 
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalFadingEdge(topFade = 14.dp, bottomFade = 18.dp),
+                contentPadding = PaddingValues(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 itemsIndexed(
@@ -413,10 +418,11 @@ fun ConverterScreen(
         val handleInteraction = remember { MutableInteractionSource() }
         val handlePressed by handleInteraction.collectIsPressedAsState()
 
+        // Zero spacedBy on this Column: spacing lives INSIDE AnimatedVisibility so the handle pill
+        // never jumps downward on the final frame of shrinkVertically.
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -496,6 +502,7 @@ fun ConverterScreen(
                 visible = isKeypadExpanded,
                 enter = fadeIn(tween(150)) + expandVertically(
                     expandFrom = Alignment.Bottom,
+                    clip = false,
                     animationSpec = spring<IntSize>(
                         dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMedium,
@@ -503,28 +510,33 @@ fun ConverterScreen(
                 ),
                 exit = fadeOut(tween(110)) + shrinkVertically(
                     shrinkTowards = Alignment.Bottom,
+                    clip = false,
                     animationSpec = spring<IntSize>(
                         dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMedium,
                     ),
                 ),
             ) {
-                ConverterNumericKeypad(
-                    onInputToken = onInputToken,
-                    onBackspace = onBackspace,
-                    onClear = onClear,
-                    onToggleSign = onToggleSign,
-                    onSendToExpression = {
-                        val targetToken = toItem?.exprToken ?: fromItem?.exprToken ?: ""
-                        val targetVal = toItem?.formattedValue ?: state.inputText
-                        if (targetToken.isNotEmpty()) {
-                            onSendToExpression(targetVal, targetToken)
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(256.dp),
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    ConverterNumericKeypad(
+                        onInputToken = onInputToken,
+                        onBackspace = onBackspace,
+                        onClear = onClear,
+                        onToggleSign = onToggleSign,
+                        onSendToExpression = {
+                            val targetToken = toItem?.exprToken ?: fromItem?.exprToken ?: ""
+                            val targetVal = toItem?.formattedValue ?: state.inputText
+                            if (targetToken.isNotEmpty()) {
+                                onSendToExpression(targetVal, targetToken)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(256.dp)
+                            .clip(RoundedCornerShape(24.dp)),
+                    )
+                }
             }
         }
     }
