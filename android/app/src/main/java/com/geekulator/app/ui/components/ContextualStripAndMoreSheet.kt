@@ -1,10 +1,15 @@
 package com.geekulator.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -101,15 +106,29 @@ fun ContextualFunctionStrip(
                 )
             }
 
-            stripItems.forEach { item ->
-                val itemLabel = item.label
-                ExpressiveStripChip(
-                    label = itemLabel,
-                    contentDesc = itemLabel,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    onClick = { onInsertSymbol(item.insertToken) },
-                )
+            AnimatedContent(
+                targetState = stripItems,
+                transitionSpec = {
+                    (fadeIn(tween(160)) + slideInHorizontally(tween(180)) { it / 12 }) togetherWith
+                        (fadeOut(tween(110)) + slideOutHorizontally(tween(120)) { -it / 12 })
+                },
+                label = "contextual_strip_items",
+            ) { activeItems ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    activeItems.forEach { item ->
+                        val itemLabel = item.label
+                        ExpressiveStripChip(
+                            label = itemLabel,
+                            contentDesc = itemLabel,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            onClick = { onInsertSymbol(item.insertToken) },
+                        )
+                    }
+                }
             }
         }
 

@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.features.calculator
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -8,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -349,44 +352,53 @@ private fun CompactPortraitCalculatorLayout(
             }
 
         // Main workspace sits above the compact 36.dp retracted capsule with minimal gap
-        when (uiState.activeFeature) {
-            CalculatorFeature.MATRIX -> {
-                MatrixWorkspaceScreen(
-                    resultValue = uiState.committedValue,
-                    resultDisplay = uiState.committedDisplay,
-                    error = uiState.error,
-                    onExecuteExpression = onExecuteDirectExpression,
-                    modifier = dismissToolbarModifier,
-                )
-            }
+        AnimatedContent(
+            targetState = uiState.activeFeature,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.98f, animationSpec = tween(180))) togetherWith
+                    fadeOut(tween(120))
+            },
+            label = "portrait_workspace_transition",
+            modifier = dismissToolbarModifier,
+        ) { feature ->
+            when (feature) {
+                CalculatorFeature.MATRIX -> {
+                    MatrixWorkspaceScreen(
+                        resultValue = uiState.committedValue,
+                        resultDisplay = uiState.committedDisplay,
+                        error = uiState.error,
+                        onExecuteExpression = onExecuteDirectExpression,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.GRAPHING -> {
-                GraphingWorkspaceScreen(
-                    state = uiState.graphing,
-                    onViewportChanged = onPlotViewportChanged,
-                    onFunctionsChanged = onPlotFunctionsChanged,
-                    onResetViewport = onResetPlotViewport,
-                    onSelectFeature = onSelectPlotFeature,
-                    modifier = dismissToolbarModifier,
-                )
-            }
+                CalculatorFeature.GRAPHING -> {
+                    GraphingWorkspaceScreen(
+                        state = uiState.graphing,
+                        onViewportChanged = onPlotViewportChanged,
+                        onFunctionsChanged = onPlotFunctionsChanged,
+                        onResetViewport = onResetPlotViewport,
+                        onSelectFeature = onSelectPlotFeature,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.STATISTICS -> {
-                StatisticsWorkspaceScreen(
-                    state = uiState.statistics,
-                    onUpdateRows = onUpdateStatsRows,
-                    onSelectRegressionKind = onSelectRegressionKind,
-                    onSetRegressionDegree = onSetRegressionDegree,
-                    onUpdateDistribution = onUpdateDistribution,
-                    modifier = dismissToolbarModifier,
-                )
-            }
+                CalculatorFeature.STATISTICS -> {
+                    StatisticsWorkspaceScreen(
+                        state = uiState.statistics,
+                        onUpdateRows = onUpdateStatsRows,
+                        onSelectRegressionKind = onSelectRegressionKind,
+                        onSetRegressionDegree = onSetRegressionDegree,
+                        onUpdateDistribution = onUpdateDistribution,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.EXPRESSION -> {
-                Column(
-                    modifier = dismissToolbarModifier,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
+                CalculatorFeature.EXPRESSION -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                 RichMathEditor(
                     expression = uiState.expression,
                     cursorPosition = uiState.cursorPosition,
@@ -441,6 +453,7 @@ private fun CompactPortraitCalculatorLayout(
                         .weight(0.57f)
                         .fillMaxWidth(),
                 )
+                    }
                 }
             }
         }
@@ -572,44 +585,53 @@ private fun ExpandedLandscapeCalculatorLayout(
                 }
             }
 
-        when (uiState.activeFeature) {
-            CalculatorFeature.MATRIX -> {
-                MatrixWorkspaceScreen(
-                    resultValue = uiState.committedValue,
-                    resultDisplay = uiState.committedDisplay,
-                    error = uiState.error,
-                    onExecuteExpression = onExecuteDirectExpression,
-                    modifier = rightPaneModifier,
-                )
-            }
+        AnimatedContent(
+            targetState = uiState.activeFeature,
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(initialScale = 0.98f, animationSpec = tween(180))) togetherWith
+                    fadeOut(tween(120))
+            },
+            label = "landscape_workspace_transition",
+            modifier = rightPaneModifier,
+        ) { feature ->
+            when (feature) {
+                CalculatorFeature.MATRIX -> {
+                    MatrixWorkspaceScreen(
+                        resultValue = uiState.committedValue,
+                        resultDisplay = uiState.committedDisplay,
+                        error = uiState.error,
+                        onExecuteExpression = onExecuteDirectExpression,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.GRAPHING -> {
-                GraphingWorkspaceScreen(
-                    state = uiState.graphing,
-                    onViewportChanged = onPlotViewportChanged,
-                    onFunctionsChanged = onPlotFunctionsChanged,
-                    onResetViewport = onResetPlotViewport,
-                    onSelectFeature = onSelectPlotFeature,
-                    modifier = rightPaneModifier,
-                )
-            }
+                CalculatorFeature.GRAPHING -> {
+                    GraphingWorkspaceScreen(
+                        state = uiState.graphing,
+                        onViewportChanged = onPlotViewportChanged,
+                        onFunctionsChanged = onPlotFunctionsChanged,
+                        onResetViewport = onResetPlotViewport,
+                        onSelectFeature = onSelectPlotFeature,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.STATISTICS -> {
-                StatisticsWorkspaceScreen(
-                    state = uiState.statistics,
-                    onUpdateRows = onUpdateStatsRows,
-                    onSelectRegressionKind = onSelectRegressionKind,
-                    onSetRegressionDegree = onSetRegressionDegree,
-                    onUpdateDistribution = onUpdateDistribution,
-                    modifier = rightPaneModifier,
-                )
-            }
+                CalculatorFeature.STATISTICS -> {
+                    StatisticsWorkspaceScreen(
+                        state = uiState.statistics,
+                        onUpdateRows = onUpdateStatsRows,
+                        onSelectRegressionKind = onSelectRegressionKind,
+                        onSetRegressionDegree = onSetRegressionDegree,
+                        onUpdateDistribution = onUpdateDistribution,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            CalculatorFeature.EXPRESSION -> {
-                Column(
-                    modifier = rightPaneModifier,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                CalculatorFeature.EXPRESSION -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
             RichMathEditor(
                 expression = uiState.expression,
                 cursorPosition = uiState.cursorPosition,
@@ -664,6 +686,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                     .weight(0.52f)
                     .fillMaxWidth(),
             )
+                    }
                 }
             }
         }

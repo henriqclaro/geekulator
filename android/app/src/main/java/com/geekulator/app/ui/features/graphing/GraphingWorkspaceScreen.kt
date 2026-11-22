@@ -1,9 +1,16 @@
 package com.geekulator.app.ui.features.graphing
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,6 +18,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +76,10 @@ import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.features.calculator.GraphingUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
 
 @Composable
@@ -156,6 +168,14 @@ fun GraphingWorkspaceScreen(
                 } else {
                     stringResource(R.string.cd_graph_expand_functions)
                 }
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (functionsExpanded) 180f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "graph_functions_chevron_rot",
+                )
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -169,14 +189,12 @@ fun GraphingWorkspaceScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (functionsExpanded) {
-                            GeekulatorIcons.ChevronUp
-                        } else {
-                            GeekulatorIcons.ChevronDown
-                        },
+                        imageVector = GeekulatorIcons.ChevronDown,
                         contentDescription = null,
                         tint = colors.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier
+                            .size(18.dp)
+                            .graphicsLayer { rotationZ = chevronRotation },
                     )
                 }
             }
@@ -553,40 +571,54 @@ fun GraphingWorkspaceScreen(
             }
 
             // Selected snap-to-point coordinate readout pill (bottom-center of canvas)
-            val selected = state.selectedFeature
-            if (selected != null) {
-                val kindLabel = when (selected.kind) {
-                    FeaturePointKind.ROOT -> stringResource(R.string.graph_point_root)
-                    FeaturePointKind.LOCAL_MIN -> stringResource(R.string.graph_point_min)
-                    FeaturePointKind.LOCAL_MAX -> stringResource(R.string.graph_point_max)
-                    FeaturePointKind.INTERSECTION -> stringResource(R.string.graph_point_intersection)
-                }
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(10.dp),
-                    shape = PillShape,
-                    color = colors.primaryContainer,
-                    tonalElevation = 2.dp,
-                ) {
-                    val coords = String.format(Locale.US, "(%.4f, %.4f)", selected.x, selected.y)
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.selectedFeature != null,
+                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f),
+                exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.90f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(10.dp),
+            ) {
+                val selected = state.selectedFeature
+                if (selected != null) {
+                    Surface(
+                        shape = PillShape,
+                        color = colors.primaryContainer,
+                        tonalElevation = 2.dp,
                     ) {
-                        Text(
-                            text = kindLabel,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.onPrimaryContainer,
-                        )
-                        Text(
-                            text = coords,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.onPrimaryContainer,
-                        )
+                        AnimatedContent(
+                            targetState = selected,
+                            transitionSpec = { expressiveContentTransform() },
+                            label = "graph_selected_point_anim",
+                        ) { pt ->
+                            val kindLabel = when (pt.kind) {
+                                FeaturePointKind.ROOT -> stringResource(R.string.graph_point_root)
+                                FeaturePointKind.LOCAL_MIN -> stringResource(R.string.graph_point_min)
+                                FeaturePointKind.LOCAL_MAX -> stringResource(R.string.graph_point_max)
+                                FeaturePointKind.INTERSECTION -> stringResource(
+                                    R.string.graph_point_intersection,
+                                )
+                            }
+                            val coords = String.format(Locale.US, "(%.4f, %.4f)", pt.x, pt.y)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = kindLabel,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = colors.onPrimaryContainer,
+                                )
+                                Text(
+                                    text = coords,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.onPrimaryContainer,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -600,11 +632,24 @@ private fun GraphControlChip(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(PillShape)
             .background(colors.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {

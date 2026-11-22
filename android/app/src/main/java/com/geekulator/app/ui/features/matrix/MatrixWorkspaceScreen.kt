@@ -1,9 +1,12 @@
 package com.geekulator.app.ui.features.matrix
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +68,8 @@ import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.expressiveSpringSpec
 
 private val MATRIX_SLOTS = listOf("A", "B", "C")
 private const val MIN_MATRIX_DIM = 1
@@ -479,13 +484,19 @@ private fun DimensionStepper(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         StepperButton(glyph = MINUS_SIGN, contentDesc = decDesc, onClick = onDecrement)
-        Text(
-            text = value.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.widthIn(min = 20.dp),
-            textAlign = TextAlign.Center,
-        )
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = { expressiveContentTransform() },
+            label = "matrix_dim_anim",
+        ) { targetVal ->
+            Text(
+                text = targetVal.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.widthIn(min = 20.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
         StepperButton(glyph = PLUS_SIGN, contentDesc = incDesc, onClick = onIncrement)
     }
 }
@@ -496,16 +507,29 @@ private fun StepperButton(
     contentDesc: String,
     onClick: () -> Unit,
 ) {
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .size(32.dp)
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics {
                 role = Role.Button
                 contentDescription = contentDesc
             }
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -555,6 +579,7 @@ private fun MatrixBracketContainer(
     val bracketColor = MaterialTheme.colorScheme.outline
     Box(
         modifier = Modifier
+            .animateContentSize(animationSpec = expressiveSpringSpec(dampingRatio = 0.82f))
             .drawBehind {
                 val stroke = 2.dp.toPx()
                 val arm = 8.dp.toPx()
@@ -591,11 +616,24 @@ private fun MatrixActionPill(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(PillShape)
             .background(bg)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {

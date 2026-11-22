@@ -2,9 +2,17 @@ package com.geekulator.app.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -624,21 +632,33 @@ private fun ContextualModeCycleKey(
     )
 
     val isDefaultScientific = activeContext == KeypadContext.SCIENTIFIC
-    val containerColor = if (isDefaultScientific) {
-        scheme.primaryContainer
-    } else {
-        scheme.tertiaryContainer
-    }
-    val contentColor = if (isDefaultScientific) {
-        scheme.onPrimaryContainer
-    } else {
-        scheme.onTertiaryContainer
-    }
-    val accentOutline = if (isDefaultScientific) {
-        scheme.primary.copy(alpha = 0.42f)
-    } else {
-        scheme.tertiary.copy(alpha = 0.50f)
-    }
+    val containerColor by animateColorAsState(
+        targetValue = if (isDefaultScientific) {
+            scheme.primaryContainer
+        } else {
+            scheme.tertiaryContainer
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "mode_cycle_container_color",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isDefaultScientific) {
+            scheme.onPrimaryContainer
+        } else {
+            scheme.onTertiaryContainer
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "mode_cycle_content_color",
+    )
+    val accentOutline by animateColorAsState(
+        targetValue = if (isDefaultScientific) {
+            scheme.primary.copy(alpha = 0.42f)
+        } else {
+            scheme.tertiary.copy(alpha = 0.50f)
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "mode_cycle_outline_color",
+    )
 
     val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
@@ -728,13 +748,24 @@ private fun ContextualModeCycleKey(
         ) {
             KeypadContext.entries.forEach { ctx ->
                 val isActive = ctx == activeContext
+                val dotWidth by animateDpAsState(
+                    targetValue = if (isActive) 8.dp else 3.dp,
+                    animationSpec = spring(
+                        dampingRatio = 0.80f,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "mode_dot_width",
+                )
+                val dotColor by animateColorAsState(
+                    targetValue = if (isActive) contentColor else contentColor.copy(alpha = 0.30f),
+                    animationSpec = tween(durationMillis = 180),
+                    label = "mode_dot_color",
+                )
                 Box(
                     modifier = Modifier
-                        .size(width = if (isActive) 8.dp else 3.dp, height = 3.dp)
+                        .size(width = dotWidth, height = 3.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (isActive) contentColor else contentColor.copy(alpha = 0.30f),
-                        ),
+                        .background(dotColor),
                 )
             }
         }
@@ -1034,6 +1065,7 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
+        val isContextualSlot = spec.toneRole == KeyToneRole.CONTEXTUAL
         if (hasSecondary) {
             Box(
                 modifier = Modifier
@@ -1044,11 +1076,28 @@ fun MorphingExpressiveKey(
                     .padding(horizontal = 5.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = spec.secondaryGlyph.orEmpty(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
-                )
+                if (isContextualSlot) {
+                    AnimatedContent(
+                        targetState = spec.secondaryGlyph.orEmpty(),
+                        transitionSpec = {
+                            (fadeIn(tween(150)) + scaleIn(initialScale = 0.86f)) togetherWith
+                                (fadeOut(tween(100)) + scaleOut(targetScale = 0.90f))
+                        },
+                        label = "ctx_secondary_glyph",
+                    ) { secGlyph ->
+                        Text(
+                            text = secGlyph,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = spec.secondaryGlyph.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
+                    )
+                }
             }
         }
 
@@ -1063,6 +1112,21 @@ fun MorphingExpressiveKey(
                     tint = primaryContentColor,
                     modifier = Modifier.size(22.dp),
                 )
+            } else if (isContextualSlot) {
+                AnimatedContent(
+                    targetState = spec.primaryGlyph,
+                    transitionSpec = {
+                        (fadeIn(tween(160)) + scaleIn(initialScale = 0.86f)) togetherWith
+                            (fadeOut(tween(100)) + scaleOut(targetScale = 0.92f))
+                    },
+                    label = "ctx_primary_glyph",
+                ) { priGlyph ->
+                    Text(
+                        text = priGlyph,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = primaryContentColor,
+                    )
+                }
             } else {
                 Text(
                     text = spec.primaryGlyph,

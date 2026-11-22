@@ -1,9 +1,22 @@
 package com.geekulator.app.ui.features.statistics
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +54,11 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.ui.features.calculator.StatisticsUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.expressiveSpringSpec
 import java.util.Locale
 
 @Composable
@@ -74,6 +91,7 @@ fun StatisticsWorkspaceScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .animateContentSize(animationSpec = expressiveSpringSpec(dampingRatio = 0.82f))
                 .clip(RoundedCornerShape(22.dp))
                 .background(colors.surfaceContainerLow)
                 .border(
@@ -240,7 +258,11 @@ fun StatisticsWorkspaceScreen(
                 )
             }
 
-            if (state.regressionKind == RegressionKind.POLYNOMIAL) {
+            AnimatedVisibility(
+                visible = state.regressionKind == RegressionKind.POLYNOMIAL,
+                enter = fadeIn(tween(150)) + expandVertically(),
+                exit = fadeOut(tween(110)) + shrinkVertically(),
+            ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -262,27 +284,32 @@ fun StatisticsWorkspaceScreen(
 
             val reg = state.regressionResult
             if (reg != null && reg.ok) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.surfaceContainerLowest)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = reg.equation,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = colors.primary,
-                    )
-                    val r2Formatted = fmtStat6(reg.rSquared)
-                    Text(
-                        text = stringResource(R.string.stats_r_squared, r2Formatted),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.onSurfaceVariant,
-                    )
+                AnimatedContent(
+                    targetState = reg.equation to fmtStat6(reg.rSquared),
+                    transitionSpec = { expressiveContentTransform() },
+                    label = "stats_regression_readout_anim",
+                ) { (eqText, r2Formatted) ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceContainerLowest)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = eqText,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.primary,
+                        )
+                        Text(
+                            text = stringResource(R.string.stats_r_squared, r2Formatted),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -443,11 +470,19 @@ fun StatisticsWorkspaceScreen(
                     .background(colors.surfaceContainerLowest)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
-                Text(
-                    text = distDisplay,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (state.distributionHasError) colors.error else colors.primary,
-                )
+                AnimatedContent(
+                    targetState = distDisplay to state.distributionHasError,
+                    transitionSpec = { expressiveContentTransform() },
+                    label = "stats_dist_value_anim",
+                ) { (display, hasErr) ->
+                    Text(
+                        text = display,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = if (hasErr) colors.error else colors.primary,
+                    )
+                }
             }
         }
     }
@@ -582,11 +617,34 @@ private fun StatsFilterPill(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = tween(durationMillis = 170),
+        label = "stats_pill_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        animationSpec = tween(durationMillis = 170),
+        label = "stats_pill_fg",
+    )
     Box(
         modifier = Modifier
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(PillShape)
-            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
-            .clickable(onClick = onClick)
+            .background(bg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -595,7 +653,7 @@ private fun StatsFilterPill(
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
-            color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+            color = fg,
         )
     }
 }
