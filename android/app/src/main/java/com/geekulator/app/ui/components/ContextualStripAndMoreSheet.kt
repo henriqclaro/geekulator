@@ -1,12 +1,9 @@
 package com.geekulator.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -18,32 +15,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,6 +49,7 @@ import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
 import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 
 @Composable
@@ -92,18 +81,20 @@ fun ContextualFunctionStrip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedVisibility(
-                visible = hasArgumentSlots,
-                enter = fadeIn() + scaleIn(initialScale = 0.88f),
-                exit = fadeOut() + scaleOut(targetScale = 0.88f),
-            ) {
-                ExpressiveStripChip(
-                    label = nextSlotLabel,
-                    contentDesc = nextSlotDesc,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    onClick = onNextSlot,
-                )
+            AnimatedContent(
+                targetState = hasArgumentSlots,
+                transitionSpec = { expressiveContentTransform() },
+                label = "next_slot_chip",
+            ) { showNextSlot ->
+                if (showNextSlot) {
+                    ExpressiveStripChip(
+                        label = nextSlotLabel,
+                        contentDesc = nextSlotDesc,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = onNextSlot,
+                    )
+                }
             }
 
             AnimatedContent(
@@ -266,108 +257,6 @@ fun PersistentScientificSidePanel(
                 onInsertSymbol = onInsertSymbol,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CategorizedSymbolExplorer(
-    onInsertSymbol: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var selectedCategory by remember { mutableStateOf<SymbolCategory?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    val sheetTitle = stringResource(R.string.more_sheet_title)
-    val searchHint = stringResource(R.string.more_sheet_search_hint)
-
-    val filteredItems = remember(selectedCategory, searchQuery) {
-        val query = searchQuery.trim().lowercase()
-        MathSymbolCatalog.allCatalogSymbols.filter { item ->
-            val categoryMatch = selectedCategory == null || item.category == selectedCategory
-            val queryMatch = query.isEmpty() ||
-                item.label.lowercase().contains(query) ||
-                item.insertToken.lowercase().contains(query) ||
-                item.keywords.lowercase().contains(query)
-            categoryMatch && queryMatch
-        }
-    }
-
-    Column(modifier = modifier) {
-        Text(
-            text = sheetTitle,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = {
-                Text(
-                    text = searchHint,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            singleLine = true,
-            shape = PillShape,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SymbolCategory.entries.forEach { category ->
-                val isSelected = selectedCategory == category
-                val categoryTitle = stringResource(category.titleRes)
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        selectedCategory = if (isSelected) null else category
-                    },
-                    label = {
-                        Text(
-                            text = categoryTitle,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    shape = PillShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            filteredItems.forEach { item ->
-                val symbolLabel = item.label
-                ExpressiveStripChip(
-                    label = symbolLabel,
-                    contentDesc = symbolLabel,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    onClick = { onInsertSymbol(item.insertToken) },
-                )
-            }
         }
     }
 }

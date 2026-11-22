@@ -265,4 +265,40 @@
     <string name="cd_converter_toggle_sign">Vorzeichen wechseln</string>
     <string name="cd_converter_collapse_keypad">Umrechner-Tastatur einklappen</string>
     <string name="cd_converter_expand_keypad">Umrechner-Tastatur ausklappen</string>
+
+    <!-- Natürliche Syntax & Funktionskatalog -->
+    <string name="error_incomplete_template">Alle Vorlagenfelder ausfüllen</string>
+    <string name="category_linalg">Lineare Algebra</string>
+    <string name="category_statistics">Statistik</string>
+    <string name="cd_insert_example">Beispiel %1$s einfügen</string>
+    <string name="cat_fn_diff_title">Symbolische Ableitung</string>
+    <string name="cat_fn_diff_desc">Exakte symbolische Ableitung nach x</string>
+    <string name="cat_fn_nderiv_title">Ableitung an einer Stelle</string>
+    <string name="cat_fn_nderiv_desc">Hochpräzise numerische Steigung bei x = a</string>
+    <string name="cat_fn_integrate_title">Bestimmtes Integral</string>
+    <string name="cat_fn_integrate_desc">Adaptive Gauß-Kronrod-Quadratur von a bis b</string>
+    <string name="cat_fn_sum_title">Endliche Summe</string>
+    <string name="cat_fn_sum_desc">Summe von f(k) vom ganzzahligen Start a bis b</string>
+    <string name="cat_fn_prod_title">Endliches Produkt</string>
+    <string name="cat_fn_prod_desc">Produkt von f(k) vom ganzzahligen Start a bis b</string>
+    <string name="cat_fn_solve_title">Gleichungslöser</string>
+    <string name="cat_fn_solve_desc">Findet eine numerische Lösung für lhs = rhs</string>
+    <string name="cat_fn_expand_title">Polynom-Expansion</string>
+    <string name="cat_fn_expand_desc">Multipliziert Produkte und Potenzen algebraisch aus</string>
+    <string name="cat_fn_simplify_title">Algebraische Vereinfachung</string>
+    <string name="cat_fn_simplify_desc">Fasst gleiche Terme zusammen und nutzt Identitäten</string>
+    <string name="cat_fn_det_title">Determinante</string>
+    <string name="cat_fn_det_desc">Berechnet die exakte Determinante einer quadratischen Matrix</string>
+    <string name="cat_fn_inv_title">Matrixinverse</string>
+    <string name="cat_fn_inv_desc">Invertiert eine reguläre quadratische Matrix</string>
+    <string name="cat_fn_rref_title">Reduzierte Zeilenstufenform</string>
+    <string name="cat_fn_rref_desc">Berechnet die reduzierte Zeilenstufenform (RREF)</string>
+    <string name="cat_fn_linsolve_title">Lineares Gleichungssystem</string>
+    <string name="cat_fn_linsolve_desc">Löst die Matrixgleichung A·x = b</string>
+    <string name="cat_fn_mean_title">Arithmetisches Mittel</string>
+    <string name="cat_fn_mean_desc">Durchschnittswert eines numerischen Datensatzes</string>
+    <string name="cat_fn_stdev_title">Standardabweichung</string>
+    <string name="cat_fn_stdev_desc">Stichproben-Standardabweichung eines Datensatzes</string>
+    <string name="cat_fn_normal_cdf_title">Normalverteilung (CDF)</string>
+    <string name="cat_fn_normal_cdf_desc">Kumulierte Wahrscheinlichkeit bis x für N(μ, σ)</string>
 </resources>

@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,9 +69,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
@@ -229,9 +234,12 @@ fun RichMathEditor(
                     )
                 }
 
-                // Clickable Argument Slot Pills ([expr], [var], [a], [b]) when present
+                // Clickable legacy Argument Slot Pills ([expr], [var], [a], [b]) when present
+                val legacySlots = remember(argumentSlots) {
+                    argumentSlots.filter { it.token.isNotEmpty() }
+                }
                 AnimatedVisibility(
-                    visible = argumentSlots.isNotEmpty(),
+                    visible = legacySlots.isNotEmpty(),
                     enter = fadeIn() + scaleIn(initialScale = 0.90f),
                     exit = fadeOut() + scaleOut(targetScale = 0.90f),
                 ) {
@@ -242,7 +250,7 @@ fun RichMathEditor(
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            argumentSlots.forEach { slot ->
+                            legacySlots.forEach { slot ->
                                 val isSelected = activeSlotRange == slot.range
                                 val containerColor by animateColorAsState(
                                     targetValue = if (isSelected) {
@@ -1029,6 +1037,128 @@ private fun ResultMetadataPill(
     }
 }
 
+/**
+ * Non-destructive [VisualTransformation] for natural mathematical syntax:
+ * - Scales tall integral operators (`∫` at `1.25.em`)
+ * - Softly dims structural template delimiters (`,`, `;`, `|`, trailing `dx`/`dt` differentials)
+ * - Highlights empty template slot wells with subtle `surfaceContainerHighest` pill fills
+ * - Highlights matching parentheses adjacent to [cursorPosition]
+ *
+ * Keeps a strict 1-to-1 [OffsetMapping.Identity] so the underlying plain-text expression is never altered.
+ */
+internal class MathFormulaVisualTransformation(
+    private val cursorPosition: Int,
+    private val emptySlotBg: Color,
+    private val delimiterColor: Color,
+    private val parenMatchColor: Color,
+    private val parenMatchBg: Color,
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val n = raw.length
+        val styled = buildAnnotatedString {
+            append(raw)
+
+            // 1. Scale tall integral sign and softly dim template delimiters
+            var i = 0
+            while (i < n) {
+                when (val ch = raw[i]) {
+                    '∫' -> {
+                        addStyle(
+                            style = SpanStyle(fontSize = 1.25.em, fontWeight = FontWeight.Normal),
+                            start = i,
+                            end = i + 1,
+                        )
+                    }
+
+                    ',', ';', '|' -> {
+                        addStyle(
+                            style = SpanStyle(color = delimiterColor),
+                            start = i,
+                            end = i + 1,
+                        )
+                    }
+
+                    'd' -> {
+                        // Softly dim trailing differential (`dx`, `dt`, `du`, `dy`) inside integrals
+                        if (i > 0 && raw[i - 1] == ' ' && i + 1 < n && raw[i + 1].isLetter() &&
+                            (i + 2 == n || !raw[i + 2].isLetterOrDigit()) &&
+                            raw.contains('∫')
+                        ) {
+                            addStyle(
+                                style = SpanStyle(color = delimiterColor),
+                                start = i,
+                                end = i + 2,
+                            )
+                        }
+                    }
+                }
+                i++
+            }
+
+            // 2. Highlight empty template slots with subtle surfaceContainerHighest well fills
+            val emptySlots = MathSymbolCatalog.findEmptySlotPositions(raw)
+            for (slotPos in emptySlots) {
+                val wellStart = (slotPos - 1).coerceAtLeast(0)
+                val wellEnd = (slotPos + 1).coerceAtMost(n)
+                if (wellEnd > wellStart) {
+                    addStyle(
+                        style = SpanStyle(background = emptySlotBg),
+                        start = wellStart,
+                        end = wellEnd,
+                    )
+                }
+            }
+
+            // 3. Highlight matching parentheses adjacent to the cursor
+            val matchedPair = findMatchingParenPair(raw, cursorPosition)
+            if (matchedPair != null) {
+                val (openIdx, closeIdx) = matchedPair
+                val matchStyle = SpanStyle(
+                    color = parenMatchColor,
+                    background = parenMatchBg,
+                    fontWeight = FontWeight.Bold,
+                )
+                addStyle(matchStyle, openIdx, openIdx + 1)
+                addStyle(matchStyle, closeIdx, closeIdx + 1)
+            }
+        }
+        return TransformedText(styled, OffsetMapping.Identity)
+    }
+}
+
+internal fun findMatchingParenPair(expression: String, cursorPosition: Int): Pair<Int, Int>? {
+    if (expression.isEmpty()) return null
+    val candidateIndices = listOf(cursorPosition - 1, cursorPosition)
+        .filter { it in expression.indices }
+    for (idx in candidateIndices) {
+        when (expression[idx]) {
+            '(' -> {
+                var depth = 0
+                for (j in idx until expression.length) {
+                    if (expression[j] == '(') depth++
+                    else if (expression[j] == ')') {
+                        depth--
+                        if (depth == 0) return idx to j
+                    }
+                }
+            }
+
+            ')' -> {
+                var depth = 0
+                for (j in idx downTo 0) {
+                    if (expression[j] == ')') depth++
+                    else if (expression[j] == '(') {
+                        depth--
+                        if (depth == 0) return j to idx
+                    }
+                }
+            }
+        }
+    }
+    return null
+}
+
 @Composable
 private fun buildFormulaAnnotatedString(
     expression: String,
@@ -1041,8 +1171,28 @@ private fun buildFormulaAnnotatedString(
     val slotColor = MaterialTheme.colorScheme.onPrimaryContainer
     val slotBg = MaterialTheme.colorScheme.primaryContainer
     val cursorColor = MaterialTheme.colorScheme.primary
+    val emptySlotBg = MaterialTheme.colorScheme.surfaceContainerHighest
+    val delimiterColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
+    val parenMatchColor = MaterialTheme.colorScheme.primary
+    val parenMatchBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
 
     val clampedCursor = cursorPosition.coerceIn(0, expression.length)
+    val visualTransformation = remember(
+        clampedCursor,
+        emptySlotBg,
+        delimiterColor,
+        parenMatchColor,
+        parenMatchBg,
+    ) {
+        MathFormulaVisualTransformation(
+            cursorPosition = clampedCursor,
+            emptySlotBg = emptySlotBg,
+            delimiterColor = delimiterColor,
+            parenMatchColor = parenMatchColor,
+            parenMatchBg = parenMatchBg,
+        )
+    }
+    val transformed = visualTransformation.filter(AnnotatedString(expression)).text
 
     return buildAnnotatedString {
         val beforeCursor = expression.substring(0, clampedCursor)
@@ -1055,6 +1205,19 @@ private fun buildFormulaAnnotatedString(
 
         fun mapIndex(rawIndex: Int): Int =
             if (rawIndex < clampedCursor) rawIndex else rawIndex + CURSOR_GLYPH.length
+
+        // Re-apply all non-destructive VisualTransformation spans across the cursor splice
+        for (span in transformed.spanStyles) {
+            val mappedStart = mapIndex(span.start)
+            val mappedEnd = if (span.end <= clampedCursor) {
+                span.end
+            } else {
+                span.end + CURSOR_GLYPH.length
+            }
+            if (mappedEnd > mappedStart) {
+                addStyle(style = span.item, start = mappedStart, end = mappedEnd)
+            }
+        }
 
         if (activeSlotRange != null) {
             val start = activeSlotRange.first.coerceIn(0, expression.length)

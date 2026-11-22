@@ -30,6 +30,7 @@ import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.MathAutocompleteCandidate
 import com.geekulator.app.ui.components.MathSymbolCatalog
+import com.geekulator.app.ui.components.unpackCursorTemplate
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -117,6 +118,7 @@ class CalculatorViewModel(
     }
 
     fun onInsertToken(token: String, consumeSingleShotAlt: Boolean = false) {
+        val _ignored = consumeSingleShotAlt
         val current = _uiState.value
         val expr = current.expression
         val slotRange = current.activeSlotRange
@@ -124,6 +126,7 @@ class CalculatorViewModel(
         val replaceStart: Int
         val replaceEndExclusive: Int
         if (slotRange != null &&
+            !slotRange.isEmpty() &&
             slotRange.first >= 0 &&
             slotRange.last + 1 <= expr.length
         ) {
@@ -135,19 +138,20 @@ class CalculatorViewModel(
             replaceEndExclusive = clamped
         }
 
+        val (cleanToken, cursorOffsetInToken) = unpackCursorTemplate(token)
         val updatedExpr = expr.substring(0, replaceStart) +
-            token +
+            cleanToken +
             expr.substring(replaceEndExclusive)
-        val afterInsertCursor = replaceStart + token.length
 
-        val insertedSlots = MathSymbolCatalog.findArgumentSlots(token)
-        val nextActiveSlot = if (insertedSlots.isNotEmpty()) {
-            val first = insertedSlots.first()
+        val insertedLegacySlots = MathSymbolCatalog.findArgumentSlots(cleanToken)
+            .filter { it.token.isNotEmpty() }
+        val nextActiveSlot = if (insertedLegacySlots.isNotEmpty()) {
+            val first = insertedLegacySlots.first()
             (replaceStart + first.startIndex) until (replaceStart + first.endExclusive)
         } else {
             null
         }
-        val finalCursor = nextActiveSlot?.let { it.last + 1 } ?: afterInsertCursor
+        val finalCursor = nextActiveSlot?.let { it.last + 1 } ?: (replaceStart + cursorOffsetInToken)
 
         updateExpressionInternal(
             newExpression = updatedExpr,
@@ -200,7 +204,7 @@ class CalculatorViewModel(
             val clampedEnd = slot.endExclusive.coerceIn(0, state.expression.length)
             state.copy(
                 cursorPosition = clampedEnd,
-                activeSlotRange = slot.range,
+                activeSlotRange = if (slot.token.isNotEmpty()) slot.range else null,
             )
         }
     }
@@ -227,15 +231,16 @@ class CalculatorViewModel(
         val replaceEnd = prefixMatch?.second?.let { it.last + 1 }
             ?: current.cursorPosition.coerceIn(0, expr.length)
 
+        val (cleanTemplate, cursorOffset) = unpackCursorTemplate(candidate.insertTemplate)
         val updatedExpr = expr.substring(0, replaceStart) +
-            candidate.insertTemplate +
+            cleanTemplate +
             expr.substring(replaceEnd)
-        val templateSlots = MathSymbolCatalog.findArgumentSlots(candidate.insertTemplate)
+        val templateSlots = MathSymbolCatalog.findArgumentSlots(cleanTemplate)
+            .filter { it.token.isNotEmpty() }
         val firstSlot = templateSlots.firstOrNull()?.let { slot ->
             (replaceStart + slot.startIndex) until (replaceStart + slot.endExclusive)
         }
-        val newCursor = firstSlot?.let { it.last + 1 }
-            ?: (replaceStart + candidate.insertTemplate.length)
+        val newCursor = firstSlot?.let { it.last + 1 } ?: (replaceStart + cursorOffset)
 
         updateExpressionInternal(
             newExpression = updatedExpr,

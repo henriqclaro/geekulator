@@ -24,6 +24,11 @@ class CalcErrorMapper {
                 EvalMode.COMMIT -> LocalizedError(R.string.error_empty_input)
             }
 
+            CalcError.Incomplete -> when (mode) {
+                EvalMode.PREVIEW -> null
+                EvalMode.COMMIT -> LocalizedError(R.string.error_incomplete_template)
+            }
+
             CalcError.Cancelled -> when (mode) {
                 EvalMode.PREVIEW -> null
                 EvalMode.COMMIT -> LocalizedError(R.string.error_cancelled)

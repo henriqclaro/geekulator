@@ -487,6 +487,7 @@ class UniFFiCalcEngineGateway(
     private fun mapError(error: FfiCalcError): CalcError =
         when (error) {
             FfiCalcError.EmptyInput -> CalcError.EmptyInput
+            FfiCalcError.Incomplete -> CalcError.Incomplete
             is FfiCalcError.Syntax -> CalcError.Syntax(
                 kind = mapSyntaxKind(error.kind),
                 position = error.position.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),

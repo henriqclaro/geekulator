@@ -265,4 +265,40 @@
     <string name="cd_converter_toggle_sign">Inverser le signe positif ou négatif</string>
     <string name="cd_converter_collapse_keypad">Réduire le clavier du convertisseur</string>
     <string name="cd_converter_expand_keypad">Développer le clavier du convertisseur</string>
+
+    <!-- Syntaxe Naturelle et Catalogue de Fonctions -->
+    <string name="error_incomplete_template">Remplissez tous les champs du modèle</string>
+    <string name="category_linalg">Algèbre Linéaire</string>
+    <string name="category_statistics">Statistiques</string>
+    <string name="cd_insert_example">Insérer l\'exemple %1$s</string>
+    <string name="cat_fn_diff_title">Dérivée Symbolique</string>
+    <string name="cat_fn_diff_desc">Dérivée symbolique exacte par rapport à x</string>
+    <string name="cat_fn_nderiv_title">Dérivée en un Point</string>
+    <string name="cat_fn_nderiv_desc">Pente numérique haute précision évaluée en x = a</string>
+    <string name="cat_fn_integrate_title">Intégrale Définie</string>
+    <string name="cat_fn_integrate_desc">Quadrature adaptative de Gauss-Kronrod de a à b</string>
+    <string name="cat_fn_sum_title">Somme Finie</string>
+    <string name="cat_fn_sum_desc">Somme de f(k) de l\'entier a jusqu\'à b</string>
+    <string name="cat_fn_prod_title">Produit Fini</string>
+    <string name="cat_fn_prod_desc">Produit de f(k) de l\'entier a jusqu\'à b</string>
+    <string name="cat_fn_solve_title">Solveur d\'Équations</string>
+    <string name="cat_fn_solve_desc">Trouve une racine numérique telle que lhs = rhs</string>
+    <string name="cat_fn_expand_title">Développement Polynomial</string>
+    <string name="cat_fn_expand_desc">Développe algébriquement produits et puissances</string>
+    <string name="cat_fn_simplify_title">Simplification Algébrique</string>
+    <string name="cat_fn_simplify_desc">Regroupe les termes et applique les identités</string>
+    <string name="cat_fn_det_title">Déterminant</string>
+    <string name="cat_fn_det_desc">Calcule le déterminant exact d\'une matrice carrée</string>
+    <string name="cat_fn_inv_title">Matrice Inverse</string>
+    <string name="cat_fn_inv_desc">Inverse une matrice carrée non singulière</string>
+    <string name="cat_fn_rref_title">Forme Échelonnée Réduite</string>
+    <string name="cat_fn_rref_desc">Calcule la forme échelonnée réduite en lignes (RREF)</string>
+    <string name="cat_fn_linsolve_title">Système Linéaire</string>
+    <string name="cat_fn_linsolve_desc">Résout l\'équation matricielle A·x = b</string>
+    <string name="cat_fn_mean_title">Moyenne Arithmétique</string>
+    <string name="cat_fn_mean_desc">Valeur moyenne d\'une série numérique</string>
+    <string name="cat_fn_stdev_title">Écart Type</string>
+    <string name="cat_fn_stdev_desc">Écart type d\'échantillon d\'une série de données</string>
+    <string name="cat_fn_normal_cdf_title">CDF Normale</string>
+    <string name="cat_fn_normal_cdf_desc">Probabilité cumulée jusqu\'à x pour N(μ, σ)</string>
 </resources>

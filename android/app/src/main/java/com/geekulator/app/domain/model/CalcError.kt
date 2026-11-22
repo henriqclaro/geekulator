@@ -2,6 +2,7 @@ package com.geekulator.app.domain.model
 
 sealed interface CalcError {
     data object EmptyInput : CalcError
+    data object Incomplete : CalcError
 
     data class Syntax(
         val kind: SyntaxErrorKind,

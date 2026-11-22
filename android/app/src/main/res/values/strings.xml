@@ -265,4 +265,40 @@
     <string name="cd_converter_toggle_sign">Toggle positive or negative sign</string>
     <string name="cd_converter_collapse_keypad">Collapse converter keypad</string>
     <string name="cd_converter_expand_keypad">Expand converter keypad</string>
+
+    <!-- Natural Syntax & Function Catalog -->
+    <string name="error_incomplete_template">Complete all template slots</string>
+    <string name="category_linalg">Linear Algebra</string>
+    <string name="category_statistics">Statistics</string>
+    <string name="cd_insert_example">Insert example %1$s</string>
+    <string name="cat_fn_diff_title">Symbolic Derivative</string>
+    <string name="cat_fn_diff_desc">Exact symbolic derivative with respect to x</string>
+    <string name="cat_fn_nderiv_title">Derivative at a Point</string>
+    <string name="cat_fn_nderiv_desc">High-precision numerical slope evaluated at x = a</string>
+    <string name="cat_fn_integrate_title">Definite Integral</string>
+    <string name="cat_fn_integrate_desc">Adaptive Gauss-Kronrod quadrature from a to b</string>
+    <string name="cat_fn_sum_title">Finite Summation</string>
+    <string name="cat_fn_sum_desc">Sum of f(k) from integer start a to end b</string>
+    <string name="cat_fn_prod_title">Finite Product</string>
+    <string name="cat_fn_prod_desc">Product of f(k) from integer start a to end b</string>
+    <string name="cat_fn_solve_title">Equation Solver</string>
+    <string name="cat_fn_solve_desc">Find a numerical root satisfying lhs = rhs</string>
+    <string name="cat_fn_expand_title">Polynomial Expansion</string>
+    <string name="cat_fn_expand_desc">Distribute products and powers algebraically</string>
+    <string name="cat_fn_simplify_title">Algebraic Simplification</string>
+    <string name="cat_fn_simplify_desc">Collect like terms and apply core identities</string>
+    <string name="cat_fn_det_title">Determinant</string>
+    <string name="cat_fn_det_desc">Compute the exact determinant of a square matrix</string>
+    <string name="cat_fn_inv_title">Matrix Inverse</string>
+    <string name="cat_fn_inv_desc">Invert a non-singular square matrix</string>
+    <string name="cat_fn_rref_title">Row Echelon Form</string>
+    <string name="cat_fn_rref_desc">Compute the reduced row echelon form (RREF)</string>
+    <string name="cat_fn_linsolve_title">Linear System Solver</string>
+    <string name="cat_fn_linsolve_desc">Solve the matrix equation A·x = b</string>
+    <string name="cat_fn_mean_title">Arithmetic Mean</string>
+    <string name="cat_fn_mean_desc">Average value of a numeric dataset</string>
+    <string name="cat_fn_stdev_title">Standard Deviation</string>
+    <string name="cat_fn_stdev_desc">Sample standard deviation of a dataset</string>
+    <string name="cat_fn_normal_cdf_title">Normal CDF</string>
+    <string name="cat_fn_normal_cdf_desc">Cumulative probability up to x for N(μ, σ)</string>
 </resources>

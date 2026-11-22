@@ -265,8 +265,41 @@ class CalculatorExpressiveUiTest {
         vm.onApplyAutocomplete(integrateCandidate!!)
         scheduler.advanceUntilIdle()
 
-        assertEquals("integrate([expr]; [var]; [a]; [b])", vm.uiState.value.expression)
-        assertNotNull(vm.uiState.value.activeSlotRange)
+        assertEquals("∫(, )  dx", vm.uiState.value.expression)
+        assertEquals(2, vm.uiState.value.cursorPosition)
+        assertTrue(MathSymbolCatalog.findEmptySlotPositions(vm.uiState.value.expression).size >= 3)
+    }
+
+    @Test
+    fun clean_cursor_templates_jump_across_empty_slots_and_suppress_incomplete_preview_error() {
+        val vm = createViewModel()
+
+        // Insert natural definite integral template with cursor marker `|`
+        vm.onInsertToken("∫(|, )  dx")
+        scheduler.advanceUntilIdle()
+        assertEquals("∫(, )  dx", vm.uiState.value.expression)
+        assertEquals(2, vm.uiState.value.cursorPosition)
+
+        // Fill lower bound, jump to upper bound, fill upper bound, jump to integrand
+        vm.onInsertToken("0")
+        scheduler.advanceUntilIdle()
+        assertEquals("∫(0, )  dx", vm.uiState.value.expression)
+
+        vm.onNextArgumentSlot()
+        vm.onInsertToken("π")
+        scheduler.advanceUntilIdle()
+        assertEquals("∫(0, π)  dx", vm.uiState.value.expression)
+
+        vm.onNextArgumentSlot()
+        vm.onInsertToken("sin(x)")
+        scheduler.advanceUntilIdle()
+        assertEquals("∫(0, π) sin(x) dx", vm.uiState.value.expression)
+        assertTrue(MathSymbolCatalog.findEmptySlotPositions(vm.uiState.value.expression).isEmpty())
+
+        // Verify CalcError.Incomplete stays quiet in PREVIEW and shows localized message on COMMIT
+        val mapper = CalcErrorMapper()
+        assertNull(mapper.map(com.geekulator.app.domain.model.CalcError.Incomplete, EvalMode.PREVIEW))
+        assertNotNull(mapper.map(com.geekulator.app.domain.model.CalcError.Incomplete, EvalMode.COMMIT))
     }
 
     @Test

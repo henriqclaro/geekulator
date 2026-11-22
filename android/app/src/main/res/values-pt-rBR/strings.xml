@@ -265,4 +265,40 @@
     <string name="cd_converter_toggle_sign">Alternar sinal positivo ou negativo</string>
     <string name="cd_converter_collapse_keypad">Recolher teclado do conversor</string>
     <string name="cd_converter_expand_keypad">Expandir teclado do conversor</string>
+
+    <!-- Sintaxe Natural e Catálogo de Funções -->
+    <string name="error_incomplete_template">Preencha todos os espaços do modelo</string>
+    <string name="category_linalg">Álgebra Linear</string>
+    <string name="category_statistics">Estatística</string>
+    <string name="cd_insert_example">Inserir exemplo %1$s</string>
+    <string name="cat_fn_diff_title">Derivada Simbólica</string>
+    <string name="cat_fn_diff_desc">Derivada simbólica exata em relação a x</string>
+    <string name="cat_fn_nderiv_title">Derivada em um Ponto</string>
+    <string name="cat_fn_nderiv_desc">Inclinação numérica de alta precisão em x = a</string>
+    <string name="cat_fn_integrate_title">Integral Definida</string>
+    <string name="cat_fn_integrate_desc">Quadratura adaptativa de Gauss-Kronrod de a até b</string>
+    <string name="cat_fn_sum_title">Somatório Finito</string>
+    <string name="cat_fn_sum_desc">Soma de f(k) do inteiro inicial a até b</string>
+    <string name="cat_fn_prod_title">Produtório Finito</string>
+    <string name="cat_fn_prod_desc">Produto de f(k) do inteiro inicial a até b</string>
+    <string name="cat_fn_solve_title">Solucionador de Equações</string>
+    <string name="cat_fn_solve_desc">Encontra uma raiz numérica para lhs = rhs</string>
+    <string name="cat_fn_expand_title">Expansão Polinomial</string>
+    <string name="cat_fn_expand_desc">Distribui produtos e potências algebricamente</string>
+    <string name="cat_fn_simplify_title">Simplificação Algébrica</string>
+    <string name="cat_fn_simplify_desc">Agrupa termos semelhantes e aplica identidades</string>
+    <string name="cat_fn_det_title">Determinante</string>
+    <string name="cat_fn_det_desc">Calcula o determinante exato de uma matriz quadrada</string>
+    <string name="cat_fn_inv_title">Inversa de Matriz</string>
+    <string name="cat_fn_inv_desc">Calcula a inversa de uma matriz quadrada não singular</string>
+    <string name="cat_fn_rref_title">Forma Escalonada Reduzida</string>
+    <string name="cat_fn_rref_desc">Calcula a forma escalonada reduzida por linhas (RREF)</string>
+    <string name="cat_fn_linsolve_title">Sistema Linear</string>
+    <string name="cat_fn_linsolve_desc">Resolve a equação matricial A·x = b</string>
+    <string name="cat_fn_mean_title">Média Aritmética</string>
+    <string name="cat_fn_mean_desc">Valor médio de um conjunto de dados</string>
+    <string name="cat_fn_stdev_title">Desvio Padrão</string>
+    <string name="cat_fn_stdev_desc">Desvio padrão amostral de um conjunto de dados</string>
+    <string name="cat_fn_normal_cdf_title">CDF Normal</string>
+    <string name="cat_fn_normal_cdf_desc">Probabilidade acumulada até x para N(μ, σ)</string>
 </resources>

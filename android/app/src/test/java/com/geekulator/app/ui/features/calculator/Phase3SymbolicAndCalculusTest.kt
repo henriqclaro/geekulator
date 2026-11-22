@@ -48,8 +48,12 @@ class Phase3SymbolicAndCalculusTest {
 
         val integralTemplate = calculusItems
             .first { it.label == "∫" }.insertToken
-        val slots = MathSymbolCatalog.findArgumentSlots(integralTemplate)
-        assertEquals(listOf("[expr]", "[var]", "[a]", "[b]"), slots.map { it.token })
+        val (cleanIntegral, cursorOffset) = com.geekulator.app.ui.components.unpackCursorTemplate(integralTemplate)
+        assertEquals("∫(, )  dx", cleanIntegral)
+        assertEquals(2, cursorOffset)
+        val slots = MathSymbolCatalog.findArgumentSlots(cleanIntegral)
+        assertEquals(3, slots.size)
+        assertTrue(slots.all { it.token.isEmpty() })
     }
 
     @Test

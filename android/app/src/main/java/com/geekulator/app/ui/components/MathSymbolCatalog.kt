@@ -20,50 +20,68 @@ data class MathAutocompleteCandidate(
 )
 
 enum class SymbolCategory(@StringRes val titleRes: Int) {
-    TRIG(R.string.category_trig),
-    HYPERBOLIC(R.string.category_hyperbolic),
     CALCULUS(R.string.category_calculus),
     CAS(R.string.category_cas),
+    TRIG(R.string.category_trig),
+    HYPERBOLIC(R.string.category_hyperbolic),
+    LINALG(R.string.category_linalg),
+    STATISTICS(R.string.category_statistics),
     UNITS(R.string.category_units),
     CONSTANTS(R.string.category_constants),
-    GREEK(R.string.category_greek),
 }
 
 data class CatalogSymbolItem(
     val label: String,
+    /** Supports optional `|` cursor marker (stripped on insertion, placing cursor at `|`). */
     val insertToken: String,
     val category: SymbolCategory,
     val keywords: String,
+    @StringRes val titleRes: Int? = null,
+    @StringRes val descRes: Int? = null,
+    val signature: String? = null,
+    val exampleExpression: String? = null,
+    val isMultiArgCard: Boolean = false,
 )
+
+/** Clean cursor-marker helper: splits `"d/dx(|)"` into `("d/dx()", 5)`. */
+fun unpackCursorTemplate(template: String): Pair<String, Int> {
+    val marker = template.indexOf('|')
+    return if (marker >= 0) {
+        val clean = template.removeRange(marker, marker + 1)
+        clean to marker
+    } else {
+        template to template.length
+    }
+}
 
 object MathSymbolCatalog {
     val argumentSlotTokens: List<String> = listOf("[expr]", "[var]", "[a]", "[b]")
 
     val contextualQuickItems: List<CatalogSymbolItem> = listOf(
-        CatalogSymbolItem("sin", "sin(", SymbolCategory.TRIG, "sine trig"),
-        CatalogSymbolItem("cos", "cos(", SymbolCategory.TRIG, "cosine trig"),
-        CatalogSymbolItem("tan", "tan(", SymbolCategory.TRIG, "tangent trig"),
-        CatalogSymbolItem("ln", "ln(", SymbolCategory.CAS, "natural logarithm"),
-        CatalogSymbolItem("log", "log(", SymbolCategory.CAS, "logarithm base 10"),
-        CatalogSymbolItem("√", "sqrt(", SymbolCategory.CAS, "square root radical"),
+        CatalogSymbolItem("sin", "sin(|)", SymbolCategory.TRIG, "sine trig"),
+        CatalogSymbolItem("cos", "cos(|)", SymbolCategory.TRIG, "cosine trig"),
+        CatalogSymbolItem("tan", "tan(|)", SymbolCategory.TRIG, "tangent trig"),
+        CatalogSymbolItem("ln", "ln(|)", SymbolCategory.CAS, "natural logarithm"),
+        CatalogSymbolItem("log", "log(|)", SymbolCategory.CAS, "logarithm base 10"),
+        CatalogSymbolItem("√", "sqrt(|)", SymbolCategory.CAS, "square root radical"),
     )
 
     private val complexQuickItems: List<CatalogSymbolItem> = listOf(
-        CatalogSymbolItem("re", "re(", SymbolCategory.CAS, "real part complex"),
-        CatalogSymbolItem("im", "im(", SymbolCategory.CAS, "imaginary part complex"),
-        CatalogSymbolItem("conj", "conj(", SymbolCategory.CAS, "complex conjugate"),
-        CatalogSymbolItem("arg", "arg(", SymbolCategory.CAS, "complex argument phase"),
-        CatalogSymbolItem("|z|", "abs(", SymbolCategory.CAS, "modulus magnitude"),
+        CatalogSymbolItem("re", "re(|)", SymbolCategory.CAS, "real part complex"),
+        CatalogSymbolItem("im", "im(|)", SymbolCategory.CAS, "imaginary part complex"),
+        CatalogSymbolItem("conj", "conj(|)", SymbolCategory.CAS, "complex conjugate"),
+        CatalogSymbolItem("arg", "arg(|)", SymbolCategory.CAS, "complex argument phase"),
+        CatalogSymbolItem("|z|", "abs(|)", SymbolCategory.CAS, "modulus magnitude"),
         CatalogSymbolItem("polar", "∠", SymbolCategory.CAS, "polar angle phasor"),
     )
 
     private val calculusQuickItems: List<CatalogSymbolItem> = listOf(
-        CatalogSymbolItem("d/dx", "diff([expr]; [var])", SymbolCategory.CALCULUS, "derivative diff"),
-        CatalogSymbolItem("∫", "integrate([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "integral integrate"),
-        CatalogSymbolItem("∑", "sum([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "summation sum sigma"),
-        CatalogSymbolItem("∏", "prod([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "product prod pi"),
-        CatalogSymbolItem("solve", "solve([expr]; [var]; [a])", SymbolCategory.CALCULUS, "root finding solve equation"),
-        CatalogSymbolItem("expand", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
+        CatalogSymbolItem("d/dx", "d/dx(|)", SymbolCategory.CALCULUS, "derivative diff"),
+        CatalogSymbolItem("∫", "∫(|, )  dx", SymbolCategory.CALCULUS, "integral integrate"),
+        CatalogSymbolItem("∑", "∑(k = |, ) ", SymbolCategory.CALCULUS, "summation sum sigma"),
+        CatalogSymbolItem("∏", "∏(k = |, ) ", SymbolCategory.CALCULUS, "product prod pi"),
+        CatalogSymbolItem("solve", "solve(| = 0, x)", SymbolCategory.CALCULUS, "root finding solve equation"),
+        CatalogSymbolItem("expand", "expand(|)", SymbolCategory.CAS, "polynomial expand cas"),
     )
 
     private val unitsQuickItems: List<CatalogSymbolItem> = listOf(
@@ -83,164 +101,334 @@ object MathSymbolCatalog {
     }
 
     val autocompleteCandidates: List<MathAutocompleteCandidate> = listOf(
-        MathAutocompleteCandidate("sin", "sin(x)", "sin("),
-        MathAutocompleteCandidate("cos", "cos(x)", "cos("),
-        MathAutocompleteCandidate("tan", "tan(x)", "tan("),
-        MathAutocompleteCandidate("asin", "asin(x)", "asin("),
-        MathAutocompleteCandidate("acos", "acos(x)", "acos("),
-        MathAutocompleteCandidate("atan", "atan(x)", "atan("),
-        MathAutocompleteCandidate("sinh", "sinh(x)", "sinh("),
-        MathAutocompleteCandidate("cosh", "cosh(x)", "cosh("),
-        MathAutocompleteCandidate("tanh", "tanh(x)", "tanh("),
-        MathAutocompleteCandidate("sqrt", "sqrt(x)", "sqrt("),
-        MathAutocompleteCandidate("cbrt", "cbrt(x)", "cbrt("),
-        MathAutocompleteCandidate("ln", "ln(x)", "ln("),
-        MathAutocompleteCandidate("log", "log(x)", "log("),
-        MathAutocompleteCandidate("exp", "exp(x)", "exp("),
-        MathAutocompleteCandidate("abs", "abs(x)", "abs("),
-        MathAutocompleteCandidate("diff", "diff(expr; var)", "diff([expr]; [var])"),
-        MathAutocompleteCandidate("nderiv", "nderiv(expr; var; a)", "nderiv([expr]; [var]; [a])"),
-        MathAutocompleteCandidate(
-            "integrate",
-            "integrate(expr; var; a; b)",
-            "integrate([expr]; [var]; [a]; [b])",
-        ),
-        MathAutocompleteCandidate("sum", "sum(expr; var; a; b)", "sum([expr]; [var]; [a]; [b])"),
-        MathAutocompleteCandidate("prod", "prod(expr; var; a; b)", "prod([expr]; [var]; [a]; [b])"),
-        MathAutocompleteCandidate("solve", "solve(expr; var; a)", "solve([expr]; [var]; [a])"),
-        MathAutocompleteCandidate("expand", "expand(expr)", "expand([expr])"),
-        MathAutocompleteCandidate("simplify", "simplify(expr)", "simplify([expr])"),
-        MathAutocompleteCandidate("det", "det(A)", "det([expr])"),
-        MathAutocompleteCandidate("inv", "inv(A)", "inv([expr])"),
-        MathAutocompleteCandidate("rref", "rref(A)", "rref([expr])"),
+        MathAutocompleteCandidate("sin", "sin()", "sin(|)"),
+        MathAutocompleteCandidate("cos", "cos()", "cos(|)"),
+        MathAutocompleteCandidate("tan", "tan()", "tan(|)"),
+        MathAutocompleteCandidate("asin", "asin()", "asin(|)"),
+        MathAutocompleteCandidate("acos", "acos()", "acos(|)"),
+        MathAutocompleteCandidate("atan", "atan()", "atan(|)"),
+        MathAutocompleteCandidate("sinh", "sinh()", "sinh(|)"),
+        MathAutocompleteCandidate("cosh", "cosh()", "cosh(|)"),
+        MathAutocompleteCandidate("tanh", "tanh()", "tanh(|)"),
+        MathAutocompleteCandidate("sqrt", "sqrt()", "sqrt(|)"),
+        MathAutocompleteCandidate("cbrt", "cbrt()", "cbrt(|)"),
+        MathAutocompleteCandidate("ln", "ln()", "ln(|)"),
+        MathAutocompleteCandidate("log", "log()", "log(|)"),
+        MathAutocompleteCandidate("exp", "exp()", "exp(|)"),
+        MathAutocompleteCandidate("abs", "abs()", "abs(|)"),
+        MathAutocompleteCandidate("diff", "d/dx()", "d/dx(|)"),
+        MathAutocompleteCandidate("nderiv", "d/dx() | x = ", "d/dx(|) | x = "),
+        MathAutocompleteCandidate("integrate", "∫(a, b)  dx", "∫(|, )  dx"),
+        MathAutocompleteCandidate("sum", "∑(k = a, b) ", "∑(k = |, ) "),
+        MathAutocompleteCandidate("prod", "∏(k = a, b) ", "∏(k = |, ) "),
+        MathAutocompleteCandidate("solve", "solve( = 0, x)", "solve(| = 0, x)"),
+        MathAutocompleteCandidate("expand", "expand()", "expand(|)"),
+        MathAutocompleteCandidate("simplify", "simplify()", "simplify(|)"),
+        MathAutocompleteCandidate("det", "det(A)", "det(|)"),
+        MathAutocompleteCandidate("inv", "inv(A)", "inv(|)"),
+        MathAutocompleteCandidate("rref", "rref(A)", "rref(|)"),
     )
 
     val allCatalogSymbols: List<CatalogSymbolItem> = listOf(
-        // Trig
-        CatalogSymbolItem("sin(x)", "sin(", SymbolCategory.TRIG, "sine sin"),
-        CatalogSymbolItem("cos(x)", "cos(", SymbolCategory.TRIG, "cosine cos"),
-        CatalogSymbolItem("tan(x)", "tan(", SymbolCategory.TRIG, "tangent tan"),
-        CatalogSymbolItem("asin(x)", "asin(", SymbolCategory.TRIG, "arcsine asin inverse"),
-        CatalogSymbolItem("acos(x)", "acos(", SymbolCategory.TRIG, "arccosine acos inverse"),
-        CatalogSymbolItem("atan(x)", "atan(", SymbolCategory.TRIG, "arctangent atan inverse"),
-        // Hyperbolic
-        CatalogSymbolItem("sinh(x)", "sinh(", SymbolCategory.HYPERBOLIC, "hyperbolic sine sinh"),
-        CatalogSymbolItem("cosh(x)", "cosh(", SymbolCategory.HYPERBOLIC, "hyperbolic cosine cosh"),
-        CatalogSymbolItem("tanh(x)", "tanh(", SymbolCategory.HYPERBOLIC, "hyperbolic tangent tanh"),
-        CatalogSymbolItem("asinh(x)", "asinh(", SymbolCategory.HYPERBOLIC, "inverse hyperbolic sine"),
-        CatalogSymbolItem("acosh(x)", "acosh(", SymbolCategory.HYPERBOLIC, "inverse hyperbolic cosine"),
-        CatalogSymbolItem("atanh(x)", "atanh(", SymbolCategory.HYPERBOLIC, "inverse hyperbolic tangent"),
-        // Calculus
-        CatalogSymbolItem("diff(expr; var)", "diff([expr]; [var])", SymbolCategory.CALCULUS, "derivative differentiate d/dx"),
-        CatalogSymbolItem("nderiv(expr; var; a)", "nderiv([expr]; [var]; [a])", SymbolCategory.CALCULUS, "numerical derivative ridders"),
+        // 1. Calculus (Rich Multi-Arg Cards with Ready-to-Run Examples)
         CatalogSymbolItem(
-            "integrate(expr; var; a; b)",
-            "integrate([expr]; [var]; [a]; [b])",
-            SymbolCategory.CALCULUS,
-            "definite integral quadrature",
+            label = "d/dx",
+            insertToken = "d/dx(|)",
+            category = SymbolCategory.CALCULUS,
+            keywords = "derivative differentiate diff symbolic d/dx",
+            titleRes = R.string.cat_fn_diff_title,
+            descRes = R.string.cat_fn_diff_desc,
+            signature = "d/dx(f(x))",
+            exampleExpression = "d/dx(x^3 * sin(x))",
+            isMultiArgCard = true,
         ),
-        CatalogSymbolItem("sum(expr; var; a; b)", "sum([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "summation sigma"),
-        CatalogSymbolItem("prod(expr; var; a; b)", "prod([expr]; [var]; [a]; [b])", SymbolCategory.CALCULUS, "product pi series"),
-        CatalogSymbolItem("solve(expr; var; a)", "solve([expr]; [var]; [a])", SymbolCategory.CALCULUS, "root finder solve equation brent newton"),
-        // CAS & Algebra
-        CatalogSymbolItem("expand(expr)", "expand([expr])", SymbolCategory.CAS, "polynomial expand cas"),
-        CatalogSymbolItem("simplify(expr)", "simplify([expr])", SymbolCategory.CAS, "algebraic simplify cas"),
-        CatalogSymbolItem("√(x)", "sqrt(", SymbolCategory.CAS, "square root sqrt"),
-        CatalogSymbolItem("∛(x)", "cbrt(", SymbolCategory.CAS, "cube root cbrt"),
-        CatalogSymbolItem("ln(x)", "ln(", SymbolCategory.CAS, "natural log ln"),
-        CatalogSymbolItem("log(x)", "log(", SymbolCategory.CAS, "base 10 logarithm"),
-        CatalogSymbolItem("exp(x)", "exp(", SymbolCategory.CAS, "exponential e^x"),
-        CatalogSymbolItem("abs(x)", "abs(", SymbolCategory.CAS, "absolute value magnitude"),
-        CatalogSymbolItem("det(A)", "det([expr])", SymbolCategory.CAS, "matrix determinant linalg"),
-        CatalogSymbolItem("inv(A)", "inv([expr])", SymbolCategory.CAS, "matrix inverse linalg"),
-        CatalogSymbolItem("rref(A)", "rref([expr])", SymbolCategory.CAS, "reduced row echelon form"),
-        // Units
-        CatalogSymbolItem("to", " to ", SymbolCategory.UNITS, "unit conversion operator to"),
-        CatalogSymbolItem("in", " in ", SymbolCategory.UNITS, "unit conversion operator in"),
-        CatalogSymbolItem("m", " m", SymbolCategory.UNITS, "meter length si"),
+        CatalogSymbolItem(
+            label = "d/dx | x=a",
+            insertToken = "d/dx(|) | x = ",
+            category = SymbolCategory.CALCULUS,
+            keywords = "numerical derivative slope point nderiv",
+            titleRes = R.string.cat_fn_nderiv_title,
+            descRes = R.string.cat_fn_nderiv_desc,
+            signature = "d/dx(f(x)) | x = a",
+            exampleExpression = "d/dx(x^3 * sin(x)) | x = 2",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "∫",
+            insertToken = "∫(|, )  dx",
+            category = SymbolCategory.CALCULUS,
+            keywords = "definite integral quadrature area integrate",
+            titleRes = R.string.cat_fn_integrate_title,
+            descRes = R.string.cat_fn_integrate_desc,
+            signature = "∫(a, b) f(x) dx",
+            exampleExpression = "∫(0, π) sin(x) dx",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "∑",
+            insertToken = "∑(k = |, ) ",
+            category = SymbolCategory.CALCULUS,
+            keywords = "summation sum sigma series",
+            titleRes = R.string.cat_fn_sum_title,
+            descRes = R.string.cat_fn_sum_desc,
+            signature = "∑(k = a, b) f(k)",
+            exampleExpression = "∑(k = 1, 10) k^2",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "∏",
+            insertToken = "∏(k = |, ) ",
+            category = SymbolCategory.CALCULUS,
+            keywords = "product prod pi series",
+            titleRes = R.string.cat_fn_prod_title,
+            descRes = R.string.cat_fn_prod_desc,
+            signature = "∏(k = a, b) f(k)",
+            exampleExpression = "∏(k = 1, 5) k",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "solve",
+            insertToken = "solve(| = 0, x)",
+            category = SymbolCategory.CALCULUS,
+            keywords = "root finder equation solver brent newton",
+            titleRes = R.string.cat_fn_solve_title,
+            descRes = R.string.cat_fn_solve_desc,
+            signature = "solve(lhs = rhs, x)",
+            exampleExpression = "solve(x^2 - 2 = 0, x)",
+            isMultiArgCard = true,
+        ),
+
+        // 2. Symbolic CAS (Rich Cards + Elementary Pills)
+        CatalogSymbolItem(
+            label = "expand",
+            insertToken = "expand(|)",
+            category = SymbolCategory.CAS,
+            keywords = "polynomial expand distribute cas",
+            titleRes = R.string.cat_fn_expand_title,
+            descRes = R.string.cat_fn_expand_desc,
+            signature = "expand(expr)",
+            exampleExpression = "expand((x + 1)^3)",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "simplify",
+            insertToken = "simplify(|)",
+            category = SymbolCategory.CAS,
+            keywords = "algebraic simplify reduce cas",
+            titleRes = R.string.cat_fn_simplify_title,
+            descRes = R.string.cat_fn_simplify_desc,
+            signature = "simplify(expr)",
+            exampleExpression = "simplify(sin(x)^2 + cos(x)^2)",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem("√()", "sqrt(|)", SymbolCategory.CAS, "square root sqrt"),
+        CatalogSymbolItem("∛()", "cbrt(|)", SymbolCategory.CAS, "cube root cbrt"),
+        CatalogSymbolItem("ln()", "ln(|)", SymbolCategory.CAS, "natural log ln"),
+        CatalogSymbolItem("log()", "log(|)", SymbolCategory.CAS, "log10 logarithm"),
+        CatalogSymbolItem("exp()", "exp(|)", SymbolCategory.CAS, "exponential e^x"),
+        CatalogSymbolItem("abs()", "abs(|)", SymbolCategory.CAS, "absolute value modulus"),
+
+        // 3. Trigonometry (48dp Elementary Pills)
+        CatalogSymbolItem("sin()", "sin(|)", SymbolCategory.TRIG, "sine sin"),
+        CatalogSymbolItem("cos()", "cos(|)", SymbolCategory.TRIG, "cosine cos"),
+        CatalogSymbolItem("tan()", "tan(|)", SymbolCategory.TRIG, "tangent tan"),
+        CatalogSymbolItem("asin()", "asin(|)", SymbolCategory.TRIG, "arcsine asin inverse"),
+        CatalogSymbolItem("acos()", "acos(|)", SymbolCategory.TRIG, "arccosine acos inverse"),
+        CatalogSymbolItem("atan()", "atan(|)", SymbolCategory.TRIG, "arctangent atan inverse"),
+
+        // 4. Hyperbolic (48dp Elementary Pills)
+        CatalogSymbolItem("sinh()", "sinh(|)", SymbolCategory.HYPERBOLIC, "hyperbolic sine sinh"),
+        CatalogSymbolItem("cosh()", "cosh(|)", SymbolCategory.HYPERBOLIC, "hyperbolic cosine cosh"),
+        CatalogSymbolItem("tanh()", "tanh(|)", SymbolCategory.HYPERBOLIC, "hyperbolic tangent tanh"),
+        CatalogSymbolItem("asinh()", "asinh(|)", SymbolCategory.HYPERBOLIC, "inverse hyperbolic sine"),
+        CatalogSymbolItem("acosh()", "acosh(|)", SymbolCategory.HYPERBOLIC, "inverse hyperbolic cosine"),
+        CatalogSymbolItem("atanh()", "atanh(|)", SymbolCategory.HYPERBOLIC, "inverse hyperbolic tangent"),
+
+        // 5. Linear Algebra (Rich Cards)
+        CatalogSymbolItem(
+            label = "det",
+            insertToken = "det(|)",
+            category = SymbolCategory.LINALG,
+            keywords = "determinant matrix linalg",
+            titleRes = R.string.cat_fn_det_title,
+            descRes = R.string.cat_fn_det_desc,
+            signature = "det(A)",
+            exampleExpression = "det([[1, 2], [3, 4]])",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "inv",
+            insertToken = "inv(|)",
+            category = SymbolCategory.LINALG,
+            keywords = "inverse matrix gauss jordan linalg",
+            titleRes = R.string.cat_fn_inv_title,
+            descRes = R.string.cat_fn_inv_desc,
+            signature = "inv(A)",
+            exampleExpression = "inv([[4, 7], [2, 6]])",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "rref",
+            insertToken = "rref(|)",
+            category = SymbolCategory.LINALG,
+            keywords = "reduced row echelon form matrix linalg",
+            titleRes = R.string.cat_fn_rref_title,
+            descRes = R.string.cat_fn_rref_desc,
+            signature = "rref(A)",
+            exampleExpression = "rref([[1, 2, 3], [4, 5, 6]])",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "linsolve",
+            insertToken = "linsolve(|; )",
+            category = SymbolCategory.LINALG,
+            keywords = "linear system solver matrix ax=b",
+            titleRes = R.string.cat_fn_linsolve_title,
+            descRes = R.string.cat_fn_linsolve_desc,
+            signature = "linsolve(A; b)",
+            exampleExpression = "linsolve([[2, 1], [1, 3]]; [[5], [7]])",
+            isMultiArgCard = true,
+        ),
+
+        // 6. Statistics (Rich Cards)
+        CatalogSymbolItem(
+            label = "mean",
+            insertToken = "mean([|])",
+            category = SymbolCategory.STATISTICS,
+            keywords = "average mean statistics",
+            titleRes = R.string.cat_fn_mean_title,
+            descRes = R.string.cat_fn_mean_desc,
+            signature = "mean([x1, x2, ...])",
+            exampleExpression = "mean([2, 4, 4, 5, 7, 9])",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "stdev",
+            insertToken = "stdev([|])",
+            category = SymbolCategory.STATISTICS,
+            keywords = "standard deviation stdev statistics",
+            titleRes = R.string.cat_fn_stdev_title,
+            descRes = R.string.cat_fn_stdev_desc,
+            signature = "stdev([x1, x2, ...])",
+            exampleExpression = "stdev([2, 4, 4, 5, 7, 9])",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
+            label = "normal_cdf",
+            insertToken = "normal_cdf(|; 0; 1)",
+            category = SymbolCategory.STATISTICS,
+            keywords = "normal gaussian distribution cdf probability",
+            titleRes = R.string.cat_fn_normal_cdf_title,
+            descRes = R.string.cat_fn_normal_cdf_desc,
+            signature = "normal_cdf(x; μ; σ)",
+            exampleExpression = "normal_cdf(1.96; 0; 1)",
+            isMultiArgCard = true,
+        ),
+
+        // 7. Units (48dp Elementary Pills)
+        CatalogSymbolItem("to", " to ", SymbolCategory.UNITS, "convert unit to"),
         CatalogSymbolItem("km", " km", SymbolCategory.UNITS, "kilometer length"),
-        CatalogSymbolItem("cm", " cm", SymbolCategory.UNITS, "centimeter length"),
-        CatalogSymbolItem("mm", " mm", SymbolCategory.UNITS, "millimeter length"),
-        CatalogSymbolItem("mi", " mi", SymbolCategory.UNITS, "mile length imperial"),
-        CatalogSymbolItem("ft", " ft", SymbolCategory.UNITS, "foot feet length"),
-        CatalogSymbolItem("inch", " inch", SymbolCategory.UNITS, "inch length imperial"),
-        CatalogSymbolItem("kg", " kg", SymbolCategory.UNITS, "kilogram mass si"),
-        CatalogSymbolItem("g", " g", SymbolCategory.UNITS, "gram mass"),
-        CatalogSymbolItem("lb", " lb", SymbolCategory.UNITS, "pound mass imperial"),
-        CatalogSymbolItem("s", " s", SymbolCategory.UNITS, "second time si"),
-        CatalogSymbolItem("min", " min", SymbolCategory.UNITS, "minute time"),
-        CatalogSymbolItem("h", " h", SymbolCategory.UNITS, "hour time"),
-        CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second velocity"),
-        CatalogSymbolItem("km/h", " km/h", SymbolCategory.UNITS, "kilometers per hour speed"),
-        CatalogSymbolItem("mph", " mph", SymbolCategory.UNITS, "miles per hour speed"),
-        CatalogSymbolItem("knots", " knots", SymbolCategory.UNITS, "nautical speed knots"),
-        CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton force"),
-        CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule energy"),
-        CatalogSymbolItem("kWh", " kWh", SymbolCategory.UNITS, "kilowatt hour energy"),
-        CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt power"),
-        CatalogSymbolItem("Pa", " Pa", SymbolCategory.UNITS, "pascal pressure"),
-        CatalogSymbolItem("bar", " bar", SymbolCategory.UNITS, "bar pressure"),
-        CatalogSymbolItem("atm", " atm", SymbolCategory.UNITS, "atmosphere pressure"),
-        CatalogSymbolItem("psi", " psi", SymbolCategory.UNITS, "pound square inch pressure"),
+        CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second speed"),
+        CatalogSymbolItem("GiB", " GiB", SymbolCategory.UNITS, "gibibyte binary storage"),
+        CatalogSymbolItem("TB", " TB", SymbolCategory.UNITS, "terabyte decimal storage"),
+        CatalogSymbolItem("Mbps", " Mbps", SymbolCategory.UNITS, "megabits per second data rate"),
         CatalogSymbolItem("°C", " °C", SymbolCategory.UNITS, "celsius temperature"),
         CatalogSymbolItem("°F", " °F", SymbolCategory.UNITS, "fahrenheit temperature"),
-        CatalogSymbolItem("K", " K", SymbolCategory.UNITS, "kelvin temperature"),
-        CatalogSymbolItem("L", " L", SymbolCategory.UNITS, "liter volume"),
-        CatalogSymbolItem("Hz", " Hz", SymbolCategory.UNITS, "hertz frequency"),
-        CatalogSymbolItem("B", " B", SymbolCategory.UNITS, "byte data information"),
-        CatalogSymbolItem("KiB", " KiB", SymbolCategory.UNITS, "kibibyte binary data iec"),
-        CatalogSymbolItem("MiB", " MiB", SymbolCategory.UNITS, "mebibyte binary data iec"),
-        CatalogSymbolItem("GiB", " GiB", SymbolCategory.UNITS, "gibibyte binary data iec"),
-        // Constants (Mathematical & Physical)
-        CatalogSymbolItem("π", "π", SymbolCategory.CONSTANTS, "pi Archimedes constant"),
-        CatalogSymbolItem("e", "e", SymbolCategory.CONSTANTS, "Euler number constant"),
-        CatalogSymbolItem("φ", "φ", SymbolCategory.CONSTANTS, "golden ratio phi"),
-        CatalogSymbolItem("τ", "τ", SymbolCategory.CONSTANTS, "tau 2pi"),
+        CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton force"),
+        CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule energy"),
+        CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt power"),
+
+        // 8. Constants (48dp Elementary Pills)
+        CatalogSymbolItem("π", "π", SymbolCategory.CONSTANTS, "pi circle constant"),
+        CatalogSymbolItem("e", "e", SymbolCategory.CONSTANTS, "euler number constant"),
         CatalogSymbolItem("i", "i", SymbolCategory.CONSTANTS, "imaginary unit complex"),
-        CatalogSymbolItem("c", "c", SymbolCategory.CONSTANTS, "speed of light physical constant"),
-        CatalogSymbolItem("G", "G", SymbolCategory.CONSTANTS, "gravitational constant newton"),
-        CatalogSymbolItem("h", "h", SymbolCategory.CONSTANTS, "planck constant quantum"),
-        CatalogSymbolItem("ħ", "ħ", SymbolCategory.CONSTANTS, "reduced planck hbar"),
-        CatalogSymbolItem("k_B", "k_B", SymbolCategory.CONSTANTS, "boltzmann constant thermodynamics"),
-        CatalogSymbolItem("N_A", "N_A", SymbolCategory.CONSTANTS, "avogadro constant chemistry"),
-        CatalogSymbolItem("q_e", "q_e", SymbolCategory.CONSTANTS, "elementary charge electron"),
-        CatalogSymbolItem("eps_0", "eps_0", SymbolCategory.CONSTANTS, "vacuum permittivity epsilon"),
-        CatalogSymbolItem("mu_0", "mu_0", SymbolCategory.CONSTANTS, "vacuum permeability mu"),
-        // Greek & Variables
-        CatalogSymbolItem("θ", "θ", SymbolCategory.GREEK, "theta angle variable"),
-        CatalogSymbolItem("α", "α", SymbolCategory.GREEK, "alpha greek"),
-        CatalogSymbolItem("β", "β", SymbolCategory.GREEK, "beta greek"),
-        CatalogSymbolItem("γ", "γ", SymbolCategory.GREEK, "gamma greek"),
-        CatalogSymbolItem("λ", "λ", SymbolCategory.GREEK, "lambda eigenvalue"),
-        CatalogSymbolItem("ω", "ω", SymbolCategory.GREEK, "omega angular frequency"),
+        CatalogSymbolItem("τ", "τ", SymbolCategory.CONSTANTS, "tau 2pi constant"),
+        CatalogSymbolItem("φ", "φ", SymbolCategory.CONSTANTS, "phi golden ratio"),
+        CatalogSymbolItem("c", "c", SymbolCategory.CONSTANTS, "speed of light"),
+        CatalogSymbolItem("G", "G", SymbolCategory.CONSTANTS, "gravitational constant"),
+        CatalogSymbolItem("h", "h", SymbolCategory.CONSTANTS, "planck constant"),
+        CatalogSymbolItem("k_B", "k_B", SymbolCategory.CONSTANTS, "boltzmann constant"),
+        CatalogSymbolItem("N_A", "N_A", SymbolCategory.CONSTANTS, "avogadro constant"),
     )
 
+    /**
+     * Detects empty cursor slots in clean natural templates (e.g. `∫(, )  dx`, `∑(k = , ) `,
+     * `d/dx()`, `solve( = 0, x)`) as well as legacy `[expr]`/`[var]` placeholders if present.
+     */
+    fun findEmptySlotPositions(expression: String): List<Int> {
+        val positions = mutableListOf<Int>()
+        val n = expression.length
+        var i = 0
+        while (i < n) {
+            val ch = expression[i]
+            // Empty parens: `()`
+            if (ch == '(' && i + 1 < n && expression[i + 1] == ')') {
+                positions.add(i + 1)
+            }
+            // Empty first bound: `(,` or `(;`
+            if (ch == '(' && i + 1 < n && (expression[i + 1] == ',' || expression[i + 1] == ';')) {
+                positions.add(i + 1)
+            }
+            // Empty LHS in solve: `solve( =`
+            if (ch == '(' && expression.startsWith(" =", i + 1)) {
+                positions.add(i + 1)
+            }
+            // Empty start bound in series: `= ,` or `= ;`
+            if (ch == '=' && i + 2 < n && expression[i + 1] == ' ' &&
+                (expression[i + 2] == ',' || expression[i + 2] == ';')
+            ) {
+                positions.add(i + 2)
+            }
+            // Empty upper bound: `, )` or `; )` or `,)`
+            if ((ch == ',' || ch == ';')) {
+                var j = i + 1
+                while (j < n && expression[j] == ' ') j++
+                if (j < n && expression[j] == ')') {
+                    positions.add(j)
+                }
+            }
+            // Empty integrand before differential: `)  dx`
+            if (ch == ')' && i + 3 < n && expression[i + 1] == ' ' && expression[i + 2] == ' ' &&
+                expression[i + 3] == 'd'
+            ) {
+                positions.add(i + 2)
+            }
+            i++
+        }
+        // Empty trailing body for series (`∑(k = 1, 10) `) or point deriv (`d/dx(x^2) | x = `)
+        if ((expression.startsWith("∑(") || expression.startsWith("∏(")) && expression.endsWith(") ")) {
+            positions.add(n)
+        }
+        if (expression.contains("|") && expression.endsWith("= ")) {
+            positions.add(n)
+        }
+        return positions.distinct().sorted()
+    }
+
     fun findArgumentSlots(expression: String): List<ArgumentSlotSpan> {
-        if (expression.isEmpty()) return emptyList()
-        val found = mutableListOf<ArgumentSlotSpan>()
-        var searchIndex = 0
-        while (searchIndex < expression.length) {
-            var earliestSlot: ArgumentSlotSpan? = null
+        val legacy = mutableListOf<ArgumentSlotSpan>()
+        var searchFrom = 0
+        while (searchFrom < expression.length) {
+            var earliestMatch: ArgumentSlotSpan? = null
             for (token in argumentSlotTokens) {
-                val idx = expression.indexOf(token, startIndex = searchIndex)
-                if (idx >= 0) {
-                    val candidate = ArgumentSlotSpan(
+                val idx = expression.indexOf(token, startIndex = searchFrom)
+                if (idx >= 0 && (earliestMatch == null || idx < earliestMatch.startIndex)) {
+                    earliestMatch = ArgumentSlotSpan(
                         token = token,
                         startIndex = idx,
                         endExclusive = idx + token.length,
                     )
-                    if (earliestSlot == null || candidate.startIndex < earliestSlot.startIndex) {
-                        earliestSlot = candidate
-                    }
                 }
             }
-            if (earliestSlot == null) {
-                break
-            }
-            found += earliestSlot
-            searchIndex = earliestSlot.endExclusive
+            if (earliestMatch == null) break
+            legacy.add(earliestMatch)
+            searchFrom = earliestMatch.endExclusive
         }
-        return found
+        if (legacy.isNotEmpty()) return legacy
+
+        return findEmptySlotPositions(expression).map { pos ->
+            ArgumentSlotSpan(token = "", startIndex = pos, endExclusive = pos)
+        }
     }
 
     fun findNextArgumentSlot(
@@ -250,29 +438,32 @@ object MathSymbolCatalog {
     ): ArgumentSlotSpan? {
         val slots = findArgumentSlots(expression)
         if (slots.isEmpty()) return null
-        val anchor = currentSelection?.let { it.last + 1 } ?: cursorPosition
-        return slots.firstOrNull { it.startIndex >= anchor } ?: slots.first()
+        val pivot = currentSelection?.let { it.last + 1 } ?: cursorPosition
+        return slots.firstOrNull { it.startIndex > pivot }
+            ?: slots.firstOrNull { it.startIndex != cursorPosition }
+            ?: slots.first()
     }
 
     fun extractAutocompletePrefix(expression: String, cursorPosition: Int): Pair<String, IntRange>? {
-        if (expression.isEmpty()) return null
-        val safeCursor = cursorPosition.coerceIn(0, expression.length)
-        var start = safeCursor
+        val clamped = cursorPosition.coerceIn(0, expression.length)
+        var start = clamped
         while (start > 0 && expression[start - 1].isLetter()) {
             start--
         }
-        if (start == safeCursor) return null
-        // Avoid triggering inside a bracketed slot like [expr]
-        if (start > 0 && expression[start - 1] == '[') return null
-        val prefix = expression.substring(start, safeCursor)
-        return prefix to (start until safeCursor)
+        if (start == clamped) return null
+        val prefix = expression.substring(start, clamped)
+        return if (prefix.length >= 2) prefix to (start until clamped) else null
     }
 
-    fun matchingAutocomplete(expression: String, cursorPosition: Int): List<MathAutocompleteCandidate> {
+    fun matchingAutocomplete(
+        expression: String,
+        cursorPosition: Int,
+        maxResults: Int = 5,
+    ): List<MathAutocompleteCandidate> {
         val (prefix, _) = extractAutocompletePrefix(expression, cursorPosition) ?: return emptyList()
-        val lower = prefix.lowercase()
-        return autocompleteCandidates.filter { candidate ->
-            candidate.triggerName.startsWith(lower)
-        }
+        val lowered = prefix.lowercase()
+        return autocompleteCandidates
+            .filter { it.triggerName.startsWith(lowered) && it.triggerName != lowered }
+            .take(maxResults)
     }
 }
