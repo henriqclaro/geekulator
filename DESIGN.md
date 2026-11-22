@@ -336,16 +336,22 @@ fun ExpressiveToggle(
 - **Committed Result:** `displaySmall` (`36.sp`, `FontWeight.SemiBold`, `primary`), tight tracking (`-0.5.sp`), animated with `AnimatedContent`.
 - **Keypad Primary Glyphs:** `titleLarge` (`22.sp`, `FontWeight.SemiBold`), with `fontScale` clamped to `1.15f` inside key buttons and wrapped in `AnimatedContent` so toggling `2nd` (`ALT`) flips labels with a crisp spring transition.
 - **Keypad Secondary Hints:** `labelSmall` (`11.sp`, `FontWeight.Medium`, `onSurfaceVariant` at `0.78f` alpha), anchored in the top-right corner of dual-function keys.
+- **Inline Formula Visual Polish (`VisualTransformation`):** Keep plain-text cursor editing fast and predictable (no nested LaTeX box trees), while applying subtle typographic refinements in the display:
+  - Render `∫` at `1.25em` scale and `d/dx` with clean italic differential variable styling.
+  - Dim structural template punctuation (`,`, `;`, `dx`) slightly (`onSurface` at `0.65f` alpha) so bounds and integrands stand out effortlessly.
+  - Highlight empty template slots (e.g., between `(` and `,`) with a soft accent-tinted `surfaceContainerHighest` pill background (`6.dp` corner radius) and highlight matching parenthesis pairs when adjacent to the cursor.
 
 ---
 
 ## 5. Component & Layout Guidelines
 
 ### Expression Readout Card
+
 - Occupies `~34%` height in portrait inside an accent-tinted `surfaceContainerLow` container with `28.dp` bottom corners (`ExpressionDisplayShape`) and a subtle bottom tonal rim.
 - Top utility row contains the animated angular unit pill (`RAD` / `DEG` / `GRAD`) with an active tonal indicator dot, plus crisp vector icon buttons inside `surfaceContainer` circular wells for History, Saved Variables, and Appearance Studio (Settings).
 
 ### `5×5` Tactile Expressive Keypad
+
 - Maintain `8.dp` uniform spacing between keys and a minimum `48.dp × 48.dp` touch target.
 - Every key combines:
   1. **Aspect-Correct Isotropic `RoundedPolygon` Morphing** (`androidx.graphics:graphics-shapes`) where corner radii are computed against `minOf(size.width, size.height)` so rectangular keys never distort into ellipses, and cached at rest (`progress == 0f`) to avoid redundant per-frame path allocations.
@@ -364,11 +370,30 @@ fun RetractableExpressiveToolbar(
     onSelectFeature: (CalculatorFeature) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Supports tap-to-expand, vertical swipe up/down to expand/retract,
-    // and horizontal drag scrubbing across workspace tabs with haptic ticks.
+    // Supports 5 core workspaces (Expression, Graphing, Matrix, Statistics, Converter)
+    // plus dynamic CalculatorFeature plugins:
+    // - 38.dp retracted capsule with active icon, label, and 5 page dots
+    // - 56.dp expanded overlay dock with horizontal drag scrubbing and haptic ticks
 }
 ```
 
+### Unit Converter Surfaces
+
+- **Dual Conversion Cards (`From` / `To`):** Built with `Modifier.expressiveContainer` (`surfaceContainerLow` at rest, `surfaceContainer` when actively focused for input, `24.dp` corner radius), tabular numerals (`tnum`), right-aligned value readout, and a tappable unit selector pill (`secondaryContainer` + `expressivePressScale`) displaying the unit symbol and localized name.
+- **Swap Action:** Centered `44.dp` circular `secondaryContainer` button with a crisp `ImageVector` swap icon overlapping the seam between the `From` and `To` cards, animating a `180°` rotation via `expressiveSpringSpec()` on click.
+- **Comparison Rows ("All Units"):** Grouped positional cards using `ExpressiveShapeDefaults.byIndex(index, size, outerCorner = 20.dp, innerCorner = 6.dp)` with `surfaceContainerLowest` fill, `expressivePressScale`, unit symbol, localized name, and tabular converted value—zero decorative status pills or bitmap emojis.
+
+### Categorized Function & Unit Catalog Sheet (`...`)
+
+- Organize entries under clear `titleSmall` section headers (`primary` color) instead of an ungrouped wall of chips.
+- Render elementary single-argument functions (`sin( )`, `cos( )`, `ln( )`) as `48.dp`-high `surfaceContainer` pills styled with `expressiveContainer` and `expressivePressScale`.
+- Render multi-parameter Calculus, CAS, Matrix, and Statistics templates as positional grouped cards (`ExpressiveShapeDefaults.byIndex`) with `surfaceContainerLow` fill featuring:
+
+1. Localized title + clean inline template signature (`titleMedium` / `tnum`),
+2. Concise one-line explanation (`bodySmall`, `onSurfaceVariant`),
+3. A compact `secondaryContainer` example pill (`labelMedium` + `expressivePressScale`) that inserts a working formula on tap.
+
 ### Interactive Visual Customization Studio (`SettingsBottomSheet`)
+
 - Features an **Interactive Live Preview Mini-Keypad & Readout Card** at the top so users can tap preview keys and immediately feel their chosen palette, corner geometry, border style, and bounce physics.
 - Includes the **Aperture 8-Palette Swatch Grid** (`ExpressiveThemeSwatch`), **Appearance Mode** (`System` / `Light` / `Dark`), **Pure Black (AMOLED) Toggle** (`ExpressiveToggle`), **Corner Roundness Slider**, **Spring Bounce Preset Selector**, **Tonal Key Borders Toggle**, and **Haptic Feedback Toggle**, all organized inside ImageToolbox-style positional grouped cards (`ExpressiveShapeDefaults.byIndex`).

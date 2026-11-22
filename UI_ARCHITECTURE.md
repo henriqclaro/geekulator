@@ -2,9 +2,9 @@
 
 ## 1. Three-Layer Spatial Layout
 
-- **Macro Navigation (Retractable & Expandable Overlay `FloatingToolbar`):** Centered floating pill dock at the bottom of the screen respecting `navigationBarsPadding()`. Supports two fluid, gesture-responsive states:
-  - **Compact (Retracted) Capsule (`38.dp`):** Default state sitting flush below the keypad with virtually zero wasted vertical gap. Displays the active workspace icon, label, and subtle page dots. Tapping or swiping up expands the dock; swiping left/right switches workspaces directly.
-  - **Expanded Overlay Workspace Dock (`56.dp`):** Overlaps the bottom edge of the keypad (`zIndex(2f)`) without resizing or pushing the keypad. Displays all workspace destinations (`Expression`, `Graphing`, `Matrix`, and `Statistics`, plus future `CalculatorFeature` plugins), supports horizontal drag scrubbing across tabs with synchronized haptic ticks (`HapticFeedbackType.TextHandleMove`), and **auto-retracts after 3 seconds of inactivity or immediately upon any touch outside the toolbar container**. Never use top `TabRow` tabs to split basic math buttons.
+- **Macro Navigation (Retractable & Expandable Overlay `FloatingToolbar`):** Centered floating pill dock at the bottom of the screen respecting `navigationBarsPadding()`. Supports two fluid, gesture-responsive states across all **5 core workspaces** (`Expression`, `Graphing`, `Matrix`, `Statistics`, and `Converter`, plus future `CalculatorFeature` plugins):
+  - **Compact (Retracted) Capsule (`38.dp`):** Default state sitting flush below the active workspace with virtually zero wasted vertical gap. Displays the active workspace icon, label, and 5 subtle page dots. Tapping or swiping up expands the dock; swiping left/right switches workspaces directly.
+  - **Expanded Overlay Workspace Dock (`56.dp`):** Overlaps the bottom edge of the keypad (`zIndex(2f)`) without resizing or pushing layout content. Displays all workspace destinations, supports horizontal drag scrubbing across tabs with synchronized haptic ticks (`HapticFeedbackType.TextHandleMove`), and **auto-retracts after 3 seconds of inactivity or immediately upon any touch outside the toolbar container**. Never use top `TabRow` tabs to split basic math buttons.
 - **Responsive Adaptation (`WindowSizeClass`):**
   - **Compact (Portrait Phone):** Vertical split — Expression Display (`~36%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~57%`) + flush `38.dp` bottom retracted capsule (expanding as an overlay).
   - **Medium / Expanded (Landscape / Tablet / Foldable):** GNOME-inspired side-by-side split — Left pane holds the persistent Scientific/Calculus/Units palette; Right pane holds the Expression Display and `5×5` Keypad.
@@ -27,8 +27,30 @@
   2. **Swipe-Up** on dual keys inserts the subtle top-right secondary glyph with haptic feedback.
   3. **Cycle / Long-Press Mode Key + `...` Overflow Sheet:** Every function and symbol remains reachable via simple taps without relying on swipe gestures.
 
-## 3. Smart Expression Display & Progressive Disclosure
+## 3. Natural Inline Notation, Smart Display & Catalog Sheet
 
-- **Cursor Scrubbing & Autocomplete:** Horizontal drag gesture across the formula bar moves the text cursor smoothly; typing alphabetic characters surfaces an inline autocomplete bar above the keypad.
-- **Interactive Argument Chips:** Multi-parameter templates (e.g., `integrate(expr; var; a; b)`) render clickable parameter slots in the formula bar paired with a contextual `Next Slot →` key action.
+- **Wolfram-Inspired Natural Inline Syntax (Zero LaTeX Box-Editor Overhead):**
+  - Instead of verbose programming-style calls (`integrate(expr; var; a; b)`), the parser and keypad templates use clean, self-documenting inline mathematical notation:
+    - **Symbolic Derivative:** `d/dx(x^3 * sin(x))` (supports any differential variable `d/dt(...)`, `d/dy(...)`).
+    - **Point Derivative:** `d/dx(x^3 * sin(x)) | x = 2` (with `nderiv(...)` retained as a parser alias).
+    - **Definite Integral:** `∫(0, π) sin(x) dx` (auto-detects the integration variable from the trailing differential `dx`/`dt`/`du` and supports `,` or `;` between bounds; `integrate(...)` retained as an alias).
+    - **Summation & Product:** `∑(k = 1, 10) k^2` and `∏(k = 1, 5) k`.
+    - **Equation Solver:** `solve(x^2 - 2 = 0, x)` or `solve(x^2 - 2 = 0, x, 1.5)` (accepts `=` equations directly).
+- **Clean Cursor Templates (Never Insert Literal `[expr]` Text):**
+  - Inserting a template places clean syntax with the cursor positioned inside the first empty slot (e.g., `d/dx(|)` or `∫(|, )  dx`)—never inserting literal placeholder words like `[expr]` that pollute the string or trigger false matrix/syntax errors.
+  - While required template slots remain empty, `evaluate_preview` returns `EvalStatus::Incomplete` so the preview stays quietly blank instead of displaying premature error messages.
+  - A lightweight Compose `VisualTransformation` highlights empty slots as subtle tinted pill wells and provides a contextual `Next Slot →` chip that jumps the cursor across `,`, `)`, and `dx`.
+  - Elementary 1-argument functions insert empty parentheses `sin(|)` rather than `sin(x)`.
+- **Inviting Categorized `...` Catalog Sheet:**
+  - Replaces the flat ungrouped chip dump with sectioned categories (`Calculus`, `Symbolic CAS`, `Trigonometry`, `Hyperbolic`, `Linear Algebra`, `Statistics`, `Units`, `Constants`) and instant search.
+  - Multi-argument and advanced operators render structured positional cards (`ExpressiveShapeDefaults.byIndex`) showing the clean syntax template, a concise localized description, and a **tappable working example pill** (e.g., `∫(0, π) sin(x) dx`) that users can insert and evaluate immediately.
 - **Type-Driven Result Card (`EvalValue`):** Contextual actions appear dynamically on the committed result card based on the Rust return type (`Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
+
+## 4. Dedicated Unit Converter Workspace (`Converter`)
+
+- **Purpose:** Complements inline expression unit math (`(120 km/h) to m/s`) with an exploratory conversion workspace supporting both 1-to-1 bidirectional conversion and simultaneous multi-unit comparison across 16 physical and digital categories.
+- **Spatial Structure:**
+  - **Category Selector Strip:** Horizontal scrollable pill strip (plus searchable category picker sheet) covering Digital Storage (`b`, `B`, `KB`–`EB`, `KiB`–`EiB`), Data Transfer Rate, Length, Mass, Time, Frequency, Area, Volume, Speed, Temperature (affine), Pressure, Energy, Power, Force, Angle, and Fuel Economy (non-linear reciprocal `km/L` $\leftrightarrow$ `L/100km` $\leftrightarrow$ `mpg`).
+  - **Dual Conversion Cards (`From` / `To`):** Stacked in Portrait (`Compact`) or side-by-side in Landscape (`Medium`/`Expanded`), separated by a centered `44.dp` circular **Swap** `ImageVector` button with `180°` `expressiveSpringSpec()` rotation. Tapping either card focuses it for direct numeric entry and opens a searchable unit selector sheet for that category.
+  - **Live "All Units" Comparison List:** Below the target card, displays real-time converted values for every unit in the active category (computed in a single batch FFI call) inside positional grouped rows (`ExpressiveShapeDefaults.byIndex`), allowing one-tap copy or promotion to the primary target card.
+  - **Compact Numeric Keypad:** Clean `4×4` numeric/utility keypad (`0`–`9`, `.`, `±`, `⌫`, `C`, `EE`, and `Send to Expression` `ImageVector` action) built with `MorphingExpressiveKey` and `expressivePressScale`, transferring `<value> <unit>` directly into the main calculator workspace.

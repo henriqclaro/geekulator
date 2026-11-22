@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Geekulator** is an offline-first scientific, symbolic, matrix, statistical, and graphing calculator for Android.
+**Geekulator** is an offline-first scientific, symbolic, matrix, statistical, graphing, and unit-conversion calculator for Android.
 
 - **Math Core (`calc-core/`):** 100% pure Rust (arbitrary-precision arithmetic, fault-tolerant parser, bounded lightweight CAS, inline dimensional analysis, linear algebra, numerical calculus, statistics, and adaptive 2D plot sampling).
 - **FFI Bridge (`calc-core/crates/calc-ffi`):** Mozilla UniFFI using proc-macros (`#[uniffi::export]`). Manual JNI code is strictly forbidden.
@@ -66,7 +66,7 @@ Before implementing any feature, consult:
 9. **Localization-Ready Architecture (i18n):**
    - Zero hardcoded human-readable UI strings in Kotlin or Rust.
    - Rust `CalcError` and unit/diagnostic enums carry structured codes and raw values only; Kotlin maps them to Android string resources (`res/values/strings.xml`, `values-pt-rBR`, `values-es`, `values-fr`, `values-de`).
-   - Keep mathematical syntax tokens (`sin`, `cos`, `det`, `integrate`, `to`) language-invariant so saved expressions and functions remain portable across locales.
+   - Keep natural mathematical syntax tokens (`sin`, `cos`, `det`, `d/dx(...)`, `∫(a, b) ... dx`, `∑(k=a, b) ...`, `∏(k=a, b) ...`, `solve(...)`, `to`) language-invariant so saved expressions and functions remain portable across locales.
 
 10. **Future Pluggability (Programmer & Financial Modes):**
     - Keep `EvalValue` and `ExtensionDomain` in `math-kernel`, as well as `CalculatorFeature` in Kotlin, modular and decoupled so Programmer Mode (bitwise/radix/IEEE-754) and Financial Mode (TVM/amortization/cashflows) can be added later without refactoring the core parser or navigation shell.
@@ -139,7 +139,7 @@ All Git commits in this repository MUST follow the **Conventional Commits** spec
 
 ### Allowed Scopes (`<escopo>`)
 
-`kernel`, `parser`, `cas`, `units`, `linalg`, `calculus`, `stats`, `plot`, `ffi`, `cli`, `ui`, `keypad`, `theme`, `db`, `i18n`, `build`, `docs`
+`kernel`, `parser`, `cas`, `units`, `converter`, `linalg`, `calculus`, `stats`, `plot`, `ffi`, `cli`, `ui`, `keypad`, `theme`, `db`, `i18n`, `build`, `docs`
 
 ### Examples
 
