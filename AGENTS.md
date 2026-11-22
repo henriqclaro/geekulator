@@ -57,11 +57,10 @@ Before implementing any feature, consult:
    - Prioritize authentic Material You (`dynamicLightColorScheme` / `dynamicDarkColorScheme` preserved without overriding system dynamic colors) alongside the Classic Cobalt Blue (`#1967D2`) fallback and Aperture expressive palettes in the interactive customization studio.
    - Rely on `MaterialExpressiveTheme`, accent-tinted Material 3 tonal surface stepping (`surfaceContainerLowest`–`surfaceContainerHighest`), subtle luminance key outlines, tabular numerals (`tnum`), aspect-correct `RoundedPolygon` press morphing, and draw/layer-phase (`drawBehind` / `graphicsLayer`) spring animations—avoiding full-tree `LocalColorScheme` frame recompositions, drop shadows, or decorative status badges.
 
-8. **Spatial UI Architecture & Accessible Input Parity:**
-   - Follow `UI_ARCHITECTURE.md`: never overcrowd the main keypad beyond a `5×5` grid (`>= 48dp` touch targets) and never use top `TabRow` tabs to split math buttons.
-   - **Three-Way Input Parity (Zero Gesture-Only Features):** Every secondary symbol accessible via key swipe-up MUST also be reachable via:
-     1. A dedicated **`ALT` / `2nd` toggle key** (supporting single-shot and locked states with TalkBack announcements) that morphs keypad labels in place.
-     2. A **Gboard-style `...` (More) button** on the contextual strip and **long-press variant popups** on keys.
+8. **Spatial UI Architecture & Contextual Keypad Parity:**
+   - Follow `UI_ARCHITECTURE.md`: maintain a fixed `5×5` grid (`>= 48dp` touch targets) where the 20 invariant core keys (`0`–`9`, `.`, `+`, `−`, `×`, `÷`, `(`, `)`, `C`, `⌫`, `=`) remain permanently anchored across all keypad modes.
+   - Replace the old `ALT`/`2nd` full-grid flip with a **Contextual Mode Cycle Key** (`Row 1, Col 1`) that cycles through focused contexts (`Sci`, `Im ∠`, `∫ dx`, `SI`) on single tap and opens a direct mode-picker popup on long-press, updating the 3 contextual grid slots and top contextual chip strip in sync.
+   - Keep secondary swipe-up glyphs strictly additive and ensure 100% of functions remain accessible by tap via the mode cycle key and the `...` categorized sheet.
    - Clamp `fontScale` (`coerceAtMost(1.15f)`) strictly inside keypad button labels while preserving full system font scaling in the expression display and sheets.
 
 9. **Localization-Ready Architecture (i18n):**

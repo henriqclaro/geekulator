@@ -9,16 +9,23 @@
   - **Compact (Portrait Phone):** Vertical split — Expression Display (`~36%` height, internal scroll and dynamic font shrinking so long expressions never push the keypad off-screen) + Contextual Chip Strip (`~7%`) + `5×5` Expressive Keypad (`~57%`) + flush `38.dp` bottom retracted capsule (expanding as an overlay).
   - **Medium / Expanded (Landscape / Tablet / Foldable):** GNOME-inspired side-by-side split — Left pane holds the persistent Scientific/Calculus/Units palette; Right pane holds the Expression Display and `5×5` Keypad.
 
-## 2. Accessible Hybrid Keypad (`5×5` Grid)
+## 2. Invariant-Core & Contextual Keypad Architecture (`5×5` Grid)
 
-- **Geometry, Tonal Hierarchy & Legibility:** Maximum `5×5` visible grid with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, aspect-correct isotropic `RoundedPolygon` squircle geometry, and `fontScale` clamped to `1.15f` inside key labels. Dual-function keys render their primary symbol centered and a crisp secondary hint badge in the top-right corner, with balanced luminance across numeric, operator, and top-row utility keys.
-- **Three-Way Input Parity (Zero Gesture-Only Features):**
-  1. **Tap:** Inserts the primary symbol.
-  2. **Swipe-Up (`detectVerticalDragGestures`):** Fast power-user shortcut inserting the secondary glyph with synchronized `HapticFeedbackType.TextHandleMove` and `RoundedPolygon` spring morph.
-  3. **`ALT` / `2nd` Key (Accessibility Toggle):** Dedicated toggle key. Single tap activates one-shot `ALT` mode (smoothly interpolating all dual-keys in place to their secondary glyphs via a single shared spring and GPU `graphicsLayer` transforms, auto-reverting after one key press); double-tap locks `ALT` mode. Announces state changes via `Modifier.semantics` for TalkBack.
-  4. **Long-Press Key Popups & `...` Overflow Drawer (Gboard Pattern):**
-     - Long-pressing keys with symbol families (e.g., `(`, `=`, `π`, `^`, `<`) displays a floating Gboard-style variant selector pill directly above the finger.
-     - Tapping the `...` (More) button on the contextual strip opens a full, searchable categorized symbol/function sheet (`Trig`, `Hyperbolic`, `Calculus`, `CAS`, `Units`, `Constants`, `Greek`) so 100% of functions are discoverable by tap alone.
+- **Geometry & Legibility:** Fixed `5×5` visible grid with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, and `fontScale` clamped to `1.15f` inside key labels.
+- **Invariant Anchor Zone (20 Fixed Keys):** Digits (`0`–`9`), decimal point (`.`), basic arithmetic operators (`+`, `−`, `×`, `÷`), grouping/editing keys (`(`, `)`, `C`, `⌫`), and the commit `SplitButtonLayout` (`=`) NEVER change position or disappear across keypad modes, preserving muscle memory and preventing duplicate keys.
+- **Contextual Keypad Modes (Cycle + Direct Long-Press):**
+  - The top-left mode key (`Row 1, Col 1`) controls the active contextual keypad mode (`Sci`, `Im ∠`, `∫ dx`, `SI`).
+  - **Single Tap:** Cycles sequentially to the next keypad mode with `spring()` shape morphing and synchronized crossfade of the contextual keys.
+  - **Long-Press:** Opens a floating Material 3 Expressive popup menu directly anchored to the key, allowing immediate one-gesture selection of any specific mode.
+  - **Synchronized Contextual Slots:** Switching modes updates the 3 contextual grid slots (`Row 2 Col 5`, `Row 3 Col 5`, `Row 5 Col 3`) and the 6 leading pills of the top Contextual Chip Strip in lockstep:
+    1. **`Sci` (Scientific):** Grid `^` (`√`), `π` (`e`), `x` (`y`) | Strip `sin`, `cos`, `tan`, `ln`, `log`, `√`.
+    2. **`Im ∠` (Complex & Phasors):** Grid `^` (`π`), `∠` (`°`), `i` (`|z|`) | Strip `re`, `im`, `conj`, `arg`, `|z|`, `polar`.
+    3. **`∫ dx` (Calculus & CAS):** Grid `^` (`√`), `;` (`=`), `x` (`y`) | Strip `d/dx`, `∫`, `∑`, `∏`, `solve`, `expand`.
+    4. **`SI` (Units & Constants):** Grid `^` (`e`), `to` (`π`), `Ans` (`x`) | Strip `km`, `m/s`, `N`, `J`, `W`, `c`.
+- **Three-Way Input Parity:**
+  1. **Tap** inserts the primary glyph of any key.
+  2. **Swipe-Up** on dual keys inserts the subtle top-right secondary glyph with haptic feedback.
+  3. **Cycle / Long-Press Mode Key + `...` Overflow Sheet:** Every function and symbol remains reachable via simple taps without relying on swipe gestures.
 
 ## 3. Smart Expression Display & Progressive Disclosure
 
