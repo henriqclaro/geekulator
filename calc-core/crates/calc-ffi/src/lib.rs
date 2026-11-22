@@ -115,6 +115,7 @@ impl From<ResourceLimitKind> for FfiResourceLimitKind {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiCalcError {
     EmptyInput,
+    Incomplete,
     Syntax {
         kind: FfiSyntaxErrorKind,
         position: u32,
@@ -150,6 +151,7 @@ impl From<CalcError> for FfiCalcError {
     fn from(err: CalcError) -> Self {
         match err {
             CalcError::EmptyInput => Self::EmptyInput,
+            CalcError::Incomplete => Self::Incomplete,
             CalcError::Syntax {
                 kind,
                 position,

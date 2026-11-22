@@ -64,6 +64,38 @@ pub(crate) enum Expr {
         args: Vec<Expr>,
     },
     List(Vec<Expr>),
+    InlineCalculus(Box<InlineCalculusExpr>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum InlineCalculusExpr {
+    SymDiff {
+        expr: Expr,
+        var: String,
+    },
+    PointDeriv {
+        expr: Expr,
+        var: String,
+        point: Expr,
+    },
+    DefiniteIntegral {
+        expr: Expr,
+        var: String,
+        lower: Expr,
+        upper: Expr,
+    },
+    Summation {
+        expr: Expr,
+        var: String,
+        start: Expr,
+        end: Expr,
+    },
+    Product {
+        expr: Expr,
+        var: String,
+        start: Expr,
+        end: Expr,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -427,6 +459,21 @@ impl<'a> Parser<'a> {
                 })
             }
             TokenKind::Ident => {
+                // Check natural inline derivative syntax: `d/d<var>(<expr>)` and `d/d<var>(<expr>) | <var> = <point>`
+                if slice_token(self.src, tok) == "d"
+                    && self.tokens.get(self.pos + 1).map(|t| t.kind) == Some(TokenKind::Slash)
+                    && self.tokens.get(self.pos + 2).map(|t| t.kind) == Some(TokenKind::Ident)
+                    && self.tokens.get(self.pos + 3).map(|t| t.kind) == Some(TokenKind::LParen)
+                {
+                    let dvar_tok = self.tokens[self.pos + 2];
+                    let dvar_str = slice_token(self.src, dvar_tok);
+                    if let Some(var_name) = dvar_str.strip_prefix('d') {
+                        if !var_name.is_empty() {
+                            return self
+                                .parse_inline_derivative(var_name.to_string(), call_depth + 1);
+                        }
+                    }
+                }
                 self.advance();
                 if self.peek().kind == TokenKind::LParen {
                     let lparen = self.advance();
@@ -443,6 +490,9 @@ impl<'a> Parser<'a> {
                     })
                 }
             }
+            TokenKind::Integral => self.parse_inline_integral(call_depth + 1),
+            TokenKind::Sum => self.parse_inline_series(true, call_depth + 1),
+            TokenKind::Prod => self.parse_inline_series(false, call_depth + 1),
             TokenKind::LParen => {
                 let lparen = self.advance();
                 let next_depth = call_depth + 1;
@@ -567,7 +617,8 @@ impl<'a> Parser<'a> {
             | TokenKind::Bang
             | TokenKind::Semicolon
             | TokenKind::Comma
-            | TokenKind::Equals => Err(CalcError::Syntax {
+            | TokenKind::Equals
+            | TokenKind::Pipe => Err(CalcError::Syntax {
                 kind: SyntaxErrorKind::UnexpectedToken,
                 position: tok.char_start,
                 length: tok.char_len,
@@ -587,11 +638,15 @@ impl<'a> Parser<'a> {
         call_depth: usize,
     ) -> Result<ParsedExpr, CalcError> {
         self.check_depth(call_depth)?;
+        let fn_name = slice_token(self.src, name_tok);
         let mut args = Vec::new();
         let mut max_arg_height = 0usize;
 
         if self.peek().kind == TokenKind::RParen {
             self.advance();
+            if self.mode == ParseMode::LivePreview {
+                return Err(CalcError::Incomplete);
+            }
             return Ok(ParsedExpr {
                 expr: Expr::Call {
                     name_start: name_tok.byte_start,
@@ -605,6 +660,9 @@ impl<'a> Parser<'a> {
         }
 
         if self.peek().kind == TokenKind::Eof {
+            if self.mode == ParseMode::LivePreview {
+                return Err(CalcError::Incomplete);
+            }
             return Err(CalcError::Syntax {
                 kind: SyntaxErrorKind::UnexpectedEof,
                 position: self.peek().char_start,
@@ -613,7 +671,40 @@ impl<'a> Parser<'a> {
         }
 
         loop {
-            let arg = self.parse_expr(0, call_depth, Some(lparen))?;
+            // Detect empty argument slot in known templates (e.g. `solve( = 0, x)` or `solve(, x)`)
+            if matches!(
+                self.peek().kind,
+                TokenKind::Equals | TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen
+            ) {
+                return Err(CalcError::Incomplete);
+            }
+
+            let mut arg = self.parse_expr(0, call_depth, Some(lparen))?;
+            // Support equation syntax inside `solve(lhs = rhs, var[, guess])` -> `(lhs) - (rhs)`
+            if fn_name == "solve" && args.is_empty() && self.peek().kind == TokenKind::Equals {
+                self.advance();
+                if matches!(
+                    self.peek().kind,
+                    TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen | TokenKind::Eof
+                ) {
+                    return Err(CalcError::Incomplete);
+                }
+                let rhs = self.parse_expr(0, call_depth, Some(lparen))?;
+                let height = 1usize.saturating_add(arg.height.max(rhs.height));
+                self.check_depth(height)?;
+                arg = ParsedExpr {
+                    expr: Expr::Binary {
+                        op: BinOp::Sub,
+                        lhs: Box::new(arg.expr),
+                        rhs: Box::new(rhs.expr),
+                        implicit: false,
+                    },
+                    height,
+                    ended_with_rparen: rhs.ended_with_rparen,
+                    is_plain_number: false,
+                };
+            }
+
             max_arg_height = max_arg_height.max(arg.height);
             args.push(arg.expr);
 
@@ -627,6 +718,12 @@ impl<'a> Parser<'a> {
                             position: sep.char_start,
                             length: sep.char_len,
                         });
+                    }
+                    if matches!(
+                        self.peek().kind,
+                        TokenKind::RParen | TokenKind::Comma | TokenKind::Semicolon
+                    ) {
+                        return Err(CalcError::Incomplete);
                     }
                 }
                 TokenKind::RParen => {
@@ -663,6 +760,260 @@ impl<'a> Parser<'a> {
             },
             height,
             ended_with_rparen: true,
+            is_plain_number: false,
+        })
+    }
+
+    fn parse_inline_derivative(
+        &mut self,
+        var: String,
+        call_depth: usize,
+    ) -> Result<ParsedExpr, CalcError> {
+        self.check_depth(call_depth)?;
+        // Consume `d`, `/`, `d<var>`, `(`
+        self.advance();
+        self.advance();
+        self.advance();
+        let lparen = self.advance();
+
+        if matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+            return Err(CalcError::Incomplete);
+        }
+
+        let body = self.parse_expr(0, call_depth, Some(lparen))?;
+        match self.peek().kind {
+            TokenKind::RParen => {
+                self.advance();
+            }
+            TokenKind::Eof if self.mode == ParseMode::LivePreview => {
+                return Err(CalcError::Incomplete);
+            }
+            _ => {
+                return Err(CalcError::Syntax {
+                    kind: SyntaxErrorKind::UnclosedParenthesis,
+                    position: lparen.char_start,
+                    length: lparen.char_len,
+                });
+            }
+        }
+
+        // Optional evaluation bar: `d/dx(expr) | x = point`
+        if self.peek().kind == TokenKind::Pipe {
+            self.advance();
+            if self.peek().kind != TokenKind::Ident {
+                return Err(CalcError::Incomplete);
+            }
+            let eval_var_tok = self.advance();
+            let eval_var = slice_token(self.src, eval_var_tok).to_string();
+            if self.peek().kind != TokenKind::Equals {
+                return Err(CalcError::Incomplete);
+            }
+            self.advance();
+            if self.peek().kind == TokenKind::Eof {
+                return Err(CalcError::Incomplete);
+            }
+            let point = self.parse_expr(0, call_depth, None)?;
+            let height = 1usize.saturating_add(body.height.max(point.height));
+            self.check_depth(height)?;
+            return Ok(ParsedExpr {
+                expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::PointDeriv {
+                    expr: body.expr,
+                    var: eval_var,
+                    point: point.expr,
+                })),
+                height,
+                ended_with_rparen: point.ended_with_rparen,
+                is_plain_number: false,
+            });
+        }
+
+        let height = 1usize.saturating_add(body.height);
+        self.check_depth(height)?;
+        Ok(ParsedExpr {
+            expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::SymDiff {
+                expr: body.expr,
+                var,
+            })),
+            height,
+            ended_with_rparen: true,
+            is_plain_number: false,
+        })
+    }
+
+    fn parse_inline_integral(&mut self, call_depth: usize) -> Result<ParsedExpr, CalcError> {
+        self.check_depth(call_depth)?;
+        self.advance(); // consume `∫`
+        if self.peek().kind != TokenKind::LParen {
+            return Err(CalcError::Incomplete);
+        }
+        let lparen = self.advance();
+
+        if matches!(
+            self.peek().kind,
+            TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen | TokenKind::Eof
+        ) {
+            return Err(CalcError::Incomplete);
+        }
+        let lower = self.parse_expr(0, call_depth, Some(lparen))?;
+        if !matches!(self.peek().kind, TokenKind::Comma | TokenKind::Semicolon) {
+            return Err(CalcError::Incomplete);
+        }
+        self.advance();
+        if matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+            return Err(CalcError::Incomplete);
+        }
+        let upper = self.parse_expr(0, call_depth, Some(lparen))?;
+        if self.peek().kind != TokenKind::RParen {
+            return Err(CalcError::Incomplete);
+        }
+        self.advance();
+
+        // Scan forward at nesting depth 0 for the trailing differential `d<var>` (e.g. `dx`, `dt`)
+        let body_start = self.pos;
+        let mut scan = body_start;
+        let mut depth = 0usize;
+        let mut diff_idx: Option<usize> = None;
+        let mut diff_var = String::new();
+
+        while scan < self.tokens.len() && self.tokens[scan].kind != TokenKind::Eof {
+            let t = self.tokens[scan];
+            match t.kind {
+                TokenKind::LParen | TokenKind::LBracket => depth += 1,
+                TokenKind::RParen | TokenKind::RBracket => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                TokenKind::Ident if depth == 0 => {
+                    let s = slice_token(self.src, t);
+                    if let Some(v) = s.strip_prefix('d') {
+                        if !v.is_empty() && v.chars().all(|c| c.is_ascii_alphabetic() || c == 'θ')
+                        {
+                            diff_idx = Some(scan);
+                            diff_var = v.to_string();
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            scan += 1;
+        }
+
+        let Some(d_idx) = diff_idx else {
+            return Err(CalcError::Incomplete);
+        };
+        if d_idx == body_start {
+            // Empty integrand before `dx` (e.g., `∫(0, 1)  dx`)
+            return Err(CalcError::Incomplete);
+        }
+
+        let mut sub_tokens = self.tokens[body_start..d_idx].to_vec();
+        sub_tokens.push(Token {
+            kind: TokenKind::Eof,
+            byte_start: self.tokens[d_idx].byte_start,
+            byte_len: 0,
+            char_start: self.tokens[d_idx].char_start,
+            char_len: 0,
+        });
+        let mut sub_parser = Parser {
+            src: self.src,
+            tokens: &sub_tokens,
+            pos: 0,
+            mode: self.mode,
+            limits: self.limits,
+            cancel: self.cancel,
+            steps: self.steps,
+        };
+        let body = sub_parser.parse_root_expr()?;
+        self.pos = d_idx + 1;
+
+        let height = 2usize.saturating_add(lower.height.max(upper.height));
+        self.check_depth(height)?;
+        Ok(ParsedExpr {
+            expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::DefiniteIntegral {
+                expr: body,
+                var: diff_var,
+                lower: lower.expr,
+                upper: upper.expr,
+            })),
+            height,
+            ended_with_rparen: true,
+            is_plain_number: false,
+        })
+    }
+
+    fn parse_inline_series(
+        &mut self,
+        is_sum: bool,
+        call_depth: usize,
+    ) -> Result<ParsedExpr, CalcError> {
+        self.check_depth(call_depth)?;
+        self.advance(); // consume `∑` or `∏`
+        if self.peek().kind != TokenKind::LParen {
+            return Err(CalcError::Incomplete);
+        }
+        let lparen = self.advance();
+        if self.peek().kind != TokenKind::Ident {
+            return Err(CalcError::Incomplete);
+        }
+        let var_tok = self.advance();
+        let var = slice_token(self.src, var_tok).to_string();
+
+        if self.peek().kind != TokenKind::Equals {
+            return Err(CalcError::Incomplete);
+        }
+        self.advance();
+        if matches!(
+            self.peek().kind,
+            TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen | TokenKind::Eof
+        ) {
+            return Err(CalcError::Incomplete);
+        }
+        let start = self.parse_expr(0, call_depth, Some(lparen))?;
+        if !matches!(self.peek().kind, TokenKind::Comma | TokenKind::Semicolon) {
+            return Err(CalcError::Incomplete);
+        }
+        self.advance();
+        if matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+            return Err(CalcError::Incomplete);
+        }
+        let end = self.parse_expr(0, call_depth, Some(lparen))?;
+        if self.peek().kind != TokenKind::RParen {
+            return Err(CalcError::Incomplete);
+        }
+        self.advance();
+
+        if matches!(
+            self.peek().kind,
+            TokenKind::Eof | TokenKind::RParen | TokenKind::Comma | TokenKind::Semicolon
+        ) {
+            return Err(CalcError::Incomplete);
+        }
+        let body = self.parse_expr(0, call_depth, None)?;
+        let height = 1usize.saturating_add(body.height.max(start.height).max(end.height));
+        self.check_depth(height)?;
+
+        let node = if is_sum {
+            InlineCalculusExpr::Summation {
+                expr: body.expr,
+                var,
+                start: start.expr,
+                end: end.expr,
+            }
+        } else {
+            InlineCalculusExpr::Product {
+                expr: body.expr,
+                var,
+                start: start.expr,
+                end: end.expr,
+            }
+        };
+        Ok(ParsedExpr {
+            expr: Expr::InlineCalculus(Box::new(node)),
+            height,
+            ended_with_rparen: body.ended_with_rparen,
             is_plain_number: false,
         })
     }

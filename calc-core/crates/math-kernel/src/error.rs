@@ -25,6 +25,9 @@ pub enum CalcError {
     #[error("E_EMPTY_INPUT")]
     EmptyInput,
 
+    #[error("E_INCOMPLETE")]
+    Incomplete,
+
     #[error("E_SYNTAX:{kind:?}:{position}:{length}")]
     Syntax {
         kind: SyntaxErrorKind,

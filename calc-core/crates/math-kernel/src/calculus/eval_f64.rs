@@ -138,7 +138,7 @@ pub(crate) fn eval_ast_f64(
             }
             eval_builtin_f64(name, &vals, ctx.angle_mode)
         }
-        Expr::List(_) => Err(CalcError::InvalidMatrixDimensions),
+        Expr::List(_) | Expr::InlineCalculus(_) => Err(CalcError::InvalidMatrixDimensions),
     }
 }
 

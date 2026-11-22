@@ -23,7 +23,7 @@ use crate::linalg::{
     mat_add, mat_det, mat_eigenvals, mat_inv, mat_linsolve, mat_mul, mat_pow, mat_rref, mat_scale,
     mat_trace, mat_transpose, MatrixBig,
 };
-use crate::parser::{self, BinOp, Expr, ParseMode, PostfixOp, UnaryOp};
+use crate::parser::{self, BinOp, Expr, InlineCalculusExpr, ParseMode, PostfixOp, UnaryOp};
 use crate::stats::{
     binomial_pmf, expreg, iqr as stats_iqr, linreg as stats_linreg, mean as stats_mean,
     median as stats_median, mode as stats_mode, normal_cdf, normal_pdf, poisson_pmf,
@@ -331,6 +331,7 @@ fn expr_has_unknown_call(expr: &Expr, src: &str, ctx: &EvalContext<'_>) -> bool 
             expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
         }
         Expr::List(items) => items.iter().any(|e| expr_has_unknown_call(e, src, ctx)),
+        Expr::InlineCalculus(_) => false,
         Expr::Call {
             name_start,
             name_len,
@@ -433,6 +434,117 @@ fn eval_expr_mode(
             eval_call(name, eval_args, ctx, locals, call_depth, wp, steps)
         }
         Expr::List(items) => eval_matrix_literal(items, src, ctx, locals, call_depth, steps),
+        Expr::InlineCalculus(calc) => {
+            eval_inline_calculus(calc, src, ctx, locals, call_depth, wp, steps)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_inline_calculus(
+    calc: &InlineCalculusExpr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    wp: usize,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    match calc {
+        InlineCalculusExpr::SymDiff { expr, var } => {
+            let sym = SymExpr::from_ast(expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let deriv = differentiate(&sym, var, ctx.limits, ctx.cancel, steps)?;
+            let simplified = cas_simplify(deriv, ctx.limits, ctx.cancel, steps)?;
+            Ok(sym_to_numeric(simplified))
+        }
+        InlineCalculusExpr::PointDeriv { expr, var, point } => {
+            let pt_val = eval_expr_mode(point, src, ctx, locals, call_depth, false, steps)?;
+            let pt = numeric_to_f64(&pt_val)?;
+            let deriv = ridders_derivative(
+                |x, st| eval_ast_f64(expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, st),
+                pt,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            f64_to_numeric(deriv)
+        }
+        InlineCalculusExpr::DefiniteIntegral {
+            expr,
+            var,
+            lower,
+            upper,
+        } => {
+            let a_val = eval_expr_mode(lower, src, ctx, locals, call_depth, false, steps)?;
+            let b_val = eval_expr_mode(upper, src, ctx, locals, call_depth, false, steps)?;
+            let a = numeric_to_f64(&a_val)?;
+            let b = numeric_to_f64(&b_val)?;
+            let area = adaptive_gauss_kronrod(
+                |x, st| eval_ast_f64(expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, st),
+                a,
+                b,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            f64_to_numeric(area)
+        }
+        InlineCalculusExpr::Summation {
+            expr,
+            var,
+            start,
+            end,
+        }
+        | InlineCalculusExpr::Product {
+            expr,
+            var,
+            start,
+            end,
+        } => {
+            let is_sum = matches!(calc, InlineCalculusExpr::Summation { .. });
+            let s_val = eval_expr_mode(start, src, ctx, locals, call_depth, false, steps)?;
+            let e_val = eval_expr_mode(end, src, ctx, locals, call_depth, false, steps)?;
+            let s = numeric_to_i64(&s_val)?;
+            let e = numeric_to_i64(&e_val)?;
+            if s > e {
+                return Ok(NumericValue::Exact(if is_sum {
+                    RBig::ZERO
+                } else {
+                    RBig::ONE
+                }));
+            }
+            let count = e.saturating_sub(s).saturating_add(1) as usize;
+            if count > ctx.limits.max_steps {
+                return Err(CalcError::ResourceLimitExceeded {
+                    kind: ResourceLimitKind::StepBudget,
+                });
+            }
+            let mut acc = NumericValue::Exact(if is_sum { RBig::ZERO } else { RBig::ONE });
+            let mut local_map = locals.cloned().unwrap_or_default();
+            for k in s..=e {
+                tick_step(steps, ctx.limits, ctx.cancel)?;
+                local_map.insert(var.clone(), NumericValue::Exact(RBig::from(k)));
+                let term = eval_expr_mode(
+                    expr,
+                    src,
+                    ctx,
+                    Some(&local_map),
+                    call_depth + 1,
+                    false,
+                    steps,
+                )?;
+                acc = eval_binary(
+                    if is_sum { BinOp::Add } else { BinOp::Mul },
+                    acc,
+                    term,
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                )?;
+            }
+            Ok(acc)
+        }
     }
 }
 
@@ -682,28 +794,52 @@ fn try_eval_special_form(
             Ok(Some(acc))
         }
         "solve" => {
-            if args.len() != 3 {
+            if args.len() != 2 && args.len() != 3 {
                 return Err(CalcError::WrongArgumentCount {
                     name: name.to_string(),
-                    expected: 3,
+                    expected: 2,
                     found: args.len(),
                 });
             }
             let var_name = extract_var_name(&args[1], src)?;
-            let g_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
-            let guess = numeric_to_f64(&g_val)?;
-            let root = find_root(
-                |x, st| {
-                    eval_ast_f64(
-                        &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
-                    )
-                },
-                guess,
-                ctx.limits,
-                ctx.cancel,
-                steps,
-            )?;
-            Ok(Some(f64_to_numeric(root)?))
+            if args.len() == 3 {
+                let g_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+                let guess = numeric_to_f64(&g_val)?;
+                let root = find_root(
+                    |x, st| {
+                        eval_ast_f64(
+                            &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
+                        )
+                    },
+                    guess,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                )?;
+                Ok(Some(f64_to_numeric(root)?))
+            } else {
+                // Auto-probe initial guesses when user omits optional guess: `solve(x^2 - 2 = 0, x)`
+                let mut last_err = CalcError::DomainError;
+                for guess in [1.0, 0.0, -1.0, 2.0, -2.0] {
+                    match find_root(
+                        |x, st| {
+                            eval_ast_f64(
+                                &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel,
+                                st,
+                            )
+                        },
+                        guess,
+                        ctx.limits,
+                        ctx.cancel,
+                        steps,
+                    ) {
+                        Ok(root) => return Ok(Some(f64_to_numeric(root)?)),
+                        Err(CalcError::Cancelled) => return Err(CalcError::Cancelled),
+                        Err(e) => last_err = e,
+                    }
+                }
+                Err(last_err)
+            }
         }
         _ => Ok(None),
     }

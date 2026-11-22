@@ -2888,6 +2888,9 @@ sealed class FfiCalcError {
     object EmptyInput : FfiCalcError()
     
     
+    object Incomplete : FfiCalcError()
+    
+    
     data class Syntax(
         val `kind`: com.geekulator.app.ffi.FfiSyntaxErrorKind, 
         val `position`: kotlin.UInt, 
@@ -2982,41 +2985,48 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
     override fun read(buf: ByteBuffer): FfiCalcError {
         return when(buf.getInt()) {
             1 -> FfiCalcError.EmptyInput
-            2 -> FfiCalcError.Syntax(
+            2 -> FfiCalcError.Incomplete
+            3 -> FfiCalcError.Syntax(
                 FfiConverterTypeFfiSyntaxErrorKind.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            3 -> FfiCalcError.DivisionByZero
-            4 -> FfiCalcError.ResourceLimitExceeded(
+            4 -> FfiCalcError.DivisionByZero
+            5 -> FfiCalcError.ResourceLimitExceeded(
                 FfiConverterTypeFfiResourceLimitKind.read(buf),
                 )
-            5 -> FfiCalcError.Cancelled
-            6 -> FfiCalcError.IndeterminateOrNonReal
-            7 -> FfiCalcError.UndefinedIdentifier(
+            6 -> FfiCalcError.Cancelled
+            7 -> FfiCalcError.IndeterminateOrNonReal
+            8 -> FfiCalcError.UndefinedIdentifier(
                 FfiConverterString.read(buf),
                 )
-            8 -> FfiCalcError.WrongArgumentCount(
+            9 -> FfiCalcError.WrongArgumentCount(
                 FfiConverterString.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 )
-            9 -> FfiCalcError.DomainError
-            10 -> FfiCalcError.InvalidDefinition
-            11 -> FfiCalcError.DimensionMismatch(
+            10 -> FfiCalcError.DomainError
+            11 -> FfiCalcError.InvalidDefinition
+            12 -> FfiCalcError.DimensionMismatch(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            12 -> FfiCalcError.SingularMatrix
-            13 -> FfiCalcError.InvalidMatrixDimensions
-            14 -> FfiCalcError.SerializationError
-            15 -> FfiCalcError.InternalError
+            13 -> FfiCalcError.SingularMatrix
+            14 -> FfiCalcError.InvalidMatrixDimensions
+            15 -> FfiCalcError.SerializationError
+            16 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
 
     override fun allocationSize(value: FfiCalcError): ULong = when(value) {
         is FfiCalcError.EmptyInput -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiCalcError.Incomplete -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
@@ -3124,70 +3134,74 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 buf.putInt(1)
                 Unit
             }
-            is FfiCalcError.Syntax -> {
+            is FfiCalcError.Incomplete -> {
                 buf.putInt(2)
+                Unit
+            }
+            is FfiCalcError.Syntax -> {
+                buf.putInt(3)
                 FfiConverterTypeFfiSyntaxErrorKind.write(value.`kind`, buf)
                 FfiConverterUInt.write(value.`position`, buf)
                 FfiConverterUInt.write(value.`length`, buf)
                 Unit
             }
             is FfiCalcError.DivisionByZero -> {
-                buf.putInt(3)
+                buf.putInt(4)
                 Unit
             }
             is FfiCalcError.ResourceLimitExceeded -> {
-                buf.putInt(4)
+                buf.putInt(5)
                 FfiConverterTypeFfiResourceLimitKind.write(value.`kind`, buf)
                 Unit
             }
             is FfiCalcError.Cancelled -> {
-                buf.putInt(5)
-                Unit
-            }
-            is FfiCalcError.IndeterminateOrNonReal -> {
                 buf.putInt(6)
                 Unit
             }
-            is FfiCalcError.UndefinedIdentifier -> {
+            is FfiCalcError.IndeterminateOrNonReal -> {
                 buf.putInt(7)
+                Unit
+            }
+            is FfiCalcError.UndefinedIdentifier -> {
+                buf.putInt(8)
                 FfiConverterString.write(value.`name`, buf)
                 Unit
             }
             is FfiCalcError.WrongArgumentCount -> {
-                buf.putInt(8)
+                buf.putInt(9)
                 FfiConverterString.write(value.`name`, buf)
                 FfiConverterUInt.write(value.`expected`, buf)
                 FfiConverterUInt.write(value.`found`, buf)
                 Unit
             }
             is FfiCalcError.DomainError -> {
-                buf.putInt(9)
-                Unit
-            }
-            is FfiCalcError.InvalidDefinition -> {
                 buf.putInt(10)
                 Unit
             }
-            is FfiCalcError.DimensionMismatch -> {
+            is FfiCalcError.InvalidDefinition -> {
                 buf.putInt(11)
+                Unit
+            }
+            is FfiCalcError.DimensionMismatch -> {
+                buf.putInt(12)
                 FfiConverterString.write(value.`expected`, buf)
                 FfiConverterString.write(value.`found`, buf)
                 Unit
             }
             is FfiCalcError.SingularMatrix -> {
-                buf.putInt(12)
-                Unit
-            }
-            is FfiCalcError.InvalidMatrixDimensions -> {
                 buf.putInt(13)
                 Unit
             }
-            is FfiCalcError.SerializationError -> {
+            is FfiCalcError.InvalidMatrixDimensions -> {
                 buf.putInt(14)
                 Unit
             }
-            is FfiCalcError.InternalError -> {
+            is FfiCalcError.SerializationError -> {
                 buf.putInt(15)
+                Unit
+            }
+            is FfiCalcError.InternalError -> {
+                buf.putInt(16)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

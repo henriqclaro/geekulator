@@ -19,6 +19,10 @@ pub(crate) enum TokenKind {
     Semicolon,
     Comma,
     Equals,
+    Pipe,
+    Integral,
+    Sum,
+    Prod,
     Eof,
 }
 
@@ -157,6 +161,22 @@ pub(crate) fn tokenize(
             '=' => {
                 scanner.bump();
                 TokenKind::Equals
+            }
+            '|' => {
+                scanner.bump();
+                TokenKind::Pipe
+            }
+            '\u{222B}' => {
+                scanner.bump();
+                TokenKind::Integral
+            }
+            '\u{2211}' => {
+                scanner.bump();
+                TokenKind::Sum
+            }
+            '\u{220F}' => {
+                scanner.bump();
+                TokenKind::Prod
             }
             '0'..='9' | '.' => lex_number(&mut scanner, char_start)?,
             c if is_ident_start(c) => {
