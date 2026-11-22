@@ -67,6 +67,9 @@ impl Dimension {
     pub const INDUCTANCE: Self = Self {
         exps: [2, 1, -2, -2, 0, 0, 0, 0, 0],
     };
+    pub const DATA_RATE: Self = Self {
+        exps: [0, 0, -1, 0, 0, 0, 0, 0, 1],
+    };
 
     const fn base(idx: usize) -> Self {
         let mut exps = [0i8; 9];

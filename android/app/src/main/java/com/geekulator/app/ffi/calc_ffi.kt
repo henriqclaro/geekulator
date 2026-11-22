@@ -685,6 +685,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_compute_regression(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_convert_unit_batch(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_define_function(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_delete_function(
@@ -754,6 +756,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_compute_distribution(`ptr`: Long,`kind`: RustBuffer.ByValue,`x`: Double,`param1`: Double,`param2`: Double,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_compute_regression(`ptr`: Long,`xs`: RustBuffer.ByValue,`ys`: RustBuffer.ByValue,`kind`: RustBuffer.ByValue,`degree`: Int,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_convert_unit_batch(`ptr`: Long,`valueInput`: RustBuffer.ByValue,`fromUnitId`: RustBuffer.ByValue,`category`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_define_function(`ptr`: Long,`name`: RustBuffer.ByValue,`params`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
@@ -922,6 +926,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_compute_regression() and 0xFFFF) != 57806) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_convert_unit_batch() and 0xFFFF) != 9073) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_define_function() and 0xFFFF) != 4678) {
@@ -1367,6 +1374,8 @@ public interface CalcEngineInterface {
     
     fun `computeRegression`(`xs`: List<kotlin.Double>, `ys`: List<kotlin.Double>, `kind`: FfiRegressionKind, `degree`: kotlin.UInt, `cancel`: CancelHandle): FfiRegressionResult
     
+    fun `convertUnitBatch`(`valueInput`: kotlin.String, `fromUnitId`: kotlin.String, `category`: FfiUnitCategory): FfiConversionBatchResult
+    
     fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean
     
     fun `deleteFunction`(`name`: kotlin.String): kotlin.Boolean
@@ -1565,6 +1574,22 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         FfiConverterTypeFfiRegressionKind.lower(`kind`),
         FfiConverterUInt.lower(`degree`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `convertUnitBatch`(`valueInput`: kotlin.String, `fromUnitId`: kotlin.String, `category`: FfiUnitCategory): FfiConversionBatchResult {
+            return FfiConverterTypeFfiConversionBatchResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_convert_unit_batch(
+        it,
+        
+        FfiConverterString.lower(`valueInput`),
+        FfiConverterString.lower(`fromUnitId`),
+        FfiConverterTypeFfiUnitCategory.lower(`category`),_status)
 }
     }
     )
@@ -2124,6 +2149,97 @@ public object FfiConverterTypeEvalResult: FfiConverterRustBuffer<EvalResult> {
             FfiConverterBoolean.write(value.`ok`, buf)
             FfiConverterOptionalTypeFfiEvalValue.write(value.`value`, buf)
             FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiConversionBatchResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `items`: List<FfiConvertedUnitItem>
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiConversionBatchResult: FfiConverterRustBuffer<FfiConversionBatchResult> {
+    override fun read(buf: ByteBuffer): FfiConversionBatchResult {
+        return FfiConversionBatchResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiConvertedUnitItem.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiConversionBatchResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceTypeFfiConvertedUnitItem.allocationSize(value.`items`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiConversionBatchResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceTypeFfiConvertedUnitItem.write(value.`items`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiConvertedUnitItem (
+    val `unitId`: kotlin.String
+    , 
+    val `symbol`: kotlin.String
+    , 
+    val `exprToken`: kotlin.String
+    , 
+    val `formattedValue`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiConvertedUnitItem: FfiConverterRustBuffer<FfiConvertedUnitItem> {
+    override fun read(buf: ByteBuffer): FfiConvertedUnitItem {
+        return FfiConvertedUnitItem(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiConvertedUnitItem) = (
+            FfiConverterString.allocationSize(value.`unitId`) +
+            FfiConverterString.allocationSize(value.`symbol`) +
+            FfiConverterString.allocationSize(value.`exprToken`) +
+            FfiConverterString.allocationSize(value.`formattedValue`)
+    )
+
+    override fun write(value: FfiConvertedUnitItem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`unitId`, buf)
+            FfiConverterString.write(value.`symbol`, buf)
+            FfiConverterString.write(value.`exprToken`, buf)
+            FfiConverterString.write(value.`formattedValue`, buf)
     }
 }
 
@@ -3487,6 +3603,56 @@ public object FfiConverterTypeFfiSyntaxErrorKind: FfiConverterRustBuffer<FfiSynt
 
 
 
+enum class FfiUnitCategory {
+    
+    DIGITAL_STORAGE,
+    DATA_TRANSFER_RATE,
+    LENGTH,
+    MASS,
+    TIME,
+    FREQUENCY,
+    AREA,
+    VOLUME,
+    SPEED,
+    TEMPERATURE,
+    PRESSURE,
+    ENERGY,
+    POWER,
+    FORCE,
+    ANGLE,
+    FUEL_ECONOMY;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUnitCategory: FfiConverterRustBuffer<FfiUnitCategory> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiUnitCategory.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiUnitCategory) = 4UL
+
+    override fun write(value: FfiUnitCategory, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 /**
  * @suppress
  */
@@ -3728,6 +3894,34 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterString.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiConvertedUnitItem: FfiConverterRustBuffer<List<FfiConvertedUnitItem>> {
+    override fun read(buf: ByteBuffer): List<FfiConvertedUnitItem> {
+        val len = buf.getInt()
+        return List<FfiConvertedUnitItem>(len) {
+            FfiConverterTypeFfiConvertedUnitItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiConvertedUnitItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiConvertedUnitItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiConvertedUnitItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiConvertedUnitItem.write(it, buf)
         }
     }
 }

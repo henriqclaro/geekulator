@@ -31,7 +31,9 @@ pub use plot::{
     Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
-pub use units::Dimension;
+pub use units::{
+    convert_unit_batch, ConversionBatchResult, ConvertedUnitItem, Dimension, UnitCategory,
+};
 pub use value::{AngleMode, DomainKind, EvalValue};
 
 use eval::{is_reserved_name, EvalContext, NumericValue};

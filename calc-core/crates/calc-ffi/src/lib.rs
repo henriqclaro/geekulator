@@ -1,10 +1,11 @@
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    format_scientific_str, prime_factorize_str, AngleMode, CalcError, CalcSession,
-    CancellationToken, DescriptiveStats, DistributionKind, EvalValue, FeaturePointKind, PlotBatch,
-    PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult,
-    ResourceLimitKind, SyntaxErrorKind, Viewport2D,
+    convert_unit_batch, format_scientific_str, prime_factorize_str, AngleMode, CalcError,
+    CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
+    DistributionKind, EvalValue, FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotPoint,
+    PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
+    SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -496,6 +497,92 @@ pub struct FfiDistributionResult {
     pub error: Option<FfiCalcError>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiUnitCategory {
+    DigitalStorage,
+    DataTransferRate,
+    Length,
+    Mass,
+    Time,
+    Frequency,
+    Area,
+    Volume,
+    Speed,
+    Temperature,
+    Pressure,
+    Energy,
+    Power,
+    Force,
+    Angle,
+    FuelEconomy,
+}
+
+impl From<FfiUnitCategory> for UnitCategory {
+    fn from(c: FfiUnitCategory) -> Self {
+        match c {
+            FfiUnitCategory::DigitalStorage => Self::DigitalStorage,
+            FfiUnitCategory::DataTransferRate => Self::DataTransferRate,
+            FfiUnitCategory::Length => Self::Length,
+            FfiUnitCategory::Mass => Self::Mass,
+            FfiUnitCategory::Time => Self::Time,
+            FfiUnitCategory::Frequency => Self::Frequency,
+            FfiUnitCategory::Area => Self::Area,
+            FfiUnitCategory::Volume => Self::Volume,
+            FfiUnitCategory::Speed => Self::Speed,
+            FfiUnitCategory::Temperature => Self::Temperature,
+            FfiUnitCategory::Pressure => Self::Pressure,
+            FfiUnitCategory::Energy => Self::Energy,
+            FfiUnitCategory::Power => Self::Power,
+            FfiUnitCategory::Force => Self::Force,
+            FfiUnitCategory::Angle => Self::Angle,
+            FfiUnitCategory::FuelEconomy => Self::FuelEconomy,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiConvertedUnitItem {
+    pub unit_id: String,
+    pub symbol: String,
+    pub expr_token: String,
+    pub formatted_value: String,
+}
+
+impl From<ConvertedUnitItem> for FfiConvertedUnitItem {
+    fn from(item: ConvertedUnitItem) -> Self {
+        Self {
+            unit_id: item.unit_id,
+            symbol: item.symbol,
+            expr_token: item.expr_token,
+            formatted_value: item.formatted_value,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiConversionBatchResult {
+    pub ok: bool,
+    pub items: Vec<FfiConvertedUnitItem>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl From<Result<ConversionBatchResult, CalcError>> for FfiConversionBatchResult {
+    fn from(res: Result<ConversionBatchResult, CalcError>) -> Self {
+        match res {
+            Ok(batch) => Self {
+                ok: true,
+                items: batch.items.into_iter().map(Into::into).collect(),
+                error: None,
+            },
+            Err(err) => Self {
+                ok: false,
+                items: Vec::new(),
+                error: Some(err.into()),
+            },
+        }
+    }
+}
+
 impl EvalResult {
     fn success(value: FfiEvalValue) -> Self {
         Self {
@@ -797,6 +884,30 @@ impl CalcEngine {
                 error: Some(err.into()),
             },
         }
+    }
+
+    pub fn convert_unit_batch(
+        &self,
+        value_input: String,
+        from_unit_id: String,
+        category: FfiUnitCategory,
+    ) -> FfiConversionBatchResult {
+        let Ok(session) = self.session.read() else {
+            return FfiConversionBatchResult {
+                ok: false,
+                items: Vec::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        let cancel = CancellationToken::new();
+        convert_unit_batch(
+            &value_input,
+            &from_unit_id,
+            category.into(),
+            session.limits(),
+            &cancel,
+        )
+        .into()
     }
 }
 

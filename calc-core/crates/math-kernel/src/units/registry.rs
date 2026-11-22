@@ -146,9 +146,15 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
         return Some(u);
     }
 
-    // IEC binary prefixes for information units (`KiB`, `MiB`, `GiB`, `TiB`, `Kibit`, ...)
-    const IEC_PREFIXES: [(&str, u32); 5] =
-        [("Ki", 10), ("Mi", 20), ("Gi", 30), ("Ti", 40), ("Pi", 50)];
+    // IEC binary prefixes for information units (`KiB`, `MiB`, `GiB`, `TiB`, `PiB`, `EiB`, `Kib`, ...)
+    const IEC_PREFIXES: [(&str, u32); 6] = [
+        ("Ki", 10),
+        ("Mi", 20),
+        ("Gi", 30),
+        ("Ti", 40),
+        ("Pi", 50),
+        ("Ei", 60),
+    ];
     for (prefix, shift) in IEC_PREFIXES {
         if let Some(base) = name.strip_prefix(prefix) {
             if let Some(mut base_unit) = lookup_iec_prefixable_base(base) {
@@ -161,7 +167,7 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
     }
 
     // SI metric prefixes
-    const SI_PREFIXES: [(&str, i32); 15] = [
+    const SI_PREFIXES: [(&str, i32); 18] = [
         ("da", 1),
         ("f", -15),
         ("p", -12),
@@ -174,9 +180,12 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
         ("d", -1),
         ("h", 2),
         ("k", 3),
+        ("K", 3),
         ("M", 6),
         ("G", 9),
         ("T", 12),
+        ("P", 15),
+        ("E", 18),
     ];
     for (prefix, exp10) in SI_PREFIXES {
         if let Some(base) = name.strip_prefix(prefix) {
@@ -221,6 +230,12 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
             9_460_730_472_580_800,
             1,
         )),
+        "pc" => Some(exact_unit(
+            "pc",
+            Dimension::LENGTH,
+            30_856_775_814_913_673,
+            1,
+        )),
         "\u{00C5}" | "angstrom" => Some(exact_unit_str("Å", Dimension::LENGTH, "1e-10")),
 
         // Mass (base SI is kg, so gram is 1/1000 kg)
@@ -228,12 +243,14 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
         "t" | "tonne" => Some(exact_unit("t", Dimension::MASS, 1000, 1)),
         "lb" => Some(exact_unit_str("lb", Dimension::MASS, "0.45359237")),
         "oz" => Some(exact_unit_str("oz", Dimension::MASS, "0.028349523125")),
+        "st" => Some(exact_unit_str("st", Dimension::MASS, "6.35029318")),
+        "u" | "Da" => Some(exact_unit_str("u", Dimension::MASS, "1.66053906660e-27")),
 
         // Time
         "s" | "sec" => Some(exact_unit("s", Dimension::TIME, 1, 1)),
         "min" => Some(exact_unit("min", Dimension::TIME, 60, 1)),
         "h" | "hr" => Some(exact_unit("h", Dimension::TIME, 3600, 1)),
-        "day" | "days" => Some(exact_unit("day", Dimension::TIME, 86400, 1)),
+        "d" | "day" | "days" => Some(exact_unit("d", Dimension::TIME, 86400, 1)),
         "wk" => Some(exact_unit("wk", Dimension::TIME, 604800, 1)),
         "yr" => Some(exact_unit("yr", Dimension::TIME, 31_557_600, 1)),
 
@@ -241,17 +258,38 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
         "mph" => Some(exact_unit("mph", Dimension::VELOCITY, 1_609_344, 3_600_000)),
         "kph" | "kmh" => Some(exact_unit("km/h", Dimension::VELOCITY, 1000, 3600)),
         "knot" | "knots" | "kn" => Some(exact_unit("knots", Dimension::VELOCITY, 1852, 3600)),
+        "Mach" | "mach" => Some(exact_unit_str("Mach", Dimension::VELOCITY, "340.29")),
 
         // Area & Volume
         "ha" => Some(exact_unit("ha", Dimension::AREA, 10_000, 1)),
-        "acre" => Some(exact_unit_str("acre", Dimension::AREA, "4046.8564224")),
+        "ac" | "acre" => Some(exact_unit_str("ac", Dimension::AREA, "4046.8564224")),
         "L" | "l" => Some(exact_unit("L", Dimension::VOLUME, 1, 1000)),
+        "tsp" => Some(exact_unit_str(
+            "tsp",
+            Dimension::VOLUME,
+            "0.00000492892159375",
+        )),
+        "tbsp" => Some(exact_unit_str(
+            "tbsp",
+            Dimension::VOLUME,
+            "0.00001478676478125",
+        )),
+        "fl_oz" => Some(exact_unit_str(
+            "fl oz",
+            Dimension::VOLUME,
+            "0.0000295735295625",
+        )),
+        "cup" => Some(exact_unit_str("cup", Dimension::VOLUME, "0.0002365882365")),
+        "pt" => Some(exact_unit_str("pt", Dimension::VOLUME, "0.000473176473")),
+        "qt" => Some(exact_unit_str("qt", Dimension::VOLUME, "0.000946352946")),
         "gal" => Some(exact_unit_str("gal", Dimension::VOLUME, "0.003785411784")),
+        "gal_uk" => Some(exact_unit_str("gal (UK)", Dimension::VOLUME, "0.00454609")),
 
         // Force, Energy, Power, Pressure, Frequency
         "N" => Some(exact_unit("N", Dimension::FORCE, 1, 1)),
         "dyn" => Some(exact_unit("dyn", Dimension::FORCE, 1, 100_000)),
         "lbf" => Some(exact_unit_str("lbf", Dimension::FORCE, "4.4482216152605")),
+        "kgf" => Some(exact_unit_str("kgf", Dimension::FORCE, "9.80665")),
         "J" => Some(exact_unit("J", Dimension::ENERGY, 1, 1)),
         "cal" => Some(exact_unit_str("cal", Dimension::ENERGY, "4.184")),
         "kcal" => Some(exact_unit("kcal", Dimension::ENERGY, 4184, 1)),
@@ -259,8 +297,14 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
         "kWh" => Some(exact_unit("kWh", Dimension::ENERGY, 3_600_000, 1)),
         "eV" => Some(exact_unit_str("eV", Dimension::ENERGY, "1.602176634e-19")),
         "BTU" => Some(exact_unit_str("BTU", Dimension::ENERGY, "1055.05585262")),
+        "ft_lbf" => Some(exact_unit_str(
+            "ft·lbf",
+            Dimension::ENERGY,
+            "1.3558179483314004",
+        )),
         "W" => Some(exact_unit("W", Dimension::POWER, 1, 1)),
         "hp" => Some(exact_unit_str("hp", Dimension::POWER, "745.69987158227022")),
+        "hp_m" => Some(exact_unit_str("hp (metric)", Dimension::POWER, "735.49875")),
         "Pa" => Some(exact_unit("Pa", Dimension::PRESSURE, 1, 1)),
         "bar" => Some(exact_unit("bar", Dimension::PRESSURE, 100_000, 1)),
         "atm" => Some(exact_unit("atm", Dimension::PRESSURE, 101_325, 1)),
@@ -269,7 +313,7 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
             Dimension::PRESSURE,
             "6894.757293168361",
         )),
-        "torr" | "mmHg" => Some(exact_unit("torr", Dimension::PRESSURE, 101_325, 760)),
+        "Torr" | "torr" | "mmHg" => Some(exact_unit("Torr", Dimension::PRESSURE, 101_325, 760)),
         "Hz" => Some(exact_unit("Hz", Dimension::FREQUENCY, 1, 1)),
         "rpm" => Some(exact_unit("rpm", Dimension::FREQUENCY, 1, 60)),
 
@@ -285,8 +329,9 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
         "mol" => Some(exact_unit("mol", Dimension::AMOUNT, 1, 1)),
         "cd" => Some(exact_unit("cd", Dimension::LUMINOSITY, 1, 1)),
 
-        // Temperature (K + affine °C / °F)
+        // Temperature (K, Rankine + affine °C / °F)
         "K" => Some(exact_unit("K", Dimension::TEMPERATURE, 1, 1)),
+        "\u{00B0}R" | "degR" => Some(exact_unit("°R", Dimension::TEMPERATURE, 5, 9)),
         "\u{00B0}C" | "degC" => Some(UnitDef {
             symbol: "°C".to_string(),
             dim: Dimension::TEMPERATURE,
@@ -306,12 +351,16 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
         "rad" => Some(exact_unit("rad", Dimension::ANGLE, 1, 1)),
         "deg" | "\u{00B0}" => Some(pi_unit("deg", Dimension::ANGLE, 1, 180)),
         "grad" => Some(pi_unit("grad", Dimension::ANGLE, 1, 200)),
-        "rev" => Some(pi_unit("rev", Dimension::ANGLE, 2, 1)),
+        "arcmin" => Some(pi_unit("arcmin", Dimension::ANGLE, 1, 10_800)),
+        "arcsec" => Some(pi_unit("arcsec", Dimension::ANGLE, 1, 648_000)),
+        "turn" | "rev" => Some(pi_unit("turn", Dimension::ANGLE, 2, 1)),
 
-        // Information (base = bit)
-        "bit" | "bits" => Some(exact_unit("bit", Dimension::INFORMATION, 1, 1)),
+        // Information (base = bit) & Data Transfer Rate (base = bps = bit/s)
+        "b" | "bit" | "bits" => Some(exact_unit("b", Dimension::INFORMATION, 1, 1)),
+        "nibble" => Some(exact_unit("nibble", Dimension::INFORMATION, 4, 1)),
         "B" | "byte" | "bytes" => Some(exact_unit("B", Dimension::INFORMATION, 8, 1)),
-        "KB" => Some(exact_unit("KB", Dimension::INFORMATION, 8_000, 1)),
+        "bps" => Some(exact_unit("bps", Dimension::DATA_RATE, 1, 1)),
+        "Bps" => Some(exact_unit("B/s", Dimension::DATA_RATE, 8, 1)),
 
         _ => None,
     }
@@ -319,8 +368,10 @@ fn lookup_exact_unprefixed(name: &str) -> Option<UnitDef> {
 
 fn lookup_iec_prefixable_base(base: &str) -> Option<UnitDef> {
     match base {
-        "bit" | "b" => Some(exact_unit("bit", Dimension::INFORMATION, 1, 1)),
+        "bit" | "b" => Some(exact_unit("b", Dimension::INFORMATION, 1, 1)),
         "B" | "byte" => Some(exact_unit("B", Dimension::INFORMATION, 8, 1)),
+        "bps" => Some(exact_unit("bps", Dimension::DATA_RATE, 1, 1)),
+        "Bps" => Some(exact_unit("B/s", Dimension::DATA_RATE, 8, 1)),
         _ => None,
     }
 }
@@ -328,9 +379,8 @@ fn lookup_iec_prefixable_base(base: &str) -> Option<UnitDef> {
 fn lookup_si_prefixable_base(base: &str) -> Option<UnitDef> {
     match base {
         "m" | "g" | "s" | "L" | "N" | "J" | "W" | "Pa" | "bar" | "Hz" | "A" | "C" | "V" | "ohm"
-        | "\u{03A9}" | "F" | "T" | "Wb" | "H" | "mol" | "cd" | "eV" | "Wh" | "bit" | "B" => {
-            lookup_exact_unprefixed(base)
-        }
+        | "\u{03A9}" | "F" | "T" | "Wb" | "H" | "mol" | "cd" | "eV" | "Wh" | "bit" | "b" | "B"
+        | "bps" | "Bps" => lookup_exact_unprefixed(base),
         _ => None,
     }
 }
