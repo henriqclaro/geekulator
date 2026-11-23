@@ -106,8 +106,8 @@
     <string name="cd_toolbar_collapse">Arbeitsbereich-Leiste einklappen</string>
 
     <!-- Expressives Studio (Einstellungen) -->
-    <string name="settings_title">Expressives Studio</string>
-    <string name="settings_subtitle">Farbpaletten, Kontrast, Tastengeometrie und Federphysik anpassen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_subtitle">Darstellung, Tastatur, Sprache und Zahlenformat</string>
     <string name="settings_preview_heading">Interaktive Vorschau — Tasten antippen</string>
     <string name="settings_palette_heading">Expressive Paletten</string>
     <string name="settings_palette_dynamic">Material You</string>

@@ -106,8 +106,8 @@
     <string name="cd_toolbar_collapse">Collapse workspace dock</string>
 
     <!-- Expressive Appearance & Motion Studio (Settings) -->
-    <string name="settings_title">Expressive Studio</string>
-    <string name="settings_subtitle">Customize palettes, surface contrast, key geometry, and spring physics</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Appearance, keypad feel, language, and number format</string>
     <string name="settings_preview_heading">Interactive Playground — Tap keys to test</string>
     <string name="settings_palette_heading">Expressive Palettes</string>
     <string name="settings_palette_dynamic">Material You</string>

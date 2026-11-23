@@ -215,6 +215,25 @@ class CalculatorExpressiveUiTest {
         val unitsRows = DefaultKeypadLayout.rowsFor(KeypadContext.UNITS)
         assertEquals("to", unitsRows[2][4].primaryGlyph)
         assertEquals("Ans", unitsRows[4][2].primaryGlyph)
+
+        // Verify previous() wraps in reverse order (for horizontal swipe left-to-right on mode key)
+        assertEquals(KeypadContext.UNITS, KeypadContext.SCIENTIFIC.previous())
+        assertEquals(KeypadContext.SCIENTIFIC, KeypadContext.COMPLEX.previous())
+
+        // Verify decimal key swaps `.` <-> `,` with NumberFormatStyle
+        val dotDecimalKey = DefaultKeypadLayout.rowsFor(
+            KeypadContext.SCIENTIFIC,
+            com.geekulator.app.domain.model.NumberFormatStyle.DOT_DECIMAL,
+        )[4][1]
+        assertEquals(".", dotDecimalKey.primaryGlyph)
+        assertEquals(",", dotDecimalKey.secondaryGlyph)
+
+        val commaDecimalKey = DefaultKeypadLayout.rowsFor(
+            KeypadContext.SCIENTIFIC,
+            com.geekulator.app.domain.model.NumberFormatStyle.COMMA_DECIMAL,
+        )[4][1]
+        assertEquals(",", commaDecimalKey.primaryGlyph)
+        assertEquals(".", commaDecimalKey.secondaryGlyph)
     }
 
     @Test

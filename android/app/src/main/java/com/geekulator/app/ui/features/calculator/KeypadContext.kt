@@ -36,4 +36,6 @@ enum class KeypadContext(
     );
 
     fun next(): KeypadContext = entries[(ordinal + 1) % entries.size]
+
+    fun previous(): KeypadContext = entries[(ordinal - 1 + entries.size) % entries.size]
 }

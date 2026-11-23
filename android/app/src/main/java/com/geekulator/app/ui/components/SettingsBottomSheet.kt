@@ -101,13 +101,6 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.swatchColorsForPalette
 
 private const val EQUALS_JOINER = " = "
-private val PLAYGROUND_EXPRESSIONS = listOf(
-    "sin(π/4) = 0.70710678",
-    "2(3+4)^2 = 98",
-    "0.1 + 0.2 = 0.3",
-    "integrate(x^2; x; 0; 3) = 9",
-)
-private val PLAYGROUND_KEYS = listOf("Sci", "π", "sin", "=")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -137,7 +130,6 @@ fun SettingsBottomSheet(
 
     val titleText = stringResource(R.string.settings_title)
     val subtitleText = stringResource(R.string.settings_subtitle)
-    val previewHeading = stringResource(R.string.settings_preview_heading)
     val paletteHeading = stringResource(R.string.settings_palette_heading)
     val themeHeading = stringResource(R.string.settings_theme_heading)
     val systemText = stringResource(R.string.settings_theme_system)
@@ -181,13 +173,16 @@ fun SettingsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -208,13 +203,7 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // 1. Live Interactive Playground Card
-            InteractiveAppearancePlaygroundCard(
-                heading = previewHeading,
-                preferences = themePreferences.copy(cornerRoundness = localCornerRoundness),
-            )
-
-            // 2. Aperture 8-Palette Tri-Color Swatch Grid
+            // Section 1: Color Palette
             SectionHeading(title = paletteHeading)
             Surface(
                 shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 1),
@@ -322,7 +311,8 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // 3. Appearance & Surface Contrast (ImageToolbox Positional Grouped Cards)
+            // Section 2: Appearance & Surface Contrast
+            Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = themeHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Card 0 of 2: System / Light / Dark segmented pill bar
@@ -374,7 +364,8 @@ fun SettingsBottomSheet(
                 )
             }
 
-            // 4. Geometry & Motion Physics (4 Grouped Positional Cards)
+            // Section 3: Keypad & Interaction Feel
+            Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = geometryHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Card 0 of 4: Key Corner Roundness Slider
@@ -486,7 +477,8 @@ fun SettingsBottomSheet(
                 )
             }
 
-            // 5. Language & Number Formatting (ImageToolbox Positional Grouped Cards)
+            // Section 4: Region & Number Formatting
+            Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = languageHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 // Card 0 of 2: App Language Selector
@@ -621,118 +613,12 @@ fun SettingsBottomSheet(
 }
 
 @Composable
-private fun InteractiveAppearancePlaygroundCard(
-    heading: String,
-    preferences: UserThemePreferences,
-) {
-    val haptic = LocalHapticFeedback.current
-    var sampleIndex by remember { mutableIntStateOf(0) }
-    val sampleFormula = PLAYGROUND_EXPRESSIONS[sampleIndex % PLAYGROUND_EXPRESSIONS.size]
-    val cornerDp = (preferences.cornerRoundness * 26f).dp.coerceIn(6.dp, 26.dp)
-    val keyShape = RoundedCornerShape(cornerDp)
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionHeading(title = heading)
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier
-                .fillMaxWidth()
-                .expressiveContainer(
-                    shape = RoundedCornerShape(24.dp),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    drawBorder = preferences.showKeyBorders,
-                    borderAlpha = 0.25f,
-                ),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                AnimatedContent(
-                    targetState = sampleFormula,
-                    transitionSpec = { expressiveContentTransform() },
-                    label = "playground_formula_anim",
-                ) { targetFormula ->
-                    Text(
-                        text = targetFormula,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PLAYGROUND_KEYS.forEachIndexed { idx, keyLabel ->
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isPressed by interactionSource.collectIsPressedAsState()
-                        val isCommit = idx == PLAYGROUND_KEYS.lastIndex
-                        val bg = when {
-                            isCommit -> MaterialTheme.colorScheme.primary
-                            idx == 0 -> MaterialTheme.colorScheme.tertiaryContainer
-                            else -> MaterialTheme.colorScheme.secondaryContainer
-                        }
-                        val fg = when {
-                            isCommit -> MaterialTheme.colorScheme.onPrimary
-                            idx == 0 -> MaterialTheme.colorScheme.onTertiaryContainer
-                            else -> MaterialTheme.colorScheme.onSecondaryContainer
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(44.dp)
-                                .expressivePressScale(
-                                    isPressed = isPressed,
-                                    pressedScale = preferences.motionBounceMode.pressedScale,
-                                    dampingRatio = preferences.motionBounceMode.dampingRatio,
-                                    stiffness = preferences.motionBounceMode.stiffness,
-                                )
-                                .expressiveContainer(
-                                    shape = keyShape,
-                                    containerColor = bg,
-                                    drawBorder = preferences.showKeyBorders,
-                                    borderAlpha = 0.22f,
-                                )
-                                .clickable(
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                ) {
-                                    if (preferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    sampleIndex = (sampleIndex + 1) % PLAYGROUND_EXPRESSIONS.size
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = keyLabel,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = fg,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SectionHeading(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
     )
 }
 

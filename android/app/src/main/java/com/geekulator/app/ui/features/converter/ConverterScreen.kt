@@ -736,7 +736,14 @@ private fun ConverterNumericKeypad(
     val bounce = prefs.motionBounceMode
     val sendDesc = stringResource(R.string.cd_converter_send_expression)
 
-    val rows = remember {
+    val decimalGlyph = if (
+        prefs.numberFormatStyle == com.geekulator.app.domain.model.NumberFormatStyle.COMMA_DECIMAL
+    ) {
+        ","
+    } else {
+        "."
+    }
+    val rows = remember(decimalGlyph) {
         listOf(
             listOf(
                 KeypadKeySpec("c7", "7", toneRole = KeyToneRole.NUMERIC),
@@ -775,7 +782,7 @@ private fun ConverterNumericKeypad(
             ),
             listOf(
                 KeypadKeySpec("c0", "0", toneRole = KeyToneRole.NUMERIC),
-                KeypadKeySpec("c_dot", ".", toneRole = KeyToneRole.NUMERIC),
+                KeypadKeySpec("c_dot", decimalGlyph, primaryInsert = ".", toneRole = KeyToneRole.NUMERIC),
                 KeypadKeySpec("c_00", "00", toneRole = KeyToneRole.NUMERIC),
                 KeypadKeySpec("c_send", "", toneRole = KeyToneRole.COMMIT_SPLIT),
             ),

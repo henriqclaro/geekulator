@@ -106,8 +106,8 @@
     <string name="cd_toolbar_collapse">Réduire la barre d\'espaces</string>
 
     <!-- Studio Expressif (Paramètres) -->
-    <string name="settings_title">Studio Expressif</string>
-    <string name="settings_subtitle">Personnalisez palettes, contraste, géométrie des touches et physique des ressorts</string>
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_subtitle">Apparence, clavier, langue et format numérique</string>
     <string name="settings_preview_heading">Aperçu Interactif — Touchez les touches</string>
     <string name="settings_palette_heading">Palettes Expressives</string>
     <string name="settings_palette_dynamic">Material You</string>

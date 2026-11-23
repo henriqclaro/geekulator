@@ -106,8 +106,8 @@
     <string name="cd_toolbar_collapse">Contraer barra de espacios</string>
 
     <!-- Estudio Expresivo (Ajustes) -->
-    <string name="settings_title">Estudio Expresivo</string>
-    <string name="settings_subtitle">Personaliza paletas, contraste, geometría de teclas y física de resortes</string>
+    <string name="settings_title">Configuración</string>
+    <string name="settings_subtitle">Apariencia, teclado, idioma y formato numérico</string>
     <string name="settings_preview_heading">Zona Interactiva — Toca las teclas</string>
     <string name="settings_palette_heading">Paletas Expresivas</string>
     <string name="settings_palette_dynamic">Material You</string>

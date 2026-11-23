@@ -212,8 +212,9 @@ fun RichMathEditor(
                 val dy = available.y
                 val prog = currentProgress
                 // Pull down from top of expression scroll -> morph display into history.
-                // Never close history from inside the scrollable history list (only header/handle/scrim).
-                if (dy > 0f && prog < 1f) {
+                // When fully expanded (prog >= 0.999f), return Offset.Zero so the LazyColumn
+                // receives 100% of Android's native stretch overscroll spring at top and bottom.
+                if (dy > 0f && prog < 0.999f) {
                     deltaCb(dy)
                     return Offset(0f, dy)
                 }
@@ -523,27 +524,11 @@ fun RichMathEditor(
                             )
                         }
                     } else {
-                        // Block vertical overscroll inside the history list from bubbling to the
-                        // morph container so reaching the bottom of history never closes it.
-                        val historyListScrollShield = remember {
-                            object : NestedScrollConnection {
-                                override fun onPostScroll(
-                                    consumed: Offset,
-                                    available: Offset,
-                                    source: NestedScrollSource,
-                                ): Offset = if (currentProgress >= 0.999f) {
-                                    Offset(0f, available.y)
-                                } else {
-                                    Offset.Zero
-                                }
-                            }
-                        }
                         LazyColumn(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .nestedScroll(historyListScrollShield),
+                                .clip(RoundedCornerShape(20.dp)),
                             contentPadding = PaddingValues(vertical = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {

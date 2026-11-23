@@ -106,8 +106,8 @@
     <string name="cd_toolbar_collapse">Recolher barra de espaços</string>
 
     <!-- Estúdio Expressivo de Aparência e Movimento (Configurações) -->
-    <string name="settings_title">Estúdio Expressivo</string>
-    <string name="settings_subtitle">Personalize paletas, contraste, geometria das teclas e física de molas</string>
+    <string name="settings_title">Configurações</string>
+    <string name="settings_subtitle">Aparência, teclado, idioma e formato numérico</string>
     <string name="settings_preview_heading">Playground Interativo — Toque nas teclas</string>
     <string name="settings_palette_heading">Paletas Expressivas</string>
     <string name="settings_palette_dynamic">Material You</string>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -87,6 +88,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -130,8 +132,33 @@ object DefaultKeypadLayout {
     val rows: List<List<KeypadKeySpec>>
         get() = rowsFor(KeypadContext.SCIENTIFIC)
 
-    fun rowsFor(context: KeypadContext): List<List<KeypadKeySpec>> {
+    fun rowsFor(
+        context: KeypadContext,
+        numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
+    ): List<List<KeypadKeySpec>> {
         val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
+        val useCommaPrimary = numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+        val decimalKey = if (useCommaPrimary) {
+            KeypadKeySpec(
+                id = "dot",
+                primaryGlyph = ",",
+                primaryInsert = ",",
+                secondaryGlyph = ".",
+                secondaryInsert = ".",
+                variants = listOf(".", "1e"),
+                toneRole = KeyToneRole.NUMERIC,
+            )
+        } else {
+            KeypadKeySpec(
+                id = "dot",
+                primaryGlyph = ".",
+                primaryInsert = ".",
+                secondaryGlyph = ",",
+                secondaryInsert = ",",
+                variants = listOf(",", "1e"),
+                toneRole = KeyToneRole.NUMERIC,
+            )
+        }
 
         return listOf(
             // Row 1: Mode Cycle Key, (, ), C, ⌫ (zero duplicate C)
@@ -304,14 +331,7 @@ object DefaultKeypadLayout {
                     variants = listOf("00", "1e"),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
-                KeypadKeySpec(
-                    id = "dot",
-                    primaryGlyph = ".",
-                    secondaryGlyph = ",",
-                    secondaryInsert = ",",
-                    variants = listOf(",", "1e"),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
+                decimalKey,
                 slotRow5Col3,
                 KeypadKeySpec(
                     id = "commit_equals",
@@ -515,7 +535,10 @@ fun ExpressiveKeypad(
         )
     }
 
-    val rows = remember(keypadContext) { DefaultKeypadLayout.rowsFor(keypadContext) }
+    val numberFormatStyle = LocalUserThemePreferences.current.numberFormatStyle
+    val rows = remember(keypadContext, numberFormatStyle) {
+        DefaultKeypadLayout.rowsFor(keypadContext, numberFormatStyle)
+    }
 
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
         Surface(
@@ -663,6 +686,9 @@ private fun ContextualModeCycleKey(
     val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
     val showBorder = prefs.showKeyBorders
+    val density = LocalDensity.current
+    val modeSwipeThresholdPx = remember(density) { with(density) { 20.dp.toPx() } }
+    var modeHorizontalDragSum by remember { mutableFloatStateOf(0f) }
 
     val activeTitle = stringResource(activeContext.titleRes)
     val keyContentDesc = stringResource(R.string.cd_key_mode_cycle, activeTitle)
@@ -700,6 +726,30 @@ private fun ContextualModeCycleKey(
                 role = Role.Button
                 contentDescription = keyContentDesc
                 stateDescription = activeTitle
+            }
+            .pointerInput(activeContext, prefs.hapticsEnabled) {
+                detectHorizontalDragGestures(
+                    onDragStart = { modeHorizontalDragSum = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        modeHorizontalDragSum += dragAmount
+                        // Natural carousel physics: swipe right-to-left brings next mode,
+                        // swipe left-to-right brings previous mode.
+                        if (modeHorizontalDragSum <= -modeSwipeThresholdPx) {
+                            modeHorizontalDragSum = 0f
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelectContext(activeContext.next())
+                        } else if (modeHorizontalDragSum >= modeSwipeThresholdPx) {
+                            modeHorizontalDragSum = 0f
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelectContext(activeContext.previous())
+                        }
+                    },
+                )
             }
             .combinedClickable(
                 interactionSource = interactionSource,
