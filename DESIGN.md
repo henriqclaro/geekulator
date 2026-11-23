@@ -331,6 +331,92 @@ fun ExpressiveToggle(
 }
 ```
 
+### Material 3 Motion Extensions (`m3.material.io/styles/motion`)
+
+The following complementary snippets cover contexts distinct from Snippets 1–6 (spatial vs. effects physics tokens, navigational transitions, and horizontal carousel edge scaling) without overriding any existing primitives above.
+
+#### Reusable Snippet 7: M3 Spatial vs. Effects Spring Tokens (`M3MotionTokens`)
+
+- **Spatial springs** animate position, scale, and bounds with controlled expressive overshoot.
+- **Effects springs** animate non-geometric properties (opacity, color) with critical damping (`1.0f`, zero overshoot).
+
+```kotlin
+object M3MotionTokens {
+    fun <T> fastSpatial(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiffness = 700f)
+    fun <T> defaultSpatial(): SpringSpec<T> = spring(dampingRatio = 0.75f, stiffness = 380f)
+    fun <T> slowSpatial(): SpringSpec<T> = spring(dampingRatio = 0.80f, stiffness = 200f)
+
+    fun <T> fastEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 1600f)
+    fun <T> defaultEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 800f)
+    fun <T> slowEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 400f)
+}
+```
+
+#### Reusable Snippet 8: M3 Navigational Transitions (`Shared-Axis X/Y` & `Fade-Through`)
+
+- Use `sharedAxisXTransform` for peer lateral navigation (tabs, keypad modes, steppers).
+- Use `sharedAxisYTransform` for hierarchical vertical drill-down or category filter switches.
+- Use `fadeThroughTransform` for structurally unrelated destinations or empty-to-populated swaps (sequential fade-out followed by fade-in + subtle scale-in).
+
+```kotlin
+fun sharedAxisXTransform(forward: Boolean = true): ContentTransform {
+    val direction = if (forward) 1 else -1
+    val spatial = M3MotionTokens.defaultSpatial<IntOffset>()
+    val effects = M3MotionTokens.fastEffects<Float>()
+    return (
+        slideInHorizontally(animationSpec = spatial) { (it * 0.14f * direction).toInt() } +
+            fadeIn(animationSpec = effects)
+        ) togetherWith (
+        slideOutHorizontally(animationSpec = spatial) { (-it * 0.14f * direction).toInt() } +
+            fadeOut(animationSpec = effects)
+        )
+}
+
+fun sharedAxisYTransform(forward: Boolean = true): ContentTransform {
+    val direction = if (forward) 1 else -1
+    val spatial = M3MotionTokens.defaultSpatial<IntOffset>()
+    val effects = M3MotionTokens.fastEffects<Float>()
+    return (
+        slideInVertically(animationSpec = spatial) { (it * 0.12f * direction).toInt() } +
+            fadeIn(animationSpec = effects)
+        ) togetherWith (
+        slideOutVertically(animationSpec = spatial) { (-it * 0.12f * direction).toInt() } +
+            fadeOut(animationSpec = effects)
+        )
+}
+
+fun fadeThroughTransform(): ContentTransform =
+    (
+        fadeIn(animationSpec = tween(durationMillis = 210, delayMillis = 90, easing = AlphaEasing)) +
+            scaleIn(initialScale = 0.94f, animationSpec = M3MotionTokens.defaultSpatial())
+        ) togetherWith fadeOut(animationSpec = tween(durationMillis = 90, easing = AlphaEasing))
+```
+
+#### Reusable Snippet 9: M3 Carousel Lateral Edge Transition (`carouselViewport` + `carouselEdgeItem`)
+
+- Apply to **all** horizontal scrollable chip/pill strips (contextual strip above the keypad, catalog category filters, unit converter categories, statistics selectors, autocomplete/action chips, and calculus quick bounds).
+- Runs 100% in the GPU `graphicsLayer` phase (zero recomposition while scrolling), smoothly compressing (`1.0f -> 0.86f`) and softening (`1.0f -> 0.65f`) items as they enter or exit the lateral edges while keeping boundary items crisp at scroll rest.
+
+```kotlin
+val scrollState = rememberScrollState()
+val carouselViewport = rememberCarouselViewportState()
+
+Row(
+    modifier = Modifier
+        .fillMaxWidth()
+        .carouselViewport(carouselViewport)
+        .clip(PillShape)
+        .horizontalScroll(scrollState),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    items.forEach { item ->
+        Chip(
+            modifier = Modifier.carouselEdgeItem(scrollState, carouselViewport),
+        )
+    }
+}
+```
+
 ---
 
 ## 4. Typography & Mathematical Legibility
