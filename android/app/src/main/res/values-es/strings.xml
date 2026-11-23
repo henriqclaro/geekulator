@@ -315,4 +315,10 @@
     <string name="integral_action_insert">Insertar</string>
     <string name="cd_integral_close">Cerrar compositor de integral</string>
     <string name="cd_integral_variable">Variable de integración %1$s. Toca para cambiar</string>
+    <string name="derivative_builder_title">Derivada</string>
+    <string name="derivative_section_point">Punto de derivación</string>
+    <string name="derivative_point_label">Punto (%1$s =)</string>
+    <string name="derivative_symbolic_label">Simbólica</string>
+    <string name="cd_derivative_close">Cerrar compositor de derivada</string>
+    <string name="cd_derivative_variable">Variable de derivación %1$s. Toca para cambiar</string>
 </resources>

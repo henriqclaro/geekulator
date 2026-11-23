@@ -315,4 +315,10 @@
     <string name="integral_action_insert">Einfügen</string>
     <string name="cd_integral_close">Integral-Composer schließen</string>
     <string name="cd_integral_variable">Integrationsvariable %1$s. Tippen zum Wechseln</string>
+    <string name="derivative_builder_title">Ableitung</string>
+    <string name="derivative_section_point">Ableitungspunkt</string>
+    <string name="derivative_point_label">Punkt (%1$s =)</string>
+    <string name="derivative_symbolic_label">Symbolisch</string>
+    <string name="cd_derivative_close">Ableitungs-Composer schließen</string>
+    <string name="cd_derivative_variable">Ableitungsvariable %1$s. Tippen zum Wechseln</string>
 </resources>

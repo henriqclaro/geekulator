@@ -90,6 +90,7 @@ import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.ArgumentSlotSpan
 import com.geekulator.app.ui.components.ContextualFunctionStrip
+import com.geekulator.app.ui.components.DerivativeBuilderPanel
 import com.geekulator.app.ui.components.ExpressiveKeypad
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.HistoryTopSheet
@@ -114,6 +115,15 @@ import kotlinx.coroutines.launch
 
 private const val TOOLBAR_AUTO_COLLAPSE_MS = 3_000L
 private const val INTEGRAL_TEMPLATE_TRIGGER = "∫(|, )  dx"
+private const val DERIVATIVE_SYM_TRIGGER = "d/dx(|)"
+private const val DERIVATIVE_POINT_TRIGGER = "d/dx(|) | x = "
+
+private enum class MathComposerMode {
+    NONE,
+    INTEGRAL,
+    DERIVATIVE_POINT,
+    DERIVATIVE_SYMBOLIC,
+}
 
 @Composable
 fun CalculatorScreen(
@@ -174,13 +184,14 @@ fun CalculatorScreen(
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showHistorySheet by rememberSaveable { mutableStateOf(false) }
     var showVariablesSheet by rememberSaveable { mutableStateOf(false) }
-    var showIntegralBuilder by rememberSaveable { mutableStateOf(false) }
+    var activeComposer by rememberSaveable { mutableStateOf(MathComposerMode.NONE) }
 
     val handleInsertToken: (String, Boolean) -> Unit = { token, consumeAlt ->
-        if (token == INTEGRAL_TEMPLATE_TRIGGER) {
-            showIntegralBuilder = true
-        } else {
-            onInsertToken(token, consumeAlt)
+        when (token) {
+            INTEGRAL_TEMPLATE_TRIGGER -> activeComposer = MathComposerMode.INTEGRAL
+            DERIVATIVE_SYM_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_POINT
+            DERIVATIVE_POINT_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_POINT
+            else -> onInsertToken(token, consumeAlt)
         }
     }
 
@@ -201,8 +212,8 @@ fun CalculatorScreen(
                     uiState = uiState,
                     argumentSlots = argumentSlots,
                     autocompleteSuggestions = autocompleteSuggestions,
-                    showIntegralBuilder = showIntegralBuilder,
-                    onDismissIntegralBuilder = { showIntegralBuilder = false },
+                    activeComposer = activeComposer,
+                    onDismissComposer = { activeComposer = MathComposerMode.NONE },
                     onInsertToken = handleInsertToken,
                     onBackspace = onBackspace,
                     onClear = onClear,
@@ -249,8 +260,8 @@ fun CalculatorScreen(
                     uiState = uiState,
                     argumentSlots = argumentSlots,
                     autocompleteSuggestions = autocompleteSuggestions,
-                    showIntegralBuilder = showIntegralBuilder,
-                    onDismissIntegralBuilder = { showIntegralBuilder = false },
+                    activeComposer = activeComposer,
+                    onDismissComposer = { activeComposer = MathComposerMode.NONE },
                     onInsertToken = handleInsertToken,
                     onBackspace = onBackspace,
                     onClear = onClear,
@@ -347,8 +358,8 @@ private fun CompactPortraitCalculatorLayout(
     uiState: CalculatorUiState,
     argumentSlots: List<ArgumentSlotSpan>,
     autocompleteSuggestions: List<MathAutocompleteCandidate>,
-    showIntegralBuilder: Boolean,
-    onDismissIntegralBuilder: () -> Unit,
+    activeComposer: MathComposerMode,
+    onDismissComposer: () -> Unit,
     onInsertToken: (String, Boolean) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
@@ -518,7 +529,7 @@ private fun CompactPortraitCalculatorLayout(
                             )
 
                             androidx.compose.animation.AnimatedVisibility(
-                                visible = !showIntegralBuilder,
+                                visible = activeComposer == MathComposerMode.NONE,
                                 enter = fadeIn(tween(150)) + androidx.compose.animation.expandVertically(),
                                 exit = fadeOut(tween(110)) + androidx.compose.animation.shrinkVertically(),
                                 modifier = Modifier.fillMaxWidth(),
@@ -536,33 +547,51 @@ private fun CompactPortraitCalculatorLayout(
                             }
 
                             AnimatedContent(
-                                targetState = showIntegralBuilder,
+                                targetState = activeComposer,
                                 transitionSpec = { expressiveContentTransform() },
-                                label = "portrait_keypad_integral_composer",
+                                label = "portrait_keypad_math_composer",
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                            ) { builderOpen ->
-                                if (builderOpen) {
-                                    IntegralBuilderPanel(
-                                        onConfirmInsert = { composed ->
-                                            onInsertToken(composed, false)
-                                            onDismissIntegralBuilder()
-                                        },
-                                        onDismiss = onDismissIntegralBuilder,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    ExpressiveKeypad(
-                                        keypadContext = uiState.keypadContext,
-                                        onInsertToken = onInsertToken,
-                                        onCycleKeypadContext = onCycleKeypadContext,
-                                        onSelectKeypadContext = onSelectKeypadContext,
-                                        onClear = onClear,
-                                        onBackspace = onBackspace,
-                                        onCommit = onCommit,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                            ) { composerMode ->
+                                when (composerMode) {
+                                    MathComposerMode.INTEGRAL -> {
+                                        IntegralBuilderPanel(
+                                            onConfirmInsert = { composed ->
+                                                onInsertToken(composed, false)
+                                                onDismissComposer()
+                                            },
+                                            onDismiss = onDismissComposer,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+
+                                    MathComposerMode.DERIVATIVE_POINT,
+                                    MathComposerMode.DERIVATIVE_SYMBOLIC,
+                                    -> {
+                                        DerivativeBuilderPanel(
+                                            initialSymbolic = composerMode == MathComposerMode.DERIVATIVE_SYMBOLIC,
+                                            onConfirmInsert = { composed ->
+                                                onInsertToken(composed, false)
+                                                onDismissComposer()
+                                            },
+                                            onDismiss = onDismissComposer,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+
+                                    MathComposerMode.NONE -> {
+                                        ExpressiveKeypad(
+                                            keypadContext = uiState.keypadContext,
+                                            onInsertToken = onInsertToken,
+                                            onCycleKeypadContext = onCycleKeypadContext,
+                                            onSelectKeypadContext = onSelectKeypadContext,
+                                            onClear = onClear,
+                                            onBackspace = onBackspace,
+                                            onCommit = onCommit,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -759,8 +788,8 @@ private fun ExpandedLandscapeCalculatorLayout(
     uiState: CalculatorUiState,
     argumentSlots: List<ArgumentSlotSpan>,
     autocompleteSuggestions: List<MathAutocompleteCandidate>,
-    showIntegralBuilder: Boolean,
-    onDismissIntegralBuilder: () -> Unit,
+    activeComposer: MathComposerMode,
+    onDismissComposer: () -> Unit,
     onInsertToken: (String, Boolean) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
@@ -977,33 +1006,51 @@ private fun ExpandedLandscapeCalculatorLayout(
             )
 
             AnimatedContent(
-                targetState = showIntegralBuilder,
+                targetState = activeComposer,
                 transitionSpec = { expressiveContentTransform() },
-                label = "landscape_keypad_integral_composer",
+                label = "landscape_keypad_math_composer",
                 modifier = Modifier
                     .weight(0.52f)
                     .fillMaxWidth(),
-            ) { builderOpen ->
-                if (builderOpen) {
-                    IntegralBuilderPanel(
-                        onConfirmInsert = { composed ->
-                            onInsertToken(composed, false)
-                            onDismissIntegralBuilder()
-                        },
-                        onDismiss = onDismissIntegralBuilder,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    ExpressiveKeypad(
-                        keypadContext = uiState.keypadContext,
-                        onInsertToken = onInsertToken,
-                        onCycleKeypadContext = onCycleKeypadContext,
-                        onSelectKeypadContext = onSelectKeypadContext,
-                        onClear = onClear,
-                        onBackspace = onBackspace,
-                        onCommit = onCommit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+            ) { composerMode ->
+                when (composerMode) {
+                    MathComposerMode.INTEGRAL -> {
+                        IntegralBuilderPanel(
+                            onConfirmInsert = { composed ->
+                                onInsertToken(composed, false)
+                                onDismissComposer()
+                            },
+                            onDismiss = onDismissComposer,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    MathComposerMode.DERIVATIVE_POINT,
+                    MathComposerMode.DERIVATIVE_SYMBOLIC,
+                    -> {
+                        DerivativeBuilderPanel(
+                            initialSymbolic = composerMode == MathComposerMode.DERIVATIVE_SYMBOLIC,
+                            onConfirmInsert = { composed ->
+                                onInsertToken(composed, false)
+                                onDismissComposer()
+                            },
+                            onDismiss = onDismissComposer,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    MathComposerMode.NONE -> {
+                        ExpressiveKeypad(
+                            keypadContext = uiState.keypadContext,
+                            onInsertToken = onInsertToken,
+                            onCycleKeypadContext = onCycleKeypadContext,
+                            onSelectKeypadContext = onSelectKeypadContext,
+                            onClear = onClear,
+                            onBackspace = onBackspace,
+                            onCommit = onCommit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
                     }

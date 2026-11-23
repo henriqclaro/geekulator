@@ -315,4 +315,10 @@
     <string name="integral_action_insert">Insert</string>
     <string name="cd_integral_close">Close integral composer</string>
     <string name="cd_integral_variable">Integration variable %1$s. Tap to cycle</string>
+    <string name="derivative_builder_title">Derivative</string>
+    <string name="derivative_section_point">Evaluation point</string>
+    <string name="derivative_point_label">Point (%1$s =)</string>
+    <string name="derivative_symbolic_label">Symbolic</string>
+    <string name="cd_derivative_close">Close derivative composer</string>
+    <string name="cd_derivative_variable">Differentiation variable %1$s. Tap to cycle</string>
 </resources>

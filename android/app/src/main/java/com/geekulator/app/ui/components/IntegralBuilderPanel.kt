@@ -616,7 +616,7 @@ private fun IntegralBoundRow(
 }
 
 @Composable
-private fun IntegralCompactKeypad(
+internal fun IntegralCompactKeypad(
     variable: String,
     useCommaDecimal: Boolean,
     onToken: (String) -> Unit,

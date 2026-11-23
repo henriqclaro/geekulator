@@ -107,6 +107,24 @@ class Phase3SymbolicAndCalculusTest {
                 isIndefinite = true,
             ),
         )
+        assertEquals(
+            "d/dx(x^2) | x = 2",
+            com.geekulator.app.ui.components.formatComposedDerivative(
+                functionExpr = "x^2",
+                variable = "x",
+                evaluationPoint = "2",
+                isSymbolic = false,
+            ),
+        )
+        assertEquals(
+            "d/dt(sin(t))",
+            com.geekulator.app.ui.components.formatComposedDerivative(
+                functionExpr = "sin(t)",
+                variable = "t",
+                evaluationPoint = "0",
+                isSymbolic = true,
+            ),
+        )
 
         val fakeEngine = object : CalcEngineGateway {
             override fun createCancelToken(): CancelToken = object : CancelToken {
