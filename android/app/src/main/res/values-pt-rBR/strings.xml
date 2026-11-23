@@ -302,4 +302,17 @@
     <string name="cat_fn_normal_cdf_title">CDF Normal</string>
     <string name="cat_fn_normal_cdf_desc">Probabilidade acumulada até x para N(μ, σ)</string>
     <string name="action_modulus">|z| Módulo</string>
+
+    <!-- Integrais Indefinidas Simbólicas e Compositor de Integral -->
+    <string name="error_no_closed_form_antiderivative">Sem antiderivada elementar em forma fechada</string>
+    <string name="integral_builder_title">Integral</string>
+    <string name="integral_section_function">Função</string>
+    <string name="integral_function_placeholder">f(x)</string>
+    <string name="integral_section_limits">Limites</string>
+    <string name="integral_lower_limit">Limite inferior (a)</string>
+    <string name="integral_upper_limit">Limite superior (b)</string>
+    <string name="integral_indefinite_label">Indefinida</string>
+    <string name="integral_action_insert">Inserir</string>
+    <string name="cd_integral_close">Fechar compositor de integral</string>
+    <string name="cd_integral_variable">Variável de integração %1$s. Toque para alternar</string>
 </resources>

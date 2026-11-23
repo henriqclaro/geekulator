@@ -27,6 +27,7 @@ sealed interface CalcValue {
         val expression: String,
         val pretty: String,
         val variables: List<String> = emptyList(),
+        val plottableExpression: String = expression,
     ) : CalcValue
 
     data class Matrix(

@@ -85,6 +85,60 @@ class Phase3SymbolicAndCalculusTest {
         assertEquals(CalculatorFeature.GRAPHING, vm.uiState.value.activeFeature)
     }
 
+    @Test
+    fun integralComposerFormatsDefiniteAndIndefiniteAndPlotStripsPlusC() = runTest(testDispatcher) {
+        assertEquals(
+            "∫(0, π) sin(x) dx",
+            com.geekulator.app.ui.components.formatComposedIntegral(
+                functionExpr = "sin(x)",
+                variable = "x",
+                lowerBound = "0",
+                upperBound = "π",
+                isIndefinite = false,
+            ),
+        )
+        assertEquals(
+            "∫ t^2 dt",
+            com.geekulator.app.ui.components.formatComposedIntegral(
+                functionExpr = "t^2",
+                variable = "t",
+                lowerBound = "0",
+                upperBound = "1",
+                isIndefinite = true,
+            ),
+        )
+
+        val fakeEngine = object : CalcEngineGateway {
+            override fun createCancelToken(): CancelToken = object : CancelToken {
+                override fun cancel() = Unit
+                override fun isCancelled(): Boolean = false
+            }
+
+            override fun evaluatePreview(input: String, cancelToken: CancelToken): EvalOutcome =
+                commitExpression(input)
+
+            override fun commitExpression(input: String): EvalOutcome = EvalOutcome.Success(
+                CalcValue.Symbolic(
+                    expression = "(1/3)*x^3 + C",
+                    pretty = "(1/3)·x³ + C",
+                    plottableExpression = "(1/3)*x^3",
+                    variables = listOf("x"),
+                ),
+            )
+        }
+        val vm = CalculatorViewModel(engine = fakeEngine, evalDispatcher = testDispatcher)
+        vm.onExpressionChanged("∫ x^2 dx")
+        advanceUntilIdle()
+        vm.onCommit()
+        advanceUntilIdle()
+        assertEquals("(1/3)·x³ + C", vm.uiState.value.committedDisplay)
+
+        // Plot 2D must pass plottableExpression (omitting `+ C`) to Graphing workspace
+        vm.onSymbolicAction(SymbolicAction.PLOT_2D)
+        assertEquals(CalculatorFeature.GRAPHING, vm.uiState.value.activeFeature)
+        assertEquals("(1/3)*x^3", vm.uiState.value.graphing.functions.first())
+    }
+
     private class SymbolicFakeEngine : CalcEngineGateway {
         override fun createCancelToken(): CancelToken = object : CancelToken {
             private var cancelled = false

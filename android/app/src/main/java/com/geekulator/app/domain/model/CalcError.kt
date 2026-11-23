@@ -45,5 +45,7 @@ sealed interface CalcError {
 
     data object SerializationError : CalcError
 
+    data object NoClosedFormAntiderivative : CalcError
+
     data object InternalError : CalcError
 }

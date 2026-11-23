@@ -302,4 +302,17 @@
     <string name="cat_fn_normal_cdf_title">Normalverteilung (CDF)</string>
     <string name="cat_fn_normal_cdf_desc">Kumulierte Wahrscheinlichkeit bis x für N(μ, σ)</string>
     <string name="action_modulus">|z| Betrag</string>
+
+    <!-- Symbolische Unbestimmte Integrale & Integral-Composer -->
+    <string name="error_no_closed_form_antiderivative">Keine elementare geschlossene Stammfunktion</string>
+    <string name="integral_builder_title">Integral</string>
+    <string name="integral_section_function">Funktion</string>
+    <string name="integral_function_placeholder">f(x)</string>
+    <string name="integral_section_limits">Grenzen</string>
+    <string name="integral_lower_limit">Untergrenze (a)</string>
+    <string name="integral_upper_limit">Obergrenze (b)</string>
+    <string name="integral_indefinite_label">Unbestimmt</string>
+    <string name="integral_action_insert">Einfügen</string>
+    <string name="cd_integral_close">Integral-Composer schließen</string>
+    <string name="cd_integral_variable">Integrationsvariable %1$s. Tippen zum Wechseln</string>
 </resources>

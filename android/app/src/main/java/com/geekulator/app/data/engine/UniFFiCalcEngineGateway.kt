@@ -474,6 +474,7 @@ class UniFFiCalcEngineGateway(
             is FfiEvalValue.Symbolic -> CalcValue.Symbolic(
                 expression = value.expression,
                 pretty = value.pretty,
+                plottableExpression = value.plottableExpression,
                 variables = value.variables,
             )
 
@@ -521,6 +522,7 @@ class UniFFiCalcEngineGateway(
             FfiCalcError.SingularMatrix -> CalcError.SingularMatrix
             FfiCalcError.InvalidMatrixDimensions -> CalcError.InvalidMatrixDimensions
             FfiCalcError.SerializationError -> CalcError.SerializationError
+            FfiCalcError.NoClosedFormAntiderivative -> CalcError.NoClosedFormAntiderivative
             FfiCalcError.InternalError -> CalcError.InternalError
         }
 

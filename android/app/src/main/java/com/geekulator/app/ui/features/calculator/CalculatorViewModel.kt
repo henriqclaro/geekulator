@@ -416,7 +416,7 @@ class CalculatorViewModel(
             ?: return
         when (action) {
             SymbolicAction.PLOT_2D -> {
-                val exprToPlot = sym.expression
+                val exprToPlot = sym.plottableExpression
                 _uiState.update { state ->
                     val existing = state.graphing.functions
                     val updated = if (existing.contains(exprToPlot)) {

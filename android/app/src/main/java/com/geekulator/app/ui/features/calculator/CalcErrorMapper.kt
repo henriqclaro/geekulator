@@ -62,6 +62,8 @@ class CalcErrorMapper {
                 LocalizedError(R.string.error_invalid_matrix_dimensions)
 
             CalcError.SerializationError -> LocalizedError(R.string.error_serialization)
+            CalcError.NoClosedFormAntiderivative ->
+                LocalizedError(R.string.error_no_closed_form_antiderivative)
             CalcError.InternalError -> LocalizedError(R.string.error_internal)
         }
 
