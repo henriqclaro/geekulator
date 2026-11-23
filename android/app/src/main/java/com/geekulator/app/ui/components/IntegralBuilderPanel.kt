@@ -112,6 +112,7 @@ fun IntegralBuilderPanel(
     onConfirmInsert: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    initialIndefinite: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -122,7 +123,7 @@ fun IntegralBuilderPanel(
     var variable by rememberSaveable { mutableStateOf("x") }
     var lowerBound by rememberSaveable { mutableStateOf("0") }
     var upperBound by rememberSaveable { mutableStateOf("π") }
-    var isIndefinite by rememberSaveable { mutableStateOf(false) }
+    var isIndefinite by rememberSaveable { mutableStateOf(initialIndefinite) }
     var activeField by rememberSaveable { mutableStateOf(IntegralFieldFocus.FUNCTION) }
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -686,6 +687,17 @@ internal fun IntegralCompactKeypad(
                             )
                             .clip(RoundedCornerShape(14.dp))
                             .background(bg)
+                            .then(
+                                if (prefs.showKeyBorders) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = colors.outlineVariant.copy(alpha = 0.28f),
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .semantics {
                                 role = Role.Button
                                 if (token == "BS") {

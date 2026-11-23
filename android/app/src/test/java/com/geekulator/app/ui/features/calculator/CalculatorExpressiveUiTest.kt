@@ -315,6 +315,16 @@ class CalculatorExpressiveUiTest {
         assertEquals("∫(0, π) sin(x) dx", vm.uiState.value.expression)
         assertTrue(MathSymbolCatalog.findEmptySlotPositions(vm.uiState.value.expression).isEmpty())
 
+        // Verify unpackCursorTemplate preserves the mathematical evaluation bar ` | `
+        assertEquals(
+            "d/dx(6x^2) | x = 3" to "d/dx(6x^2) | x = 3".length,
+            com.geekulator.app.ui.components.unpackCursorTemplate("d/dx(6x^2) | x = 3"),
+        )
+        assertEquals(
+            "d/dx() | x = " to 5,
+            com.geekulator.app.ui.components.unpackCursorTemplate("d/dx(|) | x = "),
+        )
+
         // Verify CalcError.Incomplete stays quiet in PREVIEW and shows localized message on COMMIT
         val mapper = CalcErrorMapper()
         assertNull(mapper.map(com.geekulator.app.domain.model.CalcError.Incomplete, EvalMode.PREVIEW))

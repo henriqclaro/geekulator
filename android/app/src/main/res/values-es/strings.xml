@@ -277,6 +277,8 @@
     <string name="cat_fn_nderiv_desc">Pendiente numérica de alta precisión en x = a</string>
     <string name="cat_fn_integrate_title">Integral Definida</string>
     <string name="cat_fn_integrate_desc">Cuadratura adaptativa de Gauss-Kronrod de a a b</string>
+    <string name="cat_fn_indef_integrate_title">Integral Indefinida</string>
+    <string name="cat_fn_indef_integrate_desc">Antiderivada simbólica con constante + C</string>
     <string name="cat_fn_sum_title">Sumatorio Finito</string>
     <string name="cat_fn_sum_desc">Suma de f(k) desde el entero a hasta b</string>
     <string name="cat_fn_prod_title">Productorio Finito</string>

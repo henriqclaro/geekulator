@@ -115,12 +115,14 @@ import kotlinx.coroutines.launch
 
 private const val TOOLBAR_AUTO_COLLAPSE_MS = 3_000L
 private const val INTEGRAL_TEMPLATE_TRIGGER = "∫(|, )  dx"
+private const val INTEGRAL_INDEF_TRIGGER = "∫ | dx"
 private const val DERIVATIVE_SYM_TRIGGER = "d/dx(|)"
 private const val DERIVATIVE_POINT_TRIGGER = "d/dx(|) | x = "
 
 private enum class MathComposerMode {
     NONE,
     INTEGRAL,
+    INTEGRAL_INDEFINITE,
     DERIVATIVE_POINT,
     DERIVATIVE_SYMBOLIC,
 }
@@ -189,7 +191,8 @@ fun CalculatorScreen(
     val handleInsertToken: (String, Boolean) -> Unit = { token, consumeAlt ->
         when (token) {
             INTEGRAL_TEMPLATE_TRIGGER -> activeComposer = MathComposerMode.INTEGRAL
-            DERIVATIVE_SYM_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_POINT
+            INTEGRAL_INDEF_TRIGGER -> activeComposer = MathComposerMode.INTEGRAL_INDEFINITE
+            DERIVATIVE_SYM_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_SYMBOLIC
             DERIVATIVE_POINT_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_POINT
             else -> onInsertToken(token, consumeAlt)
         }
@@ -555,8 +558,11 @@ private fun CompactPortraitCalculatorLayout(
                                     .fillMaxWidth(),
                             ) { composerMode ->
                                 when (composerMode) {
-                                    MathComposerMode.INTEGRAL -> {
+                                    MathComposerMode.INTEGRAL,
+                                    MathComposerMode.INTEGRAL_INDEFINITE,
+                                    -> {
                                         IntegralBuilderPanel(
+                                            initialIndefinite = composerMode == MathComposerMode.INTEGRAL_INDEFINITE,
                                             onConfirmInsert = { composed ->
                                                 onInsertToken(composed, false)
                                                 onDismissComposer()
@@ -1014,8 +1020,11 @@ private fun ExpandedLandscapeCalculatorLayout(
                     .fillMaxWidth(),
             ) { composerMode ->
                 when (composerMode) {
-                    MathComposerMode.INTEGRAL -> {
+                    MathComposerMode.INTEGRAL,
+                    MathComposerMode.INTEGRAL_INDEFINITE,
+                    -> {
                         IntegralBuilderPanel(
+                            initialIndefinite = composerMode == MathComposerMode.INTEGRAL_INDEFINITE,
                             onConfirmInsert = { composed ->
                                 onInsertToken(composed, false)
                                 onDismissComposer()

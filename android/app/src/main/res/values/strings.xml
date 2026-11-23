@@ -277,6 +277,8 @@
     <string name="cat_fn_nderiv_desc">High-precision numerical slope evaluated at x = a</string>
     <string name="cat_fn_integrate_title">Definite Integral</string>
     <string name="cat_fn_integrate_desc">Adaptive Gauss-Kronrod quadrature from a to b</string>
+    <string name="cat_fn_indef_integrate_title">Indefinite Integral</string>
+    <string name="cat_fn_indef_integrate_desc">Symbolic antiderivative with constant + C</string>
     <string name="cat_fn_sum_title">Finite Summation</string>
     <string name="cat_fn_sum_desc">Sum of f(k) from integer start a to end b</string>
     <string name="cat_fn_prod_title">Finite Product</string>

@@ -43,9 +43,23 @@ data class CatalogSymbolItem(
     val isMultiArgCard: Boolean = false,
 )
 
-/** Clean cursor-marker helper: splits `"d/dx(|)"` into `("d/dx()", 5)`. */
+/**
+ * Clean cursor-marker helper: splits `"d/dx(|)"` into `("d/dx()", 5)`.
+ * Preserves the mathematical point-evaluation bar operator `" | "` (surrounded by spaces),
+ * e.g. `"d/dx(6x^2) | x = 3"` stays intact with cursor at the end.
+ */
 fun unpackCursorTemplate(template: String): Pair<String, Int> {
-    val marker = template.indexOf('|')
+    var marker = -1
+    for (i in template.indices) {
+        if (template[i] == '|') {
+            val isEvalBarOperator = i > 0 && template[i - 1] == ' ' &&
+                i + 1 < template.length && template[i + 1] == ' '
+            if (!isEvalBarOperator) {
+                marker = i
+                break
+            }
+        }
+    }
     return if (marker >= 0) {
         val clean = template.removeRange(marker, marker + 1)
         clean to marker
@@ -165,6 +179,17 @@ object MathSymbolCatalog {
             isMultiArgCard = true,
         ),
         CatalogSymbolItem(
+            label = "∫ dx",
+            insertToken = "∫ | dx",
+            category = SymbolCategory.CALCULUS,
+            keywords = "indefinite integral antiderivative primitive symbolic + C",
+            titleRes = R.string.cat_fn_indef_integrate_title,
+            descRes = R.string.cat_fn_indef_integrate_desc,
+            signature = "∫ f(x) dx",
+            exampleExpression = "∫ x^2 + sin(x) dx",
+            isMultiArgCard = true,
+        ),
+        CatalogSymbolItem(
             label = "∑",
             insertToken = "∑(k = |, ) ",
             category = SymbolCategory.CALCULUS,
@@ -227,11 +252,18 @@ object MathSymbolCatalog {
         CatalogSymbolItem("log()", "log(|)", SymbolCategory.CAS, "log10 logarithm"),
         CatalogSymbolItem("exp()", "exp(|)", SymbolCategory.CAS, "exponential e^x"),
         CatalogSymbolItem("abs()", "abs(|)", SymbolCategory.CAS, "absolute value modulus"),
+        CatalogSymbolItem("gamma()", "gamma(|)", SymbolCategory.CAS, "gamma factorial special"),
+        CatalogSymbolItem("re()", "re(|)", SymbolCategory.CAS, "real part complex"),
+        CatalogSymbolItem("im()", "im(|)", SymbolCategory.CAS, "imaginary part complex"),
+        CatalogSymbolItem("conj()", "conj(|)", SymbolCategory.CAS, "complex conjugate"),
+        CatalogSymbolItem("arg()", "arg(|)", SymbolCategory.CAS, "complex argument phase"),
+        CatalogSymbolItem("∠", "∠", SymbolCategory.CAS, "polar angle phasor complex"),
 
         // 3. Trigonometry (48dp Elementary Pills)
         CatalogSymbolItem("sin()", "sin(|)", SymbolCategory.TRIG, "sine sin"),
         CatalogSymbolItem("cos()", "cos(|)", SymbolCategory.TRIG, "cosine cos"),
         CatalogSymbolItem("tan()", "tan(|)", SymbolCategory.TRIG, "tangent tan"),
+        CatalogSymbolItem("sec()", "sec(|)", SymbolCategory.TRIG, "secant sec trig"),
         CatalogSymbolItem("asin()", "asin(|)", SymbolCategory.TRIG, "arcsine asin inverse"),
         CatalogSymbolItem("acos()", "acos(|)", SymbolCategory.TRIG, "arccosine acos inverse"),
         CatalogSymbolItem("atan()", "atan(|)", SymbolCategory.TRIG, "arctangent atan inverse"),
@@ -289,8 +321,12 @@ object MathSymbolCatalog {
             exampleExpression = "linsolve([[2, 1], [1, 3]]; [[5], [7]])",
             isMultiArgCard = true,
         ),
+        CatalogSymbolItem("transpose()", "transpose(|)", SymbolCategory.LINALG, "transpose matrix"),
+        CatalogSymbolItem("trace()", "trace(|)", SymbolCategory.LINALG, "trace diagonal matrix"),
+        CatalogSymbolItem("rank()", "rank(|)", SymbolCategory.LINALG, "rank matrix"),
+        CatalogSymbolItem("eigenvals()", "eigenvals(|)", SymbolCategory.LINALG, "eigenvalues matrix"),
 
-        // 6. Statistics (Rich Cards)
+        // 6. Statistics (Rich Cards + Elementary Pills)
         CatalogSymbolItem(
             label = "mean",
             insertToken = "mean([|])",
@@ -324,18 +360,31 @@ object MathSymbolCatalog {
             exampleExpression = "normal_cdf(1.96; 0; 1)",
             isMultiArgCard = true,
         ),
+        CatalogSymbolItem("median()", "median([|])", SymbolCategory.STATISTICS, "median statistics"),
+        CatalogSymbolItem("variance()", "variance([|])", SymbolCategory.STATISTICS, "variance statistics"),
+        CatalogSymbolItem("binomial_pmf()", "binomial_pmf(|; 10; 0.5)", SymbolCategory.STATISTICS, "binomial probability distribution"),
+        CatalogSymbolItem("poisson_pmf()", "poisson_pmf(|; 3)", SymbolCategory.STATISTICS, "poisson probability distribution"),
 
         // 7. Units (48dp Elementary Pills)
         CatalogSymbolItem("to", " to ", SymbolCategory.UNITS, "convert unit to"),
+        CatalogSymbolItem("cm", " cm", SymbolCategory.UNITS, "centimeter length"),
         CatalogSymbolItem("km", " km", SymbolCategory.UNITS, "kilometer length"),
+        CatalogSymbolItem("mi", " mi", SymbolCategory.UNITS, "mile distance length"),
+        CatalogSymbolItem("kg", " kg", SymbolCategory.UNITS, "kilogram mass"),
+        CatalogSymbolItem("lb", " lb", SymbolCategory.UNITS, "pound mass"),
+        CatalogSymbolItem("L", " L", SymbolCategory.UNITS, "liter volume"),
         CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second speed"),
         CatalogSymbolItem("GiB", " GiB", SymbolCategory.UNITS, "gibibyte binary storage"),
         CatalogSymbolItem("TB", " TB", SymbolCategory.UNITS, "terabyte decimal storage"),
         CatalogSymbolItem("Mbps", " Mbps", SymbolCategory.UNITS, "megabits per second data rate"),
+        CatalogSymbolItem("GHz", " GHz", SymbolCategory.UNITS, "gigahertz frequency"),
         CatalogSymbolItem("°C", " °C", SymbolCategory.UNITS, "celsius temperature"),
         CatalogSymbolItem("°F", " °F", SymbolCategory.UNITS, "fahrenheit temperature"),
+        CatalogSymbolItem("K", " K", SymbolCategory.UNITS, "kelvin temperature"),
+        CatalogSymbolItem("kPa", " kPa", SymbolCategory.UNITS, "kilopascal pressure"),
         CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton force"),
         CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule energy"),
+        CatalogSymbolItem("kWh", " kWh", SymbolCategory.UNITS, "kilowatt hour energy"),
         CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt power"),
 
         // 8. Constants (48dp Elementary Pills)

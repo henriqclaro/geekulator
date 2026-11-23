@@ -277,6 +277,8 @@
     <string name="cat_fn_nderiv_desc">Hochpräzise numerische Steigung bei x = a</string>
     <string name="cat_fn_integrate_title">Bestimmtes Integral</string>
     <string name="cat_fn_integrate_desc">Adaptive Gauß-Kronrod-Quadratur von a bis b</string>
+    <string name="cat_fn_indef_integrate_title">Unbestimmtes Integral</string>
+    <string name="cat_fn_indef_integrate_desc">Symbolische Stammfunktion mit Konstante + C</string>
     <string name="cat_fn_sum_title">Endliche Summe</string>
     <string name="cat_fn_sum_desc">Summe von f(k) vom ganzzahligen Start a bis b</string>
     <string name="cat_fn_prod_title">Endliches Produkt</string>
