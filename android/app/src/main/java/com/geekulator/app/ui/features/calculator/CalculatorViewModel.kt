@@ -437,7 +437,7 @@ class CalculatorViewModel(
 
             SymbolicAction.DIFFERENTIATE -> {
                 val targetVar = sym.variables.firstOrNull() ?: "x"
-                val diffExpr = "diff(${sym.expression}; $targetVar)"
+                val diffExpr = "d/d$targetVar(${sym.expression})"
                 onExpressionChanged(diffExpr)
                 onCommit()
             }

@@ -588,17 +588,23 @@ fun RichMathEditor(
             }
 
             // Bottom Drag Handle anchored to the morphing container's bottom edge
+            // Tap-to-close is enabled only when expanded (p > 0.5f) to avoid accidental opens.
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .heightIn(min = 20.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        if (p > 0.5f) onCloseHistory() else onOpenHistory()
-                    }
+                    .then(
+                        if (p > 0.5f) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onCloseHistory,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

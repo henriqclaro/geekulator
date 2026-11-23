@@ -107,7 +107,7 @@ class Phase3SymbolicAndCalculusTest {
                 ),
             )
 
-            input.startsWith("diff(") -> EvalOutcome.Success(
+            input.startsWith("d/d") || input.startsWith("diff(") -> EvalOutcome.Success(
                 CalcValue.Symbolic(
                     expression = "2*x + 2",
                     pretty = "2·x + 2",
