@@ -116,8 +116,10 @@ fun DerivativeBuilderPanel(
     val bounce = prefs.motionBounceMode
 
     var functionExpr by rememberSaveable { mutableStateOf("") }
+    var functionCursor by rememberSaveable { mutableStateOf(0) }
     var variable by rememberSaveable { mutableStateOf("x") }
     var evaluationPoint by rememberSaveable { mutableStateOf("0") }
+    var pointCursor by rememberSaveable { mutableStateOf(1) }
     var isSymbolic by rememberSaveable { mutableStateOf(initialSymbolic) }
     var activeField by rememberSaveable { mutableStateOf(DerivativeFieldFocus.FUNCTION) }
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
@@ -125,27 +127,44 @@ fun DerivativeBuilderPanel(
     fun appendToActive(token: String) {
         val (clean, _) = unpackCursorTemplate(token)
         when (activeField) {
-            DerivativeFieldFocus.FUNCTION -> functionExpr += clean
-            DerivativeFieldFocus.POINT -> evaluationPoint += clean
+            DerivativeFieldFocus.FUNCTION -> {
+                val (updated, pos) = insertAtCursor(functionExpr, functionCursor, clean)
+                functionExpr = updated
+                functionCursor = pos
+            }
+            DerivativeFieldFocus.POINT -> {
+                val (updated, pos) = insertAtCursor(evaluationPoint, pointCursor, clean)
+                evaluationPoint = updated
+                pointCursor = pos
+            }
         }
     }
 
     fun backspaceActive() {
         when (activeField) {
-            DerivativeFieldFocus.FUNCTION -> if (functionExpr.isNotEmpty()) {
-                functionExpr = functionExpr.dropLast(1)
+            DerivativeFieldFocus.FUNCTION -> {
+                val (updated, pos) = deleteAtCursor(functionExpr, functionCursor)
+                functionExpr = updated
+                functionCursor = pos
             }
-
-            DerivativeFieldFocus.POINT -> if (evaluationPoint.isNotEmpty()) {
-                evaluationPoint = evaluationPoint.dropLast(1)
+            DerivativeFieldFocus.POINT -> {
+                val (updated, pos) = deleteAtCursor(evaluationPoint, pointCursor)
+                evaluationPoint = updated
+                pointCursor = pos
             }
         }
     }
 
     fun clearActive() {
         when (activeField) {
-            DerivativeFieldFocus.FUNCTION -> functionExpr = ""
-            DerivativeFieldFocus.POINT -> evaluationPoint = ""
+            DerivativeFieldFocus.FUNCTION -> {
+                functionExpr = ""
+                functionCursor = 0
+            }
+            DerivativeFieldFocus.POINT -> {
+                evaluationPoint = ""
+                pointCursor = 0
+            }
         }
     }
 
@@ -278,19 +297,24 @@ fun DerivativeBuilderPanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = if (fnFocused) colors.primary else colors.onSurfaceVariant,
                         )
-                        Text(
-                            text = functionExpr.ifEmpty { functionPlaceholder },
+                        CursorEditableMathText(
+                            text = functionExpr,
+                            cursorPosition = functionCursor,
+                            onCursorChange = { functionCursor = it },
+                            focused = fnFocused,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Medium,
                             ),
-                            color = if (functionExpr.isEmpty()) {
-                                colors.onSurfaceVariant.copy(alpha = 0.50f)
-                            } else {
-                                colors.onSurface
-                            },
+                            color = colors.onSurface,
+                            placeholder = functionPlaceholder,
+                            placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.50f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 10.dp),
+                            onTapContainer = { activeField = DerivativeFieldFocus.FUNCTION },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 10.dp),
                         )
                     }
 
@@ -403,6 +427,7 @@ fun DerivativeBuilderPanel(
                                                     )
                                                 }
                                                 evaluationPoint = pt
+                                                pointCursor = pt.length
                                                 activeField = DerivativeFieldFocus.POINT
                                             }
                                             .padding(horizontal = 11.dp, vertical = 4.dp),
@@ -446,17 +471,23 @@ fun DerivativeBuilderPanel(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (ptFocused) colors.primary else colors.onSurfaceVariant,
                             )
-                            Text(
-                                text = evaluationPoint.ifEmpty { "0" },
+                            CursorEditableMathText(
+                                text = evaluationPoint,
+                                cursorPosition = pointCursor,
+                                onCursorChange = { pointCursor = it },
+                                focused = ptFocused,
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontWeight = FontWeight.Medium,
                                 ),
-                                color = if (evaluationPoint.isEmpty()) {
-                                    colors.onSurfaceVariant.copy(alpha = 0.45f)
-                                } else {
-                                    colors.onSurface
-                                },
+                                color = colors.onSurface,
+                                placeholder = "0",
+                                placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.End,
                                 maxLines = 1,
+                                onTapContainer = { activeField = DerivativeFieldFocus.POINT },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp),
                             )
                         }
                     }

@@ -21,6 +21,7 @@ data class ConverterUiState(
     val fromUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultFromUnitId,
     val toUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultToUnitId,
     val inputText: String = "1",
+    val inputCursor: Int = 1,
     val items: List<ConvertedUnitItem> = emptyList(),
     val hasError: Boolean = false,
 )

@@ -126,9 +126,12 @@ fun IntegralBuilderPanel(
     val bounce = prefs.motionBounceMode
 
     var functionExpr by rememberSaveable { mutableStateOf("") }
+    var functionCursor by rememberSaveable { mutableStateOf(0) }
     var variable by rememberSaveable { mutableStateOf("x") }
     var lowerBound by rememberSaveable { mutableStateOf("0") }
+    var lowerCursor by rememberSaveable { mutableStateOf(1) }
     var upperBound by rememberSaveable { mutableStateOf("π") }
+    var upperCursor by rememberSaveable { mutableStateOf(1) }
     var isIndefinite by rememberSaveable { mutableStateOf(initialIndefinite) }
     var activeField by rememberSaveable { mutableStateOf(IntegralFieldFocus.FUNCTION) }
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
@@ -136,31 +139,58 @@ fun IntegralBuilderPanel(
     fun appendToActive(token: String) {
         val (clean, _) = unpackCursorTemplate(token)
         when (activeField) {
-            IntegralFieldFocus.FUNCTION -> functionExpr += clean
-            IntegralFieldFocus.LOWER_LIMIT -> lowerBound += clean
-            IntegralFieldFocus.UPPER_LIMIT -> upperBound += clean
+            IntegralFieldFocus.FUNCTION -> {
+                val (updated, pos) = insertAtCursor(functionExpr, functionCursor, clean)
+                functionExpr = updated
+                functionCursor = pos
+            }
+            IntegralFieldFocus.LOWER_LIMIT -> {
+                val (updated, pos) = insertAtCursor(lowerBound, lowerCursor, clean)
+                lowerBound = updated
+                lowerCursor = pos
+            }
+            IntegralFieldFocus.UPPER_LIMIT -> {
+                val (updated, pos) = insertAtCursor(upperBound, upperCursor, clean)
+                upperBound = updated
+                upperCursor = pos
+            }
         }
     }
 
     fun backspaceActive() {
         when (activeField) {
-            IntegralFieldFocus.FUNCTION -> if (functionExpr.isNotEmpty()) {
-                functionExpr = functionExpr.dropLast(1)
+            IntegralFieldFocus.FUNCTION -> {
+                val (updated, pos) = deleteAtCursor(functionExpr, functionCursor)
+                functionExpr = updated
+                functionCursor = pos
             }
-            IntegralFieldFocus.LOWER_LIMIT -> if (lowerBound.isNotEmpty()) {
-                lowerBound = lowerBound.dropLast(1)
+            IntegralFieldFocus.LOWER_LIMIT -> {
+                val (updated, pos) = deleteAtCursor(lowerBound, lowerCursor)
+                lowerBound = updated
+                lowerCursor = pos
             }
-            IntegralFieldFocus.UPPER_LIMIT -> if (upperBound.isNotEmpty()) {
-                upperBound = upperBound.dropLast(1)
+            IntegralFieldFocus.UPPER_LIMIT -> {
+                val (updated, pos) = deleteAtCursor(upperBound, upperCursor)
+                upperBound = updated
+                upperCursor = pos
             }
         }
     }
 
     fun clearActive() {
         when (activeField) {
-            IntegralFieldFocus.FUNCTION -> functionExpr = ""
-            IntegralFieldFocus.LOWER_LIMIT -> lowerBound = ""
-            IntegralFieldFocus.UPPER_LIMIT -> upperBound = ""
+            IntegralFieldFocus.FUNCTION -> {
+                functionExpr = ""
+                functionCursor = 0
+            }
+            IntegralFieldFocus.LOWER_LIMIT -> {
+                lowerBound = ""
+                lowerCursor = 0
+            }
+            IntegralFieldFocus.UPPER_LIMIT -> {
+                upperBound = ""
+                upperCursor = 0
+            }
         }
     }
 
@@ -293,19 +323,24 @@ fun IntegralBuilderPanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = if (fnFocused) colors.primary else colors.onSurfaceVariant,
                         )
-                        Text(
-                            text = functionExpr.ifEmpty { functionPlaceholder },
+                        CursorEditableMathText(
+                            text = functionExpr,
+                            cursorPosition = functionCursor,
+                            onCursorChange = { functionCursor = it },
+                            focused = fnFocused,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Medium,
                             ),
-                            color = if (functionExpr.isEmpty()) {
-                                colors.onSurfaceVariant.copy(alpha = 0.50f)
-                            } else {
-                                colors.onSurface
-                            },
+                            color = colors.onSurface,
+                            placeholder = functionPlaceholder,
+                            placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.50f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 10.dp),
+                            onTapContainer = { activeField = IntegralFieldFocus.FUNCTION },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 10.dp),
                         )
                     }
 
@@ -420,8 +455,10 @@ fun IntegralBuilderPanel(
                                                 }
                                                 if (activeField == IntegralFieldFocus.UPPER_LIMIT) {
                                                     upperBound = bound
+                                                    upperCursor = bound.length
                                                 } else {
                                                     lowerBound = bound
+                                                    lowerCursor = bound.length
                                                     activeField = IntegralFieldFocus.UPPER_LIMIT
                                                 }
                                             }
@@ -445,6 +482,8 @@ fun IntegralBuilderPanel(
                             IntegralBoundRow(
                                 label = lowerLabel,
                                 value = lowerBound,
+                                cursorPosition = lowerCursor,
+                                onCursorChange = { lowerCursor = it },
                                 focused = activeField == IntegralFieldFocus.LOWER_LIMIT,
                                 shape = ExpressiveShapeDefaults.byIndex(
                                     index = 0,
@@ -457,6 +496,8 @@ fun IntegralBuilderPanel(
                             IntegralBoundRow(
                                 label = upperLabel,
                                 value = upperBound,
+                                cursorPosition = upperCursor,
+                                onCursorChange = { upperCursor = it },
                                 focused = activeField == IntegralFieldFocus.UPPER_LIMIT,
                                 shape = ExpressiveShapeDefaults.byIndex(
                                     index = 1,
@@ -600,6 +641,8 @@ fun IntegralBuilderPanel(
 private fun IntegralBoundRow(
     label: String,
     value: String,
+    cursorPosition: Int,
+    onCursorChange: (Int) -> Unit,
     focused: Boolean,
     shape: RoundedCornerShape,
     onClick: () -> Unit,
@@ -631,11 +674,21 @@ private fun IntegralBoundRow(
             style = MaterialTheme.typography.labelMedium,
             color = if (focused) colors.primary else colors.onSurfaceVariant,
         )
-        Text(
-            text = value.ifEmpty { "0" },
+        CursorEditableMathText(
+            text = value,
+            cursorPosition = cursorPosition,
+            onCursorChange = onCursorChange,
+            focused = focused,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = if (value.isEmpty()) colors.onSurfaceVariant.copy(alpha = 0.45f) else colors.onSurface,
+            color = colors.onSurface,
+            placeholder = "0",
+            placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
             maxLines = 1,
+            onTapContainer = onClick,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
         )
     }
 }

@@ -115,7 +115,6 @@ import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
 import kotlinx.coroutines.launch
 
-private const val CURSOR_GLYPH = "│"
 private const val EQUALS_PREFIX = "= "
 
 @Composable
@@ -334,29 +333,30 @@ fun RichMathEditor(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.Center,
             ) {
-                if (expression.isEmpty()) {
-                    Text(
-                        text = placeholderText,
-                        style = expressionStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                val annotatedFormula = if (expression.isEmpty()) {
+                    null
                 } else {
-                    val annotatedFormula = buildFormulaAnnotatedString(
+                    buildFormulaAnnotatedString(
                         expression = expression,
                         cursorPosition = cursorPosition,
                         activeSlotRange = activeSlotRange,
                         errorSpan = errorSpan,
                     )
-                    Text(
-                        text = annotatedFormula,
-                        style = expressionStyle,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
+                CursorEditableMathText(
+                    text = expression,
+                    annotatedText = annotatedFormula,
+                    cursorPosition = cursorPosition,
+                    onCursorChange = onCursorChange,
+                    focused = historyProgress < 0.5f,
+                    style = expressionStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    placeholder = placeholderText,
+                    placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    textAlign = TextAlign.End,
+                    maxLines = Int.MAX_VALUE,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 // Clickable legacy Argument Slot Pills ([expr], [var], [a], [b]) when present
                 val legacySlots = remember(argumentSlots) {
@@ -1673,27 +1673,12 @@ private fun buildFormulaAnnotatedString(
     val transformed = visualTransformation.filter(AnnotatedString(expression)).text
 
     return buildAnnotatedString {
-        val beforeCursor = expression.substring(0, clampedCursor)
-        val afterCursor = expression.substring(clampedCursor)
-        append(beforeCursor)
-        pushStyle(SpanStyle(color = cursorColor, fontWeight = FontWeight.Bold))
-        append(CURSOR_GLYPH)
-        pop()
-        append(afterCursor)
+        append(expression)
 
-        fun mapIndex(rawIndex: Int): Int =
-            if (rawIndex < clampedCursor) rawIndex else rawIndex + CURSOR_GLYPH.length
-
-        // Re-apply all non-destructive VisualTransformation spans across the cursor splice
+        // Apply all non-destructive VisualTransformation spans directly (1:1 index parity)
         for (span in transformed.spanStyles) {
-            val mappedStart = mapIndex(span.start)
-            val mappedEnd = if (span.end <= clampedCursor) {
-                span.end
-            } else {
-                span.end + CURSOR_GLYPH.length
-            }
-            if (mappedEnd > mappedStart) {
-                addStyle(style = span.item, start = mappedStart, end = mappedEnd)
+            if (span.end > span.start && span.end <= expression.length) {
+                addStyle(style = span.item, start = span.start, end = span.end)
             }
         }
 
@@ -1707,8 +1692,8 @@ private fun buildFormulaAnnotatedString(
                         background = slotBg,
                         fontWeight = FontWeight.SemiBold,
                     ),
-                    start = mapIndex(start),
-                    end = mapIndex(endExcl),
+                    start = start,
+                    end = endExcl,
                 )
             }
         }
@@ -1723,8 +1708,8 @@ private fun buildFormulaAnnotatedString(
                         background = errorBg,
                         textDecoration = TextDecoration.Underline,
                     ),
-                    start = mapIndex(start),
-                    end = mapIndex(endExcl),
+                    start = start,
+                    end = endExcl,
                 )
             }
         }

@@ -568,48 +568,107 @@ class CalculatorViewModel(
         recomputeConverterBatch()
     }
 
-    fun onConverterInputToken(token: String) {
-        val cur = _uiState.value.converter.inputText
-        val updated = when (token) {
-            "." -> if (cur.contains(".")) cur else if (cur.isEmpty() || cur == "-") "${cur}0." else "$cur."
-            "00" -> if (cur == "0") "0" else "$cur$token"
-            else -> if (cur == "0") token else if (cur == "-0") "-$token" else "$cur$token"
-        }.take(24)
+    fun onConverterCursorChanged(cursor: Int) {
         _uiState.update { state ->
-            state.copy(converter = state.converter.copy(inputText = updated))
+            val clamped = cursor.coerceIn(0, state.converter.inputText.length)
+            state.copy(converter = state.converter.copy(inputCursor = clamped))
+        }
+    }
+
+    fun onConverterInputToken(token: String) {
+        val conv = _uiState.value.converter
+        val cur = conv.inputText
+        val pos = conv.inputCursor.coerceIn(0, cur.length)
+        val (updated, newCursor) = when (token) {
+            "." -> {
+                if (cur.contains(".")) {
+                    cur to pos
+                } else if (cur.isEmpty() || cur == "-") {
+                    ("${cur}0.") to (cur.length + 2)
+                } else {
+                    val ins = cur.substring(0, pos) + "." + cur.substring(pos)
+                    ins to (pos + 1)
+                }
+            }
+            "00" -> {
+                if (cur == "0") {
+                    "0" to 1
+                } else {
+                    val ins = cur.substring(0, pos) + "00" + cur.substring(pos)
+                    ins to (pos + 2)
+                }
+            }
+            else -> {
+                if (cur == "0" && pos == 1) {
+                    token to token.length
+                } else if (cur == "-0" && pos == 2) {
+                    "-$token" to (token.length + 1)
+                } else {
+                    val ins = cur.substring(0, pos) + token + cur.substring(pos)
+                    ins to (pos + token.length)
+                }
+            }
+        }
+        val capped = updated.take(24)
+        _uiState.update { state ->
+            state.copy(
+                converter = state.converter.copy(
+                    inputText = capped,
+                    inputCursor = newCursor.coerceIn(0, capped.length),
+                ),
+            )
         }
         recomputeConverterBatch()
     }
 
     fun onConverterBackspace() {
-        val cur = _uiState.value.converter.inputText
-        val updated = if (cur.length <= 1 || (cur.length == 2 && cur.startsWith("-"))) {
-            "0"
+        val conv = _uiState.value.converter
+        val cur = conv.inputText
+        val pos = conv.inputCursor.coerceIn(0, cur.length)
+        val (updated, newCursor) = if (pos == 0) {
+            cur to 0
         } else {
-            cur.dropLast(1)
+            val removed = cur.substring(0, pos - 1) + cur.substring(pos)
+            if (removed.isEmpty() || removed == "-") {
+                "0" to 1
+            } else {
+                removed to (pos - 1)
+            }
         }
         _uiState.update { state ->
-            state.copy(converter = state.converter.copy(inputText = updated))
+            state.copy(
+                converter = state.converter.copy(
+                    inputText = updated,
+                    inputCursor = newCursor.coerceIn(0, updated.length),
+                ),
+            )
         }
         recomputeConverterBatch()
     }
 
     fun onConverterClear() {
         _uiState.update { state ->
-            state.copy(converter = state.converter.copy(inputText = "0"))
+            state.copy(converter = state.converter.copy(inputText = "0", inputCursor = 1))
         }
         recomputeConverterBatch()
     }
 
     fun onConverterToggleSign() {
-        val cur = _uiState.value.converter.inputText
-        val updated = when {
-            cur == "0" || cur.isEmpty() -> cur
-            cur.startsWith("-") -> cur.removePrefix("-")
-            else -> "-$cur"
+        val conv = _uiState.value.converter
+        val cur = conv.inputText
+        val pos = conv.inputCursor.coerceIn(0, cur.length)
+        val (updated, newCursor) = when {
+            cur == "0" || cur.isEmpty() -> cur to pos
+            cur.startsWith("-") -> cur.removePrefix("-") to (pos - 1).coerceAtLeast(0)
+            else -> "-$cur" to (pos + 1)
         }
         _uiState.update { state ->
-            state.copy(converter = state.converter.copy(inputText = updated))
+            state.copy(
+                converter = state.converter.copy(
+                    inputText = updated,
+                    inputCursor = newCursor.coerceIn(0, updated.length),
+                ),
+            )
         }
         recomputeConverterBatch()
     }

@@ -114,34 +114,70 @@ fun SeriesBuilderPanel(
     val bounce = prefs.motionBounceMode
 
     var termExpr by rememberSaveable(isProduct) { mutableStateOf("") }
+    var termCursor by rememberSaveable(isProduct) { mutableStateOf(0) }
     var variable by rememberSaveable(isProduct) { mutableStateOf("k") }
     var startBound by rememberSaveable(isProduct) { mutableStateOf("1") }
+    var startCursor by rememberSaveable(isProduct) { mutableStateOf(1) }
     var endBound by rememberSaveable(isProduct) { mutableStateOf(if (isProduct) "5" else "10") }
+    var endCursor by rememberSaveable(isProduct) { mutableStateOf(if (isProduct) 1 else 2) }
     var activeField by rememberSaveable(isProduct) { mutableStateOf(SeriesFieldFocus.FUNCTION) }
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
 
     fun appendToActive(token: String) {
         val (clean, _) = unpackCursorTemplate(token)
         when (activeField) {
-            SeriesFieldFocus.FUNCTION -> termExpr += clean
-            SeriesFieldFocus.START_LIMIT -> startBound += clean
-            SeriesFieldFocus.END_LIMIT -> endBound += clean
+            SeriesFieldFocus.FUNCTION -> {
+                val (updated, pos) = insertAtCursor(termExpr, termCursor, clean)
+                termExpr = updated
+                termCursor = pos
+            }
+            SeriesFieldFocus.START_LIMIT -> {
+                val (updated, pos) = insertAtCursor(startBound, startCursor, clean)
+                startBound = updated
+                startCursor = pos
+            }
+            SeriesFieldFocus.END_LIMIT -> {
+                val (updated, pos) = insertAtCursor(endBound, endCursor, clean)
+                endBound = updated
+                endCursor = pos
+            }
         }
     }
 
     fun backspaceActive() {
         when (activeField) {
-            SeriesFieldFocus.FUNCTION -> if (termExpr.isNotEmpty()) termExpr = termExpr.dropLast(1)
-            SeriesFieldFocus.START_LIMIT -> if (startBound.isNotEmpty()) startBound = startBound.dropLast(1)
-            SeriesFieldFocus.END_LIMIT -> if (endBound.isNotEmpty()) endBound = endBound.dropLast(1)
+            SeriesFieldFocus.FUNCTION -> {
+                val (updated, pos) = deleteAtCursor(termExpr, termCursor)
+                termExpr = updated
+                termCursor = pos
+            }
+            SeriesFieldFocus.START_LIMIT -> {
+                val (updated, pos) = deleteAtCursor(startBound, startCursor)
+                startBound = updated
+                startCursor = pos
+            }
+            SeriesFieldFocus.END_LIMIT -> {
+                val (updated, pos) = deleteAtCursor(endBound, endCursor)
+                endBound = updated
+                endCursor = pos
+            }
         }
     }
 
     fun clearActive() {
         when (activeField) {
-            SeriesFieldFocus.FUNCTION -> termExpr = ""
-            SeriesFieldFocus.START_LIMIT -> startBound = ""
-            SeriesFieldFocus.END_LIMIT -> endBound = ""
+            SeriesFieldFocus.FUNCTION -> {
+                termExpr = ""
+                termCursor = 0
+            }
+            SeriesFieldFocus.START_LIMIT -> {
+                startBound = ""
+                startCursor = 0
+            }
+            SeriesFieldFocus.END_LIMIT -> {
+                endBound = ""
+                endCursor = 0
+            }
         }
     }
 
@@ -274,19 +310,24 @@ fun SeriesBuilderPanel(
                             style = MaterialTheme.typography.labelMedium,
                             color = if (fnFocused) colors.primary else colors.onSurfaceVariant,
                         )
-                        Text(
-                            text = termExpr.ifEmpty { "f($variable)" },
+                        CursorEditableMathText(
+                            text = termExpr,
+                            cursorPosition = termCursor,
+                            onCursorChange = { termCursor = it },
+                            focused = fnFocused,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Medium,
                             ),
-                            color = if (termExpr.isEmpty()) {
-                                colors.onSurfaceVariant.copy(alpha = 0.50f)
-                            } else {
-                                colors.onSurface
-                            },
+                            color = colors.onSurface,
+                            placeholder = "f($variable)",
+                            placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.50f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 10.dp),
+                            onTapContainer = { activeField = SeriesFieldFocus.FUNCTION },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 10.dp),
                         )
                     }
 
@@ -391,8 +432,10 @@ fun SeriesBuilderPanel(
                                         }
                                         if (activeField == SeriesFieldFocus.END_LIMIT) {
                                             endBound = bound
+                                            endCursor = bound.length
                                         } else {
                                             startBound = bound
+                                            startCursor = bound.length
                                             activeField = SeriesFieldFocus.END_LIMIT
                                         }
                                     }
@@ -418,6 +461,8 @@ fun SeriesBuilderPanel(
                     SeriesBoundRow(
                         label = startLabel,
                         value = startBound,
+                        cursorPosition = startCursor,
+                        onCursorChange = { startCursor = it },
                         focused = activeField == SeriesFieldFocus.START_LIMIT,
                         shape = ExpressiveShapeDefaults.byIndex(
                             index = 0,
@@ -430,6 +475,8 @@ fun SeriesBuilderPanel(
                     SeriesBoundRow(
                         label = endLabel,
                         value = endBound,
+                        cursorPosition = endCursor,
+                        onCursorChange = { endCursor = it },
                         focused = activeField == SeriesFieldFocus.END_LIMIT,
                         shape = ExpressiveShapeDefaults.byIndex(
                             index = 1,
@@ -536,6 +583,8 @@ fun SeriesBuilderPanel(
 private fun SeriesBoundRow(
     label: String,
     value: String,
+    cursorPosition: Int,
+    onCursorChange: (Int) -> Unit,
     focused: Boolean,
     shape: RoundedCornerShape,
     onClick: () -> Unit,
@@ -567,11 +616,21 @@ private fun SeriesBoundRow(
             style = MaterialTheme.typography.labelMedium,
             color = if (focused) colors.primary else colors.onSurfaceVariant,
         )
-        Text(
-            text = value.ifEmpty { "0" },
+        CursorEditableMathText(
+            text = value,
+            cursorPosition = cursorPosition,
+            onCursorChange = onCursorChange,
+            focused = focused,
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-            color = if (value.isEmpty()) colors.onSurfaceVariant.copy(alpha = 0.45f) else colors.onSurface,
+            color = colors.onSurface,
+            placeholder = "0",
+            placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
             maxLines = 1,
+            onTapContainer = onClick,
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp),
         )
     }
 }

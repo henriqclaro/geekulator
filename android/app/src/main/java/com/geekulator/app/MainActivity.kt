@@ -98,6 +98,7 @@ class MainActivity : AppCompatActivity() {
                     onConverterSelectToUnit = calculatorViewModel::onConverterSelectToUnit,
                     onConverterSwapUnits = calculatorViewModel::onConverterSwapUnits,
                     onConverterInputToken = calculatorViewModel::onConverterInputToken,
+                    onConverterCursorChanged = calculatorViewModel::onConverterCursorChanged,
                     onConverterBackspace = calculatorViewModel::onConverterBackspace,
                     onConverterClear = calculatorViewModel::onConverterClear,
                     onConverterToggleSign = calculatorViewModel::onConverterToggleSign,

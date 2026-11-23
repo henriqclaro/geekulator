@@ -78,6 +78,7 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.UnitCategory
+import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.KeyActionType
 import com.geekulator.app.ui.components.KeyToneRole
@@ -114,6 +115,7 @@ fun ConverterScreen(
     onSelectToUnit: (String) -> Unit,
     onSwapUnits: () -> Unit,
     onInputToken: (String) -> Unit,
+    onCursorChanged: (Int) -> Unit = {},
     onBackspace: () -> Unit,
     onClear: () -> Unit,
     onToggleSign: () -> Unit,
@@ -265,11 +267,25 @@ fun ConverterScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val editableFromText = if (prefs.numberFormatStyle ==
+                    com.geekulator.app.domain.model.NumberFormatStyle.COMMA_DECIMAL
+                ) {
+                    state.inputText.replace('.', ',')
+                } else {
+                    state.inputText
+                }
                 ConverterValueCard(
                     roleLabel = stringResource(R.string.converter_from_label),
                     unitSymbol = fromItem?.symbol ?: state.fromUnitId,
-                    displayValue = fromFormatted,
+                    displayValue = if (isKeypadExpanded) editableFromText else fromFormatted,
                     emphasized = false,
+                    editable = true,
+                    cursorPosition = state.inputCursor,
+                    focused = isKeypadExpanded,
+                    onCursorChange = { pos ->
+                        if (!isKeypadExpanded) isKeypadExpanded = true
+                        onCursorChanged(pos)
+                    },
                     onPickUnit = { pickerTarget = UnitPickerTarget.FROM },
                     onTapCard = {
                         if (!isKeypadExpanded) isKeypadExpanded = true
@@ -595,6 +611,10 @@ private fun ConverterValueCard(
     emphasized: Boolean,
     onPickUnit: () -> Unit,
     onTapCard: () -> Unit,
+    editable: Boolean = false,
+    cursorPosition: Int = displayValue.length,
+    focused: Boolean = false,
+    onCursorChange: (Int) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -676,23 +696,41 @@ private fun ConverterValueCard(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        AnimatedContent(
-            targetState = displayValue,
-            transitionSpec = { expressiveContentTransform() },
-            label = "converter_card_value",
-            modifier = Modifier.weight(1f),
-        ) { targetVal ->
-            Text(
-                text = targetVal,
+        if (editable) {
+            CursorEditableMathText(
+                text = displayValue,
+                cursorPosition = cursorPosition,
+                onCursorChange = onCursorChange,
+                focused = focused,
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = if (emphasized) colors.primary else colors.onSurface,
+                color = colors.onSurface,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
+                onTapContainer = onTapCard,
+                modifier = Modifier.weight(1f),
             )
+        } else {
+            AnimatedContent(
+                targetState = displayValue,
+                transitionSpec = { expressiveContentTransform() },
+                label = "converter_card_value",
+                modifier = Modifier.weight(1f),
+            ) { targetVal ->
+                Text(
+                    text = targetVal,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                    color = if (emphasized) colors.primary else colors.onSurface,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

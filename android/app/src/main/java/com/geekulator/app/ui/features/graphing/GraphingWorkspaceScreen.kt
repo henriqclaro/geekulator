@@ -84,8 +84,11 @@ import com.geekulator.app.domain.model.FeaturePointKind
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.Viewport2D
+import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.IntegralCompactKeypad
+import com.geekulator.app.ui.components.deleteAtCursor
+import com.geekulator.app.ui.components.insertAtCursor
 import com.geekulator.app.ui.features.calculator.GraphingUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -126,9 +129,16 @@ fun GraphingWorkspaceScreen(
 
     var functionsExpanded by rememberSaveable { mutableStateOf(true) }
     var editingFunctionIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var editingCursor by rememberSaveable { mutableStateOf(0) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
-    // Keep editing index valid if function list shrinks
+    // Keep editing index & cursor valid if function list changes
+    LaunchedEffect(editingFunctionIndex) {
+        val idx = editingFunctionIndex
+        if (idx != null && idx < state.functions.size) {
+            editingCursor = state.functions[idx].length
+        }
+    }
     LaunchedEffect(state.functions.size) {
         val idx = editingFunctionIndex
         if (idx != null && idx >= state.functions.size) {
@@ -728,16 +738,17 @@ fun GraphingWorkspaceScreen(
                                     ),
                                     color = swatch,
                                 )
-                                Text(
-                                    text = expr.ifEmpty { "…" },
+                                CursorEditableMathText(
+                                    text = expr,
+                                    cursorPosition = editingCursor,
+                                    onCursorChange = { editingCursor = it },
+                                    focused = true,
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Medium,
                                     ),
-                                    color = if (expr.isEmpty()) {
-                                        colors.onSurfaceVariant.copy(alpha = 0.5f)
-                                    } else {
-                                        colors.onSurface
-                                    },
+                                    color = colors.onSurface,
+                                    placeholder = "…",
+                                    placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.5f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
@@ -754,21 +765,27 @@ fun GraphingWorkspaceScreen(
                                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
                                 catalogKeyOverride = "tan" to "tan(",
                                 onToken = { token ->
+                                    val cur = state.functions[activeEditIdx]
+                                    val (updated, newCursor) = insertAtCursor(cur, editingCursor, token)
                                     val next = state.functions.toMutableList()
-                                    next[activeEditIdx] = next[activeEditIdx] + token
+                                    next[activeEditIdx] = updated
+                                    editingCursor = newCursor
                                     onFunctionsChanged(next)
                                 },
                                 onBackspace = {
                                     val cur = state.functions[activeEditIdx]
-                                    if (cur.isNotEmpty()) {
+                                    if (cur.isNotEmpty() && editingCursor > 0) {
+                                        val (updated, newCursor) = deleteAtCursor(cur, editingCursor)
                                         val next = state.functions.toMutableList()
-                                        next[activeEditIdx] = trimLastMathToken(cur)
+                                        next[activeEditIdx] = updated
+                                        editingCursor = newCursor
                                         onFunctionsChanged(next)
                                     }
                                 },
                                 onClear = {
                                     val next = state.functions.toMutableList()
                                     next[activeEditIdx] = ""
+                                    editingCursor = 0
                                     onFunctionsChanged(next)
                                 },
                                 onOpenCatalog = {},
@@ -942,16 +959,6 @@ fun GraphingWorkspaceScreen(
             }
         }
     }
-}
-
-private fun trimLastMathToken(expr: String): String {
-    val tokens = listOf("sqrt(", "sin(", "cos(", "tan(", "ln(", "e^(", "1/x", "x^2")
-    for (tok in tokens) {
-        if (expr.endsWith(tok)) {
-            return expr.dropLast(tok.length)
-        }
-    }
-    return expr.dropLast(1)
 }
 
 @Composable
