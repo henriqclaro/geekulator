@@ -12,8 +12,8 @@
 
 ## 2. Invariant-Core & Contextual Keypad Architecture (`5×5` Grid)
 
-- **Geometry & Legibility:** Fixed `5×5` visible grid with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, and `fontScale` clamped to `1.15f` inside key labels.
-- **Invariant Anchor Zone (20 Fixed Keys):** Digits (`0`–`9`), decimal point (`.`), basic arithmetic operators (`+`, `−`, `×`, `÷`), grouping/editing keys (`(`, `)`, `C`, `⌫`), and the commit `SplitButtonLayout` (`=`) NEVER change position or disappear across keypad modes, preserving muscle memory and preventing duplicate keys.
+- **Geometry & Legibility:** Fixed `5×5` visible grid of 25 uniform `1×1` keys with `8.dp` spacing, `>= 48.dp × 48.dp` touch targets, and `fontScale` clamped to `1.15f` inside key labels.
+- **Invariant Anchor Zone (21 Fixed Keys):** Digits (`0`–`9`), decimal point (`.`), percentage (`%` at `Row 5, Col 4`), basic arithmetic operators (`+`, `−`, `×`, `÷`), grouping/editing keys (`(`, `)`, `C`, `⌫`), and the standard single-cell commit key (`=` at `Row 5, Col 5`, with no split dropdown indicator) NEVER change position or disappear across keypad modes, preserving muscle memory and preventing duplicate keys.
 - **Contextual Keypad Modes (Cycle + Direct Long-Press):**
   - The top-left mode key (`Row 1, Col 1`) controls the active contextual keypad mode (`Sci`, `Im ∠`, `∫ dx`, `SI`).
   - **Single Tap:** Cycles sequentially to the next keypad mode with `spring()` shape morphing and synchronized crossfade of the contextual keys.
@@ -25,13 +25,15 @@
     4. **`SI` (Units & Constants):** Grid `^` (`e`), `to` (`π`), `Ans` (`x`) | Strip `km`, `m/s`, `N`, `J`, `W`, `c`.
 - **Three-Way Input Parity:**
   1. **Tap** inserts the primary glyph of any key.
-  2. **Swipe-Up** on dual keys inserts the subtle top-right secondary glyph with haptic feedback.
-  3. **Cycle / Long-Press Mode Key + `...` Overflow Sheet:** Every function and symbol remains reachable via simple taps without relying on swipe gestures.
+  2. **Swipe-Up** on dual keys inserts the subtle top-right secondary glyph with haptic feedback (including `≠` on `=` and `‰` on `%`).
+  3. **Cycle / Long-Press Mode Key, `=` Long-Press Variants (`≠`, `==`, `<`, `≤`, `>`, `≥`), & `...` Overflow Sheet:** Every function, relational operator, and logical connective remains reachable via simple taps without relying on swipe gestures.
 
 ## 3. Natural Inline Notation, Integral Composer & Catalog Sheet
 
 - **Wolfram-Inspired Natural Inline Syntax (Zero LaTeX Box-Editor Overhead):**
   - The parser and templates use clean, self-documenting inline mathematical notation:
+    - **Percentage (`%`):** Supports standalone postfix scaling (`50%` $\rightarrow$ `0.5`, `(20 + 30)%` $\rightarrow$ `0.5`), multiplicative scaling (`200 * 10%` $\rightarrow$ `20`), and calculator-intuitive additive/subtractive percentage (`200 + 10%` $\rightarrow$ `220`, `200 - 15%` $\rightarrow$ `170`).
+    - **Relational & Logical Validation:** Supports `>`, `>=` (`≥`), `<`, `<=` (`≤`), `!=` (`≠`, `<>`), and `==` (distinguishing top-level `x = 5` variable assignment from `==` equality checks), **chained inequalities** (`0 < x <= 10`, `0 <= 50 cm < 1 m`), boolean connectives (`and`/`&&`/`∧`, `or`/`||`/`∨`, `xor`/`⊕`, `not`/`!`/`¬`), and piecewise conditional `if(cond; then_expr; else_expr)`.
     - **Symbolic Derivative:** `d/dx(x^3 * sin(x))` (supports any differential variable `d/dt(...)`, `d/dy(...)`).
     - **Point Derivative:** `d/dx(x^3 * sin(x)) | x = 2` (with `nderiv(...)` retained as a parser alias).
     - **Definite Integral:** `∫(a, b) sin(x) dx` (auto-detects the integration variable from the trailing differential `dx`/`dt`/`du` and supports `,` or `;` between bounds; `integrate(expr; var; a; b)` retained as an alias).
@@ -44,10 +46,10 @@
     - **Derivative Composer (`DerivativeBuilderPanel`):** Function (`f(x)`) + cycling `dx` pill → collapsible **Evaluation Point** (`x = a` + quick chips `0`, `1`, `π`, `-1`, `2`) → **Symbolic** checkbox (collapses Evaluation Point via `expressiveSpringSpec(0.78f)` and switches `d/dx(f(x)) | x = a` ↔ `d/dx(f(x))`) + primary **Insert** pill.
     - **Summation & Product Composer (`SeriesBuilderPanel`):** Function (`f(k)`) + cycling index pill (`k`, `n`, `i`, `j`) → Limits (`Start (k =)` and `End (b)` + quick chips `0`, `1`, `5`, `10`, `20`) → live notation preview + primary **Insert** pill (`∑(k = a, b) f(k)` / `∏(k = a, b) f(k)`). All composers share the dynamic compact keypad where `x`, `eˣ`, `1/x`, and `x²` animate smoothly to match the active variable.
 - **Type-Driven Result Card & `Plot 2D` Constant Stripping (`EvalValue`):**
-  - Contextual actions appear dynamically on the committed result card based on the Rust return type (`Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
+  - Contextual actions appear dynamically on the committed result card based on the Rust return type (`Boolean` displays localized `"True"` / `"False"`; `Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
   - When tapping **`Plot 2D`** on an indefinite integral result (e.g., `x^2 / 2 + C`), the UI automatically passes the Rust-provided `plottable_expression` (`x^2 / 2`, omitting `+ C`) to the Graphing workspace so the principal antiderivative plots immediately without unbound-variable errors.
 - **Inviting Categorized `...` Catalog Sheet:**
-  - Organizes entries under clear category headers (`Calculus`, `Symbolic CAS`, `Trigonometry`, `Hyperbolic`, `Linear Algebra`, `Statistics`, `Units`, `Constants`) with instant search and tappable working example pills.
+  - Organizes entries under clear category headers (`Calculus`, `Symbolic CAS`, `Logic & Relations`, `Trigonometry`, `Hyperbolic`, `Linear Algebra`, `Statistics`, `Units`, `Constants`) with instant search and tappable working example pills.
   - Multi-argument and advanced operators render structured positional cards (`ExpressiveShapeDefaults.byIndex`) showing the clean syntax template, a concise localized description, and a **tappable working example pill** (e.g., `∫(0, π) sin(x) dx`) that users can insert and evaluate immediately.
 - **Type-Driven Result Card (`EvalValue`):** Contextual actions appear dynamically on the committed result card based on the Rust return type (`Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
 

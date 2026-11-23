@@ -434,6 +434,7 @@ Row(
   - Render `∫` at `1.25em` scale and `d/dx` with clean italic differential variable styling.
   - Dim structural template punctuation (`,`, `;`, `dx`) slightly (`onSurface` at `0.65f` alpha) so bounds and integrands stand out effortlessly.
   - Highlight empty template slots (e.g., between `(` and `,`) with a soft accent-tinted `surfaceContainerHighest` pill background (`6.dp` corner radius) and highlight matching parenthesis pairs when adjacent to the cursor.
+- **Boolean Validation Readout (`EvalValue::Boolean`):** Render localized truth values (`"True"` / `"False"` / `"Verdadeiro"` / `"Falso"`) in `displaySmall` (`32.sp`, `FontWeight.SemiBold`) using `primary` for `true` and `tertiary` (or `onSurfaceVariant`) for `false`, animated smoothly via `AnimatedContent(transitionSpec = { expressiveContentTransform() })`—never using loud alert banners or decorative status pills.
 
 ---
 
