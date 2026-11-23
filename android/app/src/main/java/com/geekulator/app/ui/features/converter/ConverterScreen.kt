@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -94,6 +96,8 @@ import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlinx.coroutines.launch
 
 private enum class UnitPickerTarget {
     NONE,
@@ -170,6 +174,7 @@ fun ConverterScreen(
         // 1. Top Category Pill Strip + Searchable Picker Button
         val categoryScrollState = rememberScrollState()
         val categoryCarouselViewport = rememberCarouselViewportState()
+        val scope = rememberCoroutineScope()
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -195,9 +200,16 @@ fun ConverterScreen(
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
+                            scope.launch {
+                                categoryCarouselViewport.centerItem(categoryScrollState, cat)
+                            }
                             onSelectCategory(cat)
                         },
-                        modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarouselViewport),
+                        modifier = Modifier.carouselEdgeItem(
+                            categoryScrollState,
+                            categoryCarouselViewport,
+                            itemKey = cat,
+                        ),
                     )
                 }
             }
@@ -335,7 +347,10 @@ fun ConverterScreen(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
 
+            val allUnitsListState = rememberLazyListState()
+
             LazyColumn(
+                state = allUnitsListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(20.dp)),
@@ -379,6 +394,7 @@ fun ConverterScreen(
                     Row(
                         modifier = Modifier
                             .animateItem()
+                            .verticalCarouselEdgeItem(allUnitsListState, index)
                             .fillMaxWidth()
                             .clip(rowShape)
                             .background(rowBg)

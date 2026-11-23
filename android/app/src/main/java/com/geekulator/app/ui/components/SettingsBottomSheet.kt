@@ -96,10 +96,13 @@ import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.swatchColorsForPalette
+import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
 
 private const val EQUALS_JOINER = " = "
 
@@ -998,12 +1001,16 @@ fun HistoryTopSheet(
                         }
                     }
 
+                    val historyScrollState = rememberScrollState()
+                    val historyCarouselViewport = rememberCarouselViewportState()
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .carouselViewport(historyCarouselViewport)
                             .clip(RoundedCornerShape(20.dp))
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(historyScrollState)
                             .padding(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -1025,6 +1032,10 @@ fun HistoryTopSheet(
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     shape = cardShape,
                                     modifier = Modifier
+                                        .verticalCarouselEdgeItem(
+                                            historyScrollState,
+                                            historyCarouselViewport,
+                                        )
                                         .fillMaxWidth()
                                         .clip(cardShape)
                                         .clickable {

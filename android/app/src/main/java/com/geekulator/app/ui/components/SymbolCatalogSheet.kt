@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,6 +115,7 @@ fun CategorizedSymbolExplorer(
 
         val categoryScrollState = rememberScrollState()
         val categoryCarouselViewport = rememberCarouselViewportState()
+        val scope = rememberCoroutineScope()
 
         Row(
             modifier = Modifier
@@ -133,9 +136,16 @@ fun CategorizedSymbolExplorer(
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
+                        scope.launch {
+                            categoryCarouselViewport.centerItem(categoryScrollState, category)
+                        }
                         selectedCategory = if (isSelected) null else category
                     },
-                    modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarouselViewport),
+                    modifier = Modifier.carouselEdgeItem(
+                        categoryScrollState,
+                        categoryCarouselViewport,
+                        itemKey = category,
+                    ),
                 )
             }
         }

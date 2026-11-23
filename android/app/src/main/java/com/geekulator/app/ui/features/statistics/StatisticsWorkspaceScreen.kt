@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,7 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.invertedBottomCornersShape
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -244,6 +246,7 @@ fun StatisticsWorkspaceScreen(
 
             val regScrollState = rememberScrollState()
             val regCarouselViewport = rememberCarouselViewportState()
+            val regScope = rememberCoroutineScope()
 
             Row(
                 modifier = Modifier
@@ -256,20 +259,41 @@ fun StatisticsWorkspaceScreen(
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_linear),
                     selected = state.regressionKind == RegressionKind.LINEAR,
-                    onClick = { onSelectRegressionKind(RegressionKind.LINEAR) },
-                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
+                    onClick = {
+                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.LINEAR) }
+                        onSelectRegressionKind(RegressionKind.LINEAR)
+                    },
+                    modifier = Modifier.carouselEdgeItem(
+                        regScrollState,
+                        regCarouselViewport,
+                        itemKey = RegressionKind.LINEAR,
+                    ),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_poly),
                     selected = state.regressionKind == RegressionKind.POLYNOMIAL,
-                    onClick = { onSelectRegressionKind(RegressionKind.POLYNOMIAL) },
-                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
+                    onClick = {
+                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.POLYNOMIAL) }
+                        onSelectRegressionKind(RegressionKind.POLYNOMIAL)
+                    },
+                    modifier = Modifier.carouselEdgeItem(
+                        regScrollState,
+                        regCarouselViewport,
+                        itemKey = RegressionKind.POLYNOMIAL,
+                    ),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_exp),
                     selected = state.regressionKind == RegressionKind.EXPONENTIAL,
-                    onClick = { onSelectRegressionKind(RegressionKind.EXPONENTIAL) },
-                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
+                    onClick = {
+                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.EXPONENTIAL) }
+                        onSelectRegressionKind(RegressionKind.EXPONENTIAL)
+                    },
+                    modifier = Modifier.carouselEdgeItem(
+                        regScrollState,
+                        regCarouselViewport,
+                        itemKey = RegressionKind.EXPONENTIAL,
+                    ),
                 )
             }
 
@@ -351,6 +375,7 @@ fun StatisticsWorkspaceScreen(
 
             val distScrollState = rememberScrollState()
             val distCarouselViewport = rememberCarouselViewportState()
+            val distScope = rememberCoroutineScope()
 
             Row(
                 modifier = Modifier
@@ -364,6 +389,7 @@ fun StatisticsWorkspaceScreen(
                     label = stringResource(R.string.stats_dist_normal_pdf),
                     selected = state.distributionKind == DistributionKind.NORMAL_PDF,
                     onClick = {
+                        distScope.launch { distCarouselViewport.centerItem(distScrollState, DistributionKind.NORMAL_PDF) }
                         onUpdateDistribution(
                             DistributionKind.NORMAL_PDF,
                             state.distX,
@@ -371,12 +397,17 @@ fun StatisticsWorkspaceScreen(
                             state.distParam2,
                         )
                     },
-                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
+                    modifier = Modifier.carouselEdgeItem(
+                        distScrollState,
+                        distCarouselViewport,
+                        itemKey = DistributionKind.NORMAL_PDF,
+                    ),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_normal_cdf),
                     selected = state.distributionKind == DistributionKind.NORMAL_CDF,
                     onClick = {
+                        distScope.launch { distCarouselViewport.centerItem(distScrollState, DistributionKind.NORMAL_CDF) }
                         onUpdateDistribution(
                             DistributionKind.NORMAL_CDF,
                             state.distX,
@@ -384,12 +415,17 @@ fun StatisticsWorkspaceScreen(
                             state.distParam2,
                         )
                     },
-                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
+                    modifier = Modifier.carouselEdgeItem(
+                        distScrollState,
+                        distCarouselViewport,
+                        itemKey = DistributionKind.NORMAL_CDF,
+                    ),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_binomial),
                     selected = state.distributionKind == DistributionKind.BINOMIAL_PMF,
                     onClick = {
+                        distScope.launch { distCarouselViewport.centerItem(distScrollState, DistributionKind.BINOMIAL_PMF) }
                         onUpdateDistribution(
                             DistributionKind.BINOMIAL_PMF,
                             "3",
@@ -397,12 +433,17 @@ fun StatisticsWorkspaceScreen(
                             "0.5",
                         )
                     },
-                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
+                    modifier = Modifier.carouselEdgeItem(
+                        distScrollState,
+                        distCarouselViewport,
+                        itemKey = DistributionKind.BINOMIAL_PMF,
+                    ),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_poisson),
                     selected = state.distributionKind == DistributionKind.POISSON_PMF,
                     onClick = {
+                        distScope.launch { distCarouselViewport.centerItem(distScrollState, DistributionKind.POISSON_PMF) }
                         onUpdateDistribution(
                             DistributionKind.POISSON_PMF,
                             "2",
@@ -410,7 +451,11 @@ fun StatisticsWorkspaceScreen(
                             "1",
                         )
                     },
-                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
+                    modifier = Modifier.carouselEdgeItem(
+                        distScrollState,
+                        distCarouselViewport,
+                        itemKey = DistributionKind.POISSON_PMF,
+                    ),
                 )
             }
 

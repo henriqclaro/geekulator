@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.launch
 
 private enum class SeriesFieldFocus {
     FUNCTION,
@@ -356,6 +358,7 @@ fun SeriesBuilderPanel(
                     )
                     val boundsScrollState = rememberScrollState()
                     val boundsCarouselViewport = rememberCarouselViewportState()
+                    val boundsScope = rememberCoroutineScope()
 
                     Row(
                         modifier = Modifier
@@ -367,13 +370,23 @@ fun SeriesBuilderPanel(
                         SERIES_QUICK_BOUNDS.forEach { bound ->
                             Box(
                                 modifier = Modifier
-                                    .carouselEdgeItem(boundsScrollState, boundsCarouselViewport)
+                                    .carouselEdgeItem(
+                                        boundsScrollState,
+                                        boundsCarouselViewport,
+                                        itemKey = bound,
+                                    )
                                     .clip(PillShape)
                                     .background(colors.surfaceContainerHigh)
                                     .clickable {
                                         if (prefs.hapticsEnabled) {
                                             haptic.performHapticFeedback(
                                                 HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        boundsScope.launch {
+                                            boundsCarouselViewport.centerItem(
+                                                boundsScrollState,
+                                                bound,
                                             )
                                         }
                                         if (activeField == SeriesFieldFocus.END_LIMIT) {

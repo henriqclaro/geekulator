@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.launch
 
 private enum class DerivativeFieldFocus {
     FUNCTION,
@@ -369,6 +371,7 @@ fun DerivativeBuilderPanel(
                             )
                             val pointsScrollState = rememberScrollState()
                             val pointsCarouselViewport = rememberCarouselViewportState()
+                            val pointsScope = rememberCoroutineScope()
 
                             Row(
                                 modifier = Modifier
@@ -380,13 +383,23 @@ fun DerivativeBuilderPanel(
                                 DERIVATIVE_QUICK_POINTS.forEach { pt ->
                                     Box(
                                         modifier = Modifier
-                                            .carouselEdgeItem(pointsScrollState, pointsCarouselViewport)
+                                            .carouselEdgeItem(
+                                                pointsScrollState,
+                                                pointsCarouselViewport,
+                                                itemKey = pt,
+                                            )
                                             .clip(PillShape)
                                             .background(colors.surfaceContainerHigh)
                                             .clickable {
                                                 if (prefs.hapticsEnabled) {
                                                     haptic.performHapticFeedback(
                                                         HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                                pointsScope.launch {
+                                                    pointsCarouselViewport.centerItem(
+                                                        pointsScrollState,
+                                                        pt,
                                                     )
                                                 }
                                                 evaluationPoint = pt

@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +41,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 // Corner Radius Hierarchy from DESIGN.md §4
 val ExpressionDisplayShape = RoundedCornerShape(
@@ -288,17 +290,44 @@ fun fadeThroughTransform(): ContentTransform =
         ) togetherWith fadeOut(animationSpec = tween(durationMillis = 90, easing = AlphaEasing))
 
 /**
- * Scroll-frame-only state holder for Material 3 Carousel lateral edge transitions.
- * Stores viewport coordinates without triggering Compose recomposition during scroll.
+ * Scroll-frame-only state holder for Material 3 Carousel lateral edge transitions and
+ * tap-to-center smooth scrolling. Stores viewport/item coordinates without triggering
+ * Compose recomposition during scroll.
  */
 class CarouselViewportState {
     var leftInRoot: Float = 0f
     var widthPx: Float = 0f
+    var topInRoot: Float = 0f
+    var heightPx: Float = 0f
+    private val horizontalItemBounds = HashMap<Any, Pair<Float, Float>>()
+
+    internal fun recordHorizontalItem(key: Any, contentLeftPx: Float, itemWidthPx: Float) {
+        horizontalItemBounds[key] = contentLeftPx to itemWidthPx
+    }
+
+    /**
+     * Smoothly scrolls [scrollState] so the tapped item centers inside the horizontal viewport,
+     * naturally clamping to `[0, scrollState.maxValue]` when near either edge.
+     */
+    suspend fun centerItem(scrollState: ScrollState, key: Any) {
+        val (contentLeft, itemWidth) = horizontalItemBounds[key] ?: return
+        if (widthPx <= 0f || scrollState.maxValue <= 0) return
+        val itemCenter = contentLeft + itemWidth * 0.5f
+        val targetScroll = (itemCenter - widthPx * 0.5f)
+            .roundToInt()
+            .coerceIn(0, scrollState.maxValue)
+        if (targetScroll != scrollState.value) {
+            scrollState.animateScrollTo(
+                value = targetScroll,
+                animationSpec = M3MotionTokens.defaultSpatial(),
+            )
+        }
+    }
 }
 
 private class CarouselItemMetrics {
-    var contentLeftPx: Float = 0f
-    var widthPx: Float = 0f
+    var contentOffsetPx: Float = 0f
+    var sizePx: Float = 0f
     var measured: Boolean = false
 }
 
@@ -306,51 +335,61 @@ private class CarouselItemMetrics {
 fun rememberCarouselViewportState(): CarouselViewportState = remember { CarouselViewportState() }
 
 /**
- * Records the visible horizontal viewport bounds for child [carouselEdgeItem] transforms.
- * Apply BEFORE `horizontalScroll(scrollState)` on the scrollable container.
+ * Records the visible viewport bounds for child [carouselEdgeItem] and [verticalCarouselEdgeItem]
+ * transforms. Apply BEFORE `horizontalScroll(scrollState)` or `verticalScroll(scrollState)`.
  */
 fun Modifier.carouselViewport(state: CarouselViewportState): Modifier =
     this.onGloballyPositioned { coords ->
-        state.leftInRoot = coords.positionInRoot().x
+        val pos = coords.positionInRoot()
+        state.leftInRoot = pos.x
         state.widthPx = coords.size.width.toFloat()
+        state.topInRoot = pos.y
+        state.heightPx = coords.size.height.toFloat()
     }
 
 /**
  * Material 3 Carousel lateral edge transition (100% GPU layer-phase, zero recomposition).
  * Smoothly scales down (`1.0f -> 0.86f`) and softens (`1.0f -> 0.65f`) items as they enter or
  * exit the lateral edges of a horizontal scrollable container, while keeping the first/last items
- * crisp at scroll rest bounds.
+ * crisp at scroll rest bounds. When [itemKey] is provided, [CarouselViewportState.centerItem] can
+ * smoothly center this item on tap when not clamped at a scroll boundary.
  */
 @Composable
 fun Modifier.carouselEdgeItem(
     scrollState: ScrollState,
     viewportState: CarouselViewportState,
+    itemKey: Any? = null,
     minEdgeScale: Float = 0.86f,
     minEdgeAlpha: Float = 0.65f,
 ): Modifier {
     val metrics = remember { CarouselItemMetrics() }
     return this
         .onGloballyPositioned { coords ->
-            metrics.contentLeftPx =
+            val contentLeft =
                 coords.positionInRoot().x - viewportState.leftInRoot + scrollState.value.toFloat()
-            metrics.widthPx = coords.size.width.toFloat()
+            val itemWidth = coords.size.width.toFloat()
+            metrics.contentOffsetPx = contentLeft
+            metrics.sizePx = itemWidth
             metrics.measured = true
+            if (itemKey != null) {
+                viewportState.recordHorizontalItem(itemKey, contentLeft, itemWidth)
+            }
         }
         .graphicsLayer {
             val scroll = scrollState.value.toFloat()
             val maxScroll = scrollState.maxValue.toFloat()
             val viewportWidth = viewportState.widthPx
-            if (!metrics.measured || viewportWidth <= 0f || maxScroll <= 0f || metrics.widthPx <= 0f) {
+            if (!metrics.measured || viewportWidth <= 0f || maxScroll <= 0f || metrics.sizePx <= 0f) {
                 scaleX = 1f
                 scaleY = 1f
                 alpha = 1f
                 return@graphicsLayer
             }
 
-            val visibleLeft = metrics.contentLeftPx - scroll
-            val visibleRight = visibleLeft + metrics.widthPx
+            val visibleLeft = metrics.contentOffsetPx - scroll
+            val visibleRight = visibleLeft + metrics.sizePx
             val edgeZone = (viewportWidth * 0.16f).coerceIn(28f, 76f)
-            val denom = edgeZone + metrics.widthPx * 0.55f
+            val denom = edgeZone + metrics.sizePx * 0.55f
 
             val leftWeight = (scroll / edgeZone).coerceIn(0f, 1f)
             val leftProgress = if (visibleLeft < edgeZone && leftWeight > 0f) {
@@ -374,6 +413,137 @@ fun Modifier.carouselEdgeItem(
             transformOrigin = when {
                 leftProgress > rightProgress -> TransformOrigin(1f, 0.5f)
                 rightProgress > leftProgress -> TransformOrigin(0f, 0.5f)
+                else -> TransformOrigin.Center
+            }
+        }
+}
+
+/**
+ * Vertical Material 3 Carousel edge transition for `LazyColumn` grouped lists (e.g., History,
+ * Converter "All Units"). Runs 100% in the GPU `graphicsLayer` phase with zero recomposition.
+ */
+fun Modifier.verticalCarouselEdgeItem(
+    listState: LazyListState,
+    index: Int,
+    minEdgeScale: Float = 0.93f,
+    minEdgeAlpha: Float = 0.62f,
+): Modifier = this.graphicsLayer {
+    val layoutInfo = listState.layoutInfo
+    val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+        ?: return@graphicsLayer
+    val viewportStart = layoutInfo.viewportStartOffset.toFloat()
+    val viewportEnd = layoutInfo.viewportEndOffset.toFloat()
+    val viewportHeight = viewportEnd - viewportStart
+    if (viewportHeight <= 0f || itemInfo.size <= 0) {
+        scaleX = 1f
+        scaleY = 1f
+        alpha = 1f
+        return@graphicsLayer
+    }
+
+    val edgeZone = (viewportHeight * 0.14f).coerceIn(28f, 76f)
+    val denom = edgeZone + itemInfo.size * 0.55f
+
+    val topWeight = if (listState.firstVisibleItemIndex == 0) {
+        (listState.firstVisibleItemScrollOffset.toFloat() / edgeZone).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
+
+    val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()
+    val bottomWeight = when {
+        lastVisible != null && lastVisible.index == layoutInfo.totalItemsCount - 1 -> {
+            val overflow = (lastVisible.offset + lastVisible.size - viewportEnd).coerceAtLeast(0f)
+            (overflow / edgeZone).coerceIn(0f, 1f)
+        }
+        listState.canScrollForward -> 1f
+        else -> 0f
+    }
+
+    val itemTop = itemInfo.offset.toFloat()
+    val itemBottom = itemTop + itemInfo.size.toFloat()
+
+    val topProgress = if (itemTop < viewportStart + edgeZone && topWeight > 0f) {
+        (((viewportStart + edgeZone) - itemTop) / denom).coerceIn(0f, 1f) * topWeight
+    } else {
+        0f
+    }
+
+    val bottomProgress = if (itemBottom > viewportEnd - edgeZone && bottomWeight > 0f) {
+        ((itemBottom - (viewportEnd - edgeZone)) / denom).coerceIn(0f, 1f) * bottomWeight
+    } else {
+        0f
+    }
+
+    val edgeProgress = maxOf(topProgress, bottomProgress).coerceIn(0f, 1f)
+    val scale = 1f - (1f - minEdgeScale) * edgeProgress
+    scaleX = scale
+    scaleY = scale
+    alpha = 1f - (1f - minEdgeAlpha) * edgeProgress
+    transformOrigin = when {
+        topProgress > bottomProgress -> TransformOrigin(0.5f, 1f)
+        bottomProgress > topProgress -> TransformOrigin(0.5f, 0f)
+        else -> TransformOrigin.Center
+    }
+}
+
+/**
+ * Vertical Material 3 Carousel edge transition for `verticalScroll(ScrollState)` grouped lists
+ * (e.g., `HistoryTopSheet`). Runs 100% in the GPU `graphicsLayer` phase with zero recomposition.
+ */
+@Composable
+fun Modifier.verticalCarouselEdgeItem(
+    scrollState: ScrollState,
+    viewportState: CarouselViewportState,
+    minEdgeScale: Float = 0.93f,
+    minEdgeAlpha: Float = 0.62f,
+): Modifier {
+    val metrics = remember { CarouselItemMetrics() }
+    return this
+        .onGloballyPositioned { coords ->
+            metrics.contentOffsetPx =
+                coords.positionInRoot().y - viewportState.topInRoot + scrollState.value.toFloat()
+            metrics.sizePx = coords.size.height.toFloat()
+            metrics.measured = true
+        }
+        .graphicsLayer {
+            val scroll = scrollState.value.toFloat()
+            val maxScroll = scrollState.maxValue.toFloat()
+            val viewportHeight = viewportState.heightPx
+            if (!metrics.measured || viewportHeight <= 0f || maxScroll <= 0f || metrics.sizePx <= 0f) {
+                scaleX = 1f
+                scaleY = 1f
+                alpha = 1f
+                return@graphicsLayer
+            }
+
+            val visibleTop = metrics.contentOffsetPx - scroll
+            val visibleBottom = visibleTop + metrics.sizePx
+            val edgeZone = (viewportHeight * 0.14f).coerceIn(28f, 76f)
+            val denom = edgeZone + metrics.sizePx * 0.55f
+
+            val topWeight = (scroll / edgeZone).coerceIn(0f, 1f)
+            val topProgress = if (visibleTop < edgeZone && topWeight > 0f) {
+                ((edgeZone - visibleTop) / denom).coerceIn(0f, 1f) * topWeight
+            } else {
+                0f
+            }
+
+            val bottomWeight = ((maxScroll - scroll) / edgeZone).coerceIn(0f, 1f)
+            val bottomProgress = if (visibleBottom > viewportHeight - edgeZone && bottomWeight > 0f) {
+                ((visibleBottom - (viewportHeight - edgeZone)) / denom).coerceIn(0f, 1f) * bottomWeight
+            } else {
+                0f
+            }
+
+            val edgeProgress = maxOf(topProgress, bottomProgress).coerceIn(0f, 1f)
+            val scale = 1f - (1f - minEdgeScale) * edgeProgress
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - (1f - minEdgeAlpha) * edgeProgress
+            transformOrigin = when {
+                topProgress > bottomProgress -> TransformOrigin(0.5f, 1f)
+                bottomProgress > topProgress -> TransformOrigin(0.5f, 0f)
                 else -> TransformOrigin.Center
             }
         }

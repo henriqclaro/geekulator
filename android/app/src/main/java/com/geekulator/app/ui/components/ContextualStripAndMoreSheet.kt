@@ -32,6 +32,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +56,7 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.launch
 
 @Composable
 fun ContextualFunctionStrip(
@@ -73,6 +75,7 @@ fun ContextualFunctionStrip(
 
     val stripScrollState = rememberScrollState()
     val carouselViewport = rememberCarouselViewportState()
+    val scope = rememberCoroutineScope()
 
     Row(
         modifier = modifier
@@ -101,8 +104,15 @@ fun ContextualFunctionStrip(
                         contentDesc = nextSlotDesc,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        onClick = onNextSlot,
-                        modifier = Modifier.carouselEdgeItem(stripScrollState, carouselViewport),
+                        onClick = {
+                            scope.launch { carouselViewport.centerItem(stripScrollState, "next_slot") }
+                            onNextSlot()
+                        },
+                        modifier = Modifier.carouselEdgeItem(
+                            stripScrollState,
+                            carouselViewport,
+                            itemKey = "next_slot",
+                        ),
                     )
                 }
             }
@@ -121,13 +131,21 @@ fun ContextualFunctionStrip(
                 ) {
                     activeItems.forEach { item ->
                         val itemLabel = item.label
+                        val itemKey = "${keypadContext.name}_${item.label}"
                         ExpressiveStripChip(
                             label = itemLabel,
                             contentDesc = itemLabel,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
-                            onClick = { onInsertSymbol(item.insertToken) },
-                            modifier = Modifier.carouselEdgeItem(stripScrollState, carouselViewport),
+                            onClick = {
+                                scope.launch { carouselViewport.centerItem(stripScrollState, itemKey) }
+                                onInsertSymbol(item.insertToken)
+                            },
+                            modifier = Modifier.carouselEdgeItem(
+                                stripScrollState,
+                                carouselViewport,
+                                itemKey = itemKey,
+                            ),
                         )
                     }
                 }

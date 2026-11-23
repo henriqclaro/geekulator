@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,6 +112,8 @@ import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlinx.coroutines.launch
 
 private const val CURSOR_GLYPH = "│"
 private const val EQUALS_PREFIX = "= "
@@ -426,6 +430,7 @@ fun RichMathEditor(
             ) {
                 val acScrollState = rememberScrollState()
                 val acCarouselViewport = rememberCarouselViewportState()
+                val acScope = rememberCoroutineScope()
 
                 Row(
                     modifier = Modifier
@@ -443,6 +448,7 @@ fun RichMathEditor(
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
+                                acScope.launch { acCarouselViewport.centerItem(acScrollState, signatureText) }
                                 onApplyAutocomplete(candidate)
                             },
                             label = {
@@ -457,7 +463,11 @@ fun RichMathEditor(
                                 labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             border = null,
-                            modifier = Modifier.carouselEdgeItem(acScrollState, acCarouselViewport),
+                            modifier = Modifier.carouselEdgeItem(
+                                acScrollState,
+                                acCarouselViewport,
+                                itemKey = signatureText,
+                            ),
                         )
                     }
                 }
@@ -533,7 +543,9 @@ fun RichMathEditor(
                             )
                         }
                     } else {
+                        val historyListState = rememberLazyListState()
                         LazyColumn(
+                            state = historyListState,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -556,6 +568,7 @@ fun RichMathEditor(
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     shape = cardShape,
                                     modifier = Modifier
+                                        .verticalCarouselEdgeItem(historyListState, idx)
                                         .fillMaxWidth()
                                         .clip(cardShape)
                                         .clickable {
