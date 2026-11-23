@@ -517,23 +517,30 @@ private fun CompactPortraitCalculatorLayout(
                                     .fillMaxWidth(),
                             )
 
-                            ContextualFunctionStrip(
-                                keypadContext = uiState.keypadContext,
-                                hasArgumentSlots = argumentSlots.isNotEmpty(),
-                                onNextSlot = onNextArgumentSlot,
-                                onInsertSymbol = { token -> onInsertToken(token, false) },
-                                onOpenMoreSheet = onOpenMoreSheet,
-                                modifier = Modifier
-                                    .weight(0.07f)
-                                    .fillMaxWidth(),
-                            )
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !showIntegralBuilder,
+                                enter = fadeIn(tween(150)) + androidx.compose.animation.expandVertically(),
+                                exit = fadeOut(tween(110)) + androidx.compose.animation.shrinkVertically(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                ContextualFunctionStrip(
+                                    keypadContext = uiState.keypadContext,
+                                    hasArgumentSlots = argumentSlots.isNotEmpty(),
+                                    onNextSlot = onNextArgumentSlot,
+                                    onInsertSymbol = { token -> onInsertToken(token, false) },
+                                    onOpenMoreSheet = onOpenMoreSheet,
+                                    modifier = Modifier
+                                        .height(44.dp)
+                                        .fillMaxWidth(),
+                                )
+                            }
 
                             AnimatedContent(
                                 targetState = showIntegralBuilder,
                                 transitionSpec = { expressiveContentTransform() },
                                 label = "portrait_keypad_integral_composer",
                                 modifier = Modifier
-                                    .weight(0.57f)
+                                    .weight(1f)
                                     .fillMaxWidth(),
                             ) { builderOpen ->
                                 if (builderOpen) {

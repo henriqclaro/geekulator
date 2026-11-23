@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -29,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -121,12 +124,14 @@ fun IntegralBuilderPanel(
     var upperBound by rememberSaveable { mutableStateOf("π") }
     var isIndefinite by rememberSaveable { mutableStateOf(false) }
     var activeField by rememberSaveable { mutableStateOf(IntegralFieldFocus.FUNCTION) }
+    var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
 
     fun appendToActive(token: String) {
+        val (clean, _) = unpackCursorTemplate(token)
         when (activeField) {
-            IntegralFieldFocus.FUNCTION -> functionExpr += token
-            IntegralFieldFocus.LOWER_LIMIT -> lowerBound += token
-            IntegralFieldFocus.UPPER_LIMIT -> upperBound += token
+            IntegralFieldFocus.FUNCTION -> functionExpr += clean
+            IntegralFieldFocus.LOWER_LIMIT -> lowerBound += clean
+            IntegralFieldFocus.UPPER_LIMIT -> upperBound += clean
         }
     }
 
@@ -173,8 +178,8 @@ fun IntegralBuilderPanel(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // Top Form Section (Header, Function, Collapsible Limits, Indefinite Toggle)
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -190,7 +195,7 @@ fun IntegralBuilderPanel(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(colors.primaryContainer),
                             contentAlignment = Alignment.Center,
@@ -203,7 +208,7 @@ fun IntegralBuilderPanel(
                         }
                         Text(
                             text = titleText,
-                            style = MaterialTheme.typography.titleSmall.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = colors.onSurface,
@@ -214,7 +219,7 @@ fun IntegralBuilderPanel(
                     val closePressed by closeInteraction.collectIsPressedAsState()
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(34.dp)
                             .expressivePressScale(
                                 isPressed = closePressed,
                                 pressedScale = bounce.pressedScale,
@@ -246,7 +251,7 @@ fun IntegralBuilderPanel(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 // 2. Function Section + Tappable Differential Variable Chip
                 Row(
@@ -263,6 +268,7 @@ fun IntegralBuilderPanel(
                     Row(
                         modifier = Modifier
                             .weight(1f)
+                            .sizeIn(minHeight = 48.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(colors.surfaceContainer)
                             .border(
@@ -271,18 +277,18 @@ fun IntegralBuilderPanel(
                                 shape = RoundedCornerShape(20.dp),
                             )
                             .clickable { activeField = IntegralFieldFocus.FUNCTION }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = functionHeading,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = if (fnFocused) colors.primary else colors.onSurfaceVariant,
                         )
                         Text(
                             text = functionExpr.ifEmpty { functionPlaceholder },
-                            style = MaterialTheme.typography.bodyLarge.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Medium,
                             ),
                             color = if (functionExpr.isEmpty()) {
@@ -292,7 +298,7 @@ fun IntegralBuilderPanel(
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 8.dp),
+                            modifier = Modifier.padding(start = 10.dp),
                         )
                     }
 
@@ -301,7 +307,7 @@ fun IntegralBuilderPanel(
                     val varPressed by varInteraction.collectIsPressedAsState()
                     Box(
                         modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
+                            .sizeIn(minWidth = 54.dp, minHeight = 48.dp)
                             .expressivePressScale(
                                 isPressed = varPressed,
                                 pressedScale = bounce.pressedScale,
@@ -328,7 +334,7 @@ fun IntegralBuilderPanel(
                                     DIFFERENTIAL_VARS.size
                                 variable = DIFFERENTIAL_VARS[nextIdx]
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         AnimatedContent(
@@ -338,7 +344,7 @@ fun IntegralBuilderPanel(
                         ) { diffText ->
                             Text(
                                 text = diffText,
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                                 color = colors.onSecondaryContainer,
@@ -358,7 +364,7 @@ fun IntegralBuilderPanel(
                     ),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -366,7 +372,7 @@ fun IntegralBuilderPanel(
                         ) {
                             Text(
                                 text = limitsHeading,
-                                style = MaterialTheme.typography.labelSmall.copy(
+                                style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
                                 color = colors.onSurfaceVariant,
@@ -374,7 +380,7 @@ fun IntegralBuilderPanel(
                             )
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 QUICK_BOUNDS.forEach { bound ->
                                     Box(
@@ -394,22 +400,22 @@ fun IntegralBuilderPanel(
                                                     activeField = IntegralFieldFocus.UPPER_LIMIT
                                                 }
                                             }
-                                            .padding(horizontal = 9.dp, vertical = 2.dp),
+                                            .padding(horizontal = 11.dp, vertical = 4.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = bound,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = colors.onSurface,
                                         )
                                     }
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             IntegralBoundRow(
                                 label = lowerLabel,
@@ -439,7 +445,7 @@ fun IntegralBuilderPanel(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // 4. Indefinite Toggle Row directly below Limits
                 val toggleInteraction = remember { MutableInteractionSource() }
@@ -466,7 +472,7 @@ fun IntegralBuilderPanel(
                                 activeField = IntegralFieldFocus.FUNCTION
                             }
                         }
-                        .padding(horizontal = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -482,11 +488,11 @@ fun IntegralBuilderPanel(
                                     activeField = IntegralFieldFocus.FUNCTION
                                 }
                             },
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(38.dp),
                         )
                         Text(
                             text = indefiniteLabel,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.titleSmall,
                             color = colors.onSurface,
                             modifier = Modifier.padding(start = 6.dp),
                         )
@@ -525,7 +531,7 @@ fun IntegralBuilderPanel(
                                 )
                                 onConfirmInsert(composed)
                             }
-                            .padding(horizontal = 18.dp, vertical = 7.dp),
+                            .padding(horizontal = 22.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -539,18 +545,29 @@ fun IntegralBuilderPanel(
                 }
             }
 
-            // 5. Compact Docked Math Keypad (prevents system QWERTY keyboard popup)
+            // 5. Compact Docked Math Keypad filling remaining height comfortably
             IntegralCompactKeypad(
                 variable = variable,
                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
                 onToken = ::appendToActive,
                 onBackspace = ::backspaceActive,
                 onClear = ::clearActive,
+                onOpenCatalog = { showCatalogSheet = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false),
+                    .weight(1f),
             )
         }
+    }
+
+    if (showCatalogSheet) {
+        MoreSymbolsBottomSheet(
+            onInsertSymbol = { token ->
+                appendToActive(token)
+                showCatalogSheet = false
+            },
+            onDismiss = { showCatalogSheet = false },
+        )
     }
 }
 
@@ -571,6 +588,7 @@ private fun IntegralBoundRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .sizeIn(minHeight = 42.dp)
             .clip(shape)
             .background(colors.surfaceContainer)
             .border(
@@ -579,18 +597,18 @@ private fun IntegralBoundRow(
                 shape = shape,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = if (focused) colors.primary else colors.onSurfaceVariant,
         )
         Text(
             text = value.ifEmpty { "0" },
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
             color = if (value.isEmpty()) colors.onSurfaceVariant.copy(alpha = 0.45f) else colors.onSurface,
             maxLines = 1,
         )
@@ -604,6 +622,7 @@ private fun IntegralCompactKeypad(
     onToken: (String) -> Unit,
     onBackspace: () -> Unit,
     onClear: () -> Unit,
+    onOpenCatalog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -611,36 +630,44 @@ private fun IntegralCompactKeypad(
     val haptic = LocalHapticFeedback.current
     val bounce = prefs.motionBounceMode
     val decGlyph = if (useCommaDecimal) "," else "."
+    val backspaceDesc = stringResource(R.string.cd_key_backspace)
+    val catalogDesc = stringResource(R.string.cd_more_symbols)
 
     val rows = remember(variable, decGlyph) {
         listOf(
             listOf(variable to variable, "^" to "^", "sin" to "sin(", "cos" to "cos(", "eˣ" to "e^(", "ln" to "ln("),
-            listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "⌫" to "BS"),
+            listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "BS" to "BS"),
             listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", ")" to ")", "C" to "CLR"),
             listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+", "π" to "π"),
-            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", "sec" to "sec(", "1/x" to "1/$variable", "x²" to "$variable^2"),
+            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", "1/x" to "1/$variable", "x²" to "$variable^2", "f(x)" to "CATALOG"),
         )
     }
 
     Column(
-        modifier = modifier.padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         rows.forEach { rowItems ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .heightIn(min = 38.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 rowItems.forEach { (label, token) ->
                     val isUtility = token == "BS" || token == "CLR"
+                    val isCatalog = token == "CATALOG"
                     val isAccent = label == variable || label == "π"
                     val bg = when {
                         isUtility -> colors.errorContainer.copy(alpha = 0.72f)
+                        isCatalog -> colors.secondaryContainer
                         isAccent -> colors.primaryContainer.copy(alpha = 0.80f)
                         else -> colors.surfaceContainerHigh
                     }
                     val fg = when {
                         isUtility -> colors.onErrorContainer
+                        isCatalog -> colors.onSecondaryContainer
                         isAccent -> colors.onPrimaryContainer
                         else -> colors.onSurface
                     }
@@ -650,15 +677,23 @@ private fun IntegralCompactKeypad(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(34.dp)
+                            .fillMaxHeight()
                             .expressivePressScale(
                                 isPressed = pressed,
                                 pressedScale = bounce.pressedScale,
                                 dampingRatio = bounce.dampingRatio,
                                 stiffness = bounce.stiffness,
                             )
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .background(bg)
+                            .semantics {
+                                role = Role.Button
+                                if (token == "BS") {
+                                    contentDescription = backspaceDesc
+                                } else if (isCatalog) {
+                                    contentDescription = catalogDesc
+                                }
+                            }
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,
@@ -669,17 +704,29 @@ private fun IntegralCompactKeypad(
                                 when (token) {
                                     "BS" -> onBackspace()
                                     "CLR" -> onClear()
+                                    "CATALOG" -> onOpenCatalog()
                                     else -> onToken(token)
                                 }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = fg,
-                            maxLines = 1,
-                        )
+                        if (token == "BS") {
+                            Icon(
+                                imageVector = GeekulatorIcons.Backspace,
+                                contentDescription = null,
+                                tint = fg,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        } else {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = if (isCatalog) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = fg,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
