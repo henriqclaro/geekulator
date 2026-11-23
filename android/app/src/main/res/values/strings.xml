@@ -323,4 +323,10 @@
     <string name="derivative_symbolic_label">Symbolic</string>
     <string name="cd_derivative_close">Close derivative composer</string>
     <string name="cd_derivative_variable">Differentiation variable %1$s. Tap to cycle</string>
+    <string name="series_sum_title">Summation</string>
+    <string name="series_prod_title">Product</string>
+    <string name="series_start_limit">Start (%1$s =)</string>
+    <string name="series_end_limit">End (b)</string>
+    <string name="cd_series_close">Close series composer</string>
+    <string name="cd_series_variable">Index variable %1$s. Tap to cycle</string>
 </resources>

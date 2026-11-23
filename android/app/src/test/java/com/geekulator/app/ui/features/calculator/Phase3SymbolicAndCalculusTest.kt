@@ -125,6 +125,26 @@ class Phase3SymbolicAndCalculusTest {
                 isSymbolic = true,
             ),
         )
+        assertEquals(
+            "∑(k = 1, 10) k^2",
+            com.geekulator.app.ui.components.formatComposedSeries(
+                termExpr = "k^2",
+                variable = "k",
+                startBound = "1",
+                endBound = "10",
+                isProduct = false,
+            ),
+        )
+        assertEquals(
+            "∏(n = 1, 5) n",
+            com.geekulator.app.ui.components.formatComposedSeries(
+                termExpr = "n",
+                variable = "n",
+                startBound = "1",
+                endBound = "5",
+                isProduct = true,
+            ),
+        )
 
         val fakeEngine = object : CalcEngineGateway {
             override fun createCancelToken(): CancelToken = object : CancelToken {

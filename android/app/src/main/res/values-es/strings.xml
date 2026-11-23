@@ -323,4 +323,10 @@
     <string name="derivative_symbolic_label">Simbólica</string>
     <string name="cd_derivative_close">Cerrar compositor de derivada</string>
     <string name="cd_derivative_variable">Variable de derivación %1$s. Toca para cambiar</string>
+    <string name="series_sum_title">Sumatorio</string>
+    <string name="series_prod_title">Productorio</string>
+    <string name="series_start_limit">Inicio (%1$s =)</string>
+    <string name="series_end_limit">Fin (b)</string>
+    <string name="cd_series_close">Cerrar compositor de serie</string>
+    <string name="cd_series_variable">Variable de índice %1$s. Toca para cambiar</string>
 </resources>

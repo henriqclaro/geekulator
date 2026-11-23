@@ -101,6 +101,7 @@ import com.geekulator.app.ui.components.MoreSymbolsBottomSheet
 import com.geekulator.app.ui.components.PersistentScientificSidePanel
 import com.geekulator.app.ui.components.RichMathEditor
 import com.geekulator.app.ui.components.SavedVariablesBottomSheet
+import com.geekulator.app.ui.components.SeriesBuilderPanel
 import com.geekulator.app.ui.components.SettingsBottomSheet
 import com.geekulator.app.ui.features.converter.ConverterScreen
 import com.geekulator.app.ui.features.graphing.GraphingWorkspaceScreen
@@ -118,6 +119,8 @@ private const val INTEGRAL_TEMPLATE_TRIGGER = "∫(|, )  dx"
 private const val INTEGRAL_INDEF_TRIGGER = "∫ | dx"
 private const val DERIVATIVE_SYM_TRIGGER = "d/dx(|)"
 private const val DERIVATIVE_POINT_TRIGGER = "d/dx(|) | x = "
+private const val SUM_TEMPLATE_TRIGGER = "∑(k = |, ) "
+private const val PROD_TEMPLATE_TRIGGER = "∏(k = |, ) "
 
 private enum class MathComposerMode {
     NONE,
@@ -125,6 +128,8 @@ private enum class MathComposerMode {
     INTEGRAL_INDEFINITE,
     DERIVATIVE_POINT,
     DERIVATIVE_SYMBOLIC,
+    SUMMATION,
+    PRODUCT,
 }
 
 @Composable
@@ -194,6 +199,8 @@ fun CalculatorScreen(
             INTEGRAL_INDEF_TRIGGER -> activeComposer = MathComposerMode.INTEGRAL_INDEFINITE
             DERIVATIVE_SYM_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_SYMBOLIC
             DERIVATIVE_POINT_TRIGGER -> activeComposer = MathComposerMode.DERIVATIVE_POINT
+            SUM_TEMPLATE_TRIGGER -> activeComposer = MathComposerMode.SUMMATION
+            PROD_TEMPLATE_TRIGGER -> activeComposer = MathComposerMode.PRODUCT
             else -> onInsertToken(token, consumeAlt)
         }
     }
@@ -577,6 +584,20 @@ private fun CompactPortraitCalculatorLayout(
                                     -> {
                                         DerivativeBuilderPanel(
                                             initialSymbolic = composerMode == MathComposerMode.DERIVATIVE_SYMBOLIC,
+                                            onConfirmInsert = { composed ->
+                                                onInsertToken(composed, false)
+                                                onDismissComposer()
+                                            },
+                                            onDismiss = onDismissComposer,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+
+                                    MathComposerMode.SUMMATION,
+                                    MathComposerMode.PRODUCT,
+                                    -> {
+                                        SeriesBuilderPanel(
+                                            isProduct = composerMode == MathComposerMode.PRODUCT,
                                             onConfirmInsert = { composed ->
                                                 onInsertToken(composed, false)
                                                 onDismissComposer()
@@ -1039,6 +1060,20 @@ private fun ExpandedLandscapeCalculatorLayout(
                     -> {
                         DerivativeBuilderPanel(
                             initialSymbolic = composerMode == MathComposerMode.DERIVATIVE_SYMBOLIC,
+                            onConfirmInsert = { composed ->
+                                onInsertToken(composed, false)
+                                onDismissComposer()
+                            },
+                            onDismiss = onDismissComposer,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    MathComposerMode.SUMMATION,
+                    MathComposerMode.PRODUCT,
+                    -> {
+                        SeriesBuilderPanel(
+                            isProduct = composerMode == MathComposerMode.PRODUCT,
                             onConfirmInsert = { composed ->
                                 onInsertToken(composed, false)
                                 onDismissComposer()

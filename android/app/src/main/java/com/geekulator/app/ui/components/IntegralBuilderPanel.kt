@@ -616,6 +616,21 @@ private fun IntegralBoundRow(
     }
 }
 
+private fun variableExponentLabel(variable: String): String {
+    val sup = when (variable) {
+        "x" -> "ˣ"
+        "t" -> "ᵗ"
+        "y" -> "ʸ"
+        "u" -> "ᵘ"
+        "k" -> "ᵏ"
+        "n" -> "ⁿ"
+        "i" -> "ⁱ"
+        "j" -> "ʲ"
+        else -> "^$variable"
+    }
+    return "e$sup"
+}
+
 @Composable
 internal fun IntegralCompactKeypad(
     variable: String,
@@ -633,14 +648,17 @@ internal fun IntegralCompactKeypad(
     val decGlyph = if (useCommaDecimal) "," else "."
     val backspaceDesc = stringResource(R.string.cd_key_backspace)
     val catalogDesc = stringResource(R.string.cd_more_symbols)
+    val expVarLabel = remember(variable) { variableExponentLabel(variable) }
+    val invVarLabel = "1/$variable"
+    val sqVarLabel = "${variable}²"
 
-    val rows = remember(variable, decGlyph) {
+    val rows = remember(variable, decGlyph, expVarLabel, invVarLabel, sqVarLabel) {
         listOf(
-            listOf(variable to variable, "^" to "^", "sin" to "sin(", "cos" to "cos(", "eˣ" to "e^(", "ln" to "ln("),
+            listOf(variable to variable, "^" to "^", "sin" to "sin(", "cos" to "cos(", expVarLabel to "e^(", "ln" to "ln("),
             listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "BS" to "BS"),
             listOf("4" to "4", "5" to "5", "6" to "6", "×" to "*", ")" to ")", "C" to "CLR"),
             listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+", "π" to "π"),
-            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", "1/x" to "1/$variable", "x²" to "$variable^2", "f(x)" to "CATALOG"),
+            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", invVarLabel to "1/$variable", sqVarLabel to "$variable^2", "f(x)" to "CATALOG"),
         )
     }
 
@@ -660,6 +678,10 @@ internal fun IntegralCompactKeypad(
                     val isUtility = token == "BS" || token == "CLR"
                     val isCatalog = token == "CATALOG"
                     val isAccent = label == variable || label == "π"
+                    val isDynamicVarKey = label == variable ||
+                        label == expVarLabel ||
+                        label == invVarLabel ||
+                        label == sqVarLabel
                     val bg = when {
                         isUtility -> colors.errorContainer.copy(alpha = 0.72f)
                         isCatalog -> colors.secondaryContainer
@@ -729,6 +751,21 @@ internal fun IntegralCompactKeypad(
                                 tint = fg,
                                 modifier = Modifier.size(19.dp),
                             )
+                        } else if (isDynamicVarKey) {
+                            AnimatedContent(
+                                targetState = label,
+                                transitionSpec = { expressiveContentTransform() },
+                                label = "composer_dynamic_var_key",
+                            ) { animLabel ->
+                                Text(
+                                    text = animLabel,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = fg,
+                                    maxLines = 1,
+                                )
+                            }
                         } else {
                             Text(
                                 text = label,
