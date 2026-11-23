@@ -881,7 +881,12 @@ private fun ReadoutFooter(
 
                 state.committedDisplay != null -> {
                     val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
+                    val boolCommitted = state.committedValue as? CalcValue.Boolean
                     val activeDisplay = when {
+                        boolCommitted != null -> stringResource(
+                            if (boolCommitted.value) R.string.boolean_true else R.string.boolean_false,
+                        )
+
                         state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
                             state.committedAlternateDisplay == null ->
                             stringResource(R.string.result_prime_unavailable)
@@ -900,6 +905,11 @@ private fun ReadoutFooter(
                             numberStyle,
                         )
                     }
+                    val committedColor = when {
+                        boolCommitted != null && !boolCommitted.value ->
+                            MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.primary
+                    }
                     Text(
                         text = activeDisplay,
                         style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
@@ -909,32 +919,48 @@ private fun ReadoutFooter(
                         } else {
                             MaterialTheme.typography.displaySmall
                         },
-                        color = MaterialTheme.colorScheme.primary,
+                        color = committedColor,
                         textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ProgressiveDisclosureBar(
-                        committedDisplay = state.committedDisplay,
-                        committedExactRational = state.committedExactRational,
-                        committedValue = state.committedValue,
-                        disclosureMode = state.committedDisclosureMode,
-                        onSelectDisclosureMode = onSelectDisclosureMode,
-                        onConvertUnit = onConvertUnit,
-                        onSymbolicAction = onSymbolicAction,
-                    )
+                    if (boolCommitted == null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        ProgressiveDisclosureBar(
+                            committedDisplay = state.committedDisplay,
+                            committedExactRational = state.committedExactRational,
+                            committedValue = state.committedValue,
+                            disclosureMode = state.committedDisclosureMode,
+                            onSelectDisclosureMode = onSelectDisclosureMode,
+                            onConvertUnit = onConvertUnit,
+                            onSymbolicAction = onSymbolicAction,
+                        )
+                    }
                 }
 
                 state.previewDisplay != null -> {
                     val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
-                    val previewText = EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                        state.previewDisplay,
-                        numberStyle,
-                    )
+                    val boolPreview = state.previewValue as? CalcValue.Boolean
+                    val previewText = if (boolPreview != null) {
+                        EQUALS_PREFIX + stringResource(
+                            if (boolPreview.value) R.string.boolean_true else R.string.boolean_false,
+                        )
+                    } else {
+                        EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                            state.previewDisplay,
+                            numberStyle,
+                        )
+                    }
+                    val previewColor = when {
+                        boolPreview != null && boolPreview.value ->
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                        boolPreview != null ->
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                    }
                     Text(
                         text = previewText,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                        color = previewColor,
                         textAlign = TextAlign.End,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1057,6 +1083,7 @@ private fun LivePreviewSuggestionRow(
         }
 
         is CalcValue.Matrix -> Unit
+        is CalcValue.Boolean -> Unit
     }
 }
 

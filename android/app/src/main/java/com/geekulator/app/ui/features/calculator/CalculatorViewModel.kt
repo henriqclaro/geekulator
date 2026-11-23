@@ -293,6 +293,7 @@ class CalculatorViewModel(
             is CalcValue.Quantity -> targetValue.formatted
             is CalcValue.Symbolic -> targetValue.pretty
             is CalcValue.Matrix -> "[${targetValue.rows}×${targetValue.cols}]"
+            is CalcValue.Boolean -> targetValue.value.toString()
         }
         val baseExact = state.committedExactRational ?: state.previewExactRational
 
@@ -397,6 +398,7 @@ class CalculatorViewModel(
                     is CalcValue.Quantity -> value.formatted
                     is CalcValue.Symbolic -> value.pretty
                     is CalcValue.Matrix -> "[${value.rows}×${value.cols}]"
+                    is CalcValue.Boolean -> value.value.toString()
                 }
                 _uiState.update {
                     it.copy(
@@ -1091,6 +1093,19 @@ class CalculatorViewModel(
                                 )
                             }
                         }
+
+                        is CalcValue.Boolean -> {
+                            _uiState.update {
+                                it.copy(
+                                    previewValue = value,
+                                    previewDisplay = value.value.toString(),
+                                    previewExactRational = null,
+                                    error = null,
+                                    errorSpan = null,
+                                    isEvaluating = false,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1155,6 +1170,7 @@ class CalculatorViewModel(
                         is CalcValue.Quantity -> value.formatted
                         is CalcValue.Symbolic -> value.pretty
                         is CalcValue.Matrix -> "[${value.rows}×${value.cols}]"
+                        is CalcValue.Boolean -> value.value.toString()
                     }
                     val exactRational = (value as? CalcValue.Scalar)?.exactRational
 

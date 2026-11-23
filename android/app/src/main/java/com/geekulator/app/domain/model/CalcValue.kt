@@ -35,6 +35,10 @@ sealed interface CalcValue {
         val cols: Int,
         val cells: List<String>,
     ) : CalcValue
+
+    data class Boolean(
+        val value: kotlin.Boolean,
+    ) : CalcValue
 }
 
 enum class SymbolicAction {

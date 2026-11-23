@@ -2968,6 +2968,12 @@ sealed class FfiCalcError {
     object NoClosedFormAntiderivative : FfiCalcError()
     
     
+    object OrderingUndefinedForType : FfiCalcError()
+    
+    
+    object UnboundVariableInInequality : FfiCalcError()
+    
+    
     object InternalError : FfiCalcError()
     
     
@@ -3018,7 +3024,9 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
             14 -> FfiCalcError.InvalidMatrixDimensions
             15 -> FfiCalcError.SerializationError
             16 -> FfiCalcError.NoClosedFormAntiderivative
-            17 -> FfiCalcError.InternalError
+            17 -> FfiCalcError.OrderingUndefinedForType
+            18 -> FfiCalcError.UnboundVariableInInequality
+            19 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -3130,6 +3138,18 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 4UL
             )
         }
+        is FfiCalcError.OrderingUndefinedForType -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiCalcError.UnboundVariableInInequality -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is FfiCalcError.InternalError -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -3214,8 +3234,16 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 buf.putInt(16)
                 Unit
             }
-            is FfiCalcError.InternalError -> {
+            is FfiCalcError.OrderingUndefinedForType -> {
                 buf.putInt(17)
+                Unit
+            }
+            is FfiCalcError.UnboundVariableInInequality -> {
+                buf.putInt(18)
+                Unit
+            }
+            is FfiCalcError.InternalError -> {
+                buf.putInt(19)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -3326,6 +3354,15 @@ sealed class FfiEvalValue {
         companion object
     }
     
+    data class Boolean(
+        val `value`: kotlin.Boolean) : FfiEvalValue()
+        
+    {
+        
+
+        companion object
+    }
+    
 
     
 
@@ -3371,6 +3408,9 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterUInt.read(buf),
                 FfiConverterUInt.read(buf),
                 FfiConverterSequenceString.read(buf),
+                )
+            6 -> FfiEvalValue.Boolean(
+                FfiConverterBoolean.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -3427,6 +3467,13 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 + FfiConverterSequenceString.allocationSize(value.`cells`)
             )
         }
+        is FfiEvalValue.Boolean -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`value`)
+            )
+        }
     }
 
     override fun write(value: FfiEvalValue, buf: ByteBuffer) {
@@ -3469,6 +3516,11 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 FfiConverterUInt.write(value.`rows`, buf)
                 FfiConverterUInt.write(value.`cols`, buf)
                 FfiConverterSequenceString.write(value.`cells`, buf)
+                Unit
+            }
+            is FfiEvalValue.Boolean -> {
+                buf.putInt(6)
+                FfiConverterBoolean.write(value.`value`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

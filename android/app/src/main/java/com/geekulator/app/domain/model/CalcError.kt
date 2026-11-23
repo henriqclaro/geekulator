@@ -47,5 +47,9 @@ sealed interface CalcError {
 
     data object NoClosedFormAntiderivative : CalcError
 
+    data object OrderingUndefinedForType : CalcError
+
+    data object UnboundVariableInInequality : CalcError
+
     data object InternalError : CalcError
 }

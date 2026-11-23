@@ -333,4 +333,17 @@
     <string name="series_end_limit">Ende (b)</string>
     <string name="cd_series_close">Reihen-Composer schließen</string>
     <string name="cd_series_variable">Indexvariable %1$s. Tippen zum Wechseln</string>
+
+    <!-- Relationen, Logik und Prozent -->
+    <string name="boolean_true">Wahr</string>
+    <string name="boolean_false">Falsch</string>
+    <string name="error_ordering_undefined">Ordnungsvergleich für diesen Typ nicht definiert</string>
+    <string name="error_unbound_variable_in_inequality">Ungleichung erfordert gebundene Zahlenwerte</string>
+    <string name="category_logic">Logik &amp; Relationen</string>
+    <string name="cat_fn_if_title">Bedingte Verzweigung</string>
+    <string name="cat_fn_if_desc">Wertet die Bedingung aus und gibt den passenden Zweig zurück</string>
+    <string name="cat_fn_chained_ineq_title">Verkettete Ungleichung</string>
+    <string name="cat_fn_chained_ineq_desc">Prüft mehrere geordnete Grenzen mit Zahlen oder Einheiten</string>
+    <string name="cat_fn_identity_title">Symbolische Identität</string>
+    <string name="cat_fn_identity_desc">Prüft algebraische oder trigonometrische Gleichheit</string>
 </resources>

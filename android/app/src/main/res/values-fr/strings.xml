@@ -333,4 +333,17 @@
     <string name="series_end_limit">Fin (b)</string>
     <string name="cd_series_close">Fermer le compositeur de série</string>
     <string name="cd_series_variable">Variable d\'indice %1$s. Appuyez pour changer</string>
+
+    <!-- Relations, Logique et Pourcentage -->
+    <string name="boolean_true">Vrai</string>
+    <string name="boolean_false">Faux</string>
+    <string name="error_ordering_undefined">La comparaison d\'ordre n\'est pas définie pour ce type</string>
+    <string name="error_unbound_variable_in_inequality">L\'inégalité nécessite des valeurs numériques définies</string>
+    <string name="category_logic">Logique et Relations</string>
+    <string name="cat_fn_if_title">Branche Conditionnelle</string>
+    <string name="cat_fn_if_desc">Évalue la condition et renvoie la branche correspondante</string>
+    <string name="cat_fn_chained_ineq_title">Inégalité Enchaînée</string>
+    <string name="cat_fn_chained_ineq_desc">Vérifie plusieurs bornes avec nombres ou unités</string>
+    <string name="cat_fn_identity_title">Identité Symbolique</string>
+    <string name="cat_fn_identity_desc">Vérifie l\'équivalence algébrique ou trigonométrique</string>
 </resources>

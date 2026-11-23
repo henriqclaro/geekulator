@@ -333,4 +333,17 @@
     <string name="series_end_limit">End (b)</string>
     <string name="cd_series_close">Close series composer</string>
     <string name="cd_series_variable">Index variable %1$s. Tap to cycle</string>
+
+    <!-- Relational, Logical & Percentage Evaluation -->
+    <string name="boolean_true">True</string>
+    <string name="boolean_false">False</string>
+    <string name="error_ordering_undefined">Ordering comparison is undefined for this type</string>
+    <string name="error_unbound_variable_in_inequality">Inequality requires bound numeric values</string>
+    <string name="category_logic">Logic &amp; Relations</string>
+    <string name="cat_fn_if_title">Conditional Branch</string>
+    <string name="cat_fn_if_desc">Evaluates condition and returns the matching branch</string>
+    <string name="cat_fn_chained_ineq_title">Chained Inequality</string>
+    <string name="cat_fn_chained_ineq_desc">Checks multiple ordered bounds with units or numbers</string>
+    <string name="cat_fn_identity_title">Symbolic Identity</string>
+    <string name="cat_fn_identity_desc">Verifies algebraic or trigonometric equivalence</string>
 </resources>

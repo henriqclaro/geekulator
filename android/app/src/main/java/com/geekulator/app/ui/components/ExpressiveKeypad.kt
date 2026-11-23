@@ -105,7 +105,7 @@ enum class KeyToneRole {
     UTILITY,
     CONTEXTUAL,
     MODE_CYCLE,
-    COMMIT_SPLIT,
+    COMMIT,
 }
 
 enum class KeyActionType {
@@ -337,7 +337,7 @@ object DefaultKeypadLayout {
                     toneRole = KeyToneRole.OPERATOR,
                 ),
             ),
-            // Row 5: 0, ., [Contextual Slot 3], SplitButton = (zero duplicate ;)
+            // Row 5: 0, ., [Contextual Slot 3], %, = (uniform 5x5 single-cell grid)
             listOf(
                 KeypadKeySpec(
                     id = "num0",
@@ -350,11 +350,22 @@ object DefaultKeypadLayout {
                 decimalKey,
                 slotRow5Col3,
                 KeypadKeySpec(
+                    id = "percent",
+                    primaryGlyph = "%",
+                    primaryInsert = "%",
+                    secondaryGlyph = "‰",
+                    secondaryInsert = "‰",
+                    variants = listOf("‰"),
+                    toneRole = KeyToneRole.OPERATOR,
+                ),
+                KeypadKeySpec(
                     id = "commit_equals",
                     primaryGlyph = EQUALS_GLYPH,
                     primaryInsert = EQUALS_GLYPH,
-                    variants = listOf("≈", "≠", "≤", "≥", "<", ">"),
-                    toneRole = KeyToneRole.COMMIT_SPLIT,
+                    secondaryGlyph = "≠",
+                    secondaryInsert = "≠",
+                    variants = listOf("≠", "==", "<", "≤", ">", "≥"),
+                    toneRole = KeyToneRole.COMMIT,
                     actionType = KeyActionType.COMMIT,
                     contentDescRes = R.string.cd_key_commit,
                 ),
@@ -580,28 +591,14 @@ fun ExpressiveKeypad(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         rowSpecs.forEach { spec ->
-                            val cellWeight = if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) 2f else 1f
                             when (spec.toneRole) {
-                                KeyToneRole.COMMIT_SPLIT -> {
-                                    ExpressiveCommitSplitButton(
-                                        spec = spec,
-                                        onCommit = onCommit,
-                                        onSelectVariant = { variant ->
-                                            onInsertToken(variant, false)
-                                        },
-                                        modifier = Modifier
-                                            .weight(cellWeight)
-                                            .fillMaxHeight(),
-                                    )
-                                }
-
                                 KeyToneRole.MODE_CYCLE -> {
                                     ContextualModeCycleKey(
                                         activeContext = keypadContext,
                                         onCycleContext = onCycleKeypadContext,
                                         onSelectContext = onSelectKeypadContext,
                                         modifier = Modifier
-                                            .weight(cellWeight)
+                                            .weight(1f)
                                             .fillMaxHeight(),
                                     )
                                 }
@@ -630,7 +627,7 @@ fun ExpressiveKeypad(
                                             onInsertToken(variant, false)
                                         },
                                         modifier = Modifier
-                                            .weight(cellWeight)
+                                            .weight(1f)
                                             .fillMaxHeight(),
                                     )
                                 }
@@ -1010,6 +1007,7 @@ fun MorphingExpressiveKey(
     remember { DefaultKeypadLayout.canonicalPolygonMorph }
 
     val baseContainerColor = when {
+        spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
         isDestructiveKey -> lerp(scheme.surfaceContainerHighest, scheme.errorContainer, 0.32f)
         spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
@@ -1022,6 +1020,7 @@ fun MorphingExpressiveKey(
     }
 
     val primaryContentColor = when {
+        spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
         isDestructiveKey -> lerp(scheme.onSurface, scheme.error, 0.55f)
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
         spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
@@ -1163,7 +1162,11 @@ fun MorphingExpressiveKey(
                     Text(
                         text = spec.secondaryGlyph.orEmpty(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
+                        color = if (spec.toneRole == KeyToneRole.COMMIT) {
+                            scheme.onPrimary.copy(alpha = 0.85f)
+                        } else {
+                            scheme.onSurfaceVariant.copy(alpha = 0.88f)
+                        },
                     )
                 }
             }
@@ -1205,188 +1208,6 @@ fun MorphingExpressiveKey(
         }
 
         // Gboard-style Long-Press Variant Selector Pill
-        if (showVariantsPopup && spec.variants.isNotEmpty()) {
-            GboardVariantPopup(
-                variants = spec.variants,
-                onSelectVariant = { chosen ->
-                    showVariantsPopup = false
-                    if (prefs.hapticsEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onSelectVariant(chosen)
-                },
-                onDismiss = { showVariantsPopup = false },
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ExpressiveCommitSplitButton(
-    spec: KeypadKeySpec,
-    onCommit: () -> Unit,
-    onSelectVariant: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val haptic = LocalHapticFeedback.current
-    val prefs = LocalUserThemePreferences.current
-    val bounce = prefs.motionBounceMode
-    var showVariantsPopup by remember { mutableStateOf(false) }
-    val commitDescription = stringResource(R.string.cd_key_commit)
-    val variantsDescription = stringResource(R.string.cd_key_commit_variants)
-    val equalsLabel = spec.primaryGlyph
-
-    val leadingInteraction = remember { MutableInteractionSource() }
-    val leadingPressed by leadingInteraction.collectIsPressedAsState()
-    val pressProgressState = animateFloatAsState(
-        targetValue = if (leadingPressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = bounce.dampingRatio, stiffness = bounce.stiffness),
-        label = "split_commit_scale",
-    )
-
-    val outerCornerDp = (prefs.cornerRoundness * 26f).dp.coerceIn(10.dp, 26.dp)
-    val pressedOuterDp = (outerCornerDp + 6.dp).coerceAtMost(28.dp)
-    val innerSeamDp = 7.dp
-    val pressedInnerDp = 16.dp
-
-    val leadingShapes = remember(outerCornerDp, pressedOuterDp) {
-        SplitButtonShapes(
-            shape = RoundedCornerShape(
-                topStart = outerCornerDp,
-                bottomStart = outerCornerDp,
-                topEnd = innerSeamDp,
-                bottomEnd = innerSeamDp,
-            ),
-            pressedShape = RoundedCornerShape(
-                topStart = pressedOuterDp,
-                bottomStart = pressedOuterDp,
-                topEnd = pressedInnerDp,
-                bottomEnd = pressedInnerDp,
-            ),
-            checkedShape = RoundedCornerShape(
-                topStart = pressedOuterDp,
-                bottomStart = pressedOuterDp,
-                topEnd = pressedInnerDp,
-                bottomEnd = pressedInnerDp,
-            ),
-        )
-    }
-
-    val trailingShapes = remember(outerCornerDp, pressedOuterDp) {
-        SplitButtonShapes(
-            shape = RoundedCornerShape(
-                topStart = innerSeamDp,
-                bottomStart = innerSeamDp,
-                topEnd = outerCornerDp,
-                bottomEnd = outerCornerDp,
-            ),
-            pressedShape = RoundedCornerShape(
-                topStart = pressedInnerDp,
-                bottomStart = pressedInnerDp,
-                topEnd = pressedOuterDp,
-                bottomEnd = pressedOuterDp,
-            ),
-            checkedShape = RoundedCornerShape(
-                topStart = pressedInnerDp,
-                bottomStart = pressedInnerDp,
-                topEnd = pressedOuterDp,
-                bottomEnd = pressedOuterDp,
-            ),
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .sizeIn(minWidth = 96.dp, minHeight = 48.dp)
-            .graphicsLayer {
-                val p = pressProgressState.value.coerceIn(0f, 1f)
-                val s = 1f - (1f - bounce.pressedScale) * p
-                scaleX = s
-                scaleY = s
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        SplitButtonLayout(
-            modifier = Modifier.fillMaxSize(),
-            spacing = 4.dp,
-            leadingButton = {
-                SplitButtonDefaults.LeadingButton(
-                    onClick = {
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onCommit()
-                    },
-                    shapes = leadingShapes,
-                    interactionSource = leadingInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth(0.70f)
-                        .fillMaxHeight()
-                        .semantics { contentDescription = commitDescription },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = equalsLabel,
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                    }
-                }
-            },
-            trailingButton = {
-                SplitButtonDefaults.TrailingButton(
-                    checked = showVariantsPopup,
-                    onCheckedChange = { checked ->
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        showVariantsPopup = checked
-                    },
-                    shapes = trailingShapes,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight()
-                        .semantics { contentDescription = variantsDescription },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (showVariantsPopup) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        contentColor = if (showVariantsPopup) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        },
-                    ),
-                    contentPadding = PaddingValues(0.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (showVariantsPopup) {
-                                GeekulatorIcons.ChevronDown
-                            } else {
-                                GeekulatorIcons.ChevronUp
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            },
-        )
-
         if (showVariantsPopup && spec.variants.isNotEmpty()) {
             GboardVariantPopup(
                 variants = spec.variants,

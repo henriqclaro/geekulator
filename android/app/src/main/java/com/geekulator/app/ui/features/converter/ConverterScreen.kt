@@ -810,7 +810,7 @@ private fun ConverterNumericKeypad(
                 KeypadKeySpec("c0", "0", toneRole = KeyToneRole.NUMERIC),
                 KeypadKeySpec("c_dot", decimalGlyph, primaryInsert = ".", toneRole = KeyToneRole.NUMERIC),
                 KeypadKeySpec("c_00", "00", toneRole = KeyToneRole.NUMERIC),
-                KeypadKeySpec("c_send", "", toneRole = KeyToneRole.COMMIT_SPLIT),
+                KeypadKeySpec("c_send", "", toneRole = KeyToneRole.COMMIT),
             ),
         )
     }

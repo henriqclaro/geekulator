@@ -483,6 +483,8 @@ class UniFFiCalcEngineGateway(
                 cols = value.cols.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt(),
                 cells = value.cells,
             )
+
+            is FfiEvalValue.Boolean -> CalcValue.Boolean(value = value.value)
         }
 
     private fun mapError(error: FfiCalcError): CalcError =
@@ -523,6 +525,8 @@ class UniFFiCalcEngineGateway(
             FfiCalcError.InvalidMatrixDimensions -> CalcError.InvalidMatrixDimensions
             FfiCalcError.SerializationError -> CalcError.SerializationError
             FfiCalcError.NoClosedFormAntiderivative -> CalcError.NoClosedFormAntiderivative
+            FfiCalcError.OrderingUndefinedForType -> CalcError.OrderingUndefinedForType
+            FfiCalcError.UnboundVariableInInequality -> CalcError.UnboundVariableInInequality
             FfiCalcError.InternalError -> CalcError.InternalError
         }
 

@@ -64,6 +64,10 @@ class CalcErrorMapper {
             CalcError.SerializationError -> LocalizedError(R.string.error_serialization)
             CalcError.NoClosedFormAntiderivative ->
                 LocalizedError(R.string.error_no_closed_form_antiderivative)
+            CalcError.OrderingUndefinedForType ->
+                LocalizedError(R.string.error_ordering_undefined)
+            CalcError.UnboundVariableInInequality ->
+                LocalizedError(R.string.error_unbound_variable_in_inequality)
             CalcError.InternalError -> LocalizedError(R.string.error_internal)
         }
 

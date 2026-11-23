@@ -135,14 +135,18 @@ class CalculatorExpressiveUiTest {
         val rows = DefaultKeypadLayout.rows
         assertEquals(5, rows.size)
 
-        // Rows 1..4 have 5 keys; Row 5 has 3 single keys + 1 double-width SplitButtonLayout (= 5 columns)
+        // All 5 rows have exactly 5 uniform 1x1 keys (25 total keys)
         rows.forEachIndexed { index, row ->
-            var totalColumnUnits = 0
-            for (spec in row) {
-                totalColumnUnits += if (spec.toneRole == KeyToneRole.COMMIT_SPLIT) 2 else 1
-            }
-            assertEquals("Row $index must span 5 column units", 5, totalColumnUnits)
+            assertEquals("Row $index must contain 5 uniform 1x1 keys", 5, row.size)
         }
+        val percentKey = rows[4][3]
+        assertEquals("%", percentKey.primaryGlyph)
+        assertEquals("‰", percentKey.secondaryGlyph)
+        val commitKey = rows[4][4]
+        assertEquals("=", commitKey.primaryGlyph)
+        assertEquals("≠", commitKey.secondaryGlyph)
+        assertEquals(KeyToneRole.COMMIT, commitKey.toneRole)
+        assertTrue(commitKey.variants.containsAll(listOf("≠", "==", "<", "≤", ">", "≥")))
 
         // Verify every secondary corner symbol on the keypad is also reachable via variants or More catalog
         val catalogTokens = MathSymbolCatalog.allCatalogSymbols.map { it.insertToken }.toSet()

@@ -333,4 +333,17 @@
     <string name="series_end_limit">Fim (b)</string>
     <string name="cd_series_close">Fechar compositor de série</string>
     <string name="cd_series_variable">Variável de índice %1$s. Toque para alternar</string>
+
+    <!-- Relações, Lógica e Porcentagem -->
+    <string name="boolean_true">Verdadeiro</string>
+    <string name="boolean_false">Falso</string>
+    <string name="error_ordering_undefined">Comparação de ordem não definida para este tipo</string>
+    <string name="error_unbound_variable_in_inequality">Desigualdade exige valores numéricos definidos</string>
+    <string name="category_logic">Lógica e Relações</string>
+    <string name="cat_fn_if_title">Condicional (se)</string>
+    <string name="cat_fn_if_desc">Avalia a condição e retorna o ramo correspondente</string>
+    <string name="cat_fn_chained_ineq_title">Desigualdade Encadeada</string>
+    <string name="cat_fn_chained_ineq_desc">Verifica múltiplos limites com números ou unidades</string>
+    <string name="cat_fn_identity_title">Identidade Simbólica</string>
+    <string name="cat_fn_identity_desc">Verifica equivalência algébrica ou trigonométrica</string>
 </resources>
