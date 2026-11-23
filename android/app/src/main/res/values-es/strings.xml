@@ -186,6 +186,7 @@
     <string name="cd_graph_expand_functions">Expandir funciones</string>
     <string name="graph_fn_prefix">f%1$d(x)</string>
     <string name="graph_add_function">+ Añadir función</string>
+    <string name="graph_done_editing">Listo</string>
     <string name="graph_point_root">Raíz</string>
     <string name="graph_point_min">Mín</string>
     <string name="graph_point_max">Máx</string>

@@ -1,7 +1,8 @@
 package com.geekulator.app.ui.features.graphing
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,11 +33,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,24 +44,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,9 +77,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.FeaturePointKind
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.GeekulatorIcons
+import com.geekulator.app.ui.components.IntegralCompactKeypad
 import com.geekulator.app.ui.features.calculator.GraphingUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -85,6 +89,12 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
+
+private class CachedCurveStroke(
+    val path: Path,
+    val totalLength: Float,
+    val color: Color,
+)
 
 @Composable
 fun GraphingWorkspaceScreen(
@@ -96,26 +106,44 @@ fun GraphingWorkspaceScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val curvePalette = listOf(
-        colors.primary,
-        colors.tertiary,
-        colors.secondary,
-        colors.error,
-    )
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val curvePalette = remember(colors) {
+        listOf(
+            colors.primary,
+            colors.tertiary,
+            colors.secondary,
+            colors.error,
+        )
+    }
 
     var functionsExpanded by rememberSaveable { mutableStateOf(true) }
+    var editingFunctionIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
-    // Hardware-accelerated 120 Hz gesture transform applied via graphicsLayer during active drag/pinch
-    var gestureScale by remember { mutableFloatStateOf(1f) }
-    var gestureOffsetX by remember { mutableFloatStateOf(0f) }
-    var gestureOffsetY by remember { mutableFloatStateOf(0f) }
+    // Keep editing index valid if function list shrinks
+    LaunchedEffect(state.functions.size) {
+        val idx = editingFunctionIndex
+        if (idx != null && idx >= state.functions.size) {
+            editingFunctionIndex = null
+        }
+    }
 
-    // Reset live gesture transform once a new resampled batch arrives from Rust
-    LaunchedEffect(state.batch, state.viewport) {
-        gestureScale = 1f
-        gestureOffsetX = 0f
-        gestureOffsetY = 0f
+    // One-shot entry stroke draw animation when switching into the Graphing tab (never replayed inside tab)
+    val entryStrokeProgress = remember { Animatable(0f) }
+    var hasPlayedEntryAnimation by remember { mutableStateOf(false) }
+    LaunchedEffect(state.batch != null) {
+        if (!hasPlayedEntryAnimation && state.batch != null) {
+            hasPlayedEntryAnimation = true
+            entryStrokeProgress.snapTo(0f)
+            entryStrokeProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 680,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+        }
     }
 
     val allFeatures = remember(state.batch) {
@@ -138,6 +166,15 @@ fun GraphingWorkspaceScreen(
         }
     }
 
+    // Always read latest viewport/callbacks inside Unit-keyed pointerInput so pan & pinch never restart mid-gesture
+    val latestViewport by rememberUpdatedState(state.viewport)
+    val latestCanvasSize by rememberUpdatedState(canvasSize)
+    val latestOnViewportChanged by rememberUpdatedState(onViewportChanged)
+    val latestAllFeatures by rememberUpdatedState(allFeatures)
+    val latestOnSelectFeature by rememberUpdatedState(onSelectFeature)
+
+    val isEditing = editingFunctionIndex != null
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -145,7 +182,7 @@ fun GraphingWorkspaceScreen(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Header row with title, zoom/reset controls, and collapsible function sheet toggle
+        // Header row with title, reset control, and collapsible function sheet toggle
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -167,55 +204,58 @@ fun GraphingWorkspaceScreen(
                     label = stringResource(R.string.graph_reset_view),
                     onClick = onResetViewport,
                 )
-                val toggleDesc = if (functionsExpanded) {
-                    stringResource(R.string.cd_graph_collapse_functions)
-                } else {
-                    stringResource(R.string.cd_graph_expand_functions)
-                }
-                val chevronRotation by animateFloatAsState(
-                    targetValue = if (functionsExpanded) 180f else 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "graph_functions_chevron_rot",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceContainerHigh)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = toggleDesc
-                        }
-                        .clickable { functionsExpanded = !functionsExpanded },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = GeekulatorIcons.ChevronDown,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .graphicsLayer { rotationZ = chevronRotation },
+                if (!isEditing) {
+                    val toggleDesc = if (functionsExpanded) {
+                        stringResource(R.string.cd_graph_collapse_functions)
+                    } else {
+                        stringResource(R.string.cd_graph_expand_functions)
+                    }
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (functionsExpanded) 180f else 0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "graph_functions_chevron_rot",
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceContainerHigh)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = toggleDesc
+                            }
+                            .clickable { functionsExpanded = !functionsExpanded },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = chevronRotation },
+                        )
+                    }
                 }
             }
         }
 
-        // Graph on top (fixed generous height leaving space below for up to 2 functions + Add button),
-        // with the scrollable functions list anchored underneath.
+        // Responsive split:
+        // - Browse mode: generous top graph + bottom scrollable list (up to 2 functions + Add)
+        // - Edit mode: ~48% top graph + ~52% highlighted function card + docked compact math keypad
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
             val functionsSectionHeight = 160.dp
-            val targetGraphHeight = if (functionsExpanded) {
-                (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(220.dp)
-            } else {
-                maxHeight
+            val targetGraphHeight = when {
+                isEditing -> (maxHeight * 0.46f).coerceIn(160.dp, 360.dp)
+                functionsExpanded -> (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(220.dp)
+                else -> maxHeight
             }
             val animatedGraphHeight by animateDpAsState(
                 targetValue = targetGraphHeight,
@@ -227,7 +267,7 @@ fun GraphingWorkspaceScreen(
             )
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Hardware-accelerated 120 Hz Canvas container (TOP, fixed generous height)
+                // Hardware-accelerated 2D Graph Canvas with continuous pan/pinch & entry stroke animation
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -240,444 +280,662 @@ fun GraphingWorkspaceScreen(
                             shape = RoundedCornerShape(24.dp),
                         )
                         .onSizeChanged { canvasSize = it }
-                        .pointerInput(state.viewport, canvasSize) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@detectTransformGestures
-                        val clampedZoom = zoom.coerceIn(0.6f, 1.8f)
-                        gestureScale = (gestureScale * clampedZoom).coerceIn(0.25f, 4.0f)
-                        gestureOffsetX += pan.x
-                        gestureOffsetY += pan.y
+                        .pointerInput(Unit) {
+                            detectTransformGestures { centroid, pan, zoom, _ ->
+                                val size = latestCanvasSize
+                                if (size.width <= 0 || size.height <= 0) return@detectTransformGestures
+                                val vp = latestViewport
+                                val xSpan = vp.xMax - vp.xMin
+                                val ySpan = vp.yMax - vp.yMin
+                                if (xSpan <= 0.0 || ySpan <= 0.0) return@detectTransformGestures
 
-                        // Convert gesture pan/zoom into updated Viewport2D and trigger debounced Rust resample
-                        val vp = state.viewport
-                        val xSpan = vp.xMax - vp.xMin
-                        val ySpan = vp.yMax - vp.yMin
-                        val w = canvasSize.width.toDouble()
-                        val h = canvasSize.height.toDouble()
+                                val w = size.width.toDouble()
+                                val h = size.height.toDouble()
+                                val clampedZoom = zoom.coerceIn(0.6f, 1.8f).toDouble()
 
-                        val cxNorm = (centroid.x.toDouble() / w).coerceIn(0.0, 1.0)
-                        val cyNorm = (centroid.y.toDouble() / h).coerceIn(0.0, 1.0)
-                        val worldCx = vp.xMin + cxNorm * xSpan
-                        val worldCy = vp.yMax - cyNorm * ySpan
+                                val cxNorm = (centroid.x.toDouble() / w).coerceIn(0.0, 1.0)
+                                val cyNorm = (centroid.y.toDouble() / h).coerceIn(0.0, 1.0)
+                                val worldCx = vp.xMin + cxNorm * xSpan
+                                val worldCy = vp.yMax - cyNorm * ySpan
 
-                        val invZoom = 1.0 / clampedZoom.toDouble()
-                        val newXSpan = (xSpan * invZoom).coerceIn(1e-4, 1e6)
-                        val newYSpan = (ySpan * invZoom).coerceIn(1e-4, 1e6)
+                                val invZoom = 1.0 / clampedZoom
+                                val newXSpan = (xSpan * invZoom).coerceIn(1e-4, 1e6)
+                                val newYSpan = (ySpan * invZoom).coerceIn(1e-4, 1e6)
 
-                        val dxWorld = (pan.x.toDouble() / w) * newXSpan
-                        val dyWorld = (pan.y.toDouble() / h) * newYSpan
+                                val dxWorld = (pan.x.toDouble() / w) * newXSpan
+                                val dyWorld = (pan.y.toDouble() / h) * newYSpan
 
-                        val nextXMin = worldCx - cxNorm * newXSpan - dxWorld
-                        val nextYMax = worldCy + cyNorm * newYSpan + dyWorld
-                        onViewportChanged(
-                            vp.copy(
-                                xMin = nextXMin,
-                                xMax = nextXMin + newXSpan,
-                                yMin = nextYMax - newYSpan,
-                                yMax = nextYMax,
-                            ),
-                            45L,
-                        )
-                    }
-                }
-                .pointerInput(allFeatures, state.viewport, canvasSize) {
-                    detectTapGestures { tapOffset ->
-                        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@detectTapGestures
-                        val vp = state.viewport
-                        val xSpan = vp.xMax - vp.xMin
-                        val ySpan = vp.yMax - vp.yMin
-                        val w = canvasSize.width.toFloat()
-                        val h = canvasSize.height.toFloat()
-                        val snapRadiusSq = 48f * 48f
+                                val nextXMin = worldCx - cxNorm * newXSpan - dxWorld
+                                val nextYMax = worldCy + cyNorm * newYSpan + dyWorld
 
-                        var best: PlotFeaturePoint? = null
-                        var bestDistSq = snapRadiusSq
-                        for (fp in allFeatures) {
-                            val sx = (((fp.x - vp.xMin) / xSpan) * w).toFloat()
-                            val sy = (((vp.yMax - fp.y) / ySpan) * h).toFloat()
-                            val dx = sx - tapOffset.x
-                            val dy = sy - tapOffset.y
-                            val dSq = dx * dx + dy * dy
-                            if (dSq < bestDistSq) {
-                                bestDistSq = dSq
-                                best = fp
+                                latestOnViewportChanged(
+                                    vp.copy(
+                                        xMin = nextXMin,
+                                        xMax = nextXMin + newXSpan,
+                                        yMin = nextYMax - newYSpan,
+                                        yMax = nextYMax,
+                                    ),
+                                    35L,
+                                )
                             }
                         }
-                        onSelectFeature(best)
-                    }
-                },
-        ) {
-            val gridColor = colors.outlineVariant.copy(alpha = 0.35f)
-            val axisColor = colors.onSurfaceVariant.copy(alpha = 0.65f)
-            val markerFill = colors.surfaceContainerLowest
+                        .pointerInput(Unit) {
+                            detectTapGestures { tapOffset ->
+                                val size = latestCanvasSize
+                                if (size.width <= 0 || size.height <= 0) return@detectTapGestures
+                                val vp = latestViewport
+                                val xSpan = vp.xMax - vp.xMin
+                                val ySpan = vp.yMax - vp.yMin
+                                if (xSpan <= 0.0 || ySpan <= 0.0) return@detectTapGestures
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = gestureScale
-                        scaleY = gestureScale
-                        translationX = gestureOffsetX
-                        translationY = gestureOffsetY
-                    },
-            ) {
-                val vp = state.viewport
-                val xSpan = vp.xMax - vp.xMin
-                val ySpan = vp.yMax - vp.yMin
-                if (xSpan <= 0.0 || ySpan <= 0.0) return@Canvas
+                                val w = size.width.toFloat()
+                                val h = size.height.toFloat()
+                                val snapRadiusSq = 48f * 48f
 
-                val w = size.width
-                val h = size.height
+                                var best: PlotFeaturePoint? = null
+                                var bestDistSq = snapRadiusSq
+                                for (fp in latestAllFeatures) {
+                                    val sx = (((fp.x - vp.xMin) / xSpan) * w).toFloat()
+                                    val sy = (((vp.yMax - fp.y) / ySpan) * h).toFloat()
+                                    val dx = sx - tapOffset.x
+                                    val dy = sy - tapOffset.y
+                                    val dSq = dx * dx + dy * dy
+                                    if (dSq < bestDistSq) {
+                                        bestDistSq = dSq
+                                        best = fp
+                                    }
+                                }
+                                latestOnSelectFeature(best)
+                            }
+                        },
+                ) {
+                    val gridColor = colors.outlineVariant.copy(alpha = 0.35f)
+                    val axisColor = colors.onSurfaceVariant.copy(alpha = 0.65f)
+                    val markerFill = colors.surfaceContainerLowest
+                    val vp = state.viewport
+                    val batch = state.batch
+                    val selectedFeature = state.selectedFeature
 
-                fun toScreenX(wx: Double): Float = (((wx - vp.xMin) / xSpan) * w).toFloat()
-                fun toScreenY(wy: Double): Float = (((vp.yMax - wy) / ySpan) * h).toFloat()
+                    // Cached Path + PathMeasure in drawWithCache; entryStrokeProgress read only in onDrawBehind
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithCache {
+                                val xSpan = vp.xMax - vp.xMin
+                                val ySpan = vp.yMax - vp.yMin
+                                val w = size.width
+                                val h = size.height
 
-                // Compute clean grid spacing without kotlin.math imports
-                val xStep = niceGridStep(xSpan / 6.0)
-                val yStep = niceGridStep(ySpan / 6.0)
+                                fun toScreenX(wx: Double): Float =
+                                    (((wx - vp.xMin) / xSpan) * w).toFloat()
 
-                val firstGridX = (vp.xMin / xStep).toInt() * xStep
-                var gx = firstGridX - xStep
-                var guard = 0
-                while (gx <= vp.xMax + xStep && guard < 40) {
-                    val sx = toScreenX(gx)
-                    if (sx in 0f..w) {
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(sx, 0f),
-                            end = Offset(sx, h),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    }
-                    gx += xStep
-                    guard++
-                }
+                                fun toScreenY(wy: Double): Float =
+                                    (((vp.yMax - wy) / ySpan) * h).toFloat()
 
-                val firstGridY = (vp.yMin / yStep).toInt() * yStep
-                var gy = firstGridY - yStep
-                guard = 0
-                while (gy <= vp.yMax + yStep && guard < 40) {
-                    val sy = toScreenY(gy)
-                    if (sy in 0f..h) {
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(0f, sy),
-                            end = Offset(w, sy),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    }
-                    gy += yStep
-                    guard++
-                }
+                                val strokeWidthPx = 2.5.dp.toPx()
+                                val baseStroke = Stroke(
+                                    width = strokeWidthPx,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                )
 
-                // Draw primary X and Y axes
-                val zeroX = toScreenX(0.0)
-                if (zeroX in 0f..w) {
-                    drawLine(
-                        color = axisColor,
-                        start = Offset(zeroX, 0f),
-                        end = Offset(zeroX, h),
-                        strokeWidth = 1.6.dp.toPx(),
-                    )
-                }
-                val zeroY = toScreenY(0.0)
-                if (zeroY in 0f..h) {
-                    drawLine(
-                        color = axisColor,
-                        start = Offset(0f, zeroY),
-                        end = Offset(w, zeroY),
-                        strokeWidth = 1.6.dp.toPx(),
-                    )
-                }
-
-                // Render sampled polylines with 2.5.dp StrokeCap.Round
-                val strokeStyle = Stroke(
-                    width = 2.5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                )
-
-                val batch = state.batch
-                if (batch != null) {
-                    batch.curves.forEachIndexed { idx, curve ->
-                        val curveColor = curvePalette[idx % curvePalette.size]
-                        for (seg in curve.segments) {
-                            if (seg.points.size < 2) continue
-                            val path = Path()
-                            var started = false
-                            for (pt in seg.points) {
-                                val sx = toScreenX(pt.x)
-                                val sy = toScreenY(pt.y).coerceIn(-h * 4f, h * 5f)
-                                if (!started) {
-                                    path.moveTo(sx, sy)
-                                    started = true
+                                val cachedStrokes = if (batch != null && xSpan > 0.0 && ySpan > 0.0) {
+                                    val measure = PathMeasure()
+                                    buildList {
+                                        batch.curves.forEachIndexed { idx, curve ->
+                                            val curveColor = curvePalette[idx % curvePalette.size]
+                                            for (seg in curve.segments) {
+                                                if (seg.points.size < 2) continue
+                                                val path = Path()
+                                                var started = false
+                                                for (pt in seg.points) {
+                                                    val sx = toScreenX(pt.x)
+                                                    val sy = toScreenY(pt.y).coerceIn(-h * 4f, h * 5f)
+                                                    if (!started) {
+                                                        path.moveTo(sx, sy)
+                                                        started = true
+                                                    } else {
+                                                        path.lineTo(sx, sy)
+                                                    }
+                                                }
+                                                measure.setPath(path, false)
+                                                add(
+                                                    CachedCurveStroke(
+                                                        path = path,
+                                                        totalLength = measure.length,
+                                                        color = curveColor,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    path.lineTo(sx, sy)
+                                    emptyList()
+                                }
+
+                                onDrawBehind {
+                                    if (xSpan <= 0.0 || ySpan <= 0.0) return@onDrawBehind
+
+                                    val xStep = niceGridStep(xSpan / 6.0)
+                                    val yStep = niceGridStep(ySpan / 6.0)
+                                    val gridStrokePx = 1.dp.toPx()
+                                    val axisStrokePx = 1.6.dp.toPx()
+
+                                    val firstGridX = (vp.xMin / xStep).toInt() * xStep
+                                    var gx = firstGridX - xStep
+                                    var guard = 0
+                                    while (gx <= vp.xMax + xStep && guard < 40) {
+                                        val sx = toScreenX(gx)
+                                        if (sx in 0f..w) {
+                                            drawLine(
+                                                color = gridColor,
+                                                start = Offset(sx, 0f),
+                                                end = Offset(sx, h),
+                                                strokeWidth = gridStrokePx,
+                                            )
+                                        }
+                                        gx += xStep
+                                        guard++
+                                    }
+
+                                    val firstGridY = (vp.yMin / yStep).toInt() * yStep
+                                    var gy = firstGridY - yStep
+                                    guard = 0
+                                    while (gy <= vp.yMax + yStep && guard < 40) {
+                                        val sy = toScreenY(gy)
+                                        if (sy in 0f..h) {
+                                            drawLine(
+                                                color = gridColor,
+                                                start = Offset(0f, sy),
+                                                end = Offset(w, sy),
+                                                strokeWidth = gridStrokePx,
+                                            )
+                                        }
+                                        gy += yStep
+                                        guard++
+                                    }
+
+                                    val zeroX = toScreenX(0.0)
+                                    if (zeroX in 0f..w) {
+                                        drawLine(
+                                            color = axisColor,
+                                            start = Offset(zeroX, 0f),
+                                            end = Offset(zeroX, h),
+                                            strokeWidth = axisStrokePx,
+                                        )
+                                    }
+                                    val zeroY = toScreenY(0.0)
+                                    if (zeroY in 0f..h) {
+                                        drawLine(
+                                            color = axisColor,
+                                            start = Offset(0f, zeroY),
+                                            end = Offset(w, zeroY),
+                                            strokeWidth = axisStrokePx,
+                                        )
+                                    }
+
+                                    // Draw-phase only progress read (zero recomposition & zero Path rebuilds)
+                                    val progress = entryStrokeProgress.value.coerceIn(0f, 1f)
+                                    for (cached in cachedStrokes) {
+                                        val style = if (progress >= 0.999f || cached.totalLength <= 0f) {
+                                            baseStroke
+                                        } else {
+                                            Stroke(
+                                                width = strokeWidthPx,
+                                                cap = StrokeCap.Round,
+                                                join = StrokeJoin.Round,
+                                                pathEffect = PathEffect.dashPathEffect(
+                                                    intervals = floatArrayOf(
+                                                        cached.totalLength,
+                                                        cached.totalLength,
+                                                    ),
+                                                    phase = cached.totalLength * (1f - progress),
+                                                ),
+                                            )
+                                        }
+                                        drawPath(
+                                            path = cached.path,
+                                            color = cached.color,
+                                            style = style,
+                                        )
+                                    }
+
+                                    // Feature markers fade in gently as curves finish drawing
+                                    val markerAlpha = ((progress - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                                    if (markerAlpha > 0f) {
+                                        for (fp in allFeatures) {
+                                            val sx = toScreenX(fp.x)
+                                            val sy = toScreenY(fp.y)
+                                            if (sx !in -16f..(w + 16f) || sy !in -16f..(h + 16f)) {
+                                                continue
+                                            }
+                                            val isSelected = selectedFeature == fp
+                                            val ringColor = when (fp.kind) {
+                                                FeaturePointKind.INTERSECTION -> colors.error
+                                                FeaturePointKind.ROOT ->
+                                                    curvePalette[fp.curveIndex % curvePalette.size]
+                                                FeaturePointKind.LOCAL_MIN,
+                                                FeaturePointKind.LOCAL_MAX -> colors.tertiary
+                                            }
+                                            val outerR = if (isSelected) 8.dp.toPx() else 5.dp.toPx()
+                                            drawCircle(
+                                                color = ringColor.copy(alpha = ringColor.alpha * markerAlpha),
+                                                radius = outerR,
+                                                center = Offset(sx, sy),
+                                            )
+                                            drawCircle(
+                                                color = markerFill.copy(alpha = markerAlpha),
+                                                radius = if (isSelected) 4.dp.toPx() else 2.4.dp.toPx(),
+                                                center = Offset(sx, sy),
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                    )
+
+                    // Viewport bounds subtle badge (top-left)
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(10.dp),
+                        shape = PillShape,
+                        color = colors.surfaceContainerHigh.copy(alpha = 0.85f),
+                    ) {
+                        val rangeText = String.format(
+                            Locale.US,
+                            "x:[%.1f, %.1f]  y:[%.1f, %.1f]",
+                            state.viewport.xMin,
+                            state.viewport.xMax,
+                            state.viewport.yMin,
+                            state.viewport.yMax,
+                        )
+                        Text(
+                            text = rangeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+
+                    // Selected snap-to-point coordinate readout pill (bottom-center of canvas)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = state.selectedFeature != null,
+                        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f),
+                        exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.90f),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(10.dp),
+                    ) {
+                        val selected = state.selectedFeature
+                        if (selected != null) {
+                            Surface(
+                                shape = PillShape,
+                                color = colors.primaryContainer,
+                                tonalElevation = 2.dp,
+                            ) {
+                                AnimatedContent(
+                                    targetState = selected,
+                                    transitionSpec = { expressiveContentTransform() },
+                                    label = "graph_selected_point_anim",
+                                ) { pt ->
+                                    val kindLabel = when (pt.kind) {
+                                        FeaturePointKind.ROOT ->
+                                            stringResource(R.string.graph_point_root)
+                                        FeaturePointKind.LOCAL_MIN ->
+                                            stringResource(R.string.graph_point_min)
+                                        FeaturePointKind.LOCAL_MAX ->
+                                            stringResource(R.string.graph_point_max)
+                                        FeaturePointKind.INTERSECTION -> stringResource(
+                                            R.string.graph_point_intersection,
+                                        )
+                                    }
+                                    val coords = String.format(Locale.US, "(%.4f, %.4f)", pt.x, pt.y)
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = 14.dp,
+                                            vertical = 6.dp,
+                                        ),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = kindLabel,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            color = colors.onPrimaryContainer,
+                                        )
+                                        Text(
+                                            text = coords,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = colors.onPrimaryContainer,
+                                        )
+                                    }
                                 }
                             }
-                            drawPath(
-                                path = path,
-                                color = curveColor,
-                                style = strokeStyle,
-                            )
-                        }
-                    }
-
-                    // Render snap-to-point markers (roots, extrema, intersections)
-                    for (fp in allFeatures) {
-                        val sx = toScreenX(fp.x)
-                        val sy = toScreenY(fp.y)
-                        if (sx !in -16f..(w + 16f) || sy !in -16f..(h + 16f)) continue
-                        val isSelected = state.selectedFeature == fp
-                        val ringColor = when (fp.kind) {
-                            FeaturePointKind.INTERSECTION -> colors.error
-                            FeaturePointKind.ROOT -> curvePalette[fp.curveIndex % curvePalette.size]
-                            FeaturePointKind.LOCAL_MIN, FeaturePointKind.LOCAL_MAX -> colors.tertiary
-                        }
-                        val outerR = if (isSelected) 8.dp.toPx() else 5.dp.toPx()
-                        drawCircle(
-                            color = ringColor,
-                            radius = outerR,
-                            center = Offset(sx, sy),
-                        )
-                        drawCircle(
-                            color = markerFill,
-                            radius = if (isSelected) 4.dp.toPx() else 2.4.dp.toPx(),
-                            center = Offset(sx, sy),
-                        )
-                    }
-                }
-            }
-
-            // Viewport bounds subtle badge (top-left)
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(10.dp),
-                shape = PillShape,
-                color = colors.surfaceContainerHigh.copy(alpha = 0.85f),
-            ) {
-                val rangeText = String.format(
-                    Locale.US,
-                    "x:[%.1f, %.1f]  y:[%.1f, %.1f]",
-                    state.viewport.xMin,
-                    state.viewport.xMax,
-                    state.viewport.yMin,
-                    state.viewport.yMax,
-                )
-                Text(
-                    text = rangeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-
-            // Selected snap-to-point coordinate readout pill (bottom-center of canvas)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = state.selectedFeature != null,
-                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f),
-                exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.90f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(10.dp),
-            ) {
-                val selected = state.selectedFeature
-                if (selected != null) {
-                    Surface(
-                        shape = PillShape,
-                        color = colors.primaryContainer,
-                        tonalElevation = 2.dp,
-                    ) {
-                        AnimatedContent(
-                            targetState = selected,
-                            transitionSpec = { expressiveContentTransform() },
-                            label = "graph_selected_point_anim",
-                        ) { pt ->
-                            val kindLabel = when (pt.kind) {
-                                FeaturePointKind.ROOT -> stringResource(R.string.graph_point_root)
-                                FeaturePointKind.LOCAL_MIN -> stringResource(R.string.graph_point_min)
-                                FeaturePointKind.LOCAL_MAX -> stringResource(R.string.graph_point_max)
-                                FeaturePointKind.INTERSECTION -> stringResource(
-                                    R.string.graph_point_intersection,
-                                )
-                            }
-                            val coords = String.format(Locale.US, "(%.4f, %.4f)", pt.x, pt.y)
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = kindLabel,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = colors.onPrimaryContainer,
-                                )
-                                Text(
-                                    text = coords,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.onPrimaryContainer,
-                                )
-                            }
                         }
                     }
                 }
-            }
-        }
 
-                // Collapsible & scrollable function list sheet (BOTTOM: shows up to 2 functions + Add)
-                AnimatedVisibility(
-                    visible = functionsExpanded,
-                    enter = fadeIn(tween(150)) + expandVertically(
-                        expandFrom = Alignment.Bottom,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                    ),
-                    exit = fadeOut(tween(110)) + shrinkVertically(
-                        shrinkTowards = Alignment.Bottom,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                    ),
+                // Bottom Half: Either focused Function Editor + Compact Math Keypad OR scrollable Function List
+                AnimatedContent(
+                    targetState = editingFunctionIndex,
+                    transitionSpec = { expressiveContentTransform() },
+                    label = "graph_bottom_panel_mode",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        .weight(1f),
+                ) { activeEditIdx ->
+                    if (activeEditIdx != null && activeEditIdx < state.functions.size) {
+                        val expr = state.functions[activeEditIdx]
+                        val swatch = curvePalette[activeEditIdx % curvePalette.size]
+                        val fnTag = stringResource(R.string.graph_fn_prefix, activeEditIdx + 1)
+                        val curveError = state.batch?.curves?.getOrNull(activeEditIdx)?.error
+
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                .fillMaxSize()
+                                .padding(top = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            val totalRows = if (state.functions.size < 4) {
-                                state.functions.size + 1
-                            } else {
-                                state.functions.size
-                            }
-                            state.functions.forEachIndexed { idx, expr ->
-                                val swatch = curvePalette[idx % curvePalette.size]
-                                val cardShape = ExpressiveShapeDefaults.byIndex(
-                                    index = idx,
-                                    size = totalRows,
-                                    outerCorner = 18.dp,
-                                    innerCorner = 6.dp,
+                            // Highlighted active function card in focus directly beneath the graph
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(colors.surfaceContainerLow)
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = if (curveError != null) {
+                                            colors.error
+                                        } else {
+                                            colors.primary
+                                        },
+                                        shape = RoundedCornerShape(18.dp),
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch),
                                 )
-                                val curveError = state.batch?.curves?.getOrNull(idx)?.error
-                                Row(
+                                Text(
+                                    text = "$fnTag =",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = swatch,
+                                )
+                                Text(
+                                    text = expr.ifEmpty { "…" },
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = if (expr.isEmpty()) {
+                                        colors.onSurfaceVariant.copy(alpha = 0.5f)
+                                    } else {
+                                        colors.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GraphDonePill(
+                                    label = stringResource(R.string.graph_done_editing),
+                                    onClick = { editingFunctionIndex = null },
+                                )
+                            }
+
+                            // Same compact math keypad used in calculus composers, adapted for 2D f(x)
+                            IntegralCompactKeypad(
+                                variable = "x",
+                                useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
+                                catalogKeyOverride = "tan" to "tan(",
+                                onToken = { token ->
+                                    val next = state.functions.toMutableList()
+                                    next[activeEditIdx] = next[activeEditIdx] + token
+                                    onFunctionsChanged(next)
+                                },
+                                onBackspace = {
+                                    val cur = state.functions[activeEditIdx]
+                                    if (cur.isNotEmpty()) {
+                                        val next = state.functions.toMutableList()
+                                        next[activeEditIdx] = trimLastMathToken(cur)
+                                        onFunctionsChanged(next)
+                                    }
+                                },
+                                onClear = {
+                                    val next = state.functions.toMutableList()
+                                    next[activeEditIdx] = ""
+                                    onFunctionsChanged(next)
+                                },
+                                onOpenCatalog = {},
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                            )
+                        }
+                    } else {
+                        // Collapsible & scrollable function list sheet (BOTTOM: shows up to 2 functions + Add)
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = functionsExpanded,
+                            enter = fadeIn(tween(150)) + expandVertically(
+                                expandFrom = Alignment.Bottom,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ),
+                            exit = fadeOut(tween(110)) + shrinkVertically(
+                                shrinkTowards = Alignment.Bottom,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(cardShape)
-                                        .background(colors.surfaceContainerLow)
-                                        .border(
-                                            width = 1.dp,
-                                            color = if (curveError != null) {
-                                                colors.error.copy(alpha = 0.55f)
-                                            } else {
-                                                colors.outlineVariant.copy(alpha = 0.25f)
-                                            },
-                                            shape = cardShape,
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .verticalScroll(rememberScrollState()),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .clip(CircleShape)
-                                            .background(swatch),
-                                    )
-                                    val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
-                                    Text(
-                                        text = fnTag,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = swatch,
-                                    )
-                                    BasicTextField(
-                                        value = expr,
-                                        onValueChange = { updated ->
-                                            val next = state.functions.toMutableList()
-                                            next[idx] = updated
-                                            onFunctionsChanged(next)
-                                        },
-                                        singleLine = true,
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                            color = colors.onSurface,
-                                        ),
-                                        cursorBrush = SolidColor(colors.primary),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (state.functions.size > 1) {
-                                        val removeDesc = stringResource(R.string.cd_delete_item, fnTag)
+                                    val totalRows = if (state.functions.size < 4) {
+                                        state.functions.size + 1
+                                    } else {
+                                        state.functions.size
+                                    }
+                                    state.functions.forEachIndexed { idx, expr ->
+                                        val swatch = curvePalette[idx % curvePalette.size]
+                                        val cardShape = ExpressiveShapeDefaults.byIndex(
+                                            index = idx,
+                                            size = totalRows,
+                                            outerCorner = 18.dp,
+                                            innerCorner = 6.dp,
+                                        )
+                                        val curveError = state.batch?.curves?.getOrNull(idx)?.error
+                                        val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(cardShape)
+                                                .background(colors.surfaceContainerLow)
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (curveError != null) {
+                                                        colors.error.copy(alpha = 0.55f)
+                                                    } else {
+                                                        colors.outlineVariant.copy(alpha = 0.25f)
+                                                    },
+                                                    shape = cardShape,
+                                                )
+                                                .clickable {
+                                                    if (prefs.hapticsEnabled) {
+                                                        haptic.performHapticFeedback(
+                                                            HapticFeedbackType.TextHandleMove,
+                                                        )
+                                                    }
+                                                    editingFunctionIndex = idx
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(12.dp)
+                                                    .clip(CircleShape)
+                                                    .background(swatch),
+                                            )
+                                            Text(
+                                                text = fnTag,
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                ),
+                                                color = swatch,
+                                            )
+                                            Text(
+                                                text = expr.ifEmpty { "…" },
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = if (expr.isEmpty()) {
+                                                    colors.onSurfaceVariant.copy(alpha = 0.5f)
+                                                } else {
+                                                    colors.onSurface
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (state.functions.size > 1) {
+                                                val removeDesc = stringResource(
+                                                    R.string.cd_delete_item,
+                                                    fnTag,
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colors.surfaceContainerHigh)
+                                                        .semantics {
+                                                            role = Role.Button
+                                                            contentDescription = removeDesc
+                                                        }
+                                                        .clickable {
+                                                            val next = state.functions.toMutableList()
+                                                            next.removeAt(idx)
+                                                            onFunctionsChanged(next)
+                                                        },
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = "×",
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = colors.onSurfaceVariant,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Add function button row (appends and opens inline math keypad editor)
+                                    if (state.functions.size < 4) {
+                                        val addShape = ExpressiveShapeDefaults.byIndex(
+                                            index = state.functions.size,
+                                            size = totalRows,
+                                            outerCorner = 18.dp,
+                                            innerCorner = 6.dp,
+                                        )
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(colors.surfaceContainerHigh)
-                                                .semantics {
-                                                    role = Role.Button
-                                                    contentDescription = removeDesc
-                                                }
+                                                .fillMaxWidth()
+                                                .clip(addShape)
+                                                .background(colors.surfaceContainer)
                                                 .clickable {
-                                                    val next = state.functions.toMutableList()
-                                                    next.removeAt(idx)
-                                                    onFunctionsChanged(next)
-                                                },
+                                                    val newIdx = state.functions.size
+                                                    onFunctionsChanged(state.functions + "cos(x)")
+                                                    editingFunctionIndex = newIdx
+                                                }
+                                                .padding(vertical = 10.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = "×",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = colors.onSurfaceVariant,
+                                                text = stringResource(R.string.graph_add_function),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.Medium,
+                                                ),
+                                                color = colors.primary,
                                             )
                                         }
                                     }
                                 }
                             }
-
-                            // Add function button row
-                            if (state.functions.size < 4) {
-                                val addShape = ExpressiveShapeDefaults.byIndex(
-                                    index = state.functions.size,
-                                    size = totalRows,
-                                    outerCorner = 18.dp,
-                                    innerCorner = 6.dp,
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(addShape)
-                                        .background(colors.surfaceContainer)
-                                        .clickable {
-                                            onFunctionsChanged(state.functions + "cos(x)")
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.graph_add_function),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        color = colors.primary,
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+private fun trimLastMathToken(expr: String): String {
+    val tokens = listOf("sqrt(", "sin(", "cos(", "tan(", "ln(", "e^(", "1/x", "x^2")
+    for (tok in tokens) {
+        if (expr.endsWith(tok)) {
+            return expr.dropLast(tok.length)
+        }
+    }
+    return expr.dropLast(1)
+}
+
+@Composable
+private fun GraphDonePill(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val bounce = prefs.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    Box(
+        modifier = Modifier
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(colors.primary)
+            .semantics { role = Role.Button }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onPrimary,
+        )
     }
 }
 

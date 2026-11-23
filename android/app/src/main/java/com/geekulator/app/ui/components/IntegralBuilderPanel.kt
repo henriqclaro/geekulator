@@ -664,6 +664,7 @@ internal fun IntegralCompactKeypad(
     onClear: () -> Unit,
     onOpenCatalog: () -> Unit,
     modifier: Modifier = Modifier,
+    catalogKeyOverride: Pair<String, String>? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -676,14 +677,23 @@ internal fun IntegralCompactKeypad(
     val expVarLabel = remember(variable) { variableExponentLabel(variable) }
     val invVarLabel = "1/$variable"
     val sqVarLabel = "${variable}²"
+    val bottomRightKey = catalogKeyOverride ?: ("f(x)" to "CATALOG")
 
-    val rows = remember(variable, decGlyph, mulGlyph, expVarLabel, invVarLabel, sqVarLabel) {
+    val rows = remember(
+        variable,
+        decGlyph,
+        mulGlyph,
+        expVarLabel,
+        invVarLabel,
+        sqVarLabel,
+        bottomRightKey,
+    ) {
         listOf(
             listOf(variable to variable, "^" to "^", "sin" to "sin(", "cos" to "cos(", expVarLabel to "e^(", "ln" to "ln("),
             listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "BS" to "BS"),
             listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, ")" to ")", "C" to "CLR"),
             listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+", "π" to "π"),
-            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", invVarLabel to "1/$variable", sqVarLabel to "$variable^2", "f(x)" to "CATALOG"),
+            listOf("0" to "0", decGlyph to ".", "√" to "sqrt(", invVarLabel to "1/$variable", sqVarLabel to "$variable^2", bottomRightKey),
         )
     }
 
