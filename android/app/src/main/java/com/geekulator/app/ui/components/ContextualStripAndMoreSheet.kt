@@ -49,9 +49,12 @@ import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 
 @Composable
 fun ContextualFunctionStrip(
@@ -68,6 +71,9 @@ fun ContextualFunctionStrip(
     val moreDesc = stringResource(R.string.cd_more_symbols)
     val stripItems = remember(keypadContext) { MathSymbolCatalog.contextualItemsFor(keypadContext) }
 
+    val stripScrollState = rememberScrollState()
+    val carouselViewport = rememberCarouselViewportState()
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -78,8 +84,9 @@ fun ContextualFunctionStrip(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .carouselViewport(carouselViewport)
                 .clip(PillShape)
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(stripScrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -95,6 +102,7 @@ fun ContextualFunctionStrip(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = onNextSlot,
+                        modifier = Modifier.carouselEdgeItem(stripScrollState, carouselViewport),
                     )
                 }
             }
@@ -119,6 +127,7 @@ fun ContextualFunctionStrip(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             onClick = { onInsertSymbol(item.insertToken) },
+                            modifier = Modifier.carouselEdgeItem(stripScrollState, carouselViewport),
                         )
                     }
                 }
@@ -143,6 +152,7 @@ private fun ExpressiveStripChip(
     containerColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -151,7 +161,7 @@ private fun ExpressiveStripChip(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 38.dp)
             .expressivePressScale(
                 isPressed = isPressed,

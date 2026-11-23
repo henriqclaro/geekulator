@@ -87,10 +87,13 @@ import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.SheetModalShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 
 private enum class UnitPickerTarget {
     NONE,
@@ -165,6 +168,9 @@ fun ConverterScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // 1. Top Category Pill Strip + Searchable Picker Button
+        val categoryScrollState = rememberScrollState()
+        val categoryCarouselViewport = rememberCarouselViewportState()
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -173,7 +179,9 @@ fun ConverterScreen(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .carouselViewport(categoryCarouselViewport)
+                    .clip(PillShape)
+                    .horizontalScroll(categoryScrollState),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -189,6 +197,7 @@ fun ConverterScreen(
                             }
                             onSelectCategory(cat)
                         },
+                        modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarouselViewport),
                     )
                 }
             }
@@ -677,6 +686,7 @@ private fun ConverterCategoryPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val bounce = LocalUserThemePreferences.current.motionBounceMode
@@ -693,7 +703,7 @@ private fun ConverterCategoryPill(
         label = "conv_cat_fg",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .expressivePressScale(
                 isPressed = isPressed,
                 pressedScale = bounce.pressedScale,

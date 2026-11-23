@@ -57,8 +57,11 @@ import com.geekulator.app.R
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,10 +111,15 @@ fun CategorizedSymbolExplorer(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        val categoryScrollState = rememberScrollState()
+        val categoryCarouselViewport = rememberCarouselViewportState()
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .carouselViewport(categoryCarouselViewport)
+                .clip(PillShape)
+                .horizontalScroll(categoryScrollState),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -127,6 +135,7 @@ fun CategorizedSymbolExplorer(
                         }
                         selectedCategory = if (isSelected) null else category
                     },
+                    modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarouselViewport),
                 )
             }
         }
@@ -246,6 +255,7 @@ private fun CatalogCategoryFilterPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -265,7 +275,7 @@ private fun CatalogCategoryFilterPill(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .expressivePressScale(
                 isPressed = isPressed,
                 pressedScale = bounce.pressedScale,

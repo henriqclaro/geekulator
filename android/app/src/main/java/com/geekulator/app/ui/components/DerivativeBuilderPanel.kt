@@ -56,10 +56,13 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 
 private enum class DerivativeFieldFocus {
     FUNCTION,
@@ -364,13 +367,20 @@ fun DerivativeBuilderPanel(
                                 color = colors.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 4.dp),
                             )
+                            val pointsScrollState = rememberScrollState()
+                            val pointsCarouselViewport = rememberCarouselViewportState()
+
                             Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                modifier = Modifier
+                                    .carouselViewport(pointsCarouselViewport)
+                                    .clip(PillShape)
+                                    .horizontalScroll(pointsScrollState),
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 DERIVATIVE_QUICK_POINTS.forEach { pt ->
                                     Box(
                                         modifier = Modifier
+                                            .carouselEdgeItem(pointsScrollState, pointsCarouselViewport)
                                             .clip(PillShape)
                                             .background(colors.surfaceContainerHigh)
                                             .clickable {

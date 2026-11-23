@@ -13,7 +13,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
@@ -28,8 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 // Corner Radius Hierarchy from DESIGN.md §4
@@ -223,4 +232,149 @@ fun Modifier.expressiveContainer(
                 Modifier
             },
         )
+}
+
+/**
+ * Material 3 Expressive Motion Tokens (`m3.material.io/styles/motion`):
+ * - Spatial springs animate position, scale, and bounds with controlled expressive overshoot.
+ * - Effects springs animate opacity and color with critical damping (zero overshoot).
+ */
+object M3MotionTokens {
+    fun <T> fastSpatial(): SpringSpec<T> = spring(dampingRatio = 0.72f, stiffness = 700f)
+    fun <T> defaultSpatial(): SpringSpec<T> = spring(dampingRatio = 0.75f, stiffness = 380f)
+    fun <T> slowSpatial(): SpringSpec<T> = spring(dampingRatio = 0.80f, stiffness = 200f)
+
+    fun <T> fastEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 1600f)
+    fun <T> defaultEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 800f)
+    fun <T> slowEffects(): SpringSpec<T> = spring(dampingRatio = 1.0f, stiffness = 400f)
+}
+
+/** M3 Shared-Axis X transition for peer lateral navigation (tabs, modes, steppers). */
+fun sharedAxisXTransform(forward: Boolean = true): ContentTransform {
+    val direction = if (forward) 1 else -1
+    val spatial = M3MotionTokens.defaultSpatial<IntOffset>()
+    val effects = M3MotionTokens.fastEffects<Float>()
+    return (
+        slideInHorizontally(animationSpec = spatial) { fullWidth -> (fullWidth * 0.14f * direction).toInt() } +
+            fadeIn(animationSpec = effects)
+        ) togetherWith (
+        slideOutHorizontally(animationSpec = spatial) { fullWidth -> (-fullWidth * 0.14f * direction).toInt() } +
+            fadeOut(animationSpec = effects)
+        )
+}
+
+/** M3 Shared-Axis Y transition for hierarchical vertical drill-down or category swaps. */
+fun sharedAxisYTransform(forward: Boolean = true): ContentTransform {
+    val direction = if (forward) 1 else -1
+    val spatial = M3MotionTokens.defaultSpatial<IntOffset>()
+    val effects = M3MotionTokens.fastEffects<Float>()
+    return (
+        slideInVertically(animationSpec = spatial) { fullHeight -> (fullHeight * 0.12f * direction).toInt() } +
+            fadeIn(animationSpec = effects)
+        ) togetherWith (
+        slideOutVertically(animationSpec = spatial) { fullHeight -> (-fullHeight * 0.12f * direction).toInt() } +
+            fadeOut(animationSpec = effects)
+        )
+}
+
+/** M3 Fade-Through transition for structurally unrelated top-level destinations or empty-to-content swaps. */
+fun fadeThroughTransform(): ContentTransform =
+    (
+        fadeIn(animationSpec = tween(durationMillis = 210, delayMillis = 90, easing = AlphaEasing)) +
+            scaleIn(
+                initialScale = 0.94f,
+                animationSpec = M3MotionTokens.defaultSpatial(),
+            )
+        ) togetherWith fadeOut(animationSpec = tween(durationMillis = 90, easing = AlphaEasing))
+
+/**
+ * Scroll-frame-only state holder for Material 3 Carousel lateral edge transitions.
+ * Stores viewport coordinates without triggering Compose recomposition during scroll.
+ */
+class CarouselViewportState {
+    var leftInRoot: Float = 0f
+    var widthPx: Float = 0f
+}
+
+private class CarouselItemMetrics {
+    var contentLeftPx: Float = 0f
+    var widthPx: Float = 0f
+    var measured: Boolean = false
+}
+
+@Composable
+fun rememberCarouselViewportState(): CarouselViewportState = remember { CarouselViewportState() }
+
+/**
+ * Records the visible horizontal viewport bounds for child [carouselEdgeItem] transforms.
+ * Apply BEFORE `horizontalScroll(scrollState)` on the scrollable container.
+ */
+fun Modifier.carouselViewport(state: CarouselViewportState): Modifier =
+    this.onGloballyPositioned { coords ->
+        state.leftInRoot = coords.positionInRoot().x
+        state.widthPx = coords.size.width.toFloat()
+    }
+
+/**
+ * Material 3 Carousel lateral edge transition (100% GPU layer-phase, zero recomposition).
+ * Smoothly scales down (`1.0f -> 0.86f`) and softens (`1.0f -> 0.65f`) items as they enter or
+ * exit the lateral edges of a horizontal scrollable container, while keeping the first/last items
+ * crisp at scroll rest bounds.
+ */
+@Composable
+fun Modifier.carouselEdgeItem(
+    scrollState: ScrollState,
+    viewportState: CarouselViewportState,
+    minEdgeScale: Float = 0.86f,
+    minEdgeAlpha: Float = 0.65f,
+): Modifier {
+    val metrics = remember { CarouselItemMetrics() }
+    return this
+        .onGloballyPositioned { coords ->
+            metrics.contentLeftPx =
+                coords.positionInRoot().x - viewportState.leftInRoot + scrollState.value.toFloat()
+            metrics.widthPx = coords.size.width.toFloat()
+            metrics.measured = true
+        }
+        .graphicsLayer {
+            val scroll = scrollState.value.toFloat()
+            val maxScroll = scrollState.maxValue.toFloat()
+            val viewportWidth = viewportState.widthPx
+            if (!metrics.measured || viewportWidth <= 0f || maxScroll <= 0f || metrics.widthPx <= 0f) {
+                scaleX = 1f
+                scaleY = 1f
+                alpha = 1f
+                return@graphicsLayer
+            }
+
+            val visibleLeft = metrics.contentLeftPx - scroll
+            val visibleRight = visibleLeft + metrics.widthPx
+            val edgeZone = (viewportWidth * 0.16f).coerceIn(28f, 76f)
+            val denom = edgeZone + metrics.widthPx * 0.55f
+
+            val leftWeight = (scroll / edgeZone).coerceIn(0f, 1f)
+            val leftProgress = if (visibleLeft < edgeZone && leftWeight > 0f) {
+                ((edgeZone - visibleLeft) / denom).coerceIn(0f, 1f) * leftWeight
+            } else {
+                0f
+            }
+
+            val rightWeight = ((maxScroll - scroll) / edgeZone).coerceIn(0f, 1f)
+            val rightProgress = if (visibleRight > viewportWidth - edgeZone && rightWeight > 0f) {
+                ((visibleRight - (viewportWidth - edgeZone)) / denom).coerceIn(0f, 1f) * rightWeight
+            } else {
+                0f
+            }
+
+            val edgeProgress = maxOf(leftProgress, rightProgress).coerceIn(0f, 1f)
+            val scale = 1f - (1f - minEdgeScale) * edgeProgress
+            scaleX = scale
+            scaleY = scale
+            alpha = 1f - (1f - minEdgeAlpha) * edgeProgress
+            transformOrigin = when {
+                leftProgress > rightProgress -> TransformOrigin(1f, 0.5f)
+                rightProgress > leftProgress -> TransformOrigin(0f, 0.5f)
+                else -> TransformOrigin.Center
+            }
+        }
 }

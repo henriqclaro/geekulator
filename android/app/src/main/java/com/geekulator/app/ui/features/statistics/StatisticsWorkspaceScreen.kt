@@ -57,9 +57,12 @@ import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.invertedBottomCornersShape
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import java.util.Locale
 
 @Composable
@@ -239,26 +242,34 @@ fun StatisticsWorkspaceScreen(
                 color = colors.onSurfaceVariant,
             )
 
+            val regScrollState = rememberScrollState()
+            val regCarouselViewport = rememberCarouselViewportState()
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .carouselViewport(regCarouselViewport)
+                    .clip(PillShape)
+                    .horizontalScroll(regScrollState),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_linear),
                     selected = state.regressionKind == RegressionKind.LINEAR,
                     onClick = { onSelectRegressionKind(RegressionKind.LINEAR) },
+                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_poly),
                     selected = state.regressionKind == RegressionKind.POLYNOMIAL,
                     onClick = { onSelectRegressionKind(RegressionKind.POLYNOMIAL) },
+                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_reg_exp),
                     selected = state.regressionKind == RegressionKind.EXPONENTIAL,
                     onClick = { onSelectRegressionKind(RegressionKind.EXPONENTIAL) },
+                    modifier = Modifier.carouselEdgeItem(regScrollState, regCarouselViewport),
                 )
             }
 
@@ -338,10 +349,15 @@ fun StatisticsWorkspaceScreen(
                 color = colors.onSurfaceVariant,
             )
 
+            val distScrollState = rememberScrollState()
+            val distCarouselViewport = rememberCarouselViewportState()
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .carouselViewport(distCarouselViewport)
+                    .clip(PillShape)
+                    .horizontalScroll(distScrollState),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 StatsFilterPill(
@@ -355,6 +371,7 @@ fun StatisticsWorkspaceScreen(
                             state.distParam2,
                         )
                     },
+                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_normal_cdf),
@@ -367,6 +384,7 @@ fun StatisticsWorkspaceScreen(
                             state.distParam2,
                         )
                     },
+                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_binomial),
@@ -379,6 +397,7 @@ fun StatisticsWorkspaceScreen(
                             "0.5",
                         )
                     },
+                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
                 )
                 StatsFilterPill(
                     label = stringResource(R.string.stats_dist_poisson),
@@ -391,6 +410,7 @@ fun StatisticsWorkspaceScreen(
                             "1",
                         )
                     },
+                    modifier = Modifier.carouselEdgeItem(distScrollState, distCarouselViewport),
                 )
             }
 
@@ -619,6 +639,7 @@ private fun StatsFilterPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val bounce = LocalUserThemePreferences.current.motionBounceMode
@@ -635,7 +656,7 @@ private fun StatsFilterPill(
         label = "stats_pill_fg",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .expressivePressScale(
                 isPressed = isPressed,
                 pressedScale = bounce.pressedScale,

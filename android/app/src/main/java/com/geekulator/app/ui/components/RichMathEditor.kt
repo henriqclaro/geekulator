@@ -103,10 +103,13 @@ import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
 
 private const val CURSOR_GLYPH = "│"
 private const val EQUALS_PREFIX = "= "
@@ -421,10 +424,15 @@ fun RichMathEditor(
                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                 exit = fadeOut() + scaleOut(targetScale = 0.92f),
             ) {
+                val acScrollState = rememberScrollState()
+                val acCarouselViewport = rememberCarouselViewportState()
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .carouselViewport(acCarouselViewport)
+                        .clip(PillShape)
+                        .horizontalScroll(acScrollState)
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -449,6 +457,7 @@ fun RichMathEditor(
                                 labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             ),
                             border = null,
+                            modifier = Modifier.carouselEdgeItem(acScrollState, acCarouselViewport),
                         )
                     }
                 }
@@ -1104,10 +1113,15 @@ private fun ProgressiveDisclosureBar(
         val expandLabel = stringResource(R.string.action_expand)
         val symbolicMenuDesc = stringResource(R.string.cd_symbolic_actions)
 
+        val symScrollState = rememberScrollState()
+        val symCarouselViewport = rememberCarouselViewportState()
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .carouselViewport(symCarouselViewport)
+                .clip(PillShape)
+                .horizontalScroll(symScrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1120,9 +1134,10 @@ private fun ProgressiveDisclosureBar(
                     labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ),
                 border = null,
+                modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport),
             )
 
-            Box {
+            Box(modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport)) {
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
@@ -1198,14 +1213,19 @@ private fun ProgressiveDisclosureBar(
     if (committedValue is CalcValue.Quantity) {
         val badgeDesc = stringResource(R.string.cd_unit_conversion_badge, committedValue.unit)
         val unitLabel = committedValue.unit
+        val qtyScrollState = rememberScrollState()
+        val qtyCarouselViewport = rememberCarouselViewportState()
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .carouselViewport(qtyCarouselViewport)
+                .clip(PillShape)
+                .horizontalScroll(qtyScrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
+            Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
@@ -1292,10 +1312,15 @@ private fun ProgressiveDisclosureBar(
             stringResource(R.string.action_scientific)
     }
 
+    val resScrollState = rememberScrollState()
+    val resCarouselViewport = rememberCarouselViewportState()
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+            .carouselViewport(resCarouselViewport)
+            .clip(PillShape)
+            .horizontalScroll(resScrollState),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1304,10 +1329,12 @@ private fun ProgressiveDisclosureBar(
                 R.string.action_exact_fraction,
                 committedExactRational,
             )
-            ResultMetadataPill(label = exactChipText, highlighted = true)
+            Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
+                ResultMetadataPill(label = exactChipText, highlighted = true)
+            }
         }
 
-        Box {
+        Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
             SplitButtonLayout(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
