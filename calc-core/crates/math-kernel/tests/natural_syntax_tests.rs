@@ -21,9 +21,21 @@ fn inline_symbolic_and_point_derivatives() {
     let sym_t = evaluate("d/dt(t^2)").expect("d/dt(t^2)");
     assert!(matches!(sym_t, EvalValue::Symbolic { .. }));
 
+    // Point numerical derivative: d/dx(x^2) | x = 2 -> exact "4" (no finite-difference drift)
+    match evaluate("d/dx(x^2) | x = 2").expect("d/dx(x^2) | x = 2") {
+        EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "4"),
+        other => panic!("expected exact scalar 4, got {other:?}"),
+    }
+
+    // Precision-sensitive derivative must NOT be rounded away: d/dx(x^2 + 0.000000001*x) | x = 2 == 4.000000001
+    match evaluate("d/dx(x^2 + 0.000000001*x) | x = 2").expect("precision-sensitive deriv") {
+        EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "4.000000001"),
+        other => panic!("expected exact scalar 4.000000001, got {other:?}"),
+    }
+
     // Point numerical derivative: d/dx(x^3) | x = 2 -> 12
     let val = eval_f64("d/dx(x^3) | x = 2");
-    assert!((val - 12.0).abs() < 1e-6, "got {val}");
+    assert!((val - 12.0).abs() < 1e-12, "got {val}");
 
     // d/dx(x^3 * sin(x)) | x = 2 -> 3*4*sin(2) + 8*cos(2)
     let expected = 12.0 * 2.0_f64.sin() + 8.0 * 2.0_f64.cos();

@@ -51,7 +51,7 @@ where
     const CON2: f64 = CON * CON;
     const SAFE: f64 = 2.0;
 
-    let mut hh = 1e-3 * point.abs().max(1.0);
+    let mut hh = 1e-2 * point.abs().max(1.0);
     let mut a = [[0.0f64; NTAB]; NTAB];
 
     tick_step(steps, limits, cancel)?;

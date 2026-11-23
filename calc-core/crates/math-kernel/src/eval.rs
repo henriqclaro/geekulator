@@ -448,6 +448,71 @@ fn eval_expr_mode(
     }
 }
 
+/// Evaluates the derivative of `expr` with respect to `var` at `pt_val`.
+///
+/// Prefers exact symbolic differentiation (`cas::differentiate`) followed by arbitrary-precision
+/// evaluation at `pt_val` so polynomial/elementary point derivatives produce exact results (e.g.
+/// `d/dx(x^2) | x = 2 == 4`, while `d/dx(x^2 + 1e-9*x) | x = 2 == 4.000000001`). Falls back to
+/// Ridders' extrapolated central-difference method when symbolic differentiation is not applicable.
+#[allow(clippy::too_many_arguments)]
+fn eval_point_derivative(
+    expr: &Expr,
+    var: &str,
+    pt_val: NumericValue,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    // 1. Exact symbolic differentiation + arbitrary-precision point evaluation
+    if let Ok(sym) = SymExpr::from_ast(expr, src, ctx.variables, ctx.limits, ctx.cancel, steps) {
+        if let Ok(deriv_sym) = differentiate(&sym, var, ctx.limits, ctx.cancel, steps) {
+            let deriv_src = deriv_sym.format_plain();
+            if let Ok(tokens) = lexer::tokenize(&deriv_src, ctx.limits, ctx.cancel, steps) {
+                if let Ok(deriv_ast) = parser::parse_expr_only(
+                    &deriv_src,
+                    &tokens,
+                    ParseMode::Strict,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                ) {
+                    let mut local_map = locals.cloned().unwrap_or_default();
+                    local_map.insert(var.to_string(), pt_val.clone());
+                    if let Ok(exact_val) = eval_expr_mode(
+                        &deriv_ast,
+                        &deriv_src,
+                        ctx,
+                        Some(&local_map),
+                        call_depth + 1,
+                        false,
+                        steps,
+                    ) {
+                        if !matches!(
+                            exact_val,
+                            NumericValue::Symbolic(_) | NumericValue::IndefiniteSymbolic(_)
+                        ) {
+                            return Ok(exact_val);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Fallback: Ridders' numerical derivative in f64
+    let pt = numeric_to_f64(&pt_val)?;
+    let deriv = ridders_derivative(
+        |x, st| eval_ast_f64(expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, st),
+        pt,
+        ctx.limits,
+        ctx.cancel,
+        steps,
+    )?;
+    f64_to_numeric(deriv)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn eval_inline_calculus(
     calc: &InlineCalculusExpr,
@@ -467,15 +532,7 @@ fn eval_inline_calculus(
         }
         InlineCalculusExpr::PointDeriv { expr, var, point } => {
             let pt_val = eval_expr_mode(point, src, ctx, locals, call_depth, false, steps)?;
-            let pt = numeric_to_f64(&pt_val)?;
-            let deriv = ridders_derivative(
-                |x, st| eval_ast_f64(expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, st),
-                pt,
-                ctx.limits,
-                ctx.cancel,
-                steps,
-            )?;
-            f64_to_numeric(deriv)
+            eval_point_derivative(expr, var, pt_val, src, ctx, locals, call_depth, steps)
         }
         InlineCalculusExpr::DefiniteIntegral {
             expr,
@@ -712,19 +769,10 @@ fn try_eval_special_form(
             }
             let var_name = extract_var_name(&args[1], src)?;
             let pt_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
-            let point = numeric_to_f64(&pt_val)?;
-            let deriv = ridders_derivative(
-                |x, st| {
-                    eval_ast_f64(
-                        &args[0], src, ctx, &var_name, x, locals, ctx.limits, ctx.cancel, st,
-                    )
-                },
-                point,
-                ctx.limits,
-                ctx.cancel,
-                steps,
+            let res = eval_point_derivative(
+                &args[0], &var_name, pt_val, src, ctx, locals, call_depth, steps,
             )?;
-            Ok(Some(f64_to_numeric(deriv)?))
+            Ok(Some(res))
         }
         "integrate" => {
             if args.len() == 2 {
