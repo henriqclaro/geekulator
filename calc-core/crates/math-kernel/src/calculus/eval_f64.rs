@@ -77,6 +77,7 @@ pub(crate) fn eval_ast_f64(
                         Ok(v.sqrt())
                     }
                 }
+                UnaryOp::Not => Err(CalcError::DomainError),
             }
         }
         Expr::Postfix { op, lhs } => {
@@ -95,6 +96,8 @@ pub(crate) fn eval_ast_f64(
                         Ok(acc)
                     }
                 }
+                PostfixOp::Percent => Ok(v / 100.0),
+                PostfixOp::PerMille => Ok(v / 1000.0),
             }
         }
         Expr::Binary { op, lhs, rhs, .. } => {
@@ -138,6 +141,7 @@ pub(crate) fn eval_ast_f64(
             }
             eval_builtin_f64(name, &vals, ctx.angle_mode)
         }
+        Expr::ChainedComparison { .. } | Expr::Logical { .. } => Err(CalcError::DomainError),
         Expr::List(_) | Expr::InlineCalculus(_) => Err(CalcError::InvalidMatrixDimensions),
     }
 }

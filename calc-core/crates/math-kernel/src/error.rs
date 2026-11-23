@@ -77,4 +77,10 @@ pub enum CalcError {
 
     #[error("E_NO_CLOSED_FORM_ANTIDERIVATIVE")]
     NoClosedFormAntiderivative,
+
+    #[error("E_ORDERING_UNDEFINED_FOR_TYPE")]
+    OrderingUndefinedForType,
+
+    #[error("E_UNBOUND_VARIABLE_IN_INEQUALITY")]
+    UnboundVariableInInequality,
 }

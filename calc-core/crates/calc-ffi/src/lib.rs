@@ -145,6 +145,8 @@ pub enum FfiCalcError {
     InvalidMatrixDimensions,
     SerializationError,
     NoClosedFormAntiderivative,
+    OrderingUndefinedForType,
+    UnboundVariableInInequality,
     InternalError,
 }
 
@@ -187,6 +189,8 @@ impl From<CalcError> for FfiCalcError {
             CalcError::InvalidMatrixDimensions => Self::InvalidMatrixDimensions,
             CalcError::SerializationError => Self::SerializationError,
             CalcError::NoClosedFormAntiderivative => Self::NoClosedFormAntiderivative,
+            CalcError::OrderingUndefinedForType => Self::OrderingUndefinedForType,
+            CalcError::UnboundVariableInInequality => Self::UnboundVariableInInequality,
         }
     }
 }
@@ -222,6 +226,9 @@ pub enum FfiEvalValue {
         rows: u32,
         cols: u32,
         cells: Vec<String>,
+    },
+    Boolean {
+        value: bool,
     },
 }
 
@@ -659,6 +666,7 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
             cols: u32::try_from(cols).unwrap_or(u32::MAX),
             cells,
         }),
+        Ok(EvalValue::Boolean(value)) => EvalResult::success(FfiEvalValue::Boolean { value }),
         Ok(_) => EvalResult::failure(FfiCalcError::InternalError),
         Err(err) => EvalResult::failure(err.into()),
     }

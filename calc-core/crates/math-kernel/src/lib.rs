@@ -189,6 +189,7 @@ impl CalcSession {
                     EvalValue::Quantity { formatted, .. } => formatted,
                     EvalValue::Symbolic { pretty, .. } => pretty,
                     EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
+                    EvalValue::Boolean(b) => b.to_string(),
                 };
                 (name.clone(), display)
             })

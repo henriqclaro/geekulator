@@ -49,6 +49,7 @@ pub enum EvalValue {
         cols: usize,
         cells: Vec<String>,
     },
+    Boolean(bool),
 }
 
 pub(crate) fn format_dbig(dbig: DBig, display_precision: usize) -> String {

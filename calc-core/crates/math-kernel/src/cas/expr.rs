@@ -129,12 +129,21 @@ impl SymExpr {
                     UnaryOp::Plus => Ok(inner),
                     UnaryOp::Neg => Ok(Self::Neg(Box::new(inner))),
                     UnaryOp::Sqrt => Ok(Self::Call("sqrt".to_string(), vec![inner])),
+                    UnaryOp::Not => Err(CalcError::DomainError),
                 }
             }
             Expr::Postfix { op, lhs } => {
                 let inner = Self::from_ast(lhs, src, variables, limits, cancel, steps)?;
                 match op {
                     PostfixOp::Factorial => Ok(Self::Call("factorial".to_string(), vec![inner])),
+                    PostfixOp::Percent => Ok(Self::Mul(vec![
+                        inner,
+                        Self::Const(RBig::from_parts(1.into(), 100u32.into())),
+                    ])),
+                    PostfixOp::PerMille => Ok(Self::Mul(vec![
+                        inner,
+                        Self::Const(RBig::from_parts(1.into(), 1000u32.into())),
+                    ])),
                 }
             }
             Expr::Binary { op, lhs, rhs, .. } => {
@@ -164,6 +173,7 @@ impl SymExpr {
                 }
                 Ok(Self::Call(name.to_string(), sym_args))
             }
+            Expr::ChainedComparison { .. } | Expr::Logical { .. } => Err(CalcError::DomainError),
             Expr::List(_) | Expr::InlineCalculus(_) => Err(CalcError::InvalidMatrixDimensions),
         }
     }

@@ -11,6 +11,8 @@ pub(crate) enum TokenKind {
     Slash,
     Caret,
     Bang,
+    Percent,
+    PerMille,
     SqrtPrefix,
     LParen,
     RParen,
@@ -19,6 +21,16 @@ pub(crate) enum TokenKind {
     Semicolon,
     Comma,
     Equals,
+    EqEq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    And,
+    Or,
+    Xor,
+    Not,
     Pipe,
     Integral,
     Sum,
@@ -128,7 +140,20 @@ pub(crate) fn tokenize(
             }
             '!' => {
                 scanner.bump();
-                TokenKind::Bang
+                if scanner.peek() == Some('=') {
+                    scanner.bump();
+                    TokenKind::Ne
+                } else {
+                    TokenKind::Bang
+                }
+            }
+            '%' => {
+                scanner.bump();
+                TokenKind::Percent
+            }
+            '\u{2030}' => {
+                scanner.bump();
+                TokenKind::PerMille
             }
             '\u{221A}' => {
                 scanner.bump();
@@ -160,11 +185,85 @@ pub(crate) fn tokenize(
             }
             '=' => {
                 scanner.bump();
-                TokenKind::Equals
+                if scanner.peek() == Some('=') {
+                    scanner.bump();
+                    TokenKind::EqEq
+                } else {
+                    TokenKind::Equals
+                }
+            }
+            '<' => {
+                scanner.bump();
+                match scanner.peek() {
+                    Some('=') => {
+                        scanner.bump();
+                        TokenKind::Le
+                    }
+                    Some('>') => {
+                        scanner.bump();
+                        TokenKind::Ne
+                    }
+                    _ => TokenKind::Lt,
+                }
+            }
+            '>' => {
+                scanner.bump();
+                if scanner.peek() == Some('=') {
+                    scanner.bump();
+                    TokenKind::Ge
+                } else {
+                    TokenKind::Gt
+                }
+            }
+            '\u{2260}' => {
+                scanner.bump();
+                TokenKind::Ne
+            }
+            '\u{2264}' => {
+                scanner.bump();
+                TokenKind::Le
+            }
+            '\u{2265}' => {
+                scanner.bump();
+                TokenKind::Ge
+            }
+            '&' => {
+                scanner.bump();
+                if scanner.peek() == Some('&') {
+                    scanner.bump();
+                    TokenKind::And
+                } else {
+                    return Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::UnexpectedToken,
+                        position: char_start,
+                        length: 1,
+                    });
+                }
             }
             '|' => {
                 scanner.bump();
-                TokenKind::Pipe
+                if scanner.peek() == Some('|') {
+                    scanner.bump();
+                    TokenKind::Or
+                } else {
+                    TokenKind::Pipe
+                }
+            }
+            '\u{2227}' => {
+                scanner.bump();
+                TokenKind::And
+            }
+            '\u{2228}' => {
+                scanner.bump();
+                TokenKind::Or
+            }
+            '\u{2295}' => {
+                scanner.bump();
+                TokenKind::Xor
+            }
+            '\u{00AC}' => {
+                scanner.bump();
+                TokenKind::Not
             }
             '\u{222B}' => {
                 scanner.bump();

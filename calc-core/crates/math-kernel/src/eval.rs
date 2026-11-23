@@ -25,7 +25,9 @@ use crate::linalg::{
     mat_add, mat_det, mat_eigenvals, mat_inv, mat_linsolve, mat_mul, mat_pow, mat_rref, mat_scale,
     mat_trace, mat_transpose, MatrixBig,
 };
-use crate::parser::{self, BinOp, Expr, InlineCalculusExpr, ParseMode, PostfixOp, UnaryOp};
+use crate::parser::{
+    self, BinOp, CmpOp, Expr, InlineCalculusExpr, LogicOp, ParseMode, PostfixOp, UnaryOp,
+};
 use crate::stats::{
     binomial_pmf, expreg, iqr as stats_iqr, linreg as stats_linreg, mean as stats_mean,
     median as stats_median, mode as stats_mode, normal_cdf, normal_pdf, poisson_pmf,
@@ -57,6 +59,7 @@ pub(crate) enum NumericValue {
     Symbolic(SymExpr),
     IndefiniteSymbolic(SymExpr),
     Matrix(MatrixBig),
+    Boolean(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +100,9 @@ pub enum SerializedValue {
         cols: usize,
         cells: Vec<SerializedValue>,
     },
+    Boolean {
+        value: bool,
+    },
 }
 
 impl NumericValue {
@@ -122,9 +128,10 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) | Self::IndefiniteSymbolic(_) | Self::Matrix(_) => {
-                Err(CalcError::DomainError)
-            }
+            Self::Symbolic(_)
+            | Self::IndefiniteSymbolic(_)
+            | Self::Matrix(_)
+            | Self::Boolean(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -137,9 +144,10 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) | Self::IndefiniteSymbolic(_) | Self::Matrix(_) => {
-                Err(CalcError::DomainError)
-            }
+            Self::Symbolic(_)
+            | Self::IndefiniteSymbolic(_)
+            | Self::Matrix(_)
+            | Self::Boolean(_) => Err(CalcError::DomainError),
         }
     }
 
@@ -187,6 +195,7 @@ impl NumericValue {
                 cols: m.cols,
                 cells: m.data.iter().map(Self::to_serialized).collect(),
             },
+            Self::Boolean(value) => SerializedValue::Boolean { value: *value },
         }
     }
 
@@ -231,6 +240,7 @@ impl NumericValue {
                 let m = MatrixBig::new(*rows, *cols, data, &EvalLimits::default())?;
                 Ok(Self::Matrix(m))
             }
+            SerializedValue::Boolean { value } => Ok(Self::Boolean(*value)),
         }
     }
 }
@@ -298,6 +308,13 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "rank"
             | "linsolve"
             | "eigenvals"
+            | "and"
+            | "or"
+            | "xor"
+            | "not"
+            | "true"
+            | "false"
+            | "if"
     )
 }
 
@@ -333,6 +350,12 @@ fn expr_has_unknown_call(expr: &Expr, src: &str, ctx: &EvalContext<'_>) -> bool 
         Expr::Unary { rhs, .. } => expr_has_unknown_call(rhs, src, ctx),
         Expr::Postfix { lhs, .. } => expr_has_unknown_call(lhs, src, ctx),
         Expr::Binary { lhs, rhs, .. } => {
+            expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
+        }
+        Expr::ChainedComparison { operands, .. } => {
+            operands.iter().any(|e| expr_has_unknown_call(e, src, ctx))
+        }
+        Expr::Logical { lhs, rhs, .. } => {
             expr_has_unknown_call(lhs, src, ctx) || expr_has_unknown_call(rhs, src, ctx)
         }
         Expr::Convert { lhs, rhs, .. } => {
@@ -393,12 +416,34 @@ fn eval_expr_mode(
                 UnaryOp::Plus => Ok(val),
                 UnaryOp::Neg => negate_value(val, wp, ctx.limits),
                 UnaryOp::Sqrt => eval_sqrt(val, wp, ctx.limits, ctx.cancel, steps),
+                UnaryOp::Not => match val {
+                    NumericValue::Boolean(b) => Ok(NumericValue::Boolean(!b)),
+                    _ => Err(CalcError::DomainError),
+                },
             }
         }
         Expr::Postfix { op, lhs } => {
             let val = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
             match op {
                 PostfixOp::Factorial => eval_factorial(val, wp, ctx.limits, ctx.cancel, steps),
+                PostfixOp::Percent => eval_binary(
+                    BinOp::Div,
+                    val,
+                    NumericValue::Exact(RBig::from(100)),
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                ),
+                PostfixOp::PerMille => eval_binary(
+                    BinOp::Div,
+                    val,
+                    NumericValue::Exact(RBig::from(1000)),
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                ),
             }
         }
         Expr::Binary {
@@ -407,6 +452,44 @@ fn eval_expr_mode(
             rhs,
             implicit,
         } => {
+            // Standard calculator additive/subtractive percentage semantics:
+            // `A + B%` -> `A + A * (B / 100)`, `A - B%` -> `A - A * (B / 100)` (same for `‰` / 1000).
+            if matches!(op, BinOp::Add | BinOp::Sub) {
+                if let Expr::Postfix {
+                    op: pct_op @ (PostfixOp::Percent | PostfixOp::PerMille),
+                    lhs: pct_inner,
+                } = rhs.as_ref()
+                {
+                    let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
+                    let pct_raw =
+                        eval_expr_mode(pct_inner, src, ctx, locals, call_depth, false, steps)?;
+                    let denom = if *pct_op == PostfixOp::Percent {
+                        100
+                    } else {
+                        1000
+                    };
+                    let frac = eval_binary(
+                        BinOp::Div,
+                        pct_raw,
+                        NumericValue::Exact(RBig::from(denom)),
+                        wp,
+                        ctx.limits,
+                        ctx.cancel,
+                        steps,
+                    )?;
+                    let delta = eval_binary(
+                        BinOp::Mul,
+                        lval.clone(),
+                        frac,
+                        wp,
+                        ctx.limits,
+                        ctx.cancel,
+                        steps,
+                    )?;
+                    return eval_binary(*op, lval, delta, wp, ctx.limits, ctx.cancel, steps);
+                }
+            }
+
             // Disambiguate `1.5 h` and `100 km / h` (hours) vs `h * 5e14 Hz` (Planck constant)
             let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
             let rhs_unit_mode = unit_mode
@@ -416,6 +499,12 @@ fn eval_expr_mode(
                     && lval.dimension() == Dimension::LENGTH);
             let rval = eval_expr_mode(rhs, src, ctx, locals, call_depth, rhs_unit_mode, steps)?;
             eval_binary(*op, lval, rval, wp, ctx.limits, ctx.cancel, steps)
+        }
+        Expr::ChainedComparison { operands, ops } => {
+            eval_chained_comparison(operands, ops, src, ctx, locals, call_depth, wp, steps)
+        }
+        Expr::Logical { op, lhs, rhs } => {
+            eval_logical(*op, lhs, rhs, src, ctx, locals, call_depth, wp, steps)
         }
         Expr::Convert { lhs, rhs, rhs_src } => {
             let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, false, steps)?;
@@ -712,6 +801,23 @@ fn try_eval_special_form(
     steps: &mut usize,
 ) -> Result<Option<NumericValue>, CalcError> {
     match name {
+        "if" => {
+            if args.len() != 3 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 3,
+                    found: args.len(),
+                });
+            }
+            let cond = eval_expr_mode(&args[0], src, ctx, locals, call_depth, false, steps)?;
+            let take_then = match cond {
+                NumericValue::Boolean(b) => b,
+                _ => return Err(CalcError::DomainError),
+            };
+            let branch = if take_then { &args[1] } else { &args[2] };
+            let res = eval_expr_mode(branch, src, ctx, locals, call_depth, false, steps)?;
+            Ok(Some(res))
+        }
         "simplify" => {
             if args.len() != 1 {
                 return Err(CalcError::WrongArgumentCount {
@@ -993,6 +1099,7 @@ fn negate_value(
                 m.rows, m.cols, neg_data, limits,
             )?))
         }
+        NumericValue::Boolean(_) => Err(CalcError::DomainError),
     }
 }
 
@@ -1045,6 +1152,8 @@ fn resolve_ident(
 
     // Mathematical constants & `ans`
     match name {
+        "true" => return Ok(NumericValue::Boolean(true)),
+        "false" => return Ok(NumericValue::Boolean(false)),
         "pi" | "\u{03C0}" => {
             return Ok(NumericValue::Approx(pi_dbig(
                 wp, ctx.limits, ctx.cancel, steps,
@@ -1712,7 +1821,8 @@ fn try_eval_builtin(
                         NumericValue::Quantity { .. }
                         | NumericValue::Symbolic(_)
                         | NumericValue::IndefiniteSymbolic(_)
-                        | NumericValue::Matrix(_) => unreachable!(),
+                        | NumericValue::Matrix(_)
+                        | NumericValue::Boolean(_) => unreachable!(),
                     };
                     NumericValue::Quantity {
                         si_value: Box::new(abs_inner),
@@ -1726,6 +1836,7 @@ fn try_eval_builtin(
                     NumericValue::Symbolic(SymExpr::Call("abs".to_string(), vec![sym.clone()]))
                 }
                 NumericValue::Matrix(_) => return Err(CalcError::InvalidMatrixDimensions),
+                NumericValue::Boolean(_) => return Err(CalcError::DomainError),
             }
         }
         "factorial" => {
@@ -2154,6 +2265,7 @@ pub(crate) fn to_eval_value(
                 EvalValue::Quantity { formatted, .. } => formatted,
                 EvalValue::Symbolic { pretty, .. } => pretty,
                 EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
+                EvalValue::Boolean(b) => b.to_string(),
             };
             let formatted = format!("{value_str} {unit_str}");
             EvalValue::Quantity {
@@ -2194,6 +2306,7 @@ pub(crate) fn to_eval_value(
                         EvalValue::Quantity { formatted, .. } => formatted,
                         EvalValue::Symbolic { pretty, .. } => pretty,
                         EvalValue::Matrix { rows, cols, .. } => format!("[{rows}×{cols}]"),
+                        EvalValue::Boolean(b) => b.to_string(),
                     },
                 )
                 .collect();
@@ -2203,6 +2316,291 @@ pub(crate) fn to_eval_value(
                 cells,
             }
         }
+        NumericValue::Boolean(b) => EvalValue::Boolean(b),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_logical(
+    op: LogicOp,
+    lhs: &Expr,
+    rhs: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    wp: usize,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let _ = wp;
+    tick_step(steps, ctx.limits, ctx.cancel)?;
+    let lval = eval_expr_mode(lhs, src, ctx, locals, call_depth, false, steps)?;
+    let lb = match lval {
+        NumericValue::Boolean(b) => b,
+        _ => return Err(CalcError::DomainError),
+    };
+    match op {
+        LogicOp::And if !lb => return Ok(NumericValue::Boolean(false)),
+        LogicOp::Or if lb => return Ok(NumericValue::Boolean(true)),
+        _ => {}
+    }
+    let rval = eval_expr_mode(rhs, src, ctx, locals, call_depth, false, steps)?;
+    let rb = match rval {
+        NumericValue::Boolean(b) => b,
+        _ => return Err(CalcError::DomainError),
+    };
+    let out = match op {
+        LogicOp::And => lb && rb,
+        LogicOp::Or => lb || rb,
+        LogicOp::Xor => lb ^ rb,
+    };
+    Ok(NumericValue::Boolean(out))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_chained_comparison(
+    operands: &[Expr],
+    ops: &[CmpOp],
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    wp: usize,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    if operands.len() < 2 || ops.len() + 1 != operands.len() {
+        return Err(CalcError::DomainError);
+    }
+
+    let eval_operand = |e: &Expr, steps: &mut usize| -> Result<Option<NumericValue>, CalcError> {
+        match eval_expr_mode(e, src, ctx, locals, call_depth, false, steps) {
+            Ok(NumericValue::Symbolic(_) | NumericValue::IndefiniteSymbolic(_)) => Ok(None),
+            Ok(v) => Ok(Some(v)),
+            Err(CalcError::UndefinedIdentifier { .. }) if !expr_has_unknown_call(e, src, ctx) => {
+                Ok(None)
+            }
+            Err(err) => Err(err),
+        }
+    };
+
+    let mut left_val = eval_operand(&operands[0], steps)?;
+    for (i, &op) in ops.iter().enumerate() {
+        tick_step(steps, ctx.limits, ctx.cancel)?;
+        let right_val = eval_operand(&operands[i + 1], steps)?;
+        let passed = match (&left_val, &right_val) {
+            (Some(lv), Some(rv)) => compare_values(op, lv, rv, wp, ctx.limits, ctx.cancel, steps)?,
+            _ => {
+                if !matches!(op, CmpOp::Eq | CmpOp::Ne) {
+                    return Err(CalcError::UnboundVariableInInequality);
+                }
+                compare_symbolic_identity(op, &operands[i], &operands[i + 1], src, ctx, steps)?
+            }
+        };
+        if !passed {
+            return Ok(NumericValue::Boolean(false));
+        }
+        left_val = right_val;
+    }
+
+    Ok(NumericValue::Boolean(true))
+}
+
+fn compare_symbolic_identity(
+    op: CmpOp,
+    lhs_expr: &Expr,
+    rhs_expr: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    steps: &mut usize,
+) -> Result<bool, CalcError> {
+    let lhs_sym = SymExpr::from_ast(lhs_expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+    let rhs_sym = SymExpr::from_ast(rhs_expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+    let diff = SymExpr::Add(vec![lhs_sym, SymExpr::Neg(Box::new(rhs_sym))]);
+    let simplified = cas_simplify(diff, ctx.limits, ctx.cancel, steps)?;
+    let is_zero = if simplified.is_zero() {
+        true
+    } else if let Ok(expanded) = cas_expand(simplified, ctx.limits, ctx.cancel, steps) {
+        let re_simplified = cas_simplify(expanded, ctx.limits, ctx.cancel, steps)?;
+        re_simplified.is_zero()
+    } else {
+        false
+    };
+    Ok(match op {
+        CmpOp::Eq => is_zero,
+        CmpOp::Ne => !is_zero,
+        _ => unreachable!(),
+    })
+}
+
+fn is_zero_scalar(val: &NumericValue) -> bool {
+    match val {
+        NumericValue::Exact(r) => r.is_zero(),
+        NumericValue::Approx(d) => d.repr().significand().is_zero(),
+        _ => false,
+    }
+}
+
+fn compare_dbigs_with_tol(
+    a: &DBig,
+    b: &DBig,
+    wp: usize,
+    limits: &EvalLimits,
+) -> Result<std::cmp::Ordering, CalcError> {
+    let fctx = fp_ctx(wp);
+    let diff = fp_sub(&fctx, a, b, limits)?;
+    let abs_diff = diff.abs();
+    let abs_a = a.clone().abs();
+    let abs_b = b.clone().abs();
+    let max_ab = if abs_a >= abs_b { abs_a } else { abs_b };
+    let one = DBig::ONE;
+    let scale = if max_ab >= one { max_ab } else { one };
+    let tol_exp = -((wp.saturating_sub(8)).min(14) as isize);
+    let eps = DBig::from_parts(1.into(), tol_exp);
+    let tol = fp_mul(&fctx, &scale, &eps, limits)?;
+    if abs_diff <= tol {
+        Ok(std::cmp::Ordering::Equal)
+    } else {
+        Ok(a.cmp(b))
+    }
+}
+
+fn ordering_matches(ord: std::cmp::Ordering, op: CmpOp) -> bool {
+    match op {
+        CmpOp::Eq => ord == std::cmp::Ordering::Equal,
+        CmpOp::Ne => ord != std::cmp::Ordering::Equal,
+        CmpOp::Lt => ord == std::cmp::Ordering::Less,
+        CmpOp::Le => ord != std::cmp::Ordering::Greater,
+        CmpOp::Gt => ord == std::cmp::Ordering::Greater,
+        CmpOp::Ge => ord != std::cmp::Ordering::Less,
+    }
+}
+
+fn compare_values(
+    op: CmpOp,
+    lhs: &NumericValue,
+    rhs: &NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<bool, CalcError> {
+    tick_step(steps, limits, cancel)?;
+
+    match (lhs, rhs) {
+        (NumericValue::Boolean(a), NumericValue::Boolean(b)) => match op {
+            CmpOp::Eq => Ok(a == b),
+            CmpOp::Ne => Ok(a != b),
+            _ => Err(CalcError::OrderingUndefinedForType),
+        },
+        (NumericValue::Boolean(_), _) | (_, NumericValue::Boolean(_)) => {
+            Err(CalcError::DomainError)
+        }
+        (NumericValue::Matrix(a), NumericValue::Matrix(b)) => {
+            if !matches!(op, CmpOp::Eq | CmpOp::Ne) {
+                return Err(CalcError::OrderingUndefinedForType);
+            }
+            if a.rows != b.rows || a.cols != b.cols {
+                return Ok(op == CmpOp::Ne);
+            }
+            for (ca, cb) in a.data.iter().zip(b.data.iter()) {
+                tick_step(steps, limits, cancel)?;
+                if !compare_values(CmpOp::Eq, ca, cb, wp, limits, cancel, steps)? {
+                    return Ok(op == CmpOp::Ne);
+                }
+            }
+            Ok(op == CmpOp::Eq)
+        }
+        (NumericValue::Matrix(_), _) | (_, NumericValue::Matrix(_)) => {
+            if !matches!(op, CmpOp::Eq | CmpOp::Ne) {
+                Err(CalcError::OrderingUndefinedForType)
+            } else {
+                Ok(op == CmpOp::Ne)
+            }
+        }
+        (
+            NumericValue::Quantity {
+                si_value: la,
+                dim: da,
+                ..
+            },
+            NumericValue::Quantity {
+                si_value: rb,
+                dim: db,
+                ..
+            },
+        ) => {
+            if da != db {
+                return Err(CalcError::DimensionMismatch {
+                    expected: da.format_dim_signature(),
+                    found: db.format_dim_signature(),
+                });
+            }
+            compare_values(op, la, rb, wp, limits, cancel, steps)
+        }
+        (
+            NumericValue::Quantity {
+                si_value,
+                dim,
+                affine_temp,
+                ..
+            },
+            other,
+        ) => {
+            if dim.is_dimensionless() {
+                return compare_values(op, si_value, other, wp, limits, cancel, steps);
+            }
+            if affine_temp.is_none() && is_zero_scalar(other) {
+                return compare_values(op, si_value, other, wp, limits, cancel, steps);
+            }
+            Err(CalcError::DimensionMismatch {
+                expected: dim.format_dim_signature(),
+                found: Dimension::DIMENSIONLESS.format_dim_signature(),
+            })
+        }
+        (
+            other,
+            NumericValue::Quantity {
+                si_value,
+                dim,
+                affine_temp,
+                ..
+            },
+        ) => {
+            if dim.is_dimensionless() {
+                return compare_values(op, other, si_value, wp, limits, cancel, steps);
+            }
+            if affine_temp.is_none() && is_zero_scalar(other) {
+                return compare_values(op, other, si_value, wp, limits, cancel, steps);
+            }
+            Err(CalcError::DimensionMismatch {
+                expected: Dimension::DIMENSIONLESS.format_dim_signature(),
+                found: dim.format_dim_signature(),
+            })
+        }
+        (NumericValue::Complex(_), _) | (_, NumericValue::Complex(_)) => {
+            if !matches!(op, CmpOp::Eq | CmpOp::Ne) {
+                return Err(CalcError::OrderingUndefinedForType);
+            }
+            let a = lhs.clone().into_complex(wp)?;
+            let b = rhs.clone().into_complex(wp)?;
+            let re_eq =
+                compare_dbigs_with_tol(&a.re, &b.re, wp, limits)? == std::cmp::Ordering::Equal;
+            let im_eq =
+                compare_dbigs_with_tol(&a.im, &b.im, wp, limits)? == std::cmp::Ordering::Equal;
+            let eq = re_eq && im_eq;
+            Ok(if op == CmpOp::Eq { eq } else { !eq })
+        }
+        (NumericValue::Exact(a), NumericValue::Exact(b)) => Ok(ordering_matches(a.cmp(b), op)),
+        (
+            NumericValue::Exact(_) | NumericValue::Approx(_),
+            NumericValue::Exact(_) | NumericValue::Approx(_),
+        ) => {
+            let a = lhs.clone().into_dbig(wp)?;
+            let b = rhs.clone().into_dbig(wp)?;
+            let ord = compare_dbigs_with_tol(&a, &b, wp, limits)?;
+            Ok(ordering_matches(ord, op))
+        }
+        _ => Err(CalcError::DomainError),
     }
 }
 

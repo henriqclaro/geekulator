@@ -13,11 +13,14 @@ pub(crate) enum UnaryOp {
     Plus,
     Neg,
     Sqrt,
+    Not,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PostfixOp {
     Factorial,
+    Percent,
+    PerMille,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +30,23 @@ pub(crate) enum BinOp {
     Mul,
     Div,
     Pow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CmpOp {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LogicOp {
+    And,
+    Xor,
+    Or,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +72,15 @@ pub(crate) enum Expr {
         lhs: Box<Expr>,
         rhs: Box<Expr>,
         implicit: bool,
+    },
+    ChainedComparison {
+        operands: Vec<Expr>,
+        ops: Vec<CmpOp>,
+    },
+    Logical {
+        op: LogicOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
     },
     Convert {
         lhs: Box<Expr>,
@@ -129,6 +158,7 @@ struct Parser<'a> {
     tokens: &'a [Token],
     pos: usize,
     mode: ParseMode,
+    allow_single_eq_cmp: bool,
     limits: &'a EvalLimits,
     cancel: &'a CancellationToken,
     steps: &'a mut usize,
@@ -164,6 +194,7 @@ pub(crate) fn parse_stmt(
             tokens,
             pos: 2,
             mode,
+            allow_single_eq_cmp: false,
             limits,
             cancel,
             steps,
@@ -190,6 +221,7 @@ pub(crate) fn parse_stmt(
             tokens,
             pos: body_start_idx,
             mode,
+            allow_single_eq_cmp: false,
             limits,
             cancel,
             steps,
@@ -208,6 +240,7 @@ pub(crate) fn parse_stmt(
         tokens,
         pos: 0,
         mode,
+        allow_single_eq_cmp: false,
         limits,
         cancel,
         steps,
@@ -231,6 +264,7 @@ pub(crate) fn parse_expr_only(
         tokens,
         pos: 0,
         mode,
+        allow_single_eq_cmp: false,
         limits,
         cancel,
         steps,
@@ -244,6 +278,39 @@ fn slice_token(src: &str, tok: Token) -> &str {
 
 fn is_convert_keyword(src: &str, tok: Token) -> bool {
     tok.kind == TokenKind::Ident && matches!(slice_token(src, tok), "to" | "in")
+}
+
+fn logical_infix_op(src: &str, tok: Token) -> Option<(LogicOp, u8, u8)> {
+    match tok.kind {
+        TokenKind::Or => Some((LogicOp::Or, 2, 3)),
+        TokenKind::Xor => Some((LogicOp::Xor, 4, 5)),
+        TokenKind::And => Some((LogicOp::And, 6, 7)),
+        TokenKind::Ident => match slice_token(src, tok) {
+            "or" => Some((LogicOp::Or, 2, 3)),
+            "xor" => Some((LogicOp::Xor, 4, 5)),
+            "and" => Some((LogicOp::And, 6, 7)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn is_not_prefix_token(src: &str, tok: Token) -> bool {
+    matches!(tok.kind, TokenKind::Not | TokenKind::Bang)
+        || (tok.kind == TokenKind::Ident && slice_token(src, tok) == "not")
+}
+
+fn comparison_op(tok: Token, allow_single_eq: bool) -> Option<CmpOp> {
+    match tok.kind {
+        TokenKind::EqEq => Some(CmpOp::Eq),
+        TokenKind::Equals if allow_single_eq => Some(CmpOp::Eq),
+        TokenKind::Ne => Some(CmpOp::Ne),
+        TokenKind::Lt => Some(CmpOp::Lt),
+        TokenKind::Le => Some(CmpOp::Le),
+        TokenKind::Gt => Some(CmpOp::Gt),
+        TokenKind::Ge => Some(CmpOp::Ge),
+        _ => None,
+    }
 }
 
 fn detect_func_def_header(src: &str, tokens: &[Token]) -> Option<(String, Vec<String>, usize)> {
@@ -335,17 +402,26 @@ impl<'a> Parser<'a> {
             tick_step(self.steps, self.limits, self.cancel)?;
             let next = self.peek();
 
-            // Postfix factorial `!` binds tighter than power (l_bp = 50)
-            if next.kind == TokenKind::Bang {
-                if 50 < min_bp {
+            // Postfix factorial `!`, percentage `%`, per-mille `‰` bind tighter than power (l_bp = 60)
+            if matches!(
+                next.kind,
+                TokenKind::Bang | TokenKind::Percent | TokenKind::PerMille
+            ) {
+                if 60 < min_bp {
                     break;
                 }
-                self.advance();
+                let post_tok = self.advance();
+                let post_op = match post_tok.kind {
+                    TokenKind::Bang => PostfixOp::Factorial,
+                    TokenKind::Percent => PostfixOp::Percent,
+                    TokenKind::PerMille => PostfixOp::PerMille,
+                    _ => unreachable!(),
+                };
                 let height = 1usize.saturating_add(lhs.height);
                 self.check_depth(height)?;
                 lhs = ParsedExpr {
                     expr: Expr::Postfix {
-                        op: PostfixOp::Factorial,
+                        op: post_op,
                         lhs: Box::new(lhs.expr),
                     },
                     height,
@@ -355,9 +431,80 @@ impl<'a> Parser<'a> {
                 continue;
             }
 
+            // Logical infix connectives: `or` (2/3) < `xor` (4/5) < `and` (6/7)
+            if let Some((logic_op, l_bp, r_bp)) = logical_infix_op(self.src, next) {
+                if l_bp < min_bp {
+                    break;
+                }
+                let op_tok = self.advance();
+                if self.peek().kind == TokenKind::Eof {
+                    return Err(CalcError::Syntax {
+                        kind: SyntaxErrorKind::TrailingOperator,
+                        position: op_tok.char_start,
+                        length: op_tok.char_len,
+                    });
+                }
+                let rhs = self.parse_expr(r_bp, call_depth + 1, open_paren)?;
+                let height = 1usize.saturating_add(lhs.height.max(rhs.height));
+                self.check_depth(height)?;
+                lhs = ParsedExpr {
+                    expr: Expr::Logical {
+                        op: logic_op,
+                        lhs: Box::new(lhs.expr),
+                        rhs: Box::new(rhs.expr),
+                    },
+                    height,
+                    ended_with_rparen: rhs.ended_with_rparen,
+                    is_plain_number: false,
+                };
+                continue;
+            }
+
+            // Relational comparisons & chained inequalities (`a < b <= c`): l_bp = 10, r_bp = 11
+            if let Some(first_cmp) = comparison_op(next, self.allow_single_eq_cmp) {
+                if 10 < min_bp {
+                    break;
+                }
+                let mut operands = vec![lhs.expr];
+                let mut ops = Vec::new();
+                let mut max_h = lhs.height;
+                let mut ended_rp;
+                let mut current_cmp = first_cmp;
+                loop {
+                    let op_tok = self.advance();
+                    if self.peek().kind == TokenKind::Eof {
+                        return Err(CalcError::Syntax {
+                            kind: SyntaxErrorKind::TrailingOperator,
+                            position: op_tok.char_start,
+                            length: op_tok.char_len,
+                        });
+                    }
+                    let rhs = self.parse_expr(11, call_depth + 1, open_paren)?;
+                    max_h = max_h.max(rhs.height);
+                    ended_rp = rhs.ended_with_rparen;
+                    ops.push(current_cmp);
+                    operands.push(rhs.expr);
+                    if let Some(next_cmp) = comparison_op(self.peek(), self.allow_single_eq_cmp) {
+                        tick_step(self.steps, self.limits, self.cancel)?;
+                        current_cmp = next_cmp;
+                    } else {
+                        break;
+                    }
+                }
+                let height = 1usize.saturating_add(max_h);
+                self.check_depth(height)?;
+                lhs = ParsedExpr {
+                    expr: Expr::ChainedComparison { operands, ops },
+                    height,
+                    ended_with_rparen: ended_rp,
+                    is_plain_number: false,
+                };
+                continue;
+            }
+
             // Explicit unit conversion operator: `expr to target_unit` / `expr in target_unit`
             if is_convert_keyword(self.src, next) {
-                if 5 < min_bp {
+                if 15 < min_bp {
                     break;
                 }
                 let kw_tok = self.advance();
@@ -369,7 +516,7 @@ impl<'a> Parser<'a> {
                     });
                 }
                 let rhs_byte_start = self.peek().byte_start;
-                let rhs = self.parse_expr(6, call_depth + 1, open_paren)?;
+                let rhs = self.parse_expr(16, call_depth + 1, open_paren)?;
                 let rhs_byte_end = self.peek().byte_start;
                 let rhs_src = self.src[rhs_byte_start..rhs_byte_end].trim().to_string();
                 let height = 1usize.saturating_add(lhs.height.max(rhs.height));
@@ -388,19 +535,19 @@ impl<'a> Parser<'a> {
             }
 
             let (op, l_bp, r_bp, explicit_tok) = match next.kind {
-                TokenKind::Plus => (BinOp::Add, 10, 11, Some(next)),
-                TokenKind::Minus => (BinOp::Sub, 10, 11, Some(next)),
-                TokenKind::Star => (BinOp::Mul, 20, 21, Some(next)),
-                TokenKind::Slash => (BinOp::Div, 20, 21, Some(next)),
-                TokenKind::Caret => (BinOp::Pow, 41, 40, Some(next)),
+                TokenKind::Plus => (BinOp::Add, 20, 21, Some(next)),
+                TokenKind::Minus => (BinOp::Sub, 20, 21, Some(next)),
+                TokenKind::Star => (BinOp::Mul, 30, 31, Some(next)),
+                TokenKind::Slash => (BinOp::Div, 30, 31, Some(next)),
+                TokenKind::Caret => (BinOp::Pow, 51, 50, Some(next)),
                 // Implicit `Number Ident` (e.g. `120 km / 1.5 h`) binds tighter than `/`
                 // so `120 km / 1.5 h` parses cleanly as `(120 km) / (1.5 h)`.
-                TokenKind::Ident if lhs.is_plain_number => (BinOp::Mul, 25, 26, None),
+                TokenKind::Ident if lhs.is_plain_number => (BinOp::Mul, 35, 36, None),
                 TokenKind::LParen
                 | TokenKind::LBracket
                 | TokenKind::Ident
-                | TokenKind::SqrtPrefix => (BinOp::Mul, 20, 21, None),
-                TokenKind::Number if lhs.ended_with_rparen => (BinOp::Mul, 20, 21, None),
+                | TokenKind::SqrtPrefix => (BinOp::Mul, 30, 31, None),
+                TokenKind::Number if lhs.ended_with_rparen => (BinOp::Mul, 30, 31, None),
                 _ => break,
             };
 
@@ -448,6 +595,32 @@ impl<'a> Parser<'a> {
     ) -> Result<ParsedExpr, CalcError> {
         self.check_depth(call_depth)?;
         let tok = self.peek();
+
+        if is_not_prefix_token(self.src, tok) {
+            let op_tok = self.advance();
+            let next_depth = call_depth + 1;
+            self.check_depth(next_depth)?;
+            if self.peek().kind == TokenKind::Eof {
+                return Err(CalcError::Syntax {
+                    kind: SyntaxErrorKind::TrailingOperator,
+                    position: op_tok.char_start,
+                    length: op_tok.char_len,
+                });
+            }
+            // `not` binds tighter than `and`/`xor`/`or` (6) and looser than comparisons (10).
+            let rhs = self.parse_expr(8, next_depth, open_paren)?;
+            let height = 1usize.saturating_add(rhs.height);
+            self.check_depth(height)?;
+            return Ok(ParsedExpr {
+                expr: Expr::Unary {
+                    op: UnaryOp::Not,
+                    rhs: Box::new(rhs.expr),
+                },
+                height,
+                ended_with_rparen: rhs.ended_with_rparen,
+                is_plain_number: false,
+            });
+        }
 
         match tok.kind {
             TokenKind::Number => {
@@ -568,7 +741,7 @@ impl<'a> Parser<'a> {
                     });
                 }
 
-                let rhs = self.parse_expr(30, next_depth, open_paren)?;
+                let rhs = self.parse_expr(40, next_depth, open_paren)?;
                 let height = 1usize.saturating_add(rhs.height);
                 self.check_depth(height)?;
 
@@ -619,9 +792,21 @@ impl<'a> Parser<'a> {
             | TokenKind::Slash
             | TokenKind::Caret
             | TokenKind::Bang
+            | TokenKind::Percent
+            | TokenKind::PerMille
             | TokenKind::Semicolon
             | TokenKind::Comma
             | TokenKind::Equals
+            | TokenKind::EqEq
+            | TokenKind::Ne
+            | TokenKind::Lt
+            | TokenKind::Le
+            | TokenKind::Gt
+            | TokenKind::Ge
+            | TokenKind::And
+            | TokenKind::Or
+            | TokenKind::Xor
+            | TokenKind::Not
             | TokenKind::Pipe => Err(CalcError::Syntax {
                 kind: SyntaxErrorKind::UnexpectedToken,
                 position: tok.char_start,
@@ -683,7 +868,13 @@ impl<'a> Parser<'a> {
                 return Err(CalcError::Incomplete);
             }
 
-            let mut arg = self.parse_expr(0, call_depth, Some(lparen))?;
+            let prev_allow_eq = self.allow_single_eq_cmp;
+            if fn_name == "if" && args.is_empty() {
+                self.allow_single_eq_cmp = true;
+            }
+            let arg_res = self.parse_expr(0, call_depth, Some(lparen));
+            self.allow_single_eq_cmp = prev_allow_eq;
+            let mut arg = arg_res?;
             // Support equation syntax inside `solve(lhs = rhs, var[, guess])` -> `(lhs) - (rhs)`
             if fn_name == "solve" && args.is_empty() && self.peek().kind == TokenKind::Equals {
                 self.advance();
@@ -960,6 +1151,7 @@ impl<'a> Parser<'a> {
             tokens: &sub_tokens,
             pos: 0,
             mode: self.mode,
+            allow_single_eq_cmp: false,
             limits: self.limits,
             cancel: self.cancel,
             steps: self.steps,

@@ -107,6 +107,7 @@ fn write_eval_result<W: Write>(
         Ok(EvalValue::Matrix { rows, cols, cells }) => {
             writeln!(writer, "= Matrix({rows}x{cols}): [{}]", cells.join(", "))
         }
+        Ok(EvalValue::Boolean(b)) => writeln!(writer, "= {b}"),
         Ok(_) => writeln!(writer, "= <unknown>"),
         Err(err) => writeln!(writer, "ERR {err:?}"),
     }
