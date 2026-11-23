@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
@@ -47,6 +48,8 @@ interface ThemePreferencesRepository {
     suspend fun setLanguageMode(mode: AppLanguageMode)
 
     suspend fun setNumberFormatStyle(style: NumberFormatStyle)
+
+    suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle)
 
     suspend fun resetToDefaults()
 }
@@ -86,6 +89,9 @@ class DataStoreThemePreferencesRepository(
                 val numberFormat = prefs[KEY_NUMBER_FORMAT]
                     ?.let { raw -> NumberFormatStyle.entries.firstOrNull { it.name == raw } }
                     ?: NumberFormatStyle.DOT_DECIMAL
+                val multiplicationSign = prefs[KEY_MULTIPLICATION_SIGN]
+                    ?.let { raw -> MultiplicationSignStyle.entries.firstOrNull { it.name == raw } }
+                    ?: MultiplicationSignStyle.CROSS
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -97,6 +103,7 @@ class DataStoreThemePreferencesRepository(
                     hapticsEnabled = haptics,
                     languageMode = language,
                     numberFormatStyle = numberFormat,
+                    multiplicationSignStyle = multiplicationSign,
                 )
             }
 
@@ -138,6 +145,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_NUMBER_FORMAT] = style.name }
     }
 
+    override suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle) {
+        dataStore.edit { prefs -> prefs[KEY_MULTIPLICATION_SIGN] = style.name }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -152,6 +163,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val KEY_LANGUAGE_MODE = stringPreferencesKey("language_mode")
         val KEY_NUMBER_FORMAT = stringPreferencesKey("number_format_style")
+        val KEY_MULTIPLICATION_SIGN = stringPreferencesKey("multiplication_sign_style")
     }
 }
 
@@ -195,6 +207,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setNumberFormatStyle(style: NumberFormatStyle) {
         state.update { it.copy(numberFormatStyle = style) }
+    }
+
+    override suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle) {
+        state.update { it.copy(multiplicationSignStyle = style) }
     }
 
     override suspend fun resetToDefaults() {

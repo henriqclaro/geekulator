@@ -147,6 +147,10 @@
     <string name="settings_number_format_subtitle">Formats displayed results without changing formula syntax</string>
     <string name="settings_number_format_dot">1,234.56</string>
     <string name="settings_number_format_comma">1.234,56</string>
+    <string name="settings_mul_sign_title">Multiplication Sign</string>
+    <string name="settings_mul_sign_subtitle">Choose primary keypad key (the other remains as secondary)</string>
+    <string name="settings_mul_sign_cross">×</string>
+    <string name="settings_mul_sign_asterisk">*</string>
     <string name="settings_reset_defaults">Reset to Defaults</string>
     <string name="action_close">Close</string>
 

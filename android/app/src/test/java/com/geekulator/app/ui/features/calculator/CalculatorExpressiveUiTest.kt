@@ -234,6 +234,30 @@ class CalculatorExpressiveUiTest {
         )[4][1]
         assertEquals(",", commaDecimalKey.primaryGlyph)
         assertEquals(".", commaDecimalKey.secondaryGlyph)
+
+        // Verify multiplication key swaps `×` <-> `*` with MultiplicationSignStyle
+        val crossMulKey = DefaultKeypadLayout.rowsFor(
+            KeypadContext.SCIENTIFIC,
+            multiplicationSignStyle = com.geekulator.app.domain.model.MultiplicationSignStyle.CROSS,
+        )[2][3]
+        assertEquals("×", crossMulKey.primaryGlyph)
+        assertEquals("×", crossMulKey.primaryInsert)
+        assertEquals("*", crossMulKey.variants.first())
+
+        val asteriskMulKey = DefaultKeypadLayout.rowsFor(
+            KeypadContext.SCIENTIFIC,
+            multiplicationSignStyle = com.geekulator.app.domain.model.MultiplicationSignStyle.ASTERISK,
+        )[2][3]
+        assertEquals("*", asteriskMulKey.primaryGlyph)
+        assertEquals("*", asteriskMulKey.primaryInsert)
+        assertEquals("×", asteriskMulKey.variants.first())
+
+        vm.onSetMultiplicationSignStyle(com.geekulator.app.domain.model.MultiplicationSignStyle.ASTERISK)
+        scheduler.advanceUntilIdle()
+        assertEquals(
+            com.geekulator.app.domain.model.MultiplicationSignStyle.ASTERISK,
+            vm.themePreferences.value.multiplicationSignStyle,
+        )
     }
 
     @Test

@@ -31,6 +31,11 @@ enum class NumberFormatStyle {
     COMMA_DECIMAL,
 }
 
+enum class MultiplicationSignStyle {
+    CROSS,
+    ASTERISK,
+}
+
 enum class MotionBounceMode(
     val pressedScale: Float,
     val dampingRatio: Float,
@@ -64,4 +69,5 @@ data class UserThemePreferences(
     val hapticsEnabled: Boolean = true,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
+    val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
 )

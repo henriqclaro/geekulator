@@ -147,6 +147,10 @@
     <string name="settings_number_format_subtitle">Formata os números exibidos sem alterar a sintaxe das fórmulas</string>
     <string name="settings_number_format_dot">1,234.56</string>
     <string name="settings_number_format_comma">1.234,56</string>
+    <string name="settings_mul_sign_title">Sinal de Multiplicação</string>
+    <string name="settings_mul_sign_subtitle">Escolha a tecla principal no teclado (o outro fica como secundário)</string>
+    <string name="settings_mul_sign_cross">×</string>
+    <string name="settings_mul_sign_asterisk">*</string>
     <string name="settings_reset_defaults">Restaurar Padrões</string>
     <string name="action_close">Fechar</string>
 

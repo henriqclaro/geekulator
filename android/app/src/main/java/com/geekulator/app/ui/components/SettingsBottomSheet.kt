@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
@@ -116,6 +117,7 @@ fun SettingsBottomSheet(
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
+    onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -161,6 +163,10 @@ fun SettingsBottomSheet(
     val numFormatSubtitle = stringResource(R.string.settings_number_format_subtitle)
     val numFormatDot = stringResource(R.string.settings_number_format_dot)
     val numFormatComma = stringResource(R.string.settings_number_format_comma)
+    val mulSignTitle = stringResource(R.string.settings_mul_sign_title)
+    val mulSignSubtitle = stringResource(R.string.settings_mul_sign_subtitle)
+    val mulSignCross = stringResource(R.string.settings_mul_sign_cross)
+    val mulSignAsterisk = stringResource(R.string.settings_mul_sign_asterisk)
     val resetText = stringResource(R.string.settings_reset_defaults)
     val closeText = stringResource(R.string.action_close)
 
@@ -481,9 +487,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = languageHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 2: App Language Selector
+                // Card 0 of 3: App Language Selector
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -530,9 +536,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 2: Output Number Format Selector (1,234.56 vs 1.234,56)
+                // Card 1 of 3: Output Number Format Selector (1,234.56 vs 1.234,56)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -581,6 +587,66 @@ fun SettingsBottomSheet(
                                         )
                                     }
                                     onSelectNumberFormatStyle(NumberFormatStyle.COMMA_DECIMAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 2 of 3: Multiplication Sign Selector (× vs *)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = mulSignTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = mulSignSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = mulSignCross,
+                                selected = themePreferences.multiplicationSignStyle ==
+                                    MultiplicationSignStyle.CROSS,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectMultiplicationSignStyle(MultiplicationSignStyle.CROSS)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = mulSignAsterisk,
+                                selected = themePreferences.multiplicationSignStyle ==
+                                    MultiplicationSignStyle.ASTERISK,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectMultiplicationSignStyle(
+                                        MultiplicationSignStyle.ASTERISK,
+                                    )
                                 },
                                 modifier = Modifier.weight(1f),
                             )

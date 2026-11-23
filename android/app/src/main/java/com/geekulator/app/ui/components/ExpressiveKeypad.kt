@@ -88,6 +88,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -135,9 +136,32 @@ object DefaultKeypadLayout {
     fun rowsFor(
         context: KeypadContext,
         numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
+        multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
     ): List<List<KeypadKeySpec>> {
         val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
         val useCommaPrimary = numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+        val useAsteriskPrimary = multiplicationSignStyle == MultiplicationSignStyle.ASTERISK
+        val multiplyKey = if (useAsteriskPrimary) {
+            KeypadKeySpec(
+                id = "mul",
+                primaryGlyph = "*",
+                primaryInsert = "*",
+                secondaryGlyph = "d/dx",
+                secondaryInsert = "d/dx(|)",
+                variants = listOf("×", "d/dx(|)"),
+                toneRole = KeyToneRole.OPERATOR,
+            )
+        } else {
+            KeypadKeySpec(
+                id = "mul",
+                primaryGlyph = "×",
+                primaryInsert = "×",
+                secondaryGlyph = "d/dx",
+                secondaryInsert = "d/dx(|)",
+                variants = listOf("*", "d/dx(|)"),
+                toneRole = KeyToneRole.OPERATOR,
+            )
+        }
         val decimalKey = if (useCommaPrimary) {
             KeypadKeySpec(
                 id = "dot",
@@ -265,15 +289,7 @@ object DefaultKeypadLayout {
                     variants = listOf("exp("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
-                KeypadKeySpec(
-                    id = "mul",
-                    primaryGlyph = "×",
-                    primaryInsert = "×",
-                    secondaryGlyph = "d/dx",
-                    secondaryInsert = "d/dx(|)",
-                    variants = listOf("*", "d/dx(|)"),
-                    toneRole = KeyToneRole.OPERATOR,
-                ),
+                multiplyKey,
                 slotRow3Col5,
             ),
             // Row 4: 1, 2, 3, −, +
@@ -535,9 +551,11 @@ fun ExpressiveKeypad(
         )
     }
 
-    val numberFormatStyle = LocalUserThemePreferences.current.numberFormatStyle
-    val rows = remember(keypadContext, numberFormatStyle) {
-        DefaultKeypadLayout.rowsFor(keypadContext, numberFormatStyle)
+    val themePrefs = LocalUserThemePreferences.current
+    val numberFormatStyle = themePrefs.numberFormatStyle
+    val multiplicationSignStyle = themePrefs.multiplicationSignStyle
+    val rows = remember(keypadContext, numberFormatStyle, multiplicationSignStyle) {
+        DefaultKeypadLayout.rowsFor(keypadContext, numberFormatStyle, multiplicationSignStyle)
     }
 
     CompositionLocalProvider(LocalDensity provides clampedDensity) {

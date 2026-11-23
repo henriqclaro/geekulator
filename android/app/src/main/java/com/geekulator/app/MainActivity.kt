@@ -76,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                         applyAppLanguage(mode)
                     },
                     onSelectNumberFormatStyle = calculatorViewModel::onSetNumberFormatStyle,
+                    onSelectMultiplicationSignStyle = calculatorViewModel::onSetMultiplicationSignStyle,
                     onResetThemeDefaults = {
                         calculatorViewModel.onResetThemeDefaults()
                         applyAppLanguage(AppLanguageMode.SYSTEM)

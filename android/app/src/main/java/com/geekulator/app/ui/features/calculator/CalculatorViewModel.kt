@@ -17,6 +17,7 @@ import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
+import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
@@ -936,6 +937,13 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(numberFormatStyle = style) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setNumberFormatStyle(style)
+        }
+    }
+
+    fun onSetMultiplicationSignStyle(style: MultiplicationSignStyle) {
+        _themePreferences.update { it.copy(multiplicationSignStyle = style) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setMultiplicationSignStyle(style)
         }
     }
 
