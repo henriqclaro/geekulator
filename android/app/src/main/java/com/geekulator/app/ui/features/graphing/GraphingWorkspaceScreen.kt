@@ -8,11 +8,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -85,10 +89,13 @@ import com.geekulator.app.ui.components.IntegralCompactKeypad
 import com.geekulator.app.ui.features.calculator.GraphingUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
+import com.geekulator.app.ui.theme.M3MotionTokens
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private class CachedCurveStroke(
     val path: Path,
@@ -173,6 +180,36 @@ fun GraphingWorkspaceScreen(
     val latestAllFeatures by rememberUpdatedState(allFeatures)
     val latestOnSelectFeature by rememberUpdatedState(onSelectFeature)
 
+    // Smooth Desmos-style animated viewport reset (cancelled immediately if user pans/zooms)
+    val resetScope = rememberCoroutineScope()
+    var resetAnimJob by remember { mutableStateOf<Job?>(null) }
+
+    val triggerAnimatedReset: () -> Unit = {
+        resetAnimJob?.cancel()
+        val startVp = latestViewport
+        val targetVp = Viewport2D()
+        resetAnimJob = resetScope.launch {
+            val anim = Animatable(0f)
+            anim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.88f,
+                    stiffness = 260f,
+                ),
+            ) {
+                val t = value.toDouble()
+                val curVp = startVp.copy(
+                    xMin = startVp.xMin + (targetVp.xMin - startVp.xMin) * t,
+                    xMax = startVp.xMax + (targetVp.xMax - startVp.xMax) * t,
+                    yMin = startVp.yMin + (targetVp.yMin - startVp.yMin) * t,
+                    yMax = startVp.yMax + (targetVp.yMax - startVp.yMax) * t,
+                )
+                latestOnViewportChanged(curVp, 60L)
+            }
+            onResetViewport()
+        }
+    }
+
     val isEditing = editingFunctionIndex != null
 
     Column(
@@ -197,47 +234,66 @@ fun GraphingWorkspaceScreen(
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 GraphControlChip(
                     label = stringResource(R.string.graph_reset_view),
-                    onClick = onResetViewport,
+                    onClick = triggerAnimatedReset,
                 )
-                if (!isEditing) {
-                    val toggleDesc = if (functionsExpanded) {
-                        stringResource(R.string.cd_graph_collapse_functions)
-                    } else {
-                        stringResource(R.string.cd_graph_expand_functions)
-                    }
-                    val chevronRotation by animateFloatAsState(
-                        targetValue = if (functionsExpanded) 180f else 0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isEditing,
+                    enter = fadeIn(tween(180)) +
+                        scaleIn(
+                            initialScale = 0.78f,
+                            animationSpec = M3MotionTokens.fastSpatial(),
+                        ) +
+                        expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = M3MotionTokens.defaultSpatial(),
                         ),
-                        label = "graph_functions_chevron_rot",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.surfaceContainerHigh)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = toggleDesc
-                            }
-                            .clickable { functionsExpanded = !functionsExpanded },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = GeekulatorIcons.ChevronDown,
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = chevronRotation },
+                    exit = fadeOut(tween(130)) +
+                        scaleOut(targetScale = 0.78f) +
+                        shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = M3MotionTokens.defaultSpatial(),
+                        ),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        val toggleDesc = if (functionsExpanded) {
+                            stringResource(R.string.cd_graph_collapse_functions)
+                        } else {
+                            stringResource(R.string.cd_graph_expand_functions)
+                        }
+                        val chevronRotation by animateFloatAsState(
+                            targetValue = if (functionsExpanded) 180f else 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "graph_functions_chevron_rot",
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceContainerHigh)
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = toggleDesc
+                                }
+                                .clickable { functionsExpanded = !functionsExpanded },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation },
+                            )
+                        }
                     }
                 }
             }
@@ -251,10 +307,10 @@ fun GraphingWorkspaceScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val functionsSectionHeight = 160.dp
+            val functionsSectionHeight = 212.dp
             val targetGraphHeight = when {
                 isEditing -> (maxHeight * 0.46f).coerceIn(160.dp, 360.dp)
-                functionsExpanded -> (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(220.dp)
+                functionsExpanded -> (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(200.dp)
                 else -> maxHeight
             }
             val animatedGraphHeight by animateDpAsState(
@@ -282,6 +338,7 @@ fun GraphingWorkspaceScreen(
                         .onSizeChanged { canvasSize = it }
                         .pointerInput(Unit) {
                             detectTransformGestures { centroid, pan, zoom, _ ->
+                                resetAnimJob?.cancel()
                                 val size = latestCanvasSize
                                 if (size.width <= 0 || size.height <= 0) return@detectTransformGestures
                                 val vp = latestViewport
@@ -746,7 +803,8 @@ fun GraphingWorkspaceScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(18.dp))
-                                        .verticalScroll(rememberScrollState()),
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(bottom = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     val totalRows = if (state.functions.size < 4) {
