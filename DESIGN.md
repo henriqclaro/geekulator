@@ -392,14 +392,16 @@ fun fadeThroughTransform(): ContentTransform =
         ) togetherWith fadeOut(animationSpec = tween(durationMillis = 90, easing = AlphaEasing))
 ```
 
-#### Reusable Snippet 9: M3 Carousel Lateral Edge Transition (`carouselViewport` + `carouselEdgeItem`)
+#### Reusable Snippet 9: M3 Carousel Lateral & Vertical Edge Transitions (`carouselViewport` + `carouselEdgeItem` / `verticalCarouselEdgeItem`)
 
-- Apply to **all** horizontal scrollable chip/pill strips (contextual strip above the keypad, catalog category filters, unit converter categories, statistics selectors, autocomplete/action chips, and calculus quick bounds).
-- Runs 100% in the GPU `graphicsLayer` phase (zero recomposition while scrolling), smoothly compressing (`1.0f -> 0.86f`) and softening (`1.0f -> 0.65f`) items as they enter or exit the lateral edges while keeping boundary items crisp at scroll rest.
+- **Horizontal strips:** Apply `carouselViewport` + `carouselEdgeItem(scrollState, viewport, itemKey)` to **all** horizontal scrollable chip/pill strips (contextual strip above the keypad, catalog category filters, unit converter categories, statistics selectors, autocomplete/action chips, and calculus quick bounds). On tap, invoke `carouselViewport.centerItem(scrollState, itemKey)` to smoothly spring-center the tapped pill inside the viewport (clamped naturally at scroll boundaries).
+- **Vertical grouped lists:** Apply `verticalCarouselEdgeItem(listState, index)` (for `LazyColumn`) or `verticalCarouselEdgeItem(scrollState, viewport)` (for `verticalScroll`) exclusively to compact grouped card lists such as **History** and Converter **"All Units"** (and structurally equivalent grouped lists).
+- Both variants run 100% in the GPU `graphicsLayer` phase (zero recomposition while scrolling), smoothly compressing and softening items as they enter or exit the viewport edges while keeping boundary items crisp at scroll rest.
 
 ```kotlin
 val scrollState = rememberScrollState()
 val carouselViewport = rememberCarouselViewportState()
+val scope = rememberCoroutineScope()
 
 Row(
     modifier = Modifier
@@ -411,7 +413,8 @@ Row(
 ) {
     items.forEach { item ->
         Chip(
-            modifier = Modifier.carouselEdgeItem(scrollState, carouselViewport),
+            onClick = { scope.launch { carouselViewport.centerItem(scrollState, item) } },
+            modifier = Modifier.carouselEdgeItem(scrollState, carouselViewport, itemKey = item),
         )
     }
 }
