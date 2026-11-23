@@ -28,22 +28,27 @@
   2. **Swipe-Up** on dual keys inserts the subtle top-right secondary glyph with haptic feedback.
   3. **Cycle / Long-Press Mode Key + `...` Overflow Sheet:** Every function and symbol remains reachable via simple taps without relying on swipe gestures.
 
-## 3. Natural Inline Notation, Smart Display & Catalog Sheet
+## 3. Natural Inline Notation, Integral Composer & Catalog Sheet
 
 - **Wolfram-Inspired Natural Inline Syntax (Zero LaTeX Box-Editor Overhead):**
-  - Instead of verbose programming-style calls (`integrate(expr; var; a; b)`), the parser and keypad templates use clean, self-documenting inline mathematical notation:
+  - The parser and templates use clean, self-documenting inline mathematical notation:
     - **Symbolic Derivative:** `d/dx(x^3 * sin(x))` (supports any differential variable `d/dt(...)`, `d/dy(...)`).
     - **Point Derivative:** `d/dx(x^3 * sin(x)) | x = 2` (with `nderiv(...)` retained as a parser alias).
-    - **Definite Integral:** `∫(0, π) sin(x) dx` (auto-detects the integration variable from the trailing differential `dx`/`dt`/`du` and supports `,` or `;` between bounds; `integrate(...)` retained as an alias).
+    - **Definite Integral:** `∫(a, b) sin(x) dx` (auto-detects the integration variable from the trailing differential `dx`/`dt`/`du` and supports `,` or `;` between bounds; `integrate(expr; var; a; b)` retained as an alias).
+    - **Indefinite Integral:** `∫ sin(x) dx` (no parenthesized bounds; `integrate(expr; var)` retained as an alias). Evaluates symbolically with an appended `+ C` constant of integration.
     - **Summation & Product:** `∑(k = 1, 10) k^2` and `∏(k = 1, 5) k`.
-    - **Equation Solver:** `solve(x^2 - 2 = 0, x)` or `solve(x^2 - 2 = 0, x, 1.5)` (accepts `=` equations directly).
-- **Clean Cursor Templates (Never Insert Literal `[expr]` Text):**
-  - Inserting a template places clean syntax with the cursor positioned inside the first empty slot (e.g., `d/dx(|)` or `∫(|, )  dx`)—never inserting literal placeholder words like `[expr]` that pollute the string or trigger false matrix/syntax errors.
-  - While required template slots remain empty, `evaluate_preview` returns `EvalStatus::Incomplete` so the preview stays quietly blank instead of displaying premature error messages.
-  - A lightweight Compose `VisualTransformation` highlights empty slots as subtle tinted pill wells and provides a contextual `Next Slot →` chip that jumps the cursor across `,`, `)`, and `dx`.
-  - Elementary 1-argument functions insert empty parentheses `sin(|)` rather than `sin(x)`.
+    - **Equation Solver:** `solve(x^2 - 2 = 0, x)` or `solve(x^2 - 2 = 0, x, 1.5)`.
+- **Dedicated Integral Composer Panel (Replaces Keypad on `∫` Selection):**
+  - Selecting the integral action (`∫`) from the contextual chip strip, keypad, or catalog smoothly transitions the `5×5` keypad zone into the dedicated **Integral Composer** (`IntegralBuilderPanel`), organized vertically from top to bottom:
+    1. **Function:** Primary integrand input slot (`f(x)`) paired with a tappable differential variable pill (`dx`, cycling or selecting `x`, `t`, `y`, `u`).
+    2. **Limits:** Grouped positional card containing two stacked bound fields (`a` lower bound and `b` upper bound) with quick boundary pills (`0`, `1`, `π`, `-∞`, `∞`).
+    3. **Indefinite:** Interactive checkbox/toggle row directly beneath the limits container. Checking **Indefinite** smoothly disables and collapses the Limits card via `expressiveSpringSpec()` and switches the generated expression from `∫(a, b) f(x) dx` to `∫ f(x) dx`.
+    4. **Seamless Inline Keypad Entry & Confirm Bar:** Tapping any active field (`Function`, `a`, or `b`) allows direct mathematical entry via a docked compact math keypad (keeping the `Function` / `Limits` / `Indefinite` header pinned above it) so the user never has to open the system QWERTY keyboard. Tapping **Confirm** commits the formatted integral into the main expression display and restores the `5×5` keypad.
+- **Type-Driven Result Card & `Plot 2D` Constant Stripping (`EvalValue`):**
+  - Contextual actions appear dynamically on the committed result card based on the Rust return type (`Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
+  - When tapping **`Plot 2D`** on an indefinite integral result (e.g., `x^2 / 2 + C`), the UI automatically passes the Rust-provided `plottable_expression` (`x^2 / 2`, omitting `+ C`) to the Graphing workspace so the principal antiderivative plots immediately without unbound-variable errors.
 - **Inviting Categorized `...` Catalog Sheet:**
-  - Replaces the flat ungrouped chip dump with sectioned categories (`Calculus`, `Symbolic CAS`, `Trigonometry`, `Hyperbolic`, `Linear Algebra`, `Statistics`, `Units`, `Constants`) and instant search.
+  - Organizes entries under clear category headers (`Calculus`, `Symbolic CAS`, `Trigonometry`, `Hyperbolic`, `Linear Algebra`, `Statistics`, `Units`, `Constants`) with instant search and tappable working example pills.
   - Multi-argument and advanced operators render structured positional cards (`ExpressiveShapeDefaults.byIndex`) showing the clean syntax template, a concise localized description, and a **tappable working example pill** (e.g., `∫(0, π) sin(x) dx`) that users can insert and evaluate immediately.
 - **Type-Driven Result Card (`EvalValue`):** Contextual actions appear dynamically on the committed result card based on the Rust return type (`Prime Factors` / `Scientific` for Scalars, `Polar Form` for Complex, clickable `Unit Badge` for Quantities, `Plot 2D` / `d/dx` / `Expand` for Symbolic expressions, and `det` / `inv` / `rref` for Matrices).
 

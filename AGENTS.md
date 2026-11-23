@@ -42,7 +42,8 @@ Before implementing any feature, consult:
    - Enforce hard bounds in `EvalLimits` to prevent OOM or CPU hangs on pathological inputs (e.g., `9^(9^9)`): cap maximum AST recursion depth, maximum exponent/integer bit-length, maximum matrix dimensions, and maximum quadrature/iteration step budgets, returning `CalcError::ResourceLimitExceeded`.
 
 4. **Pragmatic CAS Scope:**
-   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, and exact symbolic differentiation (`diff`). Do not implement unbounded symbolic search or general integration heuristics.
+   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, exact symbolic differentiation (`diff`), and table-driven symbolic indefinite integration (`∫ f(x) dx` using linearity, power, exponential, logarithmic, trigonometric/hyperbolic, and linear substitution rules).
+   - Indefinite symbolic results MUST include the integration constant (`+ C`) in their display representation while also exposing a `plottable_expression` with `+ C` omitted so the `Plot 2D` shortcut plots the principal antiderivative cleanly. Do not implement unbounded heuristic integration searches.
 
 5. **Lean FFI Boundary:**
    - Never expose Rust generics, lifetimes, or fine-grained per-point callbacks across `calc-ffi`.
@@ -66,7 +67,7 @@ Before implementing any feature, consult:
 9. **Localization-Ready Architecture (i18n):**
    - Zero hardcoded human-readable UI strings in Kotlin or Rust.
    - Rust `CalcError` and unit/diagnostic enums carry structured codes and raw values only; Kotlin maps them to Android string resources (`res/values/strings.xml`, `values-pt-rBR`, `values-es`, `values-fr`, `values-de`).
-   - Keep natural mathematical syntax tokens (`sin`, `cos`, `det`, `d/dx(...)`, `∫(a, b) ... dx`, `∑(k=a, b) ...`, `∏(k=a, b) ...`, `solve(...)`, `to`) language-invariant so saved expressions and functions remain portable across locales.
+   - Keep natural mathematical syntax tokens (`sin`, `cos`, `det`, `d/dx(...)`, `∫(a, b) ... dx`, `∫ ... dx`, `∑(k=a, b) ...`, `∏(k=a, b) ...`, `solve(...)`, `to`) language-invariant so saved expressions and functions remain portable across locales.
 
 10. **Future Pluggability (Programmer & Financial Modes):**
     - Keep `EvalValue` and `ExtensionDomain` in `math-kernel`, as well as `CalculatorFeature` in Kotlin, modular and decoupled so Programmer Mode (bitwise/radix/IEEE-754) and Financial Mode (TVM/amortization/cashflows) can be added later without refactoring the core parser or navigation shell.

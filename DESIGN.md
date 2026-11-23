@@ -402,3 +402,13 @@ fun RetractableExpressiveToolbar(
 
 - Features an **Interactive Live Preview Mini-Keypad & Readout Card** at the top so users can tap preview keys and immediately feel their chosen palette, corner geometry, border style, and bounce physics.
 - Includes the **Aperture 8-Palette Swatch Grid** (`ExpressiveThemeSwatch`), **Appearance Mode** (`System` / `Light` / `Dark`), **Pure Black (AMOLED) Toggle** (`ExpressiveToggle`), **Corner Roundness Slider**, **Spring Bounce Preset Selector**, **Tonal Key Borders Toggle**, and **Haptic Feedback Toggle**, all organized inside ImageToolbox-style positional grouped cards (`ExpressiveShapeDefaults.byIndex`).
+
+### Dedicated Integral Composer Panel (`IntegralBuilderPanel`)
+
+- Occupies the exact `5×5` keypad footprint (`~57%` portrait height) inside a smooth `expressiveContentTransform()` transition, preserving the Expression Readout Card above and the `RetractableExpressiveToolbar` below.
+- **Vertical Hierarchy:**
+  1. **Header Row:** Crisp `ImageVector` integral icon badge (`IconShapeContainer`), localized title, and a `Close` icon button (`expressivePressScale`) to return to the keypad.
+  2. **Function Input Card (`Função`):** Borderless `expressiveContainer` (`surfaceContainerLow`, `20.dp` corner radius, highlighted with a `1.5.dp` `primary` border when actively focused) with tabular numerals (`tnum`) and a trailing `secondaryContainer` differential chip (`dx`).
+  3. **Grouped Limits Container (`Limites`):** Two stacked positional fields (`a` and `b`) styled with `ExpressiveShapeDefaults.byIndex(index, 2, outerCorner = 20.dp, innerCorner = 6.dp)` and `surfaceContainerLowest` wells. When **Indefinite** is checked, animate opacity (`0.38f`) and collapse/disable interaction smoothly using `expressiveSpringSpec(dampingRatio = 0.78f)`.
+  4. **Indefinite Toggle Row (`Indefinida`):** Clean tactile row with Material 3 `Checkbox` (or `ExpressiveToggle`) and `expressivePressScale`.
+  5. **Docked Compact Entry & Action Bar:** Provides quick mathematical input keys (`0`–`9`, `x`, `π`, `∞`, `^`, `(`, `)`, `+`, `−`, `×`, `÷`, `⌫`) while a field is focused, alongside a primary `primary` pill **Insert** button (`expressivePressScale`).
