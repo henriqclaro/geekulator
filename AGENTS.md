@@ -42,7 +42,7 @@ Before implementing any feature, consult:
    - Enforce hard bounds in `EvalLimits` to prevent OOM or CPU hangs on pathological inputs (e.g., `9^(9^9)`): cap maximum AST recursion depth, maximum exponent/integer bit-length, maximum matrix dimensions, and maximum quadrature/iteration step budgets, returning `CalcError::ResourceLimitExceeded`.
 
 4. **Pragmatic CAS Scope:**
-   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, exact symbolic differentiation (`diff`), and table-driven symbolic indefinite integration (`∫ f(x) dx` using linearity, power, exponential, logarithmic, trigonometric/hyperbolic, and linear substitution rules).
+   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, exact symbolic differentiation (`diff`, also used first for point derivatives `d/dx(expr) | x = a` with arbitrary-precision evaluation before falling back to Ridders' numerical method), and table-driven symbolic indefinite integration (`∫ f(x) dx` using linearity, power, exponential, logarithmic, trigonometric/hyperbolic, and linear substitution rules).
    - Indefinite symbolic results MUST include the integration constant (`+ C`) in their display representation while also exposing a `plottable_expression` with `+ C` omitted so the `Plot 2D` shortcut plots the principal antiderivative cleanly. Do not implement unbounded heuristic integration searches.
 
 5. **Lean FFI Boundary:**
