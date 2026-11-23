@@ -2965,6 +2965,9 @@ sealed class FfiCalcError {
     object SerializationError : FfiCalcError()
     
     
+    object NoClosedFormAntiderivative : FfiCalcError()
+    
+    
     object InternalError : FfiCalcError()
     
     
@@ -3014,7 +3017,8 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
             13 -> FfiCalcError.SingularMatrix
             14 -> FfiCalcError.InvalidMatrixDimensions
             15 -> FfiCalcError.SerializationError
-            16 -> FfiCalcError.InternalError
+            16 -> FfiCalcError.NoClosedFormAntiderivative
+            17 -> FfiCalcError.InternalError
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -3120,6 +3124,12 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 4UL
             )
         }
+        is FfiCalcError.NoClosedFormAntiderivative -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
         is FfiCalcError.InternalError -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -3200,8 +3210,12 @@ public object FfiConverterTypeFfiCalcError : FfiConverterRustBuffer<FfiCalcError
                 buf.putInt(15)
                 Unit
             }
-            is FfiCalcError.InternalError -> {
+            is FfiCalcError.NoClosedFormAntiderivative -> {
                 buf.putInt(16)
+                Unit
+            }
+            is FfiCalcError.InternalError -> {
+                buf.putInt(17)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -3292,6 +3306,7 @@ sealed class FfiEvalValue {
     data class Symbolic(
         val `expression`: kotlin.String, 
         val `pretty`: kotlin.String, 
+        val `plottableExpression`: kotlin.String, 
         val `variables`: List<kotlin.String>) : FfiEvalValue()
         
     {
@@ -3349,6 +3364,7 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
             4 -> FfiEvalValue.Symbolic(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
                 FfiConverterSequenceString.read(buf),
                 )
             5 -> FfiEvalValue.Matrix(
@@ -3398,6 +3414,7 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 4UL
                 + FfiConverterString.allocationSize(value.`expression`)
                 + FfiConverterString.allocationSize(value.`pretty`)
+                + FfiConverterString.allocationSize(value.`plottableExpression`)
                 + FfiConverterSequenceString.allocationSize(value.`variables`)
             )
         }
@@ -3443,6 +3460,7 @@ public object FfiConverterTypeFfiEvalValue : FfiConverterRustBuffer<FfiEvalValue
                 buf.putInt(4)
                 FfiConverterString.write(value.`expression`, buf)
                 FfiConverterString.write(value.`pretty`, buf)
+                FfiConverterString.write(value.`plottableExpression`, buf)
                 FfiConverterSequenceString.write(value.`variables`, buf)
                 Unit
             }

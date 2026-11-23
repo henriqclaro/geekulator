@@ -144,6 +144,7 @@ pub enum FfiCalcError {
     SingularMatrix,
     InvalidMatrixDimensions,
     SerializationError,
+    NoClosedFormAntiderivative,
     InternalError,
 }
 
@@ -185,6 +186,7 @@ impl From<CalcError> for FfiCalcError {
             CalcError::SingularMatrix => Self::SingularMatrix,
             CalcError::InvalidMatrixDimensions => Self::InvalidMatrixDimensions,
             CalcError::SerializationError => Self::SerializationError,
+            CalcError::NoClosedFormAntiderivative => Self::NoClosedFormAntiderivative,
         }
     }
 }
@@ -213,6 +215,7 @@ pub enum FfiEvalValue {
     Symbolic {
         expression: String,
         pretty: String,
+        plottable_expression: String,
         variables: Vec<String>,
     },
     Matrix {
@@ -643,10 +646,12 @@ fn map_kernel_result(result: Result<EvalValue, CalcError>) -> EvalResult {
         Ok(EvalValue::Symbolic {
             expression,
             pretty,
+            plottable_expression,
             variables,
         }) => EvalResult::success(FfiEvalValue::Symbolic {
             expression,
             pretty,
+            plottable_expression,
             variables,
         }),
         Ok(EvalValue::Matrix { rows, cols, cells }) => EvalResult::success(FfiEvalValue::Matrix {

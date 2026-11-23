@@ -41,6 +41,7 @@ pub enum EvalValue {
     Symbolic {
         expression: String,
         pretty: String,
+        plottable_expression: String,
         variables: Vec<String>,
     },
     Matrix {

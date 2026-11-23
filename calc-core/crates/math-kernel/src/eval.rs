@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::calculus::eval_f64::{eval_ast_f64, numeric_to_f64};
 use crate::calculus::{adaptive_gauss_kronrod, find_root, ridders_derivative};
-use crate::cas::{differentiate, expand as cas_expand, simplify as cas_simplify, SymExpr};
+use crate::cas::{
+    differentiate, expand as cas_expand, integrate_symbolic, simplify as cas_simplify, SymExpr,
+};
 use crate::complex::{
     c_abs, c_acos, c_add, c_arg, c_asin, c_atan, c_cos, c_cosh, c_div, c_exp, c_ln, c_mul, c_pow,
     c_sin, c_sinh, c_sqrt, c_sub, c_tan, c_tanh, ComplexBig,
@@ -53,6 +55,7 @@ pub(crate) enum NumericValue {
         affine_temp: Option<AffineTemp>,
     },
     Symbolic(SymExpr),
+    IndefiniteSymbolic(SymExpr),
     Matrix(MatrixBig),
 }
 
@@ -119,7 +122,9 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) | Self::Matrix(_) => Err(CalcError::DomainError),
+            Self::Symbolic(_) | Self::IndefiniteSymbolic(_) | Self::Matrix(_) => {
+                Err(CalcError::DomainError)
+            }
         }
     }
 
@@ -132,7 +137,9 @@ impl NumericValue {
                 expected: Dimension::DIMENSIONLESS.format_dim_signature(),
                 found: dim.format_dim_signature(),
             }),
-            Self::Symbolic(_) | Self::Matrix(_) => Err(CalcError::DomainError),
+            Self::Symbolic(_) | Self::IndefiniteSymbolic(_) | Self::Matrix(_) => {
+                Err(CalcError::DomainError)
+            }
         }
     }
 
@@ -172,7 +179,7 @@ impl NumericValue {
                 dim: *dim,
                 display_unit: display_unit.clone(),
             },
-            Self::Symbolic(sym) => SerializedValue::Approx {
+            Self::Symbolic(sym) | Self::IndefiniteSymbolic(sym) => SerializedValue::Approx {
                 value: sym.format_plain(),
             },
             Self::Matrix(m) => SerializedValue::Matrix {
@@ -254,6 +261,7 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "sin"
             | "cos"
             | "tan"
+            | "sec"
             | "asin"
             | "acos"
             | "atan"
@@ -489,6 +497,11 @@ fn eval_inline_calculus(
             )?;
             f64_to_numeric(area)
         }
+        InlineCalculusExpr::IndefiniteIntegral { expr, var } => {
+            let sym = SymExpr::from_ast(expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let antideriv = integrate_symbolic(&sym, var, ctx.limits, ctx.cancel, steps)?;
+            Ok(NumericValue::IndefiniteSymbolic(antideriv))
+        }
         InlineCalculusExpr::Summation {
             expr,
             var,
@@ -714,6 +727,13 @@ fn try_eval_special_form(
             Ok(Some(f64_to_numeric(deriv)?))
         }
         "integrate" => {
+            if args.len() == 2 {
+                let var_name = extract_var_name(&args[1], src)?;
+                let sym =
+                    SymExpr::from_ast(&args[0], src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+                let antideriv = integrate_symbolic(&sym, &var_name, ctx.limits, ctx.cancel, steps)?;
+                return Ok(Some(NumericValue::IndefiniteSymbolic(antideriv)));
+            }
             if args.len() != 4 {
                 return Err(CalcError::WrongArgumentCount {
                     name: name.to_string(),
@@ -913,6 +933,9 @@ fn negate_value(
             affine_temp,
         }),
         NumericValue::Symbolic(sym) => Ok(NumericValue::Symbolic(SymExpr::Neg(Box::new(sym)))),
+        NumericValue::IndefiniteSymbolic(sym) => Ok(NumericValue::IndefiniteSymbolic(
+            SymExpr::Neg(Box::new(sym)),
+        )),
         NumericValue::Matrix(m) => {
             let mut neg_data = Vec::with_capacity(m.data.len());
             for cell in m.data {
@@ -1640,6 +1663,7 @@ fn try_eval_builtin(
                         }
                         NumericValue::Quantity { .. }
                         | NumericValue::Symbolic(_)
+                        | NumericValue::IndefiniteSymbolic(_)
                         | NumericValue::Matrix(_) => unreachable!(),
                     };
                     NumericValue::Quantity {
@@ -1650,7 +1674,7 @@ fn try_eval_builtin(
                         affine_temp: *affine_temp,
                     }
                 }
-                NumericValue::Symbolic(sym) => {
+                NumericValue::Symbolic(sym) | NumericValue::IndefiniteSymbolic(sym) => {
                     NumericValue::Symbolic(SymExpr::Call("abs".to_string(), vec![sym.clone()]))
                 }
                 NumericValue::Matrix(_) => return Err(CalcError::InvalidMatrixDimensions),
@@ -2092,11 +2116,25 @@ pub(crate) fn to_eval_value(
                 compatible_units: compatible_units_for(&dim),
             }
         }
-        NumericValue::Symbolic(sym) => EvalValue::Symbolic {
-            expression: sym.format_plain(),
-            pretty: sym.format_pretty(),
-            variables: sym.free_variables(),
-        },
+        NumericValue::Symbolic(sym) => {
+            let plain = sym.format_plain();
+            EvalValue::Symbolic {
+                expression: plain.clone(),
+                pretty: sym.format_pretty(),
+                plottable_expression: plain,
+                variables: sym.free_variables(),
+            }
+        }
+        NumericValue::IndefiniteSymbolic(sym) => {
+            let plain = sym.format_plain();
+            let pretty = sym.format_pretty();
+            EvalValue::Symbolic {
+                expression: format!("{plain} + C"),
+                pretty: format!("{pretty} + C"),
+                plottable_expression: plain,
+                variables: sym.free_variables(),
+            }
+        }
         NumericValue::Matrix(m) => {
             let cells = m
                 .data

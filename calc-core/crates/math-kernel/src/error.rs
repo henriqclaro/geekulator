@@ -74,4 +74,7 @@ pub enum CalcError {
 
     #[error("E_SERIALIZATION_ERROR")]
     SerializationError,
+
+    #[error("E_NO_CLOSED_FORM_ANTIDERIVATIVE")]
+    NoClosedFormAntiderivative,
 }

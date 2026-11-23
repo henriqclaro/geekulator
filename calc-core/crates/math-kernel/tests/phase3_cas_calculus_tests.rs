@@ -64,6 +64,7 @@ fn symbolic_polynomial_expansion() {
             expression,
             pretty,
             variables,
+            ..
         }) => {
             assert!(expression.contains("x^2"));
             assert!(expression.contains("2*x"));
@@ -92,6 +93,7 @@ fn symbolic_differentiation_rules() {
             expression,
             pretty,
             variables,
+            ..
         }) => {
             assert!(
                 expression.contains("3*x^2*sin(x)") || expression.contains("sin(x)*3*x^2"),

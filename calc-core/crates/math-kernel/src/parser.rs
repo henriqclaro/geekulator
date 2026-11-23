@@ -84,6 +84,10 @@ pub(crate) enum InlineCalculusExpr {
         lower: Expr,
         upper: Expr,
     },
+    IndefiniteIntegral {
+        expr: Expr,
+        var: String,
+    },
     Summation {
         expr: Expr,
         var: String,
@@ -843,30 +847,64 @@ impl<'a> Parser<'a> {
     fn parse_inline_integral(&mut self, call_depth: usize) -> Result<ParsedExpr, CalcError> {
         self.check_depth(call_depth)?;
         self.advance(); // consume `∫`
-        if self.peek().kind != TokenKind::LParen {
-            return Err(CalcError::Incomplete);
-        }
-        let lparen = self.advance();
 
-        if matches!(
-            self.peek().kind,
-            TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen | TokenKind::Eof
-        ) {
+        if self.peek().kind == TokenKind::Eof {
             return Err(CalcError::Incomplete);
         }
-        let lower = self.parse_expr(0, call_depth, Some(lparen))?;
-        if !matches!(self.peek().kind, TokenKind::Comma | TokenKind::Semicolon) {
-            return Err(CalcError::Incomplete);
-        }
-        self.advance();
-        if matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
-            return Err(CalcError::Incomplete);
-        }
-        let upper = self.parse_expr(0, call_depth, Some(lparen))?;
-        if self.peek().kind != TokenKind::RParen {
-            return Err(CalcError::Incomplete);
-        }
-        self.advance();
+
+        // Distinguish definite integral `∫(a, b) f(x) dx` from indefinite `∫ f(x) dx`
+        // (including parenthesized integrands like `∫ (x + 1)^2 dx`).
+        let has_bounds_tuple = if self.peek().kind == TokenKind::LParen {
+            let mut scan = self.pos + 1;
+            let mut depth = 1usize;
+            let mut found_sep = false;
+            while scan < self.tokens.len() && self.tokens[scan].kind != TokenKind::Eof {
+                match self.tokens[scan].kind {
+                    TokenKind::LParen | TokenKind::LBracket => depth += 1,
+                    TokenKind::RParen | TokenKind::RBracket => {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    TokenKind::Comma | TokenKind::Semicolon if depth == 1 => {
+                        found_sep = true;
+                        break;
+                    }
+                    _ => {}
+                }
+                scan += 1;
+            }
+            found_sep
+        } else {
+            false
+        };
+
+        let bounds = if has_bounds_tuple {
+            let lparen = self.advance();
+            if matches!(
+                self.peek().kind,
+                TokenKind::Comma | TokenKind::Semicolon | TokenKind::RParen | TokenKind::Eof
+            ) {
+                return Err(CalcError::Incomplete);
+            }
+            let lower = self.parse_expr(0, call_depth, Some(lparen))?;
+            if !matches!(self.peek().kind, TokenKind::Comma | TokenKind::Semicolon) {
+                return Err(CalcError::Incomplete);
+            }
+            self.advance();
+            if matches!(self.peek().kind, TokenKind::RParen | TokenKind::Eof) {
+                return Err(CalcError::Incomplete);
+            }
+            let upper = self.parse_expr(0, call_depth, Some(lparen))?;
+            if self.peek().kind != TokenKind::RParen {
+                return Err(CalcError::Incomplete);
+            }
+            self.advance();
+            Some((lower, upper))
+        } else {
+            None
+        };
 
         // Scan forward at nesting depth 0 for the trailing differential `d<var>` (e.g. `dx`, `dt`)
         let body_start = self.pos;
@@ -905,7 +943,7 @@ impl<'a> Parser<'a> {
             return Err(CalcError::Incomplete);
         };
         if d_idx == body_start {
-            // Empty integrand before `dx` (e.g., `∫(0, 1)  dx`)
+            // Empty integrand before `dx` (e.g., `∫(0, 1)  dx` or `∫  dx`)
             return Err(CalcError::Incomplete);
         }
 
@@ -929,19 +967,36 @@ impl<'a> Parser<'a> {
         let body = sub_parser.parse_root_expr()?;
         self.pos = d_idx + 1;
 
-        let height = 2usize.saturating_add(lower.height.max(upper.height));
-        self.check_depth(height)?;
-        Ok(ParsedExpr {
-            expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::DefiniteIntegral {
-                expr: body,
-                var: diff_var,
-                lower: lower.expr,
-                upper: upper.expr,
-            })),
-            height,
-            ended_with_rparen: true,
-            is_plain_number: false,
-        })
+        match bounds {
+            Some((lower, upper)) => {
+                let height = 2usize.saturating_add(lower.height.max(upper.height));
+                self.check_depth(height)?;
+                Ok(ParsedExpr {
+                    expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::DefiniteIntegral {
+                        expr: body,
+                        var: diff_var,
+                        lower: lower.expr,
+                        upper: upper.expr,
+                    })),
+                    height,
+                    ended_with_rparen: true,
+                    is_plain_number: false,
+                })
+            }
+            None => {
+                let height = 2usize;
+                self.check_depth(height)?;
+                Ok(ParsedExpr {
+                    expr: Expr::InlineCalculus(Box::new(InlineCalculusExpr::IndefiniteIntegral {
+                        expr: body,
+                        var: diff_var,
+                    })),
+                    height,
+                    ended_with_rparen: true,
+                    is_plain_number: false,
+                })
+            }
+        }
     }
 
     fn parse_inline_series(
