@@ -59,6 +59,7 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
+import com.geekulator.app.ui.theme.invertedBottomCornersShape
 import java.util.Locale
 
 @Composable
@@ -73,13 +74,15 @@ fun StatisticsWorkspaceScreen(
     val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
 
+    val invertedDockShape = remember { invertedBottomCornersShape(24.dp) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(invertedDockShape)
             .verticalScroll(scroll)
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 18.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(

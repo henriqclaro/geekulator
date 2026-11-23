@@ -3,6 +3,7 @@ package com.geekulator.app.ui.features.graphing
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -22,6 +23,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,9 +34,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -200,144 +204,43 @@ fun GraphingWorkspaceScreen(
             }
         }
 
-        // Collapsible function list sheet
-        AnimatedVisibility(
-            visible = functionsExpanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                state.functions.forEachIndexed { idx, expr ->
-                    val swatch = curvePalette[idx % curvePalette.size]
-                    val cardShape = ExpressiveShapeDefaults.byIndex(
-                        index = idx,
-                        size = state.functions.size + 1,
-                        outerCorner = 18.dp,
-                        innerCorner = 6.dp,
-                    )
-                    val curveError = state.batch?.curves?.getOrNull(idx)?.error
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(colors.surfaceContainerLow)
-                            .border(
-                                width = 1.dp,
-                                color = if (curveError != null) {
-                                    colors.error.copy(alpha = 0.55f)
-                                } else {
-                                    colors.outlineVariant.copy(alpha = 0.25f)
-                                },
-                                shape = cardShape,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(swatch),
-                        )
-                        val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
-                        Text(
-                            text = fnTag,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = swatch,
-                        )
-                        BasicTextField(
-                            value = expr,
-                            onValueChange = { updated ->
-                                val next = state.functions.toMutableList()
-                                next[idx] = updated
-                                onFunctionsChanged(next)
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = colors.onSurface,
-                            ),
-                            cursorBrush = SolidColor(colors.primary),
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (state.functions.size > 1) {
-                            val removeDesc = stringResource(R.string.cd_delete_item, fnTag)
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.surfaceContainerHigh)
-                                    .semantics {
-                                        role = Role.Button
-                                        contentDescription = removeDesc
-                                    }
-                                    .clickable {
-                                        val next = state.functions.toMutableList()
-                                        next.removeAt(idx)
-                                        onFunctionsChanged(next)
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "×",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Add function button row
-                if (state.functions.size < 4) {
-                    val addShape = ExpressiveShapeDefaults.byIndex(
-                        index = state.functions.size,
-                        size = state.functions.size + 1,
-                        outerCorner = 18.dp,
-                        innerCorner = 6.dp,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(addShape)
-                            .background(colors.surfaceContainer)
-                            .clickable {
-                                onFunctionsChanged(state.functions + "cos(x)")
-                            }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.graph_add_function),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = colors.primary,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Hardware-accelerated 120 Hz Canvas container
-        Box(
+        // Graph on top (fixed generous height leaving space below for up to 2 functions + Add button),
+        // with the scrollable functions list anchored underneath.
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(colors.surfaceContainerLowest)
-                .border(
-                    width = 1.dp,
-                    color = colors.outlineVariant.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(24.dp),
-                )
-                .onSizeChanged { canvasSize = it }
-                .pointerInput(state.viewport, canvasSize) {
+                .fillMaxWidth(),
+        ) {
+            val functionsSectionHeight = 160.dp
+            val targetGraphHeight = if (functionsExpanded) {
+                (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(220.dp)
+            } else {
+                maxHeight
+            }
+            val animatedGraphHeight by animateDpAsState(
+                targetValue = targetGraphHeight,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "graph_canvas_height",
+            )
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Hardware-accelerated 120 Hz Canvas container (TOP, fixed generous height)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(animatedGraphHeight)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(colors.surfaceContainerLowest)
+                        .border(
+                            width = 1.dp,
+                            color = colors.outlineVariant.copy(alpha = 0.35f),
+                            shape = RoundedCornerShape(24.dp),
+                        )
+                        .onSizeChanged { canvasSize = it }
+                        .pointerInput(state.viewport, canvasSize) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@detectTransformGestures
                         val clampedZoom = zoom.coerceIn(0.6f, 1.8f)
@@ -617,6 +520,158 @@ fun GraphingWorkspaceScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = colors.onPrimaryContainer,
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+                // Collapsible & scrollable function list sheet (BOTTOM: shows up to 2 functions + Add)
+                AnimatedVisibility(
+                    visible = functionsExpanded,
+                    enter = fadeIn(tween(150)) + expandVertically(
+                        expandFrom = Alignment.Bottom,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ),
+                    exit = fadeOut(tween(110)) + shrinkVertically(
+                        shrinkTowards = Alignment.Bottom,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val totalRows = if (state.functions.size < 4) {
+                                state.functions.size + 1
+                            } else {
+                                state.functions.size
+                            }
+                            state.functions.forEachIndexed { idx, expr ->
+                                val swatch = curvePalette[idx % curvePalette.size]
+                                val cardShape = ExpressiveShapeDefaults.byIndex(
+                                    index = idx,
+                                    size = totalRows,
+                                    outerCorner = 18.dp,
+                                    innerCorner = 6.dp,
+                                )
+                                val curveError = state.batch?.curves?.getOrNull(idx)?.error
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(cardShape)
+                                        .background(colors.surfaceContainerLow)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (curveError != null) {
+                                                colors.error.copy(alpha = 0.55f)
+                                            } else {
+                                                colors.outlineVariant.copy(alpha = 0.25f)
+                                            },
+                                            shape = cardShape,
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch),
+                                    )
+                                    val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
+                                    Text(
+                                        text = fnTag,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = swatch,
+                                    )
+                                    BasicTextField(
+                                        value = expr,
+                                        onValueChange = { updated ->
+                                            val next = state.functions.toMutableList()
+                                            next[idx] = updated
+                                            onFunctionsChanged(next)
+                                        },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                            color = colors.onSurface,
+                                        ),
+                                        cursorBrush = SolidColor(colors.primary),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (state.functions.size > 1) {
+                                        val removeDesc = stringResource(R.string.cd_delete_item, fnTag)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.surfaceContainerHigh)
+                                                .semantics {
+                                                    role = Role.Button
+                                                    contentDescription = removeDesc
+                                                }
+                                                .clickable {
+                                                    val next = state.functions.toMutableList()
+                                                    next.removeAt(idx)
+                                                    onFunctionsChanged(next)
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = "×",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = colors.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Add function button row
+                            if (state.functions.size < 4) {
+                                val addShape = ExpressiveShapeDefaults.byIndex(
+                                    index = state.functions.size,
+                                    size = totalRows,
+                                    outerCorner = 18.dp,
+                                    innerCorner = 6.dp,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(addShape)
+                                        .background(colors.surfaceContainer)
+                                        .clickable {
+                                            onFunctionsChanged(state.functions + "cos(x)")
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.graph_add_function),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Medium,
+                                        ),
+                                        color = colors.primary,
+                                    )
+                                }
                             }
                         }
                     }

@@ -301,4 +301,5 @@
     <string name="cat_fn_stdev_desc">Écart type d\'échantillon d\'une série de données</string>
     <string name="cat_fn_normal_cdf_title">CDF Normale</string>
     <string name="cat_fn_normal_cdf_desc">Probabilité cumulée jusqu\'à x pour N(μ, σ)</string>
+    <string name="action_modulus">|z| Module</string>
 </resources>

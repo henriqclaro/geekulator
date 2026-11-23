@@ -29,4 +29,5 @@ enum class ResultDisclosureMode {
     SCIENTIFIC,
     PRIME_FACTORS,
     POLAR,
+    MODULUS,
 }

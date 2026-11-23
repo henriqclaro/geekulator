@@ -284,11 +284,24 @@ class CalculatorViewModel(
 
     fun onSelectDisclosureMode(mode: ResultDisclosureMode) {
         disclosureJob?.cancel()
-        val committed = _uiState.value.committedValue ?: return
+        val state = _uiState.value
+        val targetValue = state.committedValue ?: state.previewValue ?: return
+        val baseDisplay = state.committedDisplay ?: state.previewDisplay ?: when (targetValue) {
+            is CalcValue.Scalar -> targetValue.formatted
+            is CalcValue.Complex -> targetValue.formattedRect
+            is CalcValue.Quantity -> targetValue.formatted
+            is CalcValue.Symbolic -> targetValue.pretty
+            is CalcValue.Matrix -> "[${targetValue.rows}×${targetValue.cols}]"
+        }
+        val baseExact = state.committedExactRational ?: state.previewExactRational
+
         when (mode) {
             ResultDisclosureMode.DEFAULT -> {
                 _uiState.update {
                     it.copy(
+                        committedValue = targetValue,
+                        committedDisplay = baseDisplay,
+                        committedExactRational = baseExact,
                         committedDisclosureMode = ResultDisclosureMode.DEFAULT,
                         committedAlternateDisplay = null,
                     )
@@ -296,27 +309,45 @@ class CalculatorViewModel(
             }
 
             ResultDisclosureMode.POLAR -> {
-                if (committed is CalcValue.Complex) {
+                if (targetValue is CalcValue.Complex) {
                     _uiState.update {
                         it.copy(
+                            committedValue = targetValue,
+                            committedDisplay = baseDisplay,
                             committedDisclosureMode = ResultDisclosureMode.POLAR,
-                            committedAlternateDisplay = committed.formattedPolar,
+                            committedAlternateDisplay = targetValue.formattedPolar,
+                        )
+                    }
+                }
+            }
+
+            ResultDisclosureMode.MODULUS -> {
+                if (targetValue is CalcValue.Complex) {
+                    _uiState.update {
+                        it.copy(
+                            committedValue = targetValue,
+                            committedDisplay = baseDisplay,
+                            committedDisclosureMode = ResultDisclosureMode.MODULUS,
+                            committedAlternateDisplay = targetValue.magnitude,
                         )
                     }
                 }
             }
 
             ResultDisclosureMode.SCIENTIFIC -> {
-                if (committed is CalcValue.Scalar) {
+                if (targetValue is CalcValue.Scalar) {
                     disclosureJob = viewModelScope.launch {
                         val sci = withContext(evalDispatcher) {
-                            engine.formatScientific(committed.formatted)
+                            engine.formatScientific(targetValue.formatted)
                         }
                         if (!isActive) return@launch
                         _uiState.update {
                             it.copy(
+                                committedValue = targetValue,
+                                committedDisplay = baseDisplay,
+                                committedExactRational = baseExact,
                                 committedDisclosureMode = ResultDisclosureMode.SCIENTIFIC,
-                                committedAlternateDisplay = sci ?: committed.formatted,
+                                committedAlternateDisplay = sci ?: targetValue.formatted,
                             )
                         }
                     }
@@ -324,15 +355,18 @@ class CalculatorViewModel(
             }
 
             ResultDisclosureMode.PRIME_FACTORS -> {
-                if (committed is CalcValue.Scalar) {
+                if (targetValue is CalcValue.Scalar) {
                     val token = engine.createCancelToken()
                     disclosureJob = viewModelScope.launch {
                         val factors = withContext(evalDispatcher) {
-                            engine.primeFactorize(committed.formatted, token)
+                            engine.primeFactorize(targetValue.formatted, token)
                         }
                         if (!isActive) return@launch
                         _uiState.update {
                             it.copy(
+                                committedValue = targetValue,
+                                committedDisplay = baseDisplay,
+                                committedExactRational = baseExact,
                                 committedDisclosureMode = ResultDisclosureMode.PRIME_FACTORS,
                                 committedAlternateDisplay = factors,
                             )
@@ -378,7 +412,8 @@ class CalculatorViewModel(
     }
 
     fun onSymbolicAction(action: SymbolicAction) {
-        val sym = _uiState.value.committedValue as? CalcValue.Symbolic ?: return
+        val sym = (_uiState.value.committedValue ?: _uiState.value.previewValue) as? CalcValue.Symbolic
+            ?: return
         when (action) {
             SymbolicAction.PLOT_2D -> {
                 val exprToPlot = sym.expression
@@ -926,6 +961,7 @@ class CalculatorViewModel(
                     expression = newExpression,
                     cursorPosition = clampedCursor,
                     activeSlotRange = null,
+                    previewValue = null,
                     previewDisplay = null,
                     previewExactRational = null,
                     committedValue = null,
@@ -946,6 +982,7 @@ class CalculatorViewModel(
                 expression = newExpression,
                 cursorPosition = clampedCursor,
                 activeSlotRange = newActiveSlot,
+                previewValue = null,
                 previewDisplay = null,
                 previewExactRational = null,
                 committedValue = null,
@@ -985,6 +1022,7 @@ class CalculatorViewModel(
                         is CalcValue.Scalar -> {
                             _uiState.update {
                                 it.copy(
+                                    previewValue = value,
                                     previewDisplay = value.formatted,
                                     previewExactRational = value.exactRational,
                                     error = null,
@@ -997,6 +1035,7 @@ class CalculatorViewModel(
                         is CalcValue.Complex -> {
                             _uiState.update {
                                 it.copy(
+                                    previewValue = value,
                                     previewDisplay = value.formattedRect,
                                     previewExactRational = null,
                                     error = null,
@@ -1009,6 +1048,7 @@ class CalculatorViewModel(
                         is CalcValue.Quantity -> {
                             _uiState.update {
                                 it.copy(
+                                    previewValue = value,
                                     previewDisplay = value.formatted,
                                     previewExactRational = null,
                                     error = null,
@@ -1021,6 +1061,7 @@ class CalculatorViewModel(
                         is CalcValue.Symbolic -> {
                             _uiState.update {
                                 it.copy(
+                                    previewValue = value,
                                     previewDisplay = value.pretty,
                                     previewExactRational = null,
                                     error = null,
@@ -1033,6 +1074,7 @@ class CalculatorViewModel(
                         is CalcValue.Matrix -> {
                             _uiState.update {
                                 it.copy(
+                                    previewValue = value,
                                     previewDisplay = "[${value.rows}×${value.cols}]",
                                     previewExactRational = null,
                                     error = null,
@@ -1049,6 +1091,7 @@ class CalculatorViewModel(
                     if (mappedError == null) {
                         _uiState.update {
                             it.copy(
+                                previewValue = null,
                                 previewDisplay = null,
                                 previewExactRational = null,
                                 error = null,
@@ -1059,6 +1102,7 @@ class CalculatorViewModel(
                     } else {
                         _uiState.update {
                             it.copy(
+                                previewValue = null,
                                 previewDisplay = null,
                                 previewExactRational = null,
                                 error = mappedError,

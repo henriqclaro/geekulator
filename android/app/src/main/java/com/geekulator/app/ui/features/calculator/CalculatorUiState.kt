@@ -58,6 +58,7 @@ data class CalculatorUiState(
     val expression: String = "",
     val cursorPosition: Int = 0,
     val activeSlotRange: IntRange? = null,
+    val previewValue: CalcValue? = null,
     val previewDisplay: String? = null,
     val previewExactRational: String? = null,
     val committedValue: CalcValue? = null,

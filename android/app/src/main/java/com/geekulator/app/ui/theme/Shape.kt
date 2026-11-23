@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -48,6 +50,36 @@ val SheetModalShape = RoundedCornerShape(
 val KeypadRestShape = RoundedCornerShape(20.dp)
 
 val PillShape = CircleShape
+
+/**
+ * Flat top edge with concave (inverted) bottom corners so the bottom dock container beneath
+ * visually appears to rise up with smooth rounded top corners.
+ */
+fun invertedBottomCornersShape(cornerRadius: Dp = 24.dp): Shape = GenericShape { size, _ ->
+    val r = (cornerRadius.value * (size.width / 360f).coerceIn(0.75f, 3.5f))
+        .coerceAtMost(size.minDimension / 4f)
+    val w = size.width
+    val h = size.height
+    moveTo(0f, 0f)
+    lineTo(w, 0f)
+    lineTo(w, h)
+    // Concave bottom-right corner curving upward & inward so the dock below appears rounded
+    arcTo(
+        rect = Rect(left = w - 2f * r, top = h - r, right = w, bottom = h + r),
+        startAngleDegrees = 0f,
+        sweepAngleDegrees = -90f,
+        forceMoveTo = false,
+    )
+    lineTo(r, h - r)
+    // Concave bottom-left corner curving downward to (0, h)
+    arcTo(
+        rect = Rect(left = 0f, top = h - r, right = 2f * r, bottom = h + r),
+        startAngleDegrees = -90f,
+        sweepAngleDegrees = -90f,
+        forceMoveTo = false,
+    )
+    close()
+}
 
 val GeekulatorShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),

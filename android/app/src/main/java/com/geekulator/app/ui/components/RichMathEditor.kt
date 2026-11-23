@@ -150,6 +150,7 @@ fun RichMathEditor(
     onOpenVariables: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    previewValue: CalcValue? = null,
     historyProgress: Float = 0f,
     historyEntries: List<Pair<String, String>> = emptyList(),
     onSelectHistoryEntry: (String) -> Unit = {},
@@ -210,13 +211,9 @@ fun RichMathEditor(
                 val deltaCb = currentDragDelta ?: return Offset.Zero
                 val dy = available.y
                 val prog = currentProgress
-                // Pull down from top of expression scroll -> morph display into history
+                // Pull down from top of expression scroll -> morph display into history.
+                // Never close history from inside the scrollable history list (only header/handle/scrim).
                 if (dy > 0f && prog < 1f) {
-                    deltaCb(dy)
-                    return Offset(0f, dy)
-                }
-                // Pull up past bottom of history list -> morph history back into display
-                if (dy < 0f && prog > 0f) {
                     deltaCb(dy)
                     return Offset(0f, dy)
                 }
@@ -458,6 +455,7 @@ fun RichMathEditor(
 
             // Bottom Readout Area with mandatory AnimatedContent transitions
             ReadoutFooter(
+                previewValue = previewValue,
                 previewDisplay = previewDisplay,
                 previewExactRational = previewExactRational,
                 committedDisplay = committedDisplay,
@@ -525,11 +523,27 @@ fun RichMathEditor(
                             )
                         }
                     } else {
+                        // Block vertical overscroll inside the history list from bubbling to the
+                        // morph container so reaching the bottom of history never closes it.
+                        val historyListScrollShield = remember {
+                            object : NestedScrollConnection {
+                                override fun onPostScroll(
+                                    consumed: Offset,
+                                    available: Offset,
+                                    source: NestedScrollSource,
+                                ): Offset = if (currentProgress >= 0.999f) {
+                                    Offset(0f, available.y)
+                                } else {
+                                    Offset.Zero
+                                }
+                            }
+                        }
                         LazyColumn(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp)),
+                                .clip(RoundedCornerShape(20.dp))
+                                .nestedScroll(historyListScrollShield),
                             contentPadding = PaddingValues(vertical = 2.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -772,6 +786,7 @@ private fun ExpressiveUtilityIconButton(
 }
 
 private data class ReadoutFooterState(
+    val previewValue: CalcValue?,
     val previewDisplay: String?,
     val previewExactRational: String?,
     val committedDisplay: String?,
@@ -785,6 +800,7 @@ private data class ReadoutFooterState(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadoutFooter(
+    previewValue: CalcValue?,
     previewDisplay: String?,
     previewExactRational: String?,
     committedDisplay: String?,
@@ -798,6 +814,7 @@ private fun ReadoutFooter(
     onSymbolicAction: (SymbolicAction) -> Unit,
 ) {
     val footerState = remember(
+        previewValue,
         previewDisplay,
         previewExactRational,
         committedDisplay,
@@ -808,6 +825,7 @@ private fun ReadoutFooter(
         error,
     ) {
         ReadoutFooterState(
+            previewValue = previewValue,
             previewDisplay = previewDisplay,
             previewExactRational = previewExactRational,
             committedDisplay = committedDisplay,
@@ -921,6 +939,12 @@ private fun ReadoutFooter(
                             textAlign = TextAlign.End,
                         )
                     }
+                    LivePreviewSuggestionRow(
+                        previewValue = state.previewValue,
+                        onSelectDisclosureMode = onSelectDisclosureMode,
+                        onConvertUnit = onConvertUnit,
+                        onSymbolicAction = onSymbolicAction,
+                    )
                 }
 
                 else -> {
@@ -928,6 +952,144 @@ private fun ReadoutFooter(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LivePreviewSuggestionRow(
+    previewValue: CalcValue?,
+    onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
+    onConvertUnit: (String) -> Unit,
+    onSymbolicAction: (SymbolicAction) -> Unit,
+) {
+    if (previewValue == null) return
+
+    when (previewValue) {
+        is CalcValue.Scalar -> {
+            val isFactorizableInt = previewValue.formatted.length >= 2 &&
+                previewValue.formatted.all { it.isDigit() }
+            if (!isFactorizableInt) return
+            val factorsLabel = stringResource(R.string.action_prime_factors)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveSuggestionChip(
+                    label = factorsLabel,
+                    onClick = { onSelectDisclosureMode(ResultDisclosureMode.PRIME_FACTORS) },
+                )
+            }
+        }
+
+        is CalcValue.Symbolic -> {
+            val diffLabel = stringResource(R.string.action_differentiate)
+            val plotLabel = stringResource(R.string.action_plot_2d)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveSuggestionChip(
+                    label = diffLabel,
+                    onClick = { onSymbolicAction(SymbolicAction.DIFFERENTIATE) },
+                )
+                LiveSuggestionChip(
+                    label = plotLabel,
+                    onClick = { onSymbolicAction(SymbolicAction.PLOT_2D) },
+                )
+            }
+        }
+
+        is CalcValue.Complex -> {
+            val polarLabel = stringResource(R.string.action_polar_form)
+            val modulusLabel = stringResource(R.string.action_modulus)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveSuggestionChip(
+                    label = modulusLabel,
+                    onClick = { onSelectDisclosureMode(ResultDisclosureMode.MODULUS) },
+                )
+                LiveSuggestionChip(
+                    label = polarLabel,
+                    onClick = { onSelectDisclosureMode(ResultDisclosureMode.POLAR) },
+                )
+            }
+        }
+
+        is CalcValue.Quantity -> {
+            val quickTarget = previewValue.compatibleUnits.firstOrNull { it != previewValue.unit }
+                ?: return
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveSuggestionChip(
+                    label = quickTarget,
+                    onClick = { onConvertUnit(quickTarget) },
+                )
+            }
+        }
+
+        is CalcValue.Matrix -> Unit
+    }
+}
+
+@Composable
+private fun LiveSuggestionChip(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    Box(
+        modifier = Modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f))
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            }
+            .padding(horizontal = 11.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1123,6 +1285,9 @@ private fun ProgressiveDisclosureBar(
         isComplex && disclosureMode == ResultDisclosureMode.POLAR ->
             stringResource(R.string.action_rectangular_form)
 
+        isComplex && disclosureMode == ResultDisclosureMode.MODULUS ->
+            stringResource(R.string.action_modulus)
+
         isComplex ->
             stringResource(R.string.action_polar_form)
 
@@ -1221,6 +1386,13 @@ private fun ProgressiveDisclosureBar(
                         onClick = {
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.POLAR)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_modulus)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.MODULUS)
                         },
                     )
                 } else {
