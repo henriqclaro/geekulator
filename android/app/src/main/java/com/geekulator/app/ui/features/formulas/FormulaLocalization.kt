@@ -12,48 +12,73 @@ object FormulaLocalization {
         "phys_kin_mruv_pos" -> R.string.formula_title_phys_kin_mruv_pos
         "phys_kin_torricelli" -> R.string.formula_title_phys_kin_torricelli
         "phys_kin_projectile_range" -> R.string.formula_title_phys_kin_projectile_range
+        "phys_kin_projectile_max_height" -> R.string.formula_title_phys_kin_projectile_max_height
+        "phys_kin_projectile_flight_time" -> R.string.formula_title_phys_kin_projectile_flight_time
+        "phys_kin_avg_accel" -> R.string.formula_title_phys_kin_avg_accel
         "phys_kin_free_fall" -> R.string.formula_title_phys_kin_free_fall
         "phys_dyn_newton2" -> R.string.formula_title_phys_dyn_newton2
         "phys_dyn_weight" -> R.string.formula_title_phys_dyn_weight
         "phys_dyn_hooke" -> R.string.formula_title_phys_dyn_hooke
         "phys_dyn_friction" -> R.string.formula_title_phys_dyn_friction
         "phys_dyn_inclined_plane" -> R.string.formula_title_phys_dyn_inclined_plane
+        "phys_dyn_inclined_normal" -> R.string.formula_title_phys_dyn_inclined_normal
         "phys_en_work" -> R.string.formula_title_phys_en_work
         "phys_en_kinetic" -> R.string.formula_title_phys_en_kinetic
         "phys_en_grav_potential" -> R.string.formula_title_phys_en_grav_potential
         "phys_en_elastic_potential" -> R.string.formula_title_phys_en_elastic_potential
         "phys_en_avg_power" -> R.string.formula_title_phys_en_avg_power
+        "phys_en_inst_power" -> R.string.formula_title_phys_en_inst_power
         "phys_en_efficiency" -> R.string.formula_title_phys_en_efficiency
         "phys_mom_linear" -> R.string.formula_title_phys_mom_linear
         "phys_mom_impulse" -> R.string.formula_title_phys_mom_impulse
+        "phys_mom_impulse_theorem" -> R.string.formula_title_phys_mom_impulse_theorem
+        "phys_mom_inelastic_1d" -> R.string.formula_title_phys_mom_inelastic_1d
         "phys_mom_rest_energy" -> R.string.formula_title_phys_mom_rest_energy
+        "phys_mom_lorentz_factor" -> R.string.formula_title_phys_mom_lorentz_factor
         "phys_circ_accel" -> R.string.formula_title_phys_circ_accel
         "phys_circ_force" -> R.string.formula_title_phys_circ_force
         "phys_circ_angular_vel" -> R.string.formula_title_phys_circ_angular_vel
+        "phys_circ_linear_angular_vel" -> R.string.formula_title_phys_circ_linear_angular_vel
+        "phys_circ_period_freq" -> R.string.formula_title_phys_circ_period_freq
+        "phys_circ_spring_period" -> R.string.formula_title_phys_circ_spring_period
         "phys_grav_universal" -> R.string.formula_title_phys_grav_universal
         "phys_grav_orbital" -> R.string.formula_title_phys_grav_orbital
         "phys_grav_escape" -> R.string.formula_title_phys_grav_escape
+        "phys_grav_kepler3" -> R.string.formula_title_phys_grav_kepler3
+        "phys_grav_surface_gravity" -> R.string.formula_title_phys_grav_surface_gravity
         "phys_circ_pendulum" -> R.string.formula_title_phys_circ_pendulum
         "phys_stat_torque" -> R.string.formula_title_phys_stat_torque
         "phys_hyd_pressure" -> R.string.formula_title_phys_hyd_pressure
         "phys_hyd_density" -> R.string.formula_title_phys_hyd_density
         "phys_hyd_stevin" -> R.string.formula_title_phys_hyd_stevin
         "phys_hyd_buoyancy" -> R.string.formula_title_phys_hyd_buoyancy
+        "phys_hyd_pascal" -> R.string.formula_title_phys_hyd_pascal
+        "phys_hyd_continuity" -> R.string.formula_title_phys_hyd_continuity
+        "phys_hyd_flow_rate" -> R.string.formula_title_phys_hyd_flow_rate
+        "phys_hyd_bernoulli" -> R.string.formula_title_phys_hyd_bernoulli
         "phys_therm_celsius_kelvin" -> R.string.formula_title_phys_therm_celsius_kelvin
+        "phys_therm_celsius_fahrenheit" -> R.string.formula_title_phys_therm_celsius_fahrenheit
         "phys_therm_linear_exp" -> R.string.formula_title_phys_therm_linear_exp
+        "phys_therm_surface_exp" -> R.string.formula_title_phys_therm_surface_exp
+        "phys_therm_volumetric_exp" -> R.string.formula_title_phys_therm_volumetric_exp
         "phys_therm_sensible_heat" -> R.string.formula_title_phys_therm_sensible_heat
         "phys_therm_latent_heat" -> R.string.formula_title_phys_therm_latent_heat
         "phys_therm_fourier" -> R.string.formula_title_phys_therm_fourier
+        "phys_therm_stefan_boltzmann" -> R.string.formula_title_phys_therm_stefan_boltzmann
         "phys_gas_clapeyron" -> R.string.formula_title_phys_gas_clapeyron
         "phys_gas_general" -> R.string.formula_title_phys_gas_general
         "phys_thermo_first_law" -> R.string.formula_title_phys_thermo_first_law
+        "phys_thermo_isobaric_work" -> R.string.formula_title_phys_thermo_isobaric_work
         "phys_thermo_carnot" -> R.string.formula_title_phys_thermo_carnot
         "phys_nuc_decay" -> R.string.formula_title_phys_nuc_decay
+        "phys_nuc_half_life" -> R.string.formula_title_phys_nuc_half_life
         "phys_wave_fundamental" -> R.string.formula_title_phys_wave_fundamental
         "phys_opt_gauss" -> R.string.formula_title_phys_opt_gauss
         "phys_opt_magnification" -> R.string.formula_title_phys_opt_magnification
         "phys_opt_snell" -> R.string.formula_title_phys_opt_snell
         "phys_wave_photon_energy" -> R.string.formula_title_phys_wave_photon_energy
+        "phys_wave_photon_wavelength" -> R.string.formula_title_phys_wave_photon_wavelength
+        "phys_wave_de_broglie" -> R.string.formula_title_phys_wave_de_broglie
         "phys_em_quantized_charge" -> R.string.formula_title_phys_em_quantized_charge
         "phys_em_coulomb" -> R.string.formula_title_phys_em_coulomb
         "phys_em_potential" -> R.string.formula_title_phys_em_potential
@@ -242,6 +267,31 @@ object FormulaLocalization {
         "weight" -> R.string.formula_var_weight
         "wire_length" -> R.string.formula_var_wire_length
         "work" -> R.string.formula_var_work
+        "area_1" -> R.string.formula_var_area_1
+        "area_2" -> R.string.formula_var_area_2
+        "area_change" -> R.string.formula_var_area_change
+        "avg_acceleration" -> R.string.formula_var_avg_acceleration
+        "emissivity" -> R.string.formula_var_emissivity
+        "fahrenheit_temp" -> R.string.formula_var_fahrenheit_temp
+        "flight_time" -> R.string.formula_var_flight_time
+        "flow_rate" -> R.string.formula_var_flow_rate
+        "force_1" -> R.string.formula_var_force_1
+        "force_2" -> R.string.formula_var_force_2
+        "half_life" -> R.string.formula_var_half_life
+        "height_1" -> R.string.formula_var_height_1
+        "height_2" -> R.string.formula_var_height_2
+        "initial_area" -> R.string.formula_var_initial_area
+        "lorentz_factor" -> R.string.formula_var_lorentz_factor
+        "max_height" -> R.string.formula_var_max_height
+        "pressure_1" -> R.string.formula_var_pressure_1
+        "pressure_2" -> R.string.formula_var_pressure_2
+        "stefan_boltzmann_const" -> R.string.formula_var_stefan_boltzmann_const
+        "surface_exp_coeff" -> R.string.formula_var_surface_exp_coeff
+        "velocity_1" -> R.string.formula_var_velocity_1
+        "velocity_2" -> R.string.formula_var_velocity_2
+        "velocity_change" -> R.string.formula_var_velocity_change
+        "volume_change" -> R.string.formula_var_volume_change
+        "volumetric_exp_coeff" -> R.string.formula_var_volumetric_exp_coeff
         else -> R.string.formulas_known_params
     }
 }

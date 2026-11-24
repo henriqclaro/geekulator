@@ -618,4 +618,58 @@
     <string name="settings_tabs_subtitle">Arraste para reordenar as abas inferiores ou ative/desative</string>
     <string name="settings_tab_always_enabled">Sempre visível</string>
     <string name="cd_drag_reorder_tab">Arrastar para reordenar %1$s</string>
+
+    <!-- Títulos de Fórmulas Adicionais de Física -->
+    <string name="formula_title_phys_kin_projectile_max_height">Altura Máxima do Projétil</string>
+    <string name="formula_title_phys_kin_projectile_flight_time">Tempo de Voo do Projétil</string>
+    <string name="formula_title_phys_kin_avg_accel">Aceleração Média</string>
+    <string name="formula_title_phys_dyn_inclined_normal">Normal no Plano Inclinado</string>
+    <string name="formula_title_phys_en_inst_power">Potência Instantânea</string>
+    <string name="formula_title_phys_mom_impulse_theorem">Teorema Impulso–Q. de Movimento</string>
+    <string name="formula_title_phys_mom_inelastic_1d">Colisão Inelástica 1D</string>
+    <string name="formula_title_phys_mom_lorentz_factor">Fator de Lorentz</string>
+    <string name="formula_title_phys_circ_linear_angular_vel">Velocidade Linear × Angular</string>
+    <string name="formula_title_phys_circ_period_freq">Período e Frequência</string>
+    <string name="formula_title_phys_circ_spring_period">Período Massa-Mola</string>
+    <string name="formula_title_phys_grav_kepler3">3ª Lei de Kepler</string>
+    <string name="formula_title_phys_grav_surface_gravity">Gravidade Superficial</string>
+    <string name="formula_title_phys_hyd_pascal">Princípio de Pascal (Prensa)</string>
+    <string name="formula_title_phys_hyd_continuity">Equação da Continuidade</string>
+    <string name="formula_title_phys_hyd_flow_rate">Vazão Volumétrica</string>
+    <string name="formula_title_phys_hyd_bernoulli">Equação de Bernoulli</string>
+    <string name="formula_title_phys_therm_surface_exp">Dilatação Superficial</string>
+    <string name="formula_title_phys_therm_volumetric_exp">Dilatação Volumétrica</string>
+    <string name="formula_title_phys_therm_celsius_fahrenheit">Conversão Celsius–Fahrenheit</string>
+    <string name="formula_title_phys_therm_stefan_boltzmann">Lei de Stefan–Boltzmann</string>
+    <string name="formula_title_phys_thermo_isobaric_work">Trabalho Isobárico</string>
+    <string name="formula_title_phys_nuc_half_life">Meia-Vida Radioativa</string>
+    <string name="formula_title_phys_wave_de_broglie">Comprimento de Onda de de Broglie</string>
+    <string name="formula_title_phys_wave_photon_wavelength">Energia do Fóton (via λ)</string>
+
+    <!-- Variáveis de Fórmulas Adicionais de Física -->
+    <string name="formula_var_area_1">Área 1</string>
+    <string name="formula_var_area_2">Área 2</string>
+    <string name="formula_var_area_change">Variação área ΔA</string>
+    <string name="formula_var_avg_acceleration">Aceleração média</string>
+    <string name="formula_var_emissivity">Emissividade</string>
+    <string name="formula_var_fahrenheit_temp">Temp. Fahrenheit</string>
+    <string name="formula_var_flight_time">Tempo de voo</string>
+    <string name="formula_var_flow_rate">Vazão</string>
+    <string name="formula_var_force_1">Força 1</string>
+    <string name="formula_var_force_2">Força 2</string>
+    <string name="formula_var_half_life">Meia-vida</string>
+    <string name="formula_var_height_1">Altura 1</string>
+    <string name="formula_var_height_2">Altura 2</string>
+    <string name="formula_var_initial_area">Área inicial</string>
+    <string name="formula_var_lorentz_factor">Fator de Lorentz</string>
+    <string name="formula_var_max_height">Altura máxima</string>
+    <string name="formula_var_pressure_1">Pressão 1</string>
+    <string name="formula_var_pressure_2">Pressão 2</string>
+    <string name="formula_var_stefan_boltzmann_const">Stefan–Boltzmann</string>
+    <string name="formula_var_surface_exp_coeff">Coef. dilatação sup.</string>
+    <string name="formula_var_velocity_1">Velocidade 1</string>
+    <string name="formula_var_velocity_2">Velocidade 2</string>
+    <string name="formula_var_velocity_change">Variação vel. Δv</string>
+    <string name="formula_var_volume_change">Variação vol. ΔV</string>
+    <string name="formula_var_volumetric_exp_coeff">Coef. dilatação vol.</string>
 </resources>

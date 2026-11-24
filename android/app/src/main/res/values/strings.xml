@@ -618,4 +618,58 @@
     <string name="settings_tabs_subtitle">Drag to reorder bottom tabs or toggle visibility</string>
     <string name="settings_tab_always_enabled">Always visible</string>
     <string name="cd_drag_reorder_tab">Drag to reorder %1$s</string>
+
+    <!-- Additional Physics Formula Titles -->
+    <string name="formula_title_phys_kin_projectile_max_height">Projectile Max Height</string>
+    <string name="formula_title_phys_kin_projectile_flight_time">Projectile Flight Time</string>
+    <string name="formula_title_phys_kin_avg_accel">Average Acceleration</string>
+    <string name="formula_title_phys_dyn_inclined_normal">Inclined Plane Normal Force</string>
+    <string name="formula_title_phys_en_inst_power">Instantaneous Power</string>
+    <string name="formula_title_phys_mom_impulse_theorem">Impulse-Momentum Theorem</string>
+    <string name="formula_title_phys_mom_inelastic_1d">1D Inelastic Collision</string>
+    <string name="formula_title_phys_mom_lorentz_factor">Lorentz Factor</string>
+    <string name="formula_title_phys_circ_linear_angular_vel">Linear &amp; Angular Velocity</string>
+    <string name="formula_title_phys_circ_period_freq">Period &amp; Frequency</string>
+    <string name="formula_title_phys_circ_spring_period">Mass-Spring Period</string>
+    <string name="formula_title_phys_grav_kepler3">Kepler\'s Third Law</string>
+    <string name="formula_title_phys_grav_surface_gravity">Surface Gravity</string>
+    <string name="formula_title_phys_hyd_pascal">Pascal\'s Principle (Hydraulic Press)</string>
+    <string name="formula_title_phys_hyd_continuity">Continuity Equation</string>
+    <string name="formula_title_phys_hyd_flow_rate">Volumetric Flow Rate</string>
+    <string name="formula_title_phys_hyd_bernoulli">Bernoulli\'s Equation</string>
+    <string name="formula_title_phys_therm_surface_exp">Surface Thermal Expansion</string>
+    <string name="formula_title_phys_therm_volumetric_exp">Volumetric Thermal Expansion</string>
+    <string name="formula_title_phys_therm_celsius_fahrenheit">Celsius to Fahrenheit</string>
+    <string name="formula_title_phys_therm_stefan_boltzmann">Stefan-Boltzmann Law</string>
+    <string name="formula_title_phys_thermo_isobaric_work">Isobaric Gas Work</string>
+    <string name="formula_title_phys_nuc_half_life">Radioactive Half-Life</string>
+    <string name="formula_title_phys_wave_de_broglie">de Broglie Wavelength</string>
+    <string name="formula_title_phys_wave_photon_wavelength">Photon Energy (Wavelength)</string>
+
+    <!-- Additional Physics Formula Variables -->
+    <string name="formula_var_area_1">Area 1</string>
+    <string name="formula_var_area_2">Area 2</string>
+    <string name="formula_var_area_change">Area change ΔA</string>
+    <string name="formula_var_avg_acceleration">Average accel.</string>
+    <string name="formula_var_emissivity">Emissivity</string>
+    <string name="formula_var_fahrenheit_temp">Fahrenheit temp.</string>
+    <string name="formula_var_flight_time">Flight time</string>
+    <string name="formula_var_flow_rate">Flow rate</string>
+    <string name="formula_var_force_1">Force 1</string>
+    <string name="formula_var_force_2">Force 2</string>
+    <string name="formula_var_half_life">Half-life</string>
+    <string name="formula_var_height_1">Height 1</string>
+    <string name="formula_var_height_2">Height 2</string>
+    <string name="formula_var_initial_area">Initial area</string>
+    <string name="formula_var_lorentz_factor">Lorentz factor</string>
+    <string name="formula_var_max_height">Max height</string>
+    <string name="formula_var_pressure_1">Pressure 1</string>
+    <string name="formula_var_pressure_2">Pressure 2</string>
+    <string name="formula_var_stefan_boltzmann_const">Stefan-Boltzmann</string>
+    <string name="formula_var_surface_exp_coeff">Surface exp. coeff.</string>
+    <string name="formula_var_velocity_1">Velocity 1</string>
+    <string name="formula_var_velocity_2">Velocity 2</string>
+    <string name="formula_var_velocity_change">Velocity change Δv</string>
+    <string name="formula_var_volume_change">Volume change ΔV</string>
+    <string name="formula_var_volumetric_exp_coeff">Volumetric exp. coeff.</string>
 </resources>
