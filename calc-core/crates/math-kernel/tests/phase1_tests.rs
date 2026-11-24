@@ -377,3 +377,173 @@ fn prime_factorization_and_scientific_formatting() {
         Some("1.23456e8".to_string())
     );
 }
+
+#[test]
+fn complete_trig_hyperbolic_and_expanded_factorial_gamma() {
+    let mut session = CalcSession::new();
+    session.set_angle_mode(AngleMode::Radians);
+
+    // Reciprocal circular trig
+    assert_scalar_close(session.commit_expression("csc(pi/6)"), 2.0, 1e-12);
+    assert_scalar_close(session.commit_expression("sec(pi/3)"), 2.0, 1e-12);
+    assert_scalar_close(session.commit_expression("cot(pi/4)"), 1.0, 1e-12);
+    assert_eq!(
+        session.commit_expression("csc(0)"),
+        Err(CalcError::DomainError)
+    );
+    assert_eq!(
+        session.commit_expression("cot(0)"),
+        Err(CalcError::DomainError)
+    );
+
+    // Inverse reciprocal circular trig
+    assert_scalar_close(
+        session.commit_expression("acsc(2)"),
+        std::f64::consts::FRAC_PI_6,
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("asec(2)"),
+        std::f64::consts::FRAC_PI_3,
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("acot(1)"),
+        std::f64::consts::FRAC_PI_4,
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("acot(0)"),
+        std::f64::consts::FRAC_PI_2,
+        1e-12,
+    );
+    assert_eq!(
+        session.commit_expression("acsc(0)"),
+        Err(CalcError::DomainError)
+    );
+    assert_eq!(
+        session.commit_expression("asec(0)"),
+        Err(CalcError::DomainError)
+    );
+
+    // Degrees mode for reciprocal & inverse trig
+    session.set_angle_mode(AngleMode::Degrees);
+    assert_scalar_close(session.commit_expression("csc(30)"), 2.0, 1e-12);
+    assert_scalar_close(session.commit_expression("sec(60)"), 2.0, 1e-12);
+    assert_scalar_close(session.commit_expression("cot(45)"), 1.0, 1e-12);
+    assert_scalar_close(session.commit_expression("acsc(2)"), 30.0, 1e-12);
+    assert_scalar_close(session.commit_expression("asec(2)"), 60.0, 1e-12);
+    assert_scalar_close(session.commit_expression("acot(1)"), 45.0, 1e-12);
+    session.set_angle_mode(AngleMode::Radians);
+
+    // Reciprocal & inverse hyperbolic trig
+    assert_scalar_close(session.commit_expression("sech(0)"), 1.0, 1e-12);
+    assert_scalar_close(
+        session.commit_expression("csch(1)"),
+        1.0 / 1.0_f64.sinh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("coth(1)"),
+        1.0_f64.cosh() / 1.0_f64.sinh(),
+        1e-12,
+    );
+    assert_eq!(
+        session.commit_expression("csch(0)"),
+        Err(CalcError::DomainError)
+    );
+    assert_eq!(
+        session.commit_expression("coth(0)"),
+        Err(CalcError::DomainError)
+    );
+
+    assert_scalar_close(
+        session.commit_expression("asinh(1)"),
+        1.0_f64.asinh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("asinh(-2)"),
+        (-2.0_f64).asinh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("acosh(2)"),
+        2.0_f64.acosh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("atanh(0.5)"),
+        0.5_f64.atanh(),
+        1e-12,
+    );
+    assert_eq!(
+        session.commit_expression("atanh(1)"),
+        Err(CalcError::DomainError)
+    );
+
+    assert_scalar_close(
+        session.commit_expression("acsch(1)"),
+        1.0_f64.asinh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("asech(0.5)"),
+        2.0_f64.acosh(),
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("acoth(2)"),
+        0.5_f64.atanh(),
+        1e-12,
+    );
+    assert_eq!(
+        session.commit_expression("acoth(1)"),
+        Err(CalcError::DomainError)
+    );
+
+    // Expanded-domain factorial via Gamma: x! = Gamma(x + 1)
+    let sqrt_pi = std::f64::consts::PI.sqrt();
+    assert_eq!(session.commit_expression("0!"), Ok(scalar("1")));
+    assert_eq!(session.commit_expression("5!"), Ok(scalar("120")));
+    assert_scalar_close(session.commit_expression("0.5!"), 0.5 * sqrt_pi, 1e-12);
+    assert_scalar_close(session.commit_expression("2.5!"), 1.875 * sqrt_pi, 1e-12);
+    assert_scalar_close(session.commit_expression("(-0.5)!"), sqrt_pi, 1e-12);
+    assert_scalar_close(session.commit_expression("(-1.5)!"), -2.0 * sqrt_pi, 1e-12);
+    assert_eq!(
+        session.commit_expression("(-1)!"),
+        Err(CalcError::DomainError)
+    );
+    assert_eq!(
+        session.commit_expression("(-2)!"),
+        Err(CalcError::DomainError)
+    );
+
+    // Plotting x!, gamma(x), csc(x), asinh(x) via eval_ast_f64
+    let cancel = CancellationToken::new();
+    let vp = math_kernel::Viewport2D {
+        x_min: -3.5,
+        x_max: 4.0,
+        y_min: -5.0,
+        y_max: 10.0,
+        max_points_per_curve: 512,
+    };
+    let batch = session
+        .sample_plots(
+            &[
+                "x!".to_string(),
+                "csc(x)".to_string(),
+                "asinh(x)".to_string(),
+            ],
+            vp,
+            &cancel,
+        )
+        .expect("plot expanded factorial and trig");
+    assert_eq!(batch.curves.len(), 3);
+    assert!(
+        batch.curves[0].segments.len() >= 2,
+        "x! should split cleanly at negative integer poles"
+    );
+    assert!(!batch.curves[1].segments.is_empty());
+    assert!(!batch.curves[2].segments.is_empty());
+}

@@ -35,8 +35,8 @@ use crate::stats::{
     sample_stdev as stats_stdev, sample_variance as stats_variance,
 };
 use crate::transcendental::{
-    angle_to_radians, atan2_rad, atan_rad, cbrt_real, cosh_real, e_dbig, exp_real, fp_ctx, fp_div,
-    fp_mul, fp_sub, gamma_real, ln_real, phi_dbig, pi_dbig, radians_to_angle, sin_cos_rad,
+    angle_to_radians, atan2_rad, atan_rad, cbrt_real, cosh_real, e_dbig, exp_real, fp_add, fp_ctx,
+    fp_div, fp_mul, fp_sub, gamma_real, ln_real, phi_dbig, pi_dbig, radians_to_angle, sin_cos_rad,
     sinh_real, snap_zero, sqrt_real, tanh_real, working_prec,
 };
 use crate::units::{
@@ -274,14 +274,28 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "sin"
             | "cos"
             | "tan"
+            | "csc"
             | "sec"
+            | "cot"
             | "asin"
             | "acos"
             | "atan"
             | "atan2"
+            | "acsc"
+            | "asec"
+            | "acot"
             | "sinh"
             | "cosh"
             | "tanh"
+            | "csch"
+            | "sech"
+            | "coth"
+            | "asinh"
+            | "acosh"
+            | "atanh"
+            | "acsch"
+            | "asech"
+            | "acoth"
             | "ln"
             | "log"
             | "log10"
@@ -1526,6 +1540,68 @@ fn try_eval_builtin(
                 }
             }
         }
+        "csc" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let s = c_sin(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), &s, wp, limits)?,
+                        wp,
+                    )
+                }
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
+                    let (s, _) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
+                    if s.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &s, limits)?)
+                }
+            }
+        }
+        "sec" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let cv = c_cos(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), &cv, wp, limits)?,
+                        wp,
+                    )
+                }
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
+                    let (_, c) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
+                    if c.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &c, limits)?)
+                }
+            }
+        }
+        "cot" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let s = c_sin(c, wp, limits, cancel, steps)?;
+                    let cv = c_cos(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(c_div(&cv, &s, wp, limits)?, wp)
+                }
+                other => {
+                    let rad =
+                        extract_trig_radians(other, ctx.angle_mode, wp, limits, cancel, steps)?;
+                    let (s, c) = sin_cos_rad(&rad, wp, limits, cancel, steps)?;
+                    if s.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    let v = snap_zero(fp_div(&fctx, &c, &s, limits)?, wp);
+                    NumericValue::Approx(v)
+                }
+            }
+        }
         "asin" => {
             expect_arity(name, args, 1)?;
             match &args[0] {
@@ -1643,6 +1719,77 @@ fn try_eval_builtin(
                 steps,
             )?)
         }
+        "acsc" => {
+            expect_arity(name, args, 1)?;
+            let inv = match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), c, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &x, limits)?)
+                }
+            };
+            try_eval_builtin("asin", &[inv], ctx, wp, steps)?.ok_or(CalcError::DomainError)?
+        }
+        "asec" => {
+            expect_arity(name, args, 1)?;
+            let inv = match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), c, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &x, limits)?)
+                }
+            };
+            try_eval_builtin("acos", &[inv], ctx, wp, steps)?.ok_or(CalcError::DomainError)?
+        }
+        "acot" => {
+            expect_arity(name, args, 1)?;
+            let pi = pi_dbig(wp, limits, cancel, steps)?;
+            let half_pi = fp_div(&fctx, &pi, &DBig::from(2), limits)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let a = c_atan(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(
+                        c_sub(&ComplexBig::real(half_pi), &a, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    let a = atan_rad(&x, wp, limits, cancel, steps)?;
+                    let rad = fp_sub(&fctx, &half_pi, &a, limits)?;
+                    NumericValue::Approx(radians_to_angle(
+                        &rad,
+                        ctx.angle_mode,
+                        wp,
+                        limits,
+                        cancel,
+                        steps,
+                    )?)
+                }
+            }
+        }
         "sinh" => {
             expect_arity(name, args, 1)?;
             match &args[0] {
@@ -1678,6 +1825,237 @@ fn try_eval_builtin(
                     NumericValue::Approx(tanh_real(&x, wp, limits, cancel, steps)?)
                 }
             }
+        }
+        "csch" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let s = c_sinh(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), &s, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    let s = sinh_real(&x, wp, limits, cancel, steps)?;
+                    if s.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &s, limits)?)
+                }
+            }
+        }
+        "sech" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let cv = c_cosh(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), &cv, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    let cv = cosh_real(&x, wp, limits, cancel, steps)?;
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &cv, limits)?)
+                }
+            }
+        }
+        "coth" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let s = c_sinh(c, wp, limits, cancel, steps)?;
+                    let cv = c_cosh(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(c_div(&cv, &s, wp, limits)?, wp)
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    let s = sinh_real(&x, wp, limits, cancel, steps)?;
+                    if s.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    let cv = cosh_real(&x, wp, limits, cancel, steps)?;
+                    NumericValue::Approx(fp_div(&fctx, &cv, &s, limits)?)
+                }
+            }
+        }
+        "asinh" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let c2 = c_mul(c, c, wp, limits)?;
+                    let c2p1 = c_add(&c2, &ComplexBig::real(DBig::ONE), wp, limits)?;
+                    let root = c_sqrt(&c2p1, wp, limits, cancel, steps)?;
+                    let sum = c_add(c, &root, wp, limits)?;
+                    NumericValue::from_complex(c_ln(&sum, wp, limits, cancel, steps)?, wp)
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    let neg = x.sign() == Sign::Negative;
+                    let ax = x.abs();
+                    let ax2 = fp_mul(&fctx, &ax, &ax, limits)?;
+                    let ax2p1 = fp_add(&fctx, &ax2, &DBig::ONE, limits)?;
+                    let root = sqrt_real(&ax2p1, wp, limits, cancel, steps)?;
+                    let arg = fp_add(&fctx, &ax, &root, limits)?;
+                    let mut res = ln_real(&arg, wp, limits, cancel, steps)?;
+                    if neg {
+                        res = -res;
+                    }
+                    NumericValue::Approx(snap_zero(res, wp))
+                }
+            }
+        }
+        "acosh" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let cm1 = c_sub(c, &ComplexBig::real(DBig::ONE), wp, limits)?;
+                    let cp1 = c_add(c, &ComplexBig::real(DBig::ONE), wp, limits)?;
+                    let r1 = c_sqrt(&cm1, wp, limits, cancel, steps)?;
+                    let r2 = c_sqrt(&cp1, wp, limits, cancel, steps)?;
+                    let prod = c_mul(&r1, &r2, wp, limits)?;
+                    let sum = c_add(c, &prod, wp, limits)?;
+                    NumericValue::from_complex(c_ln(&sum, wp, limits, cancel, steps)?, wp)
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x >= DBig::ONE {
+                        let x2 = fp_mul(&fctx, &x, &x, limits)?;
+                        let x2m1 = fp_sub(&fctx, &x2, &DBig::ONE, limits)?;
+                        let root = sqrt_real(&x2m1, wp, limits, cancel, steps)?;
+                        let arg = fp_add(&fctx, &x, &root, limits)?;
+                        NumericValue::Approx(snap_zero(
+                            ln_real(&arg, wp, limits, cancel, steps)?,
+                            wp,
+                        ))
+                    } else {
+                        let c = ComplexBig::real(x);
+                        let cm1 = c_sub(&c, &ComplexBig::real(DBig::ONE), wp, limits)?;
+                        let cp1 = c_add(&c, &ComplexBig::real(DBig::ONE), wp, limits)?;
+                        let r1 = c_sqrt(&cm1, wp, limits, cancel, steps)?;
+                        let r2 = c_sqrt(&cp1, wp, limits, cancel, steps)?;
+                        let prod = c_mul(&r1, &r2, wp, limits)?;
+                        let sum = c_add(&c, &prod, wp, limits)?;
+                        NumericValue::from_complex(c_ln(&sum, wp, limits, cancel, steps)?, wp)
+                    }
+                }
+            }
+        }
+        "atanh" => {
+            expect_arity(name, args, 1)?;
+            let half = DBig::from_parts(IBig::from(5), -1);
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let one = ComplexBig::real(DBig::ONE);
+                    let num = c_add(&one, c, wp, limits)?;
+                    let den = c_sub(&one, c, wp, limits)?;
+                    if num.is_zero() || den.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    let ratio = c_div(&num, &den, wp, limits)?;
+                    let l = c_ln(&ratio, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(c_mul(&ComplexBig::real(half), &l, wp, limits)?, wp)
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    let ax = x.clone().abs();
+                    if ax == DBig::ONE {
+                        return Err(CalcError::DomainError);
+                    } else if ax < DBig::ONE {
+                        let num = fp_add(&fctx, &DBig::ONE, &x, limits)?;
+                        let den = fp_sub(&fctx, &DBig::ONE, &x, limits)?;
+                        let ratio = fp_div(&fctx, &num, &den, limits)?;
+                        let l = ln_real(&ratio, wp, limits, cancel, steps)?;
+                        NumericValue::Approx(snap_zero(fp_mul(&fctx, &half, &l, limits)?, wp))
+                    } else {
+                        let c = ComplexBig::real(x);
+                        let one = ComplexBig::real(DBig::ONE);
+                        let num = c_add(&one, &c, wp, limits)?;
+                        let den = c_sub(&one, &c, wp, limits)?;
+                        let ratio = c_div(&num, &den, wp, limits)?;
+                        let l = c_ln(&ratio, wp, limits, cancel, steps)?;
+                        NumericValue::from_complex(
+                            c_mul(&ComplexBig::real(half), &l, wp, limits)?,
+                            wp,
+                        )
+                    }
+                }
+            }
+        }
+        "acsch" => {
+            expect_arity(name, args, 1)?;
+            let inv = match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), c, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &x, limits)?)
+                }
+            };
+            try_eval_builtin("asinh", &[inv], ctx, wp, steps)?.ok_or(CalcError::DomainError)?
+        }
+        "asech" => {
+            expect_arity(name, args, 1)?;
+            let inv = match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), c, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &x, limits)?)
+                }
+            };
+            try_eval_builtin("acosh", &[inv], ctx, wp, steps)?.ok_or(CalcError::DomainError)?
+        }
+        "acoth" => {
+            expect_arity(name, args, 1)?;
+            let inv = match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::from_complex(
+                        c_div(&ComplexBig::real(DBig::ONE), c, wp, limits)?,
+                        wp,
+                    )
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    NumericValue::Approx(fp_div(&fctx, &DBig::ONE, &x, limits)?)
+                }
+            };
+            try_eval_builtin("atanh", &[inv], ctx, wp, steps)?.ok_or(CalcError::DomainError)?
         }
         "ln" => {
             expect_arity(name, args, 1)?;
@@ -2182,6 +2560,12 @@ fn eval_factorial(
     }
 
     let x = val.into_dbig(wp)?;
+    let max_real = DBig::from(2_000);
+    if x.clone().abs() > max_real {
+        return Err(CalcError::ResourceLimitExceeded {
+            kind: ResourceLimitKind::OperandTooLarge,
+        });
+    }
     let fctx = fp_ctx(wp);
     let x_plus_1 = crate::transcendental::fp_add(&fctx, &x, &DBig::ONE, limits)?;
     let g = gamma_real(&x_plus_1, wp, limits, cancel, steps)?;

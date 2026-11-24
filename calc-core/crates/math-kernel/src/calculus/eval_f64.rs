@@ -85,17 +85,7 @@ pub(crate) fn eval_ast_f64(
                 lhs, src, ctx, var_name, var_val, locals, limits, cancel, steps,
             )?;
             match op {
-                PostfixOp::Factorial => {
-                    if v < 0.0 || v > 170.0 || (v.fract() != 0.0) {
-                        Err(CalcError::DomainError)
-                    } else {
-                        let mut acc = 1.0f64;
-                        for k in 2..=(v as u64) {
-                            acc *= k as f64;
-                        }
-                        Ok(acc)
-                    }
-                }
+                PostfixOp::Factorial => factorial_f64(v),
                 PostfixOp::Percent => Ok(v / 100.0),
                 PostfixOp::PerMille => Ok(v / 1000.0),
             }
@@ -162,18 +152,153 @@ fn from_rad(r: f64, mode: AngleMode) -> f64 {
     }
 }
 
+fn gamma_f64(z: f64) -> Result<f64, CalcError> {
+    if !z.is_finite() || z > 171.6 || z < -170.5 {
+        return Err(CalcError::DomainError);
+    }
+    // Poles at non-positive integers: 0, -1, -2, ...
+    if z <= 0.0 && (z - z.round()).abs() < 1e-12 {
+        return Err(CalcError::DomainError);
+    }
+    if z < 0.5 {
+        let s = (std::f64::consts::PI * z).sin();
+        if s.abs() < 1e-15 {
+            return Err(CalcError::DomainError);
+        }
+        let g = gamma_f64(1.0 - z)?;
+        let res = std::f64::consts::PI / (s * g);
+        return if res.is_finite() {
+            Ok(res)
+        } else {
+            Err(CalcError::DomainError)
+        };
+    }
+
+    // Lanczos approximation (g = 7, n = 9)
+    const COEFFS: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    let z_shift = z - 1.0;
+    let mut x = COEFFS[0];
+    for (i, &c) in COEFFS.iter().enumerate().skip(1) {
+        x += c / (z_shift + i as f64);
+    }
+    let t = z_shift + 7.5;
+    let res = (2.0 * std::f64::consts::PI).sqrt() * t.powf(z_shift + 0.5) * (-t).exp() * x;
+    if res.is_finite() {
+        Ok(res)
+    } else {
+        Err(CalcError::DomainError)
+    }
+}
+
+fn factorial_f64(v: f64) -> Result<f64, CalcError> {
+    if !v.is_finite() || v > 170.6 || v < -170.5 {
+        return Err(CalcError::DomainError);
+    }
+    if (0.0..=20.0).contains(&v) && v.fract() == 0.0 {
+        let mut acc = 1.0f64;
+        for k in 2..=(v as u64) {
+            acc *= k as f64;
+        }
+        return Ok(acc);
+    }
+    gamma_f64(v + 1.0)
+}
+
 fn eval_builtin_f64(name: &str, args: &[f64], mode: AngleMode) -> Result<f64, CalcError> {
     let v = match name {
         "sin" if args.len() == 1 => to_rad(args[0], mode).sin(),
         "cos" if args.len() == 1 => to_rad(args[0], mode).cos(),
         "tan" if args.len() == 1 => to_rad(args[0], mode).tan(),
+        "csc" if args.len() == 1 => {
+            let s = to_rad(args[0], mode).sin();
+            if s == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            1.0 / s
+        }
+        "sec" if args.len() == 1 => {
+            let c = to_rad(args[0], mode).cos();
+            if c == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            1.0 / c
+        }
+        "cot" if args.len() == 1 => {
+            let r = to_rad(args[0], mode);
+            let s = r.sin();
+            if s == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            r.cos() / s
+        }
         "asin" if args.len() == 1 => from_rad(args[0].asin(), mode),
         "acos" if args.len() == 1 => from_rad(args[0].acos(), mode),
         "atan" if args.len() == 1 => from_rad(args[0].atan(), mode),
         "atan2" if args.len() == 2 => from_rad(args[0].atan2(args[1]), mode),
+        "acsc" if args.len() == 1 => {
+            if args[0] == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            from_rad((1.0 / args[0]).asin(), mode)
+        }
+        "asec" if args.len() == 1 => {
+            if args[0] == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            from_rad((1.0 / args[0]).acos(), mode)
+        }
+        "acot" if args.len() == 1 => from_rad(std::f64::consts::FRAC_PI_2 - args[0].atan(), mode),
         "sinh" if args.len() == 1 => args[0].sinh(),
         "cosh" if args.len() == 1 => args[0].cosh(),
         "tanh" if args.len() == 1 => args[0].tanh(),
+        "csch" if args.len() == 1 => {
+            let s = args[0].sinh();
+            if s == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            1.0 / s
+        }
+        "sech" if args.len() == 1 => 1.0 / args[0].cosh(),
+        "coth" if args.len() == 1 => {
+            let s = args[0].sinh();
+            if s == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            args[0].cosh() / s
+        }
+        "asinh" if args.len() == 1 => args[0].asinh(),
+        "acosh" if args.len() == 1 => args[0].acosh(),
+        "atanh" if args.len() == 1 => args[0].atanh(),
+        "acsch" if args.len() == 1 => {
+            if args[0] == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            (1.0 / args[0]).asinh()
+        }
+        "asech" if args.len() == 1 => {
+            if args[0] == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            (1.0 / args[0]).acosh()
+        }
+        "acoth" if args.len() == 1 => {
+            if args[0] == 0.0 {
+                return Err(CalcError::DomainError);
+            }
+            (1.0 / args[0]).atanh()
+        }
+        "factorial" if args.len() == 1 => factorial_f64(args[0])?,
+        "gamma" if args.len() == 1 => gamma_f64(args[0])?,
         "ln" if args.len() == 1 => args[0].ln(),
         "log10" if args.len() == 1 => args[0].log10(),
         "log" if args.len() == 1 => args[0].log10(),
