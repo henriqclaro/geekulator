@@ -42,7 +42,9 @@ use crate::transcendental::{
 use crate::units::{
     compatible_units_for, lookup_physical_constant, lookup_unit, AffineTemp, Dimension, UnitDef,
 };
-use crate::value::{format_complex_polar, format_complex_rect, format_dbig, AngleMode, EvalValue};
+use crate::value::{
+    format_complex_polar, format_complex_rect, format_dbig, AngleMode, EvalValue, PercentageMode,
+};
 
 #[derive(Debug, Clone)]
 pub(crate) enum NumericValue {
@@ -247,6 +249,7 @@ impl NumericValue {
 
 pub(crate) struct EvalContext<'a> {
     pub(crate) angle_mode: AngleMode,
+    pub(crate) percentage_mode: PercentageMode,
     pub(crate) variables: &'a BTreeMap<String, NumericValue>,
     pub(crate) functions: &'a BTreeMap<String, UserFunction>,
     pub(crate) extensions: Option<&'a ExtensionRegistry>,
@@ -452,9 +455,11 @@ fn eval_expr_mode(
             rhs,
             implicit,
         } => {
-            // Standard calculator additive/subtractive percentage semantics:
+            // Standard calculator additive/subtractive percentage semantics (when Relative mode):
             // `A + B%` -> `A + A * (B / 100)`, `A - B%` -> `A - A * (B / 100)` (same for `‰` / 1000).
-            if matches!(op, BinOp::Add | BinOp::Sub) {
+            if ctx.percentage_mode == PercentageMode::Relative
+                && matches!(op, BinOp::Add | BinOp::Sub)
+            {
                 if let Expr::Postfix {
                     op: pct_op @ (PostfixOp::Percent | PostfixOp::PerMille),
                     lhs: pct_inner,

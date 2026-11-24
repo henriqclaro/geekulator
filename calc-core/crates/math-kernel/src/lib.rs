@@ -34,7 +34,7 @@ pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionRe
 pub use units::{
     convert_unit_batch, ConversionBatchResult, ConvertedUnitItem, Dimension, UnitCategory,
 };
-pub use value::{AngleMode, DomainKind, EvalValue};
+pub use value::{AngleMode, DomainKind, EvalValue, PercentageMode};
 
 use eval::{is_reserved_name, EvalContext, NumericValue};
 use parser::Stmt;
@@ -51,6 +51,7 @@ struct SessionSnapshot {
 pub struct CalcSession {
     limits: EvalLimits,
     angle_mode: AngleMode,
+    percentage_mode: PercentageMode,
     variables: BTreeMap<String, NumericValue>,
     variable_exprs: BTreeMap<String, String>,
     functions: BTreeMap<String, UserFunction>,
@@ -70,6 +71,7 @@ impl CalcSession {
         Self {
             limits: EvalLimits::default(),
             angle_mode: AngleMode::Radians,
+            percentage_mode: PercentageMode::Relative,
             variables: BTreeMap::new(),
             variable_exprs: BTreeMap::new(),
             functions: BTreeMap::new(),
@@ -83,6 +85,7 @@ impl CalcSession {
         Self {
             limits,
             angle_mode: AngleMode::Radians,
+            percentage_mode: PercentageMode::Relative,
             variables: BTreeMap::new(),
             variable_exprs: BTreeMap::new(),
             functions: BTreeMap::new(),
@@ -110,6 +113,14 @@ impl CalcSession {
 
     pub fn set_angle_mode(&mut self, mode: AngleMode) {
         self.angle_mode = mode;
+    }
+
+    pub fn percentage_mode(&self) -> PercentageMode {
+        self.percentage_mode
+    }
+
+    pub fn set_percentage_mode(&mut self, mode: PercentageMode) {
+        self.percentage_mode = mode;
     }
 
     pub fn last_result(&self) -> Option<&EvalValue> {
@@ -332,6 +343,7 @@ impl CalcSession {
         )?;
         let eval_ctx = EvalContext {
             angle_mode: self.angle_mode,
+            percentage_mode: self.percentage_mode,
             variables: &self.variables,
             functions: &self.functions,
             extensions: Some(&self.extensions),
@@ -397,6 +409,7 @@ impl CalcSession {
             Stmt::Expr(expr) => {
                 let eval_ctx = EvalContext {
                     angle_mode: self.angle_mode,
+                    percentage_mode: self.percentage_mode,
                     variables: &self.variables,
                     functions: &self.functions,
                     extensions: Some(&self.extensions),
@@ -422,6 +435,7 @@ impl CalcSession {
                 }
                 let eval_ctx = EvalContext {
                     angle_mode: self.angle_mode,
+                    percentage_mode: self.percentage_mode,
                     variables: &self.variables,
                     functions: &self.functions,
                     extensions: Some(&self.extensions),
@@ -508,6 +522,7 @@ pub fn evaluate_with_limits(
             let stmt = parser::parse_stmt(input, &tokens, mode, limits, cancel, &mut steps)?;
             let eval_ctx = EvalContext {
                 angle_mode: AngleMode::Radians,
+                percentage_mode: PercentageMode::Relative,
                 variables: &session.variables,
                 functions: &session.functions,
                 extensions: Some(&session.extensions),

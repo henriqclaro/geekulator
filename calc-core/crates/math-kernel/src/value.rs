@@ -9,6 +9,15 @@ pub enum AngleMode {
     Gradians,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PercentageMode {
+    /// Standard calculator relative semantics: `A + B%` -> `A + A * (B / 100)`.
+    #[default]
+    Relative,
+    /// Pure literal numeric semantics: `B%` -> `B / 100`, so `9 + 5%` -> `9.05`.
+    Literal,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DomainKind {
     Standard,

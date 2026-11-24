@@ -170,6 +170,7 @@ pub(crate) fn sample_plots(
 
     let eval_ctx = EvalContext {
         angle_mode,
+        percentage_mode: crate::value::PercentageMode::Literal,
         variables,
         functions: user_functions,
         extensions: None,

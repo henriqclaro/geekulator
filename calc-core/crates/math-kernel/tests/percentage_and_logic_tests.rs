@@ -1,4 +1,4 @@
-use math_kernel::{CalcError, CalcSession, CancellationToken, EvalValue};
+use math_kernel::{CalcError, CalcSession, CancellationToken, EvalValue, PercentageMode};
 
 fn eval(session: &CalcSession, expr: &str) -> Result<EvalValue, CalcError> {
     let cancel = CancellationToken::new();
@@ -32,6 +32,17 @@ fn percentage_and_permille_arithmetic() {
     assert_eq!(eval_scalar(&session, "1000 + 5‰"), "1005");
     assert_eq!(eval_scalar(&session, "1000 - 5‰"), "995");
     assert_eq!(eval_scalar(&session, "-50%"), "-0.5");
+    assert_eq!(eval_scalar(&session, "9 + 5%"), "9.45");
+
+    // Literal percentage mode: `B%` is treated strictly as `B / 100` even after `+` / `-`
+    let mut literal_session = CalcSession::new();
+    literal_session.set_percentage_mode(PercentageMode::Literal);
+    assert_eq!(eval_scalar(&literal_session, "9 + 5%"), "9.05");
+    assert_eq!(eval_scalar(&literal_session, "9 - 5%"), "8.95");
+    assert_eq!(eval_scalar(&literal_session, "200 + 10%"), "200.1");
+    assert_eq!(eval_scalar(&literal_session, "200 - 15%"), "199.85");
+    assert_eq!(eval_scalar(&literal_session, "200 * 10%"), "20");
+    assert_eq!(eval_scalar(&literal_session, "1000 + 5‰"), "1000.005");
 }
 
 #[test]

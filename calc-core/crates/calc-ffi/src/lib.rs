@@ -3,8 +3,8 @@ use std::sync::{Arc, RwLock};
 use math_kernel::{
     convert_unit_batch, format_scientific_str, prime_factorize_str, AngleMode, CalcError,
     CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
-    DistributionKind, EvalValue, FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotPoint,
-    PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
+    DistributionKind, EvalValue, FeaturePointKind, PercentageMode, PlotBatch, PlotFeaturePoint,
+    PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
     SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
@@ -62,6 +62,30 @@ impl From<FfiAngleMode> for AngleMode {
             FfiAngleMode::Radians => Self::Radians,
             FfiAngleMode::Degrees => Self::Degrees,
             FfiAngleMode::Gradians => Self::Gradians,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiPercentageMode {
+    Relative,
+    Literal,
+}
+
+impl From<PercentageMode> for FfiPercentageMode {
+    fn from(mode: PercentageMode) -> Self {
+        match mode {
+            PercentageMode::Relative => Self::Relative,
+            PercentageMode::Literal => Self::Literal,
+        }
+    }
+}
+
+impl From<FfiPercentageMode> for PercentageMode {
+    fn from(mode: FfiPercentageMode) -> Self {
+        match mode {
+            FfiPercentageMode::Relative => Self::Relative,
+            FfiPercentageMode::Literal => Self::Literal,
         }
     }
 }
@@ -717,6 +741,19 @@ impl CalcEngine {
             return FfiAngleMode::Radians;
         };
         session.angle_mode().into()
+    }
+
+    pub fn set_percentage_mode(&self, mode: FfiPercentageMode) {
+        if let Ok(mut session) = self.session.write() {
+            session.set_percentage_mode(mode.into());
+        }
+    }
+
+    pub fn get_percentage_mode(&self) -> FfiPercentageMode {
+        let Ok(session) = self.session.read() else {
+            return FfiPercentageMode::Relative;
+        };
+        session.percentage_mode().into()
     }
 
     pub fn list_variables(&self) -> Vec<FfiSessionVariable> {
