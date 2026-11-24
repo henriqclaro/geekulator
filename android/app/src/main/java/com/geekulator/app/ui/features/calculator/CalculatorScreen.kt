@@ -1,5 +1,8 @@
 package com.geekulator.app.ui.features.calculator
 
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -556,11 +559,48 @@ private fun CompactPortraitCalculatorLayout(
                     val coroutineScope = rememberCoroutineScope()
                     val morphDensity = LocalDensity.current
                     val historyProgress = remember { Animatable(0f) }
+                    val composerBackProgress = remember { Animatable(0f) }
+                    var composerBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
                     val morphSpring = remember {
                         spring<Float>(
                             dampingRatio = 0.84f,
                             stiffness = 380f,
                         )
+                    }
+
+                    // Predictive Back for Math Composers (Integral, Derivative, Summation, Product)
+                    PredictiveBackHandler(enabled = activeComposer != MathComposerMode.NONE) { progress ->
+                        try {
+                            progress.collect { event ->
+                                composerBackEdge = event.swipeEdge
+                                composerBackProgress.snapTo(event.progress)
+                            }
+                            onDismissComposer()
+                            composerBackProgress.snapTo(0f)
+                        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
+                            composerBackProgress.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            )
+                        }
+                    }
+
+                    // Predictive Back for Portrait Morphing History Drawer (higher priority than composer)
+                    PredictiveBackHandler(enabled = historyProgress.value > 0.05f) { progress ->
+                        val startProgress = historyProgress.value.coerceIn(0f, 1f)
+                        try {
+                            progress.collect { event ->
+                                val scrubbed = (startProgress * (1f - event.progress * 0.65f))
+                                    .coerceIn(0f, 1f)
+                                historyProgress.snapTo(scrubbed)
+                            }
+                            historyProgress.animateTo(0f, morphSpring)
+                        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
+                            historyProgress.animateTo(1f, morphSpring)
+                        }
                     }
 
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -612,7 +652,19 @@ private fun CompactPortraitCalculatorLayout(
                                 label = "portrait_keypad_math_composer",
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxWidth(),
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        val p = composerBackProgress.value
+                                        if (p > 0f && activeComposer != MathComposerMode.NONE) {
+                                            val scale = 1f - p * 0.06f
+                                            scaleX = scale
+                                            scaleY = scale
+                                            val dir = if (composerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                                            translationX = dir * p * 18.dp.toPx()
+                                            translationY = p * 26.dp.toPx()
+                                            alpha = (1f - p * 0.25f).coerceIn(0.6f, 1f)
+                                        }
+                                    },
                             ) { composerMode ->
                                 when (composerMode) {
                                     MathComposerMode.INTEGRAL,
@@ -765,6 +817,11 @@ private fun CompactPortraitCalculatorLayout(
                     }
                 }
             }
+        }
+
+        // Retract expanded floating toolbar on system Back
+        BackHandler(enabled = isToolbarExpanded) {
+            isToolbarExpanded = false
         }
 
         // Floating Toolbar Dock: full-width bottom gesture strip so horizontal tab-switching swipe
@@ -947,6 +1004,9 @@ private fun ExpandedLandscapeCalculatorLayout(
                     .zIndex(2f),
                 contentAlignment = Alignment.BottomCenter,
             ) {
+                BackHandler(enabled = isToolbarExpanded) {
+                    isToolbarExpanded = false
+                }
                 WorkspaceFloatingToolbar(
                     activeFeature = uiState.activeFeature,
                     registeredFeatures = registeredFeatures,
@@ -1058,6 +1118,28 @@ private fun ExpandedLandscapeCalculatorLayout(
                 }
 
                 CalculatorFeature.EXPRESSION -> {
+                    val landscapeComposerBackProgress = remember { Animatable(0f) }
+                    var landscapeComposerBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
+                    PredictiveBackHandler(enabled = activeComposer != MathComposerMode.NONE) { progress ->
+                        try {
+                            progress.collect { event ->
+                                landscapeComposerBackEdge = event.swipeEdge
+                                landscapeComposerBackProgress.snapTo(event.progress)
+                            }
+                            onDismissComposer()
+                            landscapeComposerBackProgress.snapTo(0f)
+                        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
+                            landscapeComposerBackProgress.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            )
+                        }
+                    }
+
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1111,7 +1193,19 @@ private fun ExpandedLandscapeCalculatorLayout(
                 label = "landscape_keypad_math_composer",
                 modifier = Modifier
                     .weight(0.52f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val p = landscapeComposerBackProgress.value
+                        if (p > 0f && activeComposer != MathComposerMode.NONE) {
+                            val scale = 1f - p * 0.06f
+                            scaleX = scale
+                            scaleY = scale
+                            val dir = if (landscapeComposerBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
+                            translationX = dir * p * 18.dp.toPx()
+                            translationY = p * 24.dp.toPx()
+                            alpha = (1f - p * 0.25f).coerceIn(0.6f, 1f)
+                        }
+                    },
             ) { composerMode ->
                 when (composerMode) {
                     MathComposerMode.INTEGRAL,

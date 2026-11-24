@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -863,6 +864,8 @@ private fun KeypadContextSelectorPopup(
     val cardShape = RoundedCornerShape(22.dp)
     val pickerTitle = stringResource(R.string.keypad_mode_picker_title)
 
+    BackHandler(onBack = onDismiss)
+
     Popup(
         alignment = Alignment.TopStart,
         offset = IntOffset(0, verticalOffsetPx),
@@ -1238,6 +1241,8 @@ fun GboardVariantPopup(
     }
     val cardShape = if (isMultiRowGrid) RoundedCornerShape(22.dp) else PillShape
     val keyCapShape = RoundedCornerShape(14.dp)
+
+    BackHandler(onBack = onDismiss)
 
     Popup(
         alignment = Alignment.TopCenter,

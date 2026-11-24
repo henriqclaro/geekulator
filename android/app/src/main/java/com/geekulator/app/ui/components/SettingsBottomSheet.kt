@@ -1,8 +1,10 @@
 package com.geekulator.app.ui.components
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -1204,6 +1206,7 @@ fun HistoryTopSheet(
     val dismissThresholdPx = remember(density) { with(density) { 64.dp.toPx() } }
 
     var dragOffsetPx by remember(visible) { mutableFloatStateOf(0f) }
+    val predictiveBackProgress = remember(visible) { Animatable(0f) }
     val animatedDragOffset by animateFloatAsState(
         targetValue = dragOffsetPx,
         animationSpec = spring(
@@ -1212,6 +1215,23 @@ fun HistoryTopSheet(
         ),
         label = "history_top_sheet_drag",
     )
+
+    PredictiveBackHandler(enabled = visible) { progress ->
+        try {
+            progress.collect { event ->
+                predictiveBackProgress.snapTo(event.progress)
+            }
+            onDismiss()
+        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
+            predictiveBackProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         // Dimmed scrim backdrop
@@ -1223,7 +1243,12 @@ fun HistoryTopSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f))
+                    .background(
+                        MaterialTheme.colorScheme.scrim.copy(
+                            alpha = (0.42f * (1f - predictiveBackProgress.value * 0.65f))
+                                .coerceIn(0f, 0.42f),
+                        ),
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1256,7 +1281,12 @@ fun HistoryTopSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.72f)
                     .graphicsLayer {
-                        translationY = animatedDragOffset.coerceAtMost(0f)
+                        val backP = predictiveBackProgress.value
+                        val backLiftPx = backP * 120.dp.toPx()
+                        translationY = (animatedDragOffset - backLiftPx).coerceAtMost(0f)
+                        val s = 1f - backP * 0.04f
+                        scaleX = s
+                        scaleY = s
                     },
                 shape = ExpressionDisplayShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
