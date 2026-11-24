@@ -293,9 +293,9 @@ fn sample_single_curve(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<PlottedCurve, CalcError> {
-    // Seed grid: choose coarse N so we leave plenty of budget for adaptive refinement
-    let coarse_intervals = (budget / 8).clamp(32, 160);
-    let mut samples: Vec<(f64, Option<f64>)> = Vec::with_capacity(budget.min(512));
+    // Seed grid: scale up to 320 coarse intervals so 2x horizontal overscan preserves full visible density
+    let coarse_intervals = (budget / 8).clamp(48, 320);
+    let mut samples: Vec<(f64, Option<f64>)> = Vec::with_capacity(budget.min(1024));
 
     let mut x_prev = viewport.x_min;
     let mut y_prev = eval_curve_at(compiled, x_prev, eval_ctx, limits, cancel)?;
@@ -310,9 +310,13 @@ fn sample_single_curve(
         let y_curr = eval_curve_at(compiled, x_curr, eval_ctx, limits, cancel)?;
 
         if remaining_budget > 1 {
-            // Reserve at least 1 slot for each remaining coarse endpoint
+            // Reserve at least 1 slot for each remaining coarse endpoint and cap per-interval burst
+            // so left overscan intervals can never starve the visible center
             let reserved_tail = coarse_intervals - i;
-            let local_budget = remaining_budget.saturating_sub(reserved_tail + 1);
+            let remaining_intervals = reserved_tail + 1;
+            let available = remaining_budget.saturating_sub(reserved_tail + 1);
+            let local_budget =
+                available.min((available / remaining_intervals).saturating_mul(4).max(12));
             if local_budget > 0 {
                 let mut used = 0usize;
                 subdivide_interval(
