@@ -612,4 +612,10 @@
     <string name="formula_var_weight">Peso</string>
     <string name="formula_var_wire_length">Comprimento do fio</string>
     <string name="formula_var_work">Trabalho</string>
+
+    <!-- Configurações das Abas de Navegação -->
+    <string name="settings_section_tabs">Abas de navegação</string>
+    <string name="settings_tabs_subtitle">Arraste para reordenar as abas inferiores ou ative/desative</string>
+    <string name="settings_tab_always_enabled">Sempre visível</string>
+    <string name="cd_drag_reorder_tab">Arrastar para reordenar %1$s</string>
 </resources>

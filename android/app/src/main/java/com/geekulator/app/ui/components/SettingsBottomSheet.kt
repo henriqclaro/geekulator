@@ -49,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,7 +58,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +75,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -81,8 +85,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.CalculatorFeaturePlugin
+import com.geekulator.app.domain.model.DefaultFeatureRegistry
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -123,6 +131,9 @@ fun SettingsBottomSheet(
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
     onSelectPercentageMode: (PercentageMode) -> Unit = {},
+    registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
+    onReorderTabs: (List<CalculatorFeature>) -> Unit = {},
+    onToggleTabEnabled: (CalculatorFeature, Boolean) -> Unit = { _, _ -> },
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -722,6 +733,22 @@ fun SettingsBottomSheet(
                 }
             }
 
+            // Section 5: Bottom Navigation Tabs (Drag-to-reorder & toggle)
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_tabs))
+            Text(
+                text = stringResource(R.string.settings_tabs_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            NavigationTabsReorderSection(
+                themePreferences = themePreferences,
+                allPlugins = registeredFeatures,
+                onReorderTabs = onReorderTabs,
+                onToggleTabEnabled = onToggleTabEnabled,
+            )
+
             // Reset to Defaults button
             Row(
                 modifier = Modifier
@@ -739,6 +766,201 @@ fun SettingsBottomSheet(
                     shape = PillShape,
                 ) {
                     Text(text = resetText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavigationTabsReorderSection(
+    themePreferences: UserThemePreferences,
+    allPlugins: List<CalculatorFeaturePlugin>,
+    onReorderTabs: (List<CalculatorFeature>) -> Unit,
+    onToggleTabEnabled: (CalculatorFeature, Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val orderedPlugins = remember(allPlugins, themePreferences.tabOrder) {
+        themePreferences.orderedAllFeatures(allPlugins)
+    }
+    val latestOrder by rememberUpdatedState(orderedPlugins.map { it.feature })
+    val latestOnReorder by rememberUpdatedState(onReorderTabs)
+    val latestHaptics by rememberUpdatedState(themePreferences.hapticsEnabled)
+
+    var draggedFeature by remember { mutableStateOf<CalculatorFeature?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableFloatStateOf(with(density) { 58.dp.toPx() }) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        orderedPlugins.forEachIndexed { index, plugin ->
+            val feature = plugin.feature
+            val isExpression = feature == CalculatorFeature.EXPRESSION
+            val isEnabled = isExpression || feature !in themePreferences.disabledTabs
+            val isDragging = draggedFeature == feature
+            val dragScale by animateFloatAsState(
+                targetValue = if (isDragging) 1.025f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "tab_drag_scale",
+            )
+            val rowBg by animateColorAsState(
+                targetValue = if (isDragging) {
+                    colors.surfaceContainerHighest
+                } else {
+                    colors.surfaceContainer
+                },
+                animationSpec = tween(140),
+                label = "tab_row_bg",
+            )
+            val shape = ExpressiveShapeDefaults.byIndex(index = index, size = orderedPlugins.size)
+            val tabLabel = stringResource(plugin.labelResId)
+            val dragDesc = stringResource(R.string.cd_drag_reorder_tab, tabLabel)
+
+            Surface(
+                shape = shape,
+                color = rowBg,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (isDragging) 2f else 0f)
+                    .onSizeChanged { size ->
+                        if (size.height > 0) {
+                            rowHeightPx = size.height.toFloat() + with(density) { 3.dp.toPx() }
+                        }
+                    }
+                    .graphicsLayer {
+                        translationY = if (isDragging) dragOffsetY else 0f
+                        scaleX = dragScale
+                        scaleY = dragScale
+                        alpha = if (isEnabled || isDragging) 1f else 0.58f
+                    },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // Dedicated vertical drag handle (consumes touch so outer scroll/sheet won't interfere)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .semantics { contentDescription = dragDesc }
+                            .pointerInput(feature) {
+                                detectVerticalDragGestures(
+                                    onDragStart = {
+                                        draggedFeature = feature
+                                        dragOffsetY = 0f
+                                        if (latestHaptics) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        draggedFeature = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onDragCancel = {
+                                        draggedFeature = null
+                                        dragOffsetY = 0f
+                                    },
+                                    onVerticalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffsetY += dragAmount
+                                        val step = rowHeightPx.coerceAtLeast(48f)
+                                        var order = latestOrder.toMutableList()
+                                        var curIdx = order.indexOf(feature)
+                                        if (curIdx < 0) return@detectVerticalDragGestures
+
+                                        var moved = false
+                                        while (dragOffsetY > step * 0.55f && curIdx < order.lastIndex) {
+                                            val next = order[curIdx + 1]
+                                            order[curIdx + 1] = feature
+                                            order[curIdx] = next
+                                            curIdx += 1
+                                            dragOffsetY -= step
+                                            moved = true
+                                        }
+                                        while (dragOffsetY < -step * 0.55f && curIdx > 0) {
+                                            val prev = order[curIdx - 1]
+                                            order[curIdx - 1] = feature
+                                            order[curIdx] = prev
+                                            curIdx -= 1
+                                            dragOffsetY += step
+                                            moved = true
+                                        }
+                                        if (moved) {
+                                            if (latestHaptics) {
+                                                haptic.performHapticFeedback(
+                                                    HapticFeedbackType.TextHandleMove,
+                                                )
+                                            }
+                                            latestOnReorder(order)
+                                        }
+                                    },
+                                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.DragHandle,
+                            contentDescription = null,
+                            tint = if (isDragging) colors.primary else colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    // Tab workspace icon badge
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isEnabled) colors.primaryContainer else colors.surfaceContainerHigh,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = plugin.icon,
+                            contentDescription = null,
+                            tint = if (isEnabled) {
+                                colors.onPrimaryContainer
+                            } else {
+                                colors.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tabLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.onSurface,
+                        )
+                        if (isExpression) {
+                            Text(
+                                text = stringResource(R.string.settings_tab_always_enabled),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Switch(
+                        checked = isEnabled,
+                        enabled = !isExpression,
+                        onCheckedChange = { checked ->
+                            if (themePreferences.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onToggleTabEnabled(feature, checked)
+                        },
+                    )
                 }
             }
         }

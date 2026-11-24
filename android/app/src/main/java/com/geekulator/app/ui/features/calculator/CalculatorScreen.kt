@@ -166,6 +166,8 @@ fun CalculatorScreen(
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
     onSelectPercentageMode: (PercentageMode) -> Unit = {},
+    onReorderTabs: (List<CalculatorFeature>) -> Unit = {},
+    onToggleTabEnabled: (CalculatorFeature, Boolean) -> Unit = { _, _ -> },
     onResetThemeDefaults: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
@@ -211,6 +213,14 @@ fun CalculatorScreen(
             PROD_TEMPLATE_TRIGGER -> activeComposer = MathComposerMode.PRODUCT
             else -> onInsertToken(token, consumeAlt)
         }
+    }
+
+    val visibleFeatures = remember(
+        registeredFeatures,
+        themePreferences.tabOrder,
+        themePreferences.disabledTabs,
+    ) {
+        themePreferences.orderedEnabledFeatures(registeredFeatures)
     }
 
     val argumentSlots = remember(uiState.expression) {
@@ -267,7 +277,7 @@ fun CalculatorScreen(
                     onConverterToggleSign = onConverterToggleSign,
                     onSendConvertedToExpression = onSendConvertedToExpression,
                     formulasCallbacks = formulasCallbacks,
-                    registeredFeatures = registeredFeatures,
+                    registeredFeatures = visibleFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
                     onOpenVariables = { showVariablesSheet = true },
@@ -317,7 +327,7 @@ fun CalculatorScreen(
                     onConverterToggleSign = onConverterToggleSign,
                     onSendConvertedToExpression = onSendConvertedToExpression,
                     formulasCallbacks = formulasCallbacks,
-                    registeredFeatures = registeredFeatures,
+                    registeredFeatures = visibleFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
                     onOpenVariables = { showVariablesSheet = true },
@@ -360,6 +370,9 @@ fun CalculatorScreen(
             onSelectNumberFormatStyle = onSelectNumberFormatStyle,
             onSelectMultiplicationSignStyle = onSelectMultiplicationSignStyle,
             onSelectPercentageMode = onSelectPercentageMode,
+            registeredFeatures = registeredFeatures,
+            onReorderTabs = onReorderTabs,
+            onToggleTabEnabled = onToggleTabEnabled,
             onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
         )
@@ -1267,7 +1280,8 @@ fun WorkspaceFloatingToolbar(
                     Modifier
                 },
             )
-            .pointerInput(activeFeature, isExpanded, prefs.hapticsEnabled) {
+            .pointerInput(features, activeFeature, isExpanded, prefs.hapticsEnabled) {
+                if (features.size <= 1) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = { horizontalDragSum = 0f },
                     onHorizontalDrag = { change, dragAmount ->
@@ -1465,9 +1479,9 @@ fun WorkspaceFloatingToolbar(
                 }
             }
 
-            // Compact 5-dot page indicator visible only in retracted mode (slides away smoothly on expand)
+            // Compact dot page indicator visible only in retracted mode when multiple tabs are enabled
             androidx.compose.animation.AnimatedVisibility(
-                visible = !isExpanded,
+                visible = !isExpanded && features.size > 1,
                 enter = fadeIn(tween(150)) + expandHorizontally(
                     expandFrom = Alignment.CenterHorizontally,
                     animationSpec = layoutSpringIntSize,

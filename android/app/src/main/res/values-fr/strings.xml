@@ -612,4 +612,10 @@
     <string name="formula_var_weight">Poids</string>
     <string name="formula_var_wire_length">Longueur du fil</string>
     <string name="formula_var_work">Travail</string>
+
+    <!-- Paramètres des Onglets de Navigation -->
+    <string name="settings_section_tabs">Onglets de navigation</string>
+    <string name="settings_tabs_subtitle">Faites glisser pour réorganiser les onglets ou afficher/masquer</string>
+    <string name="settings_tab_always_enabled">Toujours visible</string>
+    <string name="cd_drag_reorder_tab">Glisser pour réorganiser %1$s</string>
 </resources>

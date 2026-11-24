@@ -612,4 +612,10 @@
     <string name="formula_var_weight">Peso</string>
     <string name="formula_var_wire_length">Longitud del cable</string>
     <string name="formula_var_work">Trabajo</string>
+
+    <!-- Configuración de Pestañas de Navegación -->
+    <string name="settings_section_tabs">Pestañas de navegación</string>
+    <string name="settings_tabs_subtitle">Arrastra para reordenar las pestañas inferiores o activa/desactiva</string>
+    <string name="settings_tab_always_enabled">Siempre visible</string>
+    <string name="cd_drag_reorder_tab">Arrastrar para reordenar %1$s</string>
 </resources>

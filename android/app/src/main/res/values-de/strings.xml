@@ -612,4 +612,10 @@
     <string name="formula_var_weight">Gewicht</string>
     <string name="formula_var_wire_length">Leiterlänge</string>
     <string name="formula_var_work">Arbeit</string>
+
+    <!-- Navigations-Tab-Einstellungen -->
+    <string name="settings_section_tabs">Navigations-Tabs</string>
+    <string name="settings_tabs_subtitle">Ziehen zum Neuordnen der unteren Tabs oder Ein-/Ausblenden</string>
+    <string name="settings_tab_always_enabled">Immer sichtbar</string>
+    <string name="cd_drag_reorder_tab">Ziehen zum Neuordnen von %1$s</string>
 </resources>

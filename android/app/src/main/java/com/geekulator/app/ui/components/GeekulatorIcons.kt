@@ -500,6 +500,29 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val DragHandle: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "DragHandle",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 9f)
+                lineTo(19f, 9f)
+                moveTo(5f, 15f)
+                lineTo(19f, 15f)
+            }
+        }.build()
+    }
 }
 
 /**

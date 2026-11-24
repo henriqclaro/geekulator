@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -53,6 +54,10 @@ interface ThemePreferencesRepository {
     suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle)
 
     suspend fun setPercentageMode(mode: PercentageMode)
+
+    suspend fun setTabOrder(order: List<CalculatorFeature>)
+
+    suspend fun setDisabledTabs(disabled: Set<CalculatorFeature>)
 
     suspend fun resetToDefaults()
 }
@@ -98,6 +103,18 @@ class DataStoreThemePreferencesRepository(
                 val percentageMode = prefs[KEY_PERCENTAGE_MODE]
                     ?.let { raw -> PercentageMode.entries.firstOrNull { it.name == raw } }
                     ?: PercentageMode.RELATIVE
+                val parsedOrder = prefs[KEY_TAB_ORDER]
+                    ?.split(",")
+                    ?.mapNotNull { name -> CalculatorFeature.entries.firstOrNull { it.name == name } }
+                    ?.distinct()
+                    .orEmpty()
+                val tabOrder = (parsedOrder + CalculatorFeature.entries).distinct()
+                val disabledTabs = prefs[KEY_DISABLED_TABS]
+                    ?.split(",")
+                    ?.mapNotNull { name -> CalculatorFeature.entries.firstOrNull { it.name == name } }
+                    ?.filter { it != CalculatorFeature.EXPRESSION }
+                    ?.toSet()
+                    ?: emptySet()
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -111,6 +128,8 @@ class DataStoreThemePreferencesRepository(
                     numberFormatStyle = numberFormat,
                     multiplicationSignStyle = multiplicationSign,
                     percentageMode = percentageMode,
+                    tabOrder = tabOrder,
+                    disabledTabs = disabledTabs,
                 )
             }
 
@@ -160,6 +179,18 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_PERCENTAGE_MODE] = mode.name }
     }
 
+    override suspend fun setTabOrder(order: List<CalculatorFeature>) {
+        val normalized = (order + CalculatorFeature.entries).distinct()
+        dataStore.edit { prefs -> prefs[KEY_TAB_ORDER] = normalized.joinToString(",") { it.name } }
+    }
+
+    override suspend fun setDisabledTabs(disabled: Set<CalculatorFeature>) {
+        val sanitized = disabled.filter { it != CalculatorFeature.EXPRESSION }
+        dataStore.edit { prefs ->
+            prefs[KEY_DISABLED_TABS] = sanitized.joinToString(",") { it.name }
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -176,6 +207,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_NUMBER_FORMAT = stringPreferencesKey("number_format_style")
         val KEY_MULTIPLICATION_SIGN = stringPreferencesKey("multiplication_sign_style")
         val KEY_PERCENTAGE_MODE = stringPreferencesKey("percentage_mode")
+        val KEY_TAB_ORDER = stringPreferencesKey("tab_order")
+        val KEY_DISABLED_TABS = stringPreferencesKey("disabled_tabs")
     }
 }
 
@@ -227,6 +260,16 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setPercentageMode(mode: PercentageMode) {
         state.update { it.copy(percentageMode = mode) }
+    }
+
+    override suspend fun setTabOrder(order: List<CalculatorFeature>) {
+        val normalized = (order + CalculatorFeature.entries).distinct()
+        state.update { it.copy(tabOrder = normalized) }
+    }
+
+    override suspend fun setDisabledTabs(disabled: Set<CalculatorFeature>) {
+        val sanitized = disabled - CalculatorFeature.EXPRESSION
+        state.update { it.copy(disabledTabs = sanitized) }
     }
 
     override suspend fun resetToDefaults() {

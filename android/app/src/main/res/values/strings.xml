@@ -612,4 +612,10 @@
     <string name="formula_var_weight">Weight</string>
     <string name="formula_var_wire_length">Wire length</string>
     <string name="formula_var_work">Work</string>
+
+    <!-- Navigation Tabs Settings -->
+    <string name="settings_section_tabs">Navigation Tabs</string>
+    <string name="settings_tabs_subtitle">Drag to reorder bottom tabs or toggle visibility</string>
+    <string name="settings_tab_always_enabled">Always visible</string>
+    <string name="cd_drag_reorder_tab">Drag to reorder %1$s</string>
 </resources>

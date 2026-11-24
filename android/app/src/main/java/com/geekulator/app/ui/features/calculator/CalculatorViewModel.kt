@@ -1451,6 +1451,33 @@ class CalculatorViewModel(
         }
     }
 
+    fun onReorderTabs(newOrder: List<CalculatorFeature>) {
+        val normalized = (newOrder + CalculatorFeature.entries).distinct()
+        _themePreferences.update { it.copy(tabOrder = normalized) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setTabOrder(normalized)
+        }
+    }
+
+    fun onToggleTabEnabled(feature: CalculatorFeature, enabled: Boolean) {
+        if (feature == CalculatorFeature.EXPRESSION) return
+        val nextDisabled = if (enabled) {
+            _themePreferences.value.disabledTabs - feature
+        } else {
+            _themePreferences.value.disabledTabs + feature
+        }
+        _themePreferences.update { it.copy(disabledTabs = nextDisabled) }
+        // Never leave the user stranded on a tab they just disabled
+        if (!enabled && _uiState.value.activeFeature == feature) {
+            _uiState.update { state ->
+                state.copy(activeFeature = CalculatorFeature.EXPRESSION)
+            }
+        }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setDisabledTabs(nextDisabled)
+        }
+    }
+
     fun onResetThemeDefaults() {
         _themePreferences.value = UserThemePreferences()
         viewModelScope.launch(evalDispatcher) {

@@ -76,4 +76,26 @@ data class UserThemePreferences(
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
     val percentageMode: PercentageMode = PercentageMode.RELATIVE,
-)
+    val tabOrder: List<CalculatorFeature> = CalculatorFeature.entries,
+    val disabledTabs: Set<CalculatorFeature> = emptySet(),
+) {
+    fun orderedAllFeatures(
+        allPlugins: List<CalculatorFeaturePlugin>,
+    ): List<CalculatorFeaturePlugin> {
+        val byFeature = allPlugins.associateBy { it.feature }
+        return (tabOrder + allPlugins.map { it.feature })
+            .distinct()
+            .mapNotNull { byFeature[it] }
+    }
+
+    fun orderedEnabledFeatures(
+        allPlugins: List<CalculatorFeaturePlugin>,
+    ): List<CalculatorFeaturePlugin> {
+        val enabled = orderedAllFeatures(allPlugins).filter {
+            it.feature == CalculatorFeature.EXPRESSION || it.feature !in disabledTabs
+        }
+        return enabled.ifEmpty {
+            allPlugins.filter { it.feature == CalculatorFeature.EXPRESSION }
+        }
+    }
+}

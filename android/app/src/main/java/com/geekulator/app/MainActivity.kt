@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
                     onSelectNumberFormatStyle = calculatorViewModel::onSetNumberFormatStyle,
                     onSelectMultiplicationSignStyle = calculatorViewModel::onSetMultiplicationSignStyle,
                     onSelectPercentageMode = calculatorViewModel::onSetPercentageMode,
+                    onReorderTabs = calculatorViewModel::onReorderTabs,
+                    onToggleTabEnabled = calculatorViewModel::onToggleTabEnabled,
                     onResetThemeDefaults = {
                         calculatorViewModel.onResetThemeDefaults()
                         applyAppLanguage(AppLanguageMode.SYSTEM)
