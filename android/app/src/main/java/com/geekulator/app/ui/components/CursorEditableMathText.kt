@@ -3,6 +3,8 @@ package com.geekulator.app.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,70 +134,89 @@ fun CursorEditableMathText(
     }
     val displayColor = if (text.isEmpty()) placeholderColor else color
 
-    Text(
-        text = displayAnnotated,
-        style = style,
-        color = displayColor,
-        textAlign = textAlign,
-        maxLines = maxLines,
-        overflow = overflow,
-        onTextLayout = { layoutResult = it },
-        modifier = modifier
-            .pointerInput(Unit) {
-                detectTapGestures { tapOffset ->
-                    latestOnTapContainer?.invoke()
-                    val curText = latestText
-                    val layout = latestLayout
-                    val targetOffset = if (curText.isEmpty() || layout == null) {
-                        0
-                    } else {
-                        layout.getOffsetForPosition(tapOffset).coerceIn(0, curText.length)
-                    }
-                    if (latestHapticsEnabled && targetOffset != latestCursor) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    latestOnCursorChange(targetOffset)
-                }
-            }
-            .drawWithContent {
-                drawContent()
-                val caretAlpha = cursorAlphaState.value
-                if (caretAlpha <= 0.01f) return@drawWithContent
-
-                val strokeW = 2.2.dp.toPx()
-                val layout = layoutResult
-                if (text.isNotEmpty() && layout != null) {
-                    val safeCursor = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
-                    val rect = layout.getCursorRect(safeCursor)
-                    val x = rect.left.coerceIn(
-                        strokeW * 0.5f,
-                        (size.width - strokeW * 0.5f).coerceAtLeast(strokeW * 0.5f),
-                    )
-                    val top = (rect.top + 1.5.dp.toPx()).coerceAtLeast(0f)
-                    val bottom = (rect.bottom - 1.5.dp.toPx()).coerceAtLeast(top + 4.dp.toPx())
-                    drawLine(
-                        color = cursorColor.copy(alpha = caretAlpha),
-                        start = Offset(x, top),
-                        end = Offset(x, bottom),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round,
-                    )
+    val interactionAndCaretModifier = Modifier
+        .pointerInput(Unit) {
+            detectTapGestures { tapOffset ->
+                latestOnTapContainer?.invoke()
+                val curText = latestText
+                val layout = latestLayout
+                val targetOffset = if (curText.isEmpty() || layout == null) {
+                    0
                 } else {
-                    val x = when (textAlign) {
-                        TextAlign.End, TextAlign.Right ->
-                            (size.width - strokeW * 0.5f).coerceAtLeast(strokeW * 0.5f)
-                        TextAlign.Center -> size.width * 0.5f
-                        else -> strokeW * 0.5f
-                    }
-                    val vPad = (size.height * 0.14f).coerceAtMost(4.dp.toPx())
-                    drawLine(
-                        color = cursorColor.copy(alpha = caretAlpha),
-                        start = Offset(x, vPad),
-                        end = Offset(x, (size.height - vPad).coerceAtLeast(vPad + 4.dp.toPx())),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round,
-                    )
+                    layout.getOffsetForPosition(tapOffset).coerceIn(0, curText.length)
                 }
-            },
-    )
+                if (latestHapticsEnabled && targetOffset != latestCursor) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                latestOnCursorChange(targetOffset)
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            val caretAlpha = cursorAlphaState.value
+            if (caretAlpha <= 0.01f) return@drawWithContent
+
+            val strokeW = 2.2.dp.toPx()
+            val layout = layoutResult
+            if (text.isNotEmpty() && layout != null) {
+                val safeCursor = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
+                val rect = layout.getCursorRect(safeCursor)
+                val x = rect.left.coerceIn(
+                    strokeW * 0.5f,
+                    (size.width - strokeW * 0.5f).coerceAtLeast(strokeW * 0.5f),
+                )
+                val top = (rect.top + 1.5.dp.toPx()).coerceAtLeast(0f)
+                val bottom = (rect.bottom - 1.5.dp.toPx()).coerceAtLeast(top + 4.dp.toPx())
+                drawLine(
+                    color = cursorColor.copy(alpha = caretAlpha),
+                    start = Offset(x, top),
+                    end = Offset(x, bottom),
+                    strokeWidth = strokeW,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                val x = when (textAlign) {
+                    TextAlign.End, TextAlign.Right ->
+                        (size.width - strokeW * 0.5f).coerceAtLeast(strokeW * 0.5f)
+                    TextAlign.Center -> size.width * 0.5f
+                    else -> strokeW * 0.5f
+                }
+                val vPad = (size.height * 0.14f).coerceAtMost(4.dp.toPx())
+                drawLine(
+                    color = cursorColor.copy(alpha = caretAlpha),
+                    start = Offset(x, vPad),
+                    end = Offset(x, (size.height - vPad).coerceAtLeast(vPad + 4.dp.toPx())),
+                    strokeWidth = strokeW,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+
+    if (text.isNotEmpty()) {
+        SelectionContainer(modifier = modifier) {
+            Text(
+                text = displayAnnotated,
+                style = style,
+                color = displayColor,
+                textAlign = textAlign,
+                maxLines = maxLines,
+                overflow = overflow,
+                onTextLayout = { layoutResult = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(interactionAndCaretModifier),
+            )
+        }
+    } else {
+        Text(
+            text = displayAnnotated,
+            style = style,
+            color = displayColor,
+            textAlign = textAlign,
+            maxLines = maxLines,
+            overflow = overflow,
+            onTextLayout = { layoutResult = it },
+            modifier = modifier.then(interactionAndCaretModifier),
+        )
+    }
 }

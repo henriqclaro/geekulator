@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -428,14 +429,16 @@ fun MatrixWorkspaceScreen(
                                                                 ),
                                                             contentAlignment = Alignment.Center,
                                                         ) {
-                                                            Text(
-                                                                text = formattedCell,
-                                                                style = MaterialTheme.typography
-                                                                    .titleMedium,
-                                                                color = MaterialTheme.colorScheme
-                                                                    .onSurface,
-                                                                textAlign = TextAlign.Center,
-                                                            )
+                                                            SelectionContainer {
+                                                                Text(
+                                                                    text = formattedCell,
+                                                                    style = MaterialTheme.typography
+                                                                        .titleMedium,
+                                                                    color = MaterialTheme.colorScheme
+                                                                        .onSurface,
+                                                                    textAlign = TextAlign.Center,
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -450,11 +453,13 @@ fun MatrixWorkspaceScreen(
                                     resText,
                                     prefs.numberFormatStyle,
                                 )
-                                Text(
-                                    text = display,
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
+                                SelectionContainer {
+                                    Text(
+                                        text = display,
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
                     }

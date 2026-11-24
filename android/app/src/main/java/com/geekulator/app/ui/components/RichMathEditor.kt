@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -910,19 +911,21 @@ private fun ReadoutFooter(
                             MaterialTheme.colorScheme.tertiary
                         else -> MaterialTheme.colorScheme.primary
                     }
-                    Text(
-                        text = activeDisplay,
-                        style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                            state.committedAlternateDisplay == null
-                        ) {
-                            MaterialTheme.typography.bodyLarge
-                        } else {
-                            MaterialTheme.typography.displaySmall
-                        },
-                        color = committedColor,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = activeDisplay,
+                            style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                                state.committedAlternateDisplay == null
+                            ) {
+                                MaterialTheme.typography.bodyLarge
+                            } else {
+                                MaterialTheme.typography.displaySmall
+                            },
+                            color = committedColor,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     if (boolCommitted == null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         ProgressiveDisclosureBar(
@@ -957,13 +960,15 @@ private fun ReadoutFooter(
                             MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
                         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                     }
-                    Text(
-                        text = previewText,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = previewColor,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = previewText,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = previewColor,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     if (state.previewExactRational != null &&
                         state.previewExactRational != state.previewDisplay
                     ) {
@@ -971,12 +976,14 @@ private fun ReadoutFooter(
                             R.string.action_exact_fraction,
                             state.previewExactRational,
                         )
-                        Text(
-                            text = exactPreviewText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                            textAlign = TextAlign.End,
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = exactPreviewText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                textAlign = TextAlign.End,
+                            )
+                        }
                     }
                     LivePreviewSuggestionRow(
                         previewValue = state.previewValue,

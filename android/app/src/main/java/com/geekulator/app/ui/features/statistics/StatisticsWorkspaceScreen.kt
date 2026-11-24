@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -328,26 +329,28 @@ fun StatisticsWorkspaceScreen(
                     transitionSpec = { expressiveContentTransform() },
                     label = "stats_regression_readout_anim",
                 ) { (eqText, r2Formatted) ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.surfaceContainerLowest)
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = eqText,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.primary,
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_r_squared, r2Formatted),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.onSurfaceVariant,
-                        )
+                    SelectionContainer {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.surfaceContainerLowest)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = eqText,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = colors.primary,
+                            )
+                            Text(
+                                text = stringResource(R.string.stats_r_squared, r2Formatted),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -544,13 +547,15 @@ fun StatisticsWorkspaceScreen(
                     transitionSpec = { expressiveContentTransform() },
                     label = "stats_dist_value_anim",
                 ) { (display, hasErr) ->
-                    Text(
-                        text = display,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = if (hasErr) colors.error else colors.primary,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = display,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = if (hasErr) colors.error else colors.primary,
+                        )
+                    }
                 }
             }
         }
@@ -602,13 +607,15 @@ private fun DescriptiveSummarySection(stats: DescriptiveStats) {
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant,
                         )
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.onSurface,
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = colors.onSurface,
+                            )
+                        }
                     }
                 }
             }

@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -433,17 +434,19 @@ fun ConverterScreen(
                             color = symbolColor,
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = formattedVal,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontWeight = if (isTarget) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            color = valueColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.weight(1f),
-                        )
+                        SelectionContainer(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = formattedVal,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = if (isTarget) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = valueColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -719,17 +722,19 @@ private fun ConverterValueCard(
                 label = "converter_card_value",
                 modifier = Modifier.weight(1f),
             ) { targetVal ->
-                Text(
-                    text = targetVal,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    color = if (emphasized) colors.primary else colors.onSurface,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = targetVal,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = if (emphasized) colors.primary else colors.onSurface,
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }
