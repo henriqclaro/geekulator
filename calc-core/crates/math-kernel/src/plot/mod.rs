@@ -152,6 +152,33 @@ pub(crate) fn sample_plots(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<PlotBatch, CalcError> {
+    sample_plots_with_options(
+        functions,
+        viewport,
+        true,
+        angle_mode,
+        variables,
+        user_functions,
+        last_value,
+        limits,
+        cancel,
+    )
+}
+
+/// Batch-sample multiple 2D functions across `viewport`. When `include_features` is `false`,
+/// skips root, local extrema, and pairwise intersection searches for low-latency interactive pan/zoom.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sample_plots_with_options(
+    functions: &[String],
+    viewport: Viewport2D,
+    include_features: bool,
+    angle_mode: AngleMode,
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    last_value: Option<&NumericValue>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<PlotBatch, CalcError> {
     cancel.check()?;
 
     if !viewport.x_min.is_finite()
@@ -199,8 +226,17 @@ pub(crate) fn sample_plots(
             }
             Ok(compiled) => {
                 let sampled = sample_single_curve(
-                    raw_expr, curve_idx, &compiled, viewport, budget, x_span, y_span, &eval_ctx,
-                    limits, cancel,
+                    raw_expr,
+                    curve_idx,
+                    &compiled,
+                    viewport,
+                    budget,
+                    include_features,
+                    x_span,
+                    y_span,
+                    &eval_ctx,
+                    limits,
+                    cancel,
                 )?;
                 compiled_curves.push(Some(compiled));
                 plotted_curves.push(sampled);
@@ -208,30 +244,32 @@ pub(crate) fn sample_plots(
         }
     }
 
-    // Compute pairwise intersections within viewport
+    // Compute pairwise intersections within viewport (only on full-resolution settle pass)
     let mut intersections = Vec::new();
-    for (i, ci_opt) in compiled_curves.iter().enumerate() {
-        let Some(ci) = ci_opt else {
-            continue;
-        };
-        for (j, cj_opt) in compiled_curves.iter().enumerate().skip(i + 1) {
-            let Some(cj) = cj_opt else {
+    if include_features {
+        for (i, ci_opt) in compiled_curves.iter().enumerate() {
+            let Some(ci) = ci_opt else {
                 continue;
             };
-            cancel.check()?;
-            find_pairwise_intersections(
-                i,
-                j,
-                ci,
-                cj,
-                viewport,
-                x_span,
-                y_span,
-                &eval_ctx,
-                limits,
-                cancel,
-                &mut intersections,
-            )?;
+            for (j, cj_opt) in compiled_curves.iter().enumerate().skip(i + 1) {
+                let Some(cj) = cj_opt else {
+                    continue;
+                };
+                cancel.check()?;
+                find_pairwise_intersections(
+                    i,
+                    j,
+                    ci,
+                    cj,
+                    viewport,
+                    x_span,
+                    y_span,
+                    &eval_ctx,
+                    limits,
+                    cancel,
+                    &mut intersections,
+                )?;
+            }
         }
     }
 
@@ -248,6 +286,7 @@ fn sample_single_curve(
     compiled: &CompiledCurve,
     viewport: Viewport2D,
     budget: usize,
+    include_features: bool,
     x_span: f64,
     y_span: f64,
     eval_ctx: &EvalContext<'_>,
@@ -263,7 +302,7 @@ fn sample_single_curve(
     samples.push((x_prev, y_prev));
 
     let mut remaining_budget = budget.saturating_sub(1);
-    let max_depth = 8usize;
+    let max_depth = if include_features { 8usize } else { 6usize };
 
     for i in 1..=coarse_intervals {
         cancel.check()?;
@@ -313,13 +352,18 @@ fn sample_single_curve(
 
     let total_points: usize = segments.iter().map(|s| s.points.len()).sum();
 
-    // Find roots & local extrema along continuous segments
-    let roots = find_roots_on_segments(
-        &segments, compiled, viewport, x_span, y_span, eval_ctx, limits, cancel,
-    )?;
-    let extrema = find_extrema_on_segments(
-        curve_idx, &segments, compiled, viewport, x_span, y_span, eval_ctx, limits, cancel,
-    )?;
+    // Find roots & local extrema along continuous segments (only on full-resolution settle pass)
+    let (roots, extrema) = if include_features {
+        let r = find_roots_on_segments(
+            &segments, compiled, viewport, x_span, y_span, eval_ctx, limits, cancel,
+        )?;
+        let e = find_extrema_on_segments(
+            curve_idx, &segments, compiled, viewport, x_span, y_span, eval_ctx, limits, cancel,
+        )?;
+        (r, e)
+    } else {
+        (Vec::new(), Vec::new())
+    };
 
     Ok(PlottedCurve {
         expression: raw_expr.to_string(),

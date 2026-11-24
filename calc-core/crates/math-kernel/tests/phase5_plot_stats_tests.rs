@@ -153,6 +153,37 @@ fn plot_respects_vertex_budget_and_cancellation() {
 }
 
 #[test]
+fn plot_fast_mode_skips_features_and_preserves_segments() {
+    let session = CalcSession::new();
+    let cancel = CancellationToken::new();
+    let vp = Viewport2D {
+        x_min: -10.0,
+        x_max: 10.0,
+        y_min: -6.0,
+        y_max: 6.0,
+        max_points_per_curve: 512,
+    };
+
+    let batch = session
+        .sample_plots_fast(&["x^2 - 1".to_string(), "x + 1".to_string()], vp, &cancel)
+        .expect("fast interactive plot sampling");
+    assert_eq!(batch.curves.len(), 2);
+    assert!(!batch.curves[0].segments.is_empty());
+    assert!(!batch.curves[1].segments.is_empty());
+    assert!(batch.curves[0].total_points <= 512);
+    assert!(batch.curves[0].roots.is_empty());
+    assert!(batch.curves[0].extrema.is_empty());
+    assert!(batch.intersections.is_empty());
+
+    let pre_cancel = CancellationToken::new();
+    pre_cancel.cancel();
+    let err = session
+        .sample_plots_fast(&["sin(x)".to_string()], vp, &pre_cancel)
+        .unwrap_err();
+    assert_eq!(err, CalcError::Cancelled);
+}
+
+#[test]
 fn descriptive_stats_and_expression_builtins() {
     let session = CalcSession::new();
     let cancel = CancellationToken::new();

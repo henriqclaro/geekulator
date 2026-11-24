@@ -862,6 +862,25 @@ impl CalcEngine {
             .into()
     }
 
+    pub fn sample_plots_fast(
+        &self,
+        functions: Vec<String>,
+        viewport: FfiViewport2D,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiPlotBatch {
+        let Ok(session) = self.session.read() else {
+            return FfiPlotBatch {
+                ok: false,
+                curves: Vec::new(),
+                intersections: Vec::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        session
+            .sample_plots_fast(&functions, viewport.into(), &cancel.token)
+            .into()
+    }
+
     pub fn compute_descriptive_stats(
         &self,
         data: Vec<f64>,

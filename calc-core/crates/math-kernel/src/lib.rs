@@ -145,6 +145,25 @@ impl CalcSession {
         )
     }
 
+    pub fn sample_plots_fast(
+        &self,
+        functions: &[String],
+        viewport: Viewport2D,
+        cancel: &CancellationToken,
+    ) -> Result<PlotBatch, CalcError> {
+        plot::sample_plots_with_options(
+            functions,
+            viewport,
+            false,
+            self.angle_mode,
+            &self.variables,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
+    }
+
     pub fn compute_descriptive_stats(
         &self,
         data: &[f64],
