@@ -36,7 +36,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -113,8 +115,7 @@ private class CachedCurveStroke(
     val totalLength: Float,
     val color: Color,
     val isRevealExtension: Boolean,
-    val entryPath: Path? = null,
-    val entryLength: Float = 0f,
+    val entryContours: List<Pair<Path, Float>> = emptyList(),
 )
 
 private enum class RevealZone { LEFT, STATIC, RIGHT }
@@ -345,8 +346,11 @@ fun GraphingWorkspaceScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Header row with title, reset control, and collapsible function sheet toggle
+        // Locked to min 34.dp so exiting the 34.dp chevron never causes a 6.dp vertical snap
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 34.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -433,8 +437,10 @@ fun GraphingWorkspaceScreen(
                 .fillMaxWidth(),
         ) {
             val functionsSectionHeight = 212.dp
+            val editGraphHeight = (maxHeight * 0.46f).coerceIn(160.dp, 360.dp)
+            val editPanelHeight = (maxHeight - editGraphHeight).coerceAtLeast(240.dp)
             val targetGraphHeight = when {
-                isEditing -> (maxHeight * 0.46f).coerceIn(160.dp, 360.dp)
+                isEditing -> editGraphHeight
                 functionsExpanded -> (maxHeight - functionsSectionHeight - 8.dp).coerceAtLeast(200.dp)
                 else -> maxHeight
             }
@@ -558,10 +564,10 @@ fun GraphingWorkspaceScreen(
                                 val refVp = sampledVp
                                 val refXSpan = if (refVp != null) refVp.xMax - refVp.xMin else 0.0
                                 val refYSpan = if (refVp != null) refVp.yMax - refVp.yMin else 0.0
-                                // refVp was sampled with 3x horizontal overscan; project at 1:1 visible pixel scale
-                                // so scaleX == scaleY == 1.0 at rest and during pan (zero anisotropic stroke distortion)
-                                val baseXSpan = refXSpan / 3.0
-                                val baseXMin = if (refVp != null) refVp.xMin + baseXSpan else 0.0
+                                // refVp was sampled with 2x horizontal overscan (50% each side); project at 1:1 visible
+                                // pixel scale so scaleX == scaleY == 1.0 at rest and during pan (zero stroke distortion)
+                                val baseXSpan = refXSpan / 2.0
+                                val baseXMin = if (refVp != null) refVp.xMin + baseXSpan * 0.5 else 0.0
                                 val baseXMax = baseXMin + baseXSpan
 
                                 val cachedStrokes = if (
@@ -584,19 +590,25 @@ fun GraphingWorkspaceScreen(
                                     val visibleYLo = -h * 0.25f
                                     val visibleYHi = h * 1.25f
 
-                                    fun buildVisibleClippedPath(pts: List<PlotPoint>): Pair<Path, Float>? {
-                                        if (pts.size < 2) return null
-                                        val path = Path()
-                                        var hasSegment = false
-                                        var inRun = false
+                                    // Emit ONE Path per continuous visible contour so PathMeasure.length is exact
+                                    // (multi-contour Paths only report contour 0's length, which causes dashed artifacts)
+                                    fun buildVisibleClippedContours(pts: List<PlotPoint>): List<Pair<Path, Float>> {
+                                        if (pts.size < 2) return emptyList()
+                                        val result = mutableListOf<Pair<Path, Float>>()
+                                        var activePath: Path? = null
                                         for (i in 0 until pts.size - 1) {
                                             val a = pts[i]
                                             val b = pts[i + 1]
-                                            // Skip segments completely outside the visible horizontal or vertical bounds
                                             if ((a.x < baseXMin && b.x < baseXMin) ||
                                                 (a.x > baseXMax && b.x > baseXMax)
                                             ) {
-                                                inRun = false
+                                                if (activePath != null) {
+                                                    measure.setPath(activePath, false)
+                                                    if (measure.length > 0f) {
+                                                        result.add(activePath to measure.length)
+                                                    }
+                                                    activePath = null
+                                                }
                                                 continue
                                             }
                                             val sx0 = refScreenX(a.x)
@@ -606,19 +618,27 @@ fun GraphingWorkspaceScreen(
                                             if ((sy0 < visibleYLo && sy1 < visibleYLo) ||
                                                 (sy0 > visibleYHi && sy1 > visibleYHi)
                                             ) {
-                                                inRun = false
+                                                if (activePath != null) {
+                                                    measure.setPath(activePath, false)
+                                                    if (measure.length > 0f) {
+                                                        result.add(activePath to measure.length)
+                                                    }
+                                                    activePath = null
+                                                }
                                                 continue
                                             }
-                                            if (!inRun) {
-                                                path.moveTo(sx0, sy0)
-                                                inRun = true
+                                            if (activePath == null) {
+                                                activePath = Path().apply { moveTo(sx0, sy0) }
                                             }
-                                            path.lineTo(sx1, sy1)
-                                            hasSegment = true
+                                            activePath.lineTo(sx1, sy1)
                                         }
-                                        if (!hasSegment) return null
-                                        measure.setPath(path, false)
-                                        return path to measure.length
+                                        if (activePath != null) {
+                                            measure.setPath(activePath, false)
+                                            if (measure.length > 0f) {
+                                                result.add(activePath to measure.length)
+                                            }
+                                        }
+                                        return result
                                     }
 
                                     fun buildStroke(
@@ -646,18 +666,17 @@ fun GraphingWorkspaceScreen(
                                         } else {
                                             0f
                                         }
-                                        val entryPair = if (needEntryPaths && !isRevealExtension) {
-                                            buildVisibleClippedPath(pts)
+                                        val entryContours = if (needEntryPaths && !isRevealExtension) {
+                                            buildVisibleClippedContours(pts)
                                         } else {
-                                            null
+                                            emptyList()
                                         }
                                         return CachedCurveStroke(
                                             path = path,
                                             totalLength = length,
                                             color = color,
                                             isRevealExtension = isRevealExtension,
-                                            entryPath = entryPair?.first,
-                                            entryLength = entryPair?.second ?: 0f,
+                                            entryContours = entryContours,
                                         )
                                     }
 
@@ -805,22 +824,22 @@ fun GraphingWorkspaceScreen(
                                         }) {
                                             for (cached in cachedStrokes) {
                                                 if (entryProgress < 0.999f) {
-                                                    val ePath = cached.entryPath ?: continue
-                                                    val eLen = cached.entryLength
-                                                    if (eLen <= 0f) continue
-                                                    drawPath(
-                                                        path = ePath,
-                                                        color = cached.color,
-                                                        style = Stroke(
-                                                            width = compensatedStrokePx,
-                                                            cap = StrokeCap.Round,
-                                                            join = StrokeJoin.Round,
-                                                            pathEffect = PathEffect.dashPathEffect(
-                                                                intervals = floatArrayOf(eLen, eLen),
-                                                                phase = eLen * (1f - entryProgress),
+                                                    for ((ePath, eLen) in cached.entryContours) {
+                                                        if (eLen <= 0f) continue
+                                                        drawPath(
+                                                            path = ePath,
+                                                            color = cached.color,
+                                                            style = Stroke(
+                                                                width = compensatedStrokePx,
+                                                                cap = StrokeCap.Round,
+                                                                join = StrokeJoin.Round,
+                                                                pathEffect = PathEffect.dashPathEffect(
+                                                                    intervals = floatArrayOf(eLen, eLen),
+                                                                    phase = eLen * (1f - entryProgress),
+                                                                ),
                                                             ),
-                                                        ),
-                                                    )
+                                                        )
+                                                    }
                                                 } else if (cached.isRevealExtension &&
                                                     revealProgress < 0.999f &&
                                                     cached.totalLength > 0f
@@ -986,14 +1005,14 @@ fun GraphingWorkspaceScreen(
                             )
                             (slideInVertically(
                                 animationSpec = expandSpring,
-                                initialOffsetY = { fullHeight -> (fullHeight * 0.24f).toInt() },
+                                initialOffsetY = { fullHeight -> (fullHeight * 0.14f).toInt() },
                             ) + fadeIn(
                                 animationSpec = tween(
-                                    durationMillis = 200,
+                                    durationMillis = 180,
                                     easing = FastOutSlowInEasing,
                                 ),
                             )).togetherWith(
-                                fadeOut(animationSpec = tween(durationMillis = 110)),
+                                fadeOut(animationSpec = tween(durationMillis = 100)),
                             ).using(
                                 SizeTransform(clip = true) { _, _ -> snap() },
                             )
@@ -1013,12 +1032,18 @@ fun GraphingWorkspaceScreen(
                         val fnTag = stringResource(R.string.graph_fn_prefix, activeEditIdx + 1)
                         val curveError = state.batch?.curves?.getOrNull(activeEditIdx)?.error
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        // Anchor editor at exact final target height from frame 1 so keys never reflow or snap
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter,
                         ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .requiredHeight(editPanelHeight)
+                                    .padding(top = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                             // Highlighted active function card in focus directly beneath the graph
                             Row(
                                 modifier = Modifier
@@ -1106,6 +1131,7 @@ fun GraphingWorkspaceScreen(
                                     .fillMaxWidth()
                                     .weight(1f),
                             )
+                            }
                         }
                     } else {
                         // Collapsible & scrollable function list sheet (BOTTOM: shows up to 2 functions + Add)

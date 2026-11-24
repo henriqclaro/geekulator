@@ -775,10 +775,11 @@ class CalculatorViewModel(
 
     private fun buildOverscanViewport(visible: Viewport2D, maxPoints: Int): Viewport2D {
         val xSpan = (visible.xMax - visible.xMin).coerceAtLeast(1e-6)
-        // 100% horizontal overscan on each side (total 3x visible width)
+        val halfOverscan = xSpan * 0.5
+        // 50% horizontal overscan on each side (total 2x visible width) for crisp density + seamless pan
         return visible.copy(
-            xMin = visible.xMin - xSpan,
-            xMax = visible.xMax + xSpan,
+            xMin = visible.xMin - halfOverscan,
+            xMax = visible.xMax + halfOverscan,
             maxPointsPerCurve = maxPoints,
         )
     }
@@ -790,12 +791,12 @@ class CalculatorViewModel(
         val sXSpan = sampled.xMax - sampled.xMin
         val sYSpan = sampled.yMax - sampled.yMin
         if (xSpan <= 0.0 || ySpan <= 0.0 || sXSpan <= 0.0 || sYSpan <= 0.0) return false
-        val edgeMargin = xSpan * 0.25
+        val edgeMargin = xSpan * 0.18
         val insideX =
             visible.xMin >= sampled.xMin + edgeMargin && visible.xMax <= sampled.xMax - edgeMargin
-        val xZoomRatio = sXSpan / (3.0 * xSpan)
+        val xZoomRatio = sXSpan / (2.0 * xSpan)
         val yZoomRatio = sYSpan / ySpan
-        return insideX && xZoomRatio in 0.65..1.55 && yZoomRatio in 0.55..1.85
+        return insideX && xZoomRatio in 0.72..1.40 && yZoomRatio in 0.65..1.55
     }
 
     private fun didVisibleExceedSampled(visible: Viewport2D, sampled: Viewport2D?): Boolean {
@@ -834,7 +835,7 @@ class CalculatorViewModel(
             if (isViewportComfortablyCovered(snapshot.viewport, snapshot.sampledViewport)) return@launch
 
             lastInteractivePlotStartMs = System.currentTimeMillis()
-            val overscanVp = buildOverscanViewport(snapshot.viewport, maxPoints = 720)
+            val overscanVp = buildOverscanViewport(snapshot.viewport, maxPoints = 960)
             val batch = withContext(evalDispatcher) {
                 engine.samplePlotsFast(activeFunctions, overscanVp, token)
             }
@@ -914,7 +915,7 @@ class CalculatorViewModel(
             val currentFunctions = currentGraphing.functions.map { it.trim() }.filter { it.isNotEmpty() }
             if (currentFunctions.isEmpty()) return@launch
 
-            val overscanVp = buildOverscanViewport(currentGraphing.viewport, maxPoints = 2400)
+            val overscanVp = buildOverscanViewport(currentGraphing.viewport, maxPoints = 2560)
             val batch = withContext(evalDispatcher) {
                 engine.samplePlots(currentFunctions, overscanVp, token)
             }

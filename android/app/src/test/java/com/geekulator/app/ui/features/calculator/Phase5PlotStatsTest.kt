@@ -106,29 +106,29 @@ class Phase5PlotStatsTest {
 
         assertNotNull(vm.uiState.value.graphing.batch)
         assertEquals(2, vm.uiState.value.graphing.batch?.curves?.first()?.roots?.size)
-        // Initial default viewport [-10, 10] is sampled with 3x horizontal overscan -> [-30, 30]
-        assertEquals(-30.0, sampledViewports.first().xMin, 1e-9)
-        assertEquals(30.0, sampledViewports.first().xMax, 1e-9)
+        // Initial default viewport [-10, 10] is sampled with 2x horizontal overscan -> [-20, 20]
+        assertEquals(-20.0, sampledViewports.first().xMin, 1e-9)
+        assertEquals(20.0, sampledViewports.first().xMax, 1e-9)
         assertEquals(null, vm.uiState.value.graphing.previousCoveredXRange)
 
-        // Rapid viewport pan cancels previous settle token and resamples the latest viewport with 3x overscan
+        // Rapid viewport pan cancels previous settle token and resamples the latest viewport with 2x overscan
         vm.onPlotViewportChanged(Viewport2D(xMin = -5.0, xMax = 5.0), debounceMs = 40L)
         vm.onPlotViewportChanged(Viewport2D(xMin = -2.0, xMax = 2.0), debounceMs = 40L)
         advanceUntilIdle()
 
         assertTrue(tokens.any { it.isCancelled() })
-        // [-2, 2] has xSpan = 4 -> 3x overscan is [-6, 6]
-        assertEquals(-6.0, sampledViewports.last().xMin, 1e-9)
-        assertEquals(6.0, sampledViewports.last().xMax, 1e-9)
-        // [-2, 2] stayed inside previous [-30, 30] coverage, so no fallback reveal animation is triggered
+        // [-2, 2] has xSpan = 4 -> 2x overscan is [-4, 4]
+        assertEquals(-4.0, sampledViewports.last().xMin, 1e-9)
+        assertEquals(4.0, sampledViewports.last().xMax, 1e-9)
+        // [-2, 2] stayed inside previous [-20, 20] coverage, so no fallback reveal animation is triggered
         assertEquals(null, vm.uiState.value.graphing.previousCoveredXRange)
 
-        // Abrupt jump far outside [-6, 6] coverage triggers fallback reveal range for newly uncovered regions
+        // Abrupt jump far outside [-4, 4] coverage triggers fallback reveal range for newly uncovered regions
         vm.onPlotViewportChanged(Viewport2D(xMin = -50.0, xMax = 50.0), debounceMs = 0L)
         advanceUntilIdle()
-        assertEquals(-6.0..6.0, vm.uiState.value.graphing.previousCoveredXRange)
-        assertEquals(-150.0, sampledViewports.last().xMin, 1e-9)
-        assertEquals(150.0, sampledViewports.last().xMax, 1e-9)
+        assertEquals(-4.0..4.0, vm.uiState.value.graphing.previousCoveredXRange)
+        assertEquals(-100.0, sampledViewports.last().xMin, 1e-9)
+        assertEquals(100.0, sampledViewports.last().xMax, 1e-9)
 
         // Plot 2D symbolic action adds symbolic expression to graphing workspace
         vm.onExpressionChanged("x^2 - 1")
