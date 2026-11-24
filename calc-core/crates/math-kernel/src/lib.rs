@@ -4,6 +4,7 @@ pub mod complex;
 pub mod error;
 pub mod eval;
 pub mod extensions;
+pub mod formulas;
 pub mod lexer;
 pub mod limits;
 pub mod linalg;
@@ -23,6 +24,10 @@ use serde::{Deserialize, Serialize};
 pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
+pub use formulas::{
+    evaluate_formula, find_formula, isolate_formula_variable, list_formulas, FormulaCategory,
+    FormulaDefinition, FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula,
+};
 pub use limits::{CancellationToken, EvalLimits};
 pub use number_theory::{format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;

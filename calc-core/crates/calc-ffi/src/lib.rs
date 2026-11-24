@@ -1,10 +1,12 @@
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    convert_unit_batch, format_scientific_str, prime_factorize_str, AngleMode, CalcError,
-    CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
-    DistributionKind, EvalValue, FeaturePointKind, PercentageMode, PlotBatch, PlotFeaturePoint,
-    PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
+    convert_unit_batch, evaluate_formula, format_scientific_str, isolate_formula_variable,
+    list_formulas, prime_factorize_str, AngleMode, CalcError, CalcSession, CancellationToken,
+    ConversionBatchResult, ConvertedUnitItem, DescriptiveStats, DistributionKind, EvalValue,
+    FeaturePointKind, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
+    FormulaVarSpec, IsolatedFormula, PercentageMode, PlotBatch, PlotFeaturePoint, PlotPoint,
+    PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
     SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
@@ -979,6 +981,232 @@ impl CalcEngine {
             &cancel,
         )
         .into()
+    }
+
+    pub fn list_formulas(&self) -> Vec<FfiFormulaSummary> {
+        list_formulas().iter().map(Into::into).collect()
+    }
+
+    pub fn isolate_formula_variable(
+        &self,
+        formula_id: String,
+        target_var: String,
+    ) -> FfiIsolatedFormula {
+        let Ok(session) = self.session.read() else {
+            return FfiIsolatedFormula::err(FfiCalcError::InternalError);
+        };
+        let cancel = CancellationToken::new();
+        isolate_formula_variable(&formula_id, &target_var, session.limits(), &cancel).into()
+    }
+
+    pub fn evaluate_formula(
+        &self,
+        formula_id: String,
+        target_var: String,
+        known_inputs: Vec<FfiFormulaVarInput>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiFormulaEvalResult {
+        let Ok(session) = self.session.read() else {
+            return FfiFormulaEvalResult::err(FfiCalcError::InternalError);
+        };
+        let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        evaluate_formula(
+            &formula_id,
+            &target_var,
+            &mapped,
+            session.limits(),
+            &cancel.token,
+        )
+        .into()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiFormulaCategory {
+    Kinematics,
+    Dynamics,
+    WorkEnergyPower,
+    MomentumImpulse,
+    CircularGravitation,
+    StaticsHydrostatics,
+    ThermalCalorimetry,
+    ThermodynamicsGases,
+    WavesOptics,
+    Electromagnetism,
+    Geometry,
+    AlgebraTrigonometry,
+}
+
+impl From<FormulaCategory> for FfiFormulaCategory {
+    fn from(c: FormulaCategory) -> Self {
+        match c {
+            FormulaCategory::Kinematics => Self::Kinematics,
+            FormulaCategory::Dynamics => Self::Dynamics,
+            FormulaCategory::WorkEnergyPower => Self::WorkEnergyPower,
+            FormulaCategory::MomentumImpulse => Self::MomentumImpulse,
+            FormulaCategory::CircularGravitation => Self::CircularGravitation,
+            FormulaCategory::StaticsHydrostatics => Self::StaticsHydrostatics,
+            FormulaCategory::ThermalCalorimetry => Self::ThermalCalorimetry,
+            FormulaCategory::ThermodynamicsGases => Self::ThermodynamicsGases,
+            FormulaCategory::WavesOptics => Self::WavesOptics,
+            FormulaCategory::Electromagnetism => Self::Electromagnetism,
+            FormulaCategory::Geometry => Self::Geometry,
+            FormulaCategory::AlgebraTrigonometry => Self::AlgebraTrigonometry,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFormulaVarSpec {
+    pub symbol: String,
+    pub display_symbol: String,
+    pub label_key: String,
+    pub default_unit: Option<String>,
+    pub unit_choices: Vec<String>,
+    pub default_value: Option<String>,
+}
+
+impl From<&FormulaVarSpec> for FfiFormulaVarSpec {
+    fn from(v: &FormulaVarSpec) -> Self {
+        Self {
+            symbol: v.symbol.to_string(),
+            display_symbol: v.display_symbol.to_string(),
+            label_key: v.label_key.to_string(),
+            default_unit: v.default_unit.map(str::to_string),
+            unit_choices: v.unit_choices.iter().map(|u| (*u).to_string()).collect(),
+            default_value: v.default_value.map(str::to_string),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFormulaSummary {
+    pub id: String,
+    pub category: FfiFormulaCategory,
+    pub canonical_pretty: String,
+    pub variables: Vec<FfiFormulaVarSpec>,
+}
+
+impl From<&FormulaDefinition> for FfiFormulaSummary {
+    fn from(f: &FormulaDefinition) -> Self {
+        Self {
+            id: f.id.to_string(),
+            category: f.category.into(),
+            canonical_pretty: f.canonical_pretty.to_string(),
+            variables: f.variables.iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiIsolatedFormula {
+    pub ok: bool,
+    pub formula_id: String,
+    pub target_var: String,
+    pub target_display_symbol: String,
+    pub target_unit: Option<String>,
+    pub isolated_plain: String,
+    pub isolated_pretty: String,
+    pub secondary_plain: Option<String>,
+    pub secondary_pretty: Option<String>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl FfiIsolatedFormula {
+    fn err(error: FfiCalcError) -> Self {
+        Self {
+            ok: false,
+            formula_id: String::new(),
+            target_var: String::new(),
+            target_display_symbol: String::new(),
+            target_unit: None,
+            isolated_plain: String::new(),
+            isolated_pretty: String::new(),
+            secondary_plain: None,
+            secondary_pretty: None,
+            error: Some(error),
+        }
+    }
+}
+
+impl From<Result<IsolatedFormula, CalcError>> for FfiIsolatedFormula {
+    fn from(res: Result<IsolatedFormula, CalcError>) -> Self {
+        match res {
+            Ok(iso) => Self {
+                ok: true,
+                formula_id: iso.formula_id,
+                target_var: iso.target_var,
+                target_display_symbol: iso.target_display_symbol,
+                target_unit: iso.target_unit,
+                isolated_plain: iso.isolated_plain,
+                isolated_pretty: iso.isolated_pretty,
+                secondary_plain: iso.secondary_plain,
+                secondary_pretty: iso.secondary_pretty,
+                error: None,
+            },
+            Err(err) => Self::err(err.into()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFormulaVarInput {
+    pub symbol: String,
+    pub value_expr: String,
+    pub unit_id: Option<String>,
+}
+
+impl From<FfiFormulaVarInput> for FormulaVarInput {
+    fn from(inp: FfiFormulaVarInput) -> Self {
+        Self {
+            symbol: inp.symbol,
+            value_expr: inp.value_expr,
+            unit_id: inp.unit_id,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFormulaEvalResult {
+    pub ok: bool,
+    pub value: Option<FfiEvalValue>,
+    pub target_unit: Option<String>,
+    pub isolated_pretty: String,
+    pub isolated_plain: String,
+    pub secondary_value: Option<FfiEvalValue>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl FfiFormulaEvalResult {
+    fn err(error: FfiCalcError) -> Self {
+        Self {
+            ok: false,
+            value: None,
+            target_unit: None,
+            isolated_pretty: String::new(),
+            isolated_plain: String::new(),
+            secondary_value: None,
+            error: Some(error),
+        }
+    }
+}
+
+impl From<Result<FormulaEvalOutput, CalcError>> for FfiFormulaEvalResult {
+    fn from(res: Result<FormulaEvalOutput, CalcError>) -> Self {
+        match res {
+            Ok(out) => Self {
+                ok: true,
+                value: map_kernel_result(Ok(out.value)).value,
+                target_unit: out.target_unit,
+                isolated_pretty: out.isolated_pretty,
+                isolated_plain: out.isolated_plain,
+                secondary_value: out
+                    .secondary_value
+                    .and_then(|v| map_kernel_result(Ok(v)).value),
+                error: None,
+            },
+            Err(err) => Self::err(err.into()),
+        }
     }
 }
 
