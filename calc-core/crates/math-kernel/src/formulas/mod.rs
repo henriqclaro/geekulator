@@ -278,3 +278,239 @@ fn convert_input_to_canonical_unit(
         }),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_formula_isolates_every_variable_and_converts_all_unit_choices() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        assert!(FORMULA_CATALOG.len() >= 100);
+
+        for def in FORMULA_CATALOG {
+            for v in def.variables {
+                let iso = isolate_formula_variable(def.id, v.symbol, &limits, &cancel)
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "Failed to isolate `{}` in formula `{}` ({} = {}): {:?}",
+                            v.symbol, def.id, def.lhs, def.rhs, e
+                        )
+                    });
+                assert!(
+                    !iso.isolated_plain.is_empty(),
+                    "Empty isolated_plain for {} in {}",
+                    v.symbol,
+                    def.id
+                );
+
+                // Verify every offered unit choice converts cleanly to the canonical unit
+                if let Some(canon) = v.default_unit {
+                    for &choice in v.unit_choices {
+                        convert_input_to_canonical_unit(
+                            "10",
+                            Some(choice),
+                            Some(canon),
+                            &limits,
+                            &cancel,
+                        )
+                        .unwrap_or_else(|e| {
+                            panic!(
+                                "Unit conversion `{}` -> `{}` failed for `{}` in `{}`: {:?}",
+                                choice, canon, v.symbol, def.id, e
+                            )
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_physics_formulas_evaluate_accurately() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+
+        // 1. Projectile max height: v_0 = 20 m/s, theta = 30 deg, g = 10 -> H = (400 * 0.25) / 20 = 5 m
+        let h_out = evaluate_formula(
+            "phys_kin_projectile_max_height",
+            "H",
+            &[
+                FormulaVarInput {
+                    symbol: "v_0".into(),
+                    value_expr: "20".into(),
+                    unit_id: Some("m/s".into()),
+                },
+                FormulaVarInput {
+                    symbol: "theta".into(),
+                    value_expr: "30".into(),
+                    unit_id: Some("deg".into()),
+                },
+                FormulaVarInput {
+                    symbol: "g".into(),
+                    value_expr: "10".into(),
+                    unit_id: Some("m/s^2".into()),
+                },
+            ],
+            &limits,
+            &cancel,
+        )
+        .unwrap();
+        let h_val: f64 = match h_out.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!((h_val - 5.0).abs() < 1e-6, "expected 5.0, got {h_val}");
+
+        // 2. Inelastic collision 1D: m_1=2, v_1=6, m_2=4, v_2=0 -> v_f = 2
+        let col_out = evaluate_formula(
+            "phys_mom_inelastic_1d",
+            "v_f",
+            &[
+                FormulaVarInput {
+                    symbol: "m_1".into(),
+                    value_expr: "2".into(),
+                    unit_id: Some("kg".into()),
+                },
+                FormulaVarInput {
+                    symbol: "v_1".into(),
+                    value_expr: "6".into(),
+                    unit_id: Some("m/s".into()),
+                },
+                FormulaVarInput {
+                    symbol: "m_2".into(),
+                    value_expr: "4".into(),
+                    unit_id: Some("kg".into()),
+                },
+                FormulaVarInput {
+                    symbol: "v_2".into(),
+                    value_expr: "0".into(),
+                    unit_id: Some("m/s".into()),
+                },
+            ],
+            &limits,
+            &cancel,
+        )
+        .unwrap();
+        let vf_val: f64 = match col_out.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!((vf_val - 2.0).abs() < 1e-6, "expected 2.0, got {vf_val}");
+
+        // 3. Lorentz factor: v = 0.6 * c -> gamma = 1.25
+        let lor_out = evaluate_formula(
+            "phys_mom_lorentz_factor",
+            "gamma_L",
+            &[
+                FormulaVarInput {
+                    symbol: "v".into(),
+                    value_expr: "0.6 * 299792458".into(),
+                    unit_id: Some("m/s".into()),
+                },
+                FormulaVarInput {
+                    symbol: "c_0".into(),
+                    value_expr: "299792458".into(),
+                    unit_id: Some("m/s".into()),
+                },
+            ],
+            &limits,
+            &cancel,
+        )
+        .unwrap();
+        let gamma_val: f64 = match lor_out.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!(
+            (gamma_val - 1.25).abs() < 1e-6,
+            "expected 1.25, got {gamma_val}"
+        );
+
+        // 4. Bernoulli: P_1=100000, v_1=2, h_1=0, rho=1000, v_2=4, h_2=0, g=10 -> P_2 = 100000 + 2000 - 8000 = 94000 Pa
+        let bern_out = evaluate_formula(
+            "phys_hyd_bernoulli",
+            "P_2",
+            &[
+                FormulaVarInput {
+                    symbol: "P_1".into(),
+                    value_expr: "100000".into(),
+                    unit_id: Some("Pa".into()),
+                },
+                FormulaVarInput {
+                    symbol: "rho".into(),
+                    value_expr: "1000".into(),
+                    unit_id: Some("kg/m^3".into()),
+                },
+                FormulaVarInput {
+                    symbol: "v_1".into(),
+                    value_expr: "2".into(),
+                    unit_id: Some("m/s".into()),
+                },
+                FormulaVarInput {
+                    symbol: "v_2".into(),
+                    value_expr: "4".into(),
+                    unit_id: Some("m/s".into()),
+                },
+                FormulaVarInput {
+                    symbol: "h_1".into(),
+                    value_expr: "0".into(),
+                    unit_id: Some("m".into()),
+                },
+                FormulaVarInput {
+                    symbol: "h_2".into(),
+                    value_expr: "0".into(),
+                    unit_id: Some("m".into()),
+                },
+                FormulaVarInput {
+                    symbol: "g".into(),
+                    value_expr: "10".into(),
+                    unit_id: Some("m/s^2".into()),
+                },
+            ],
+            &limits,
+            &cancel,
+        )
+        .unwrap();
+        let p2_val: f64 = match bern_out.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!(
+            (p2_val - 94000.0).abs() < 1e-6,
+            "expected 94000.0, got {p2_val}"
+        );
+
+        // 5. Stefan-Boltzmann isolating T: P=5.670374419, eps=1, A=1, sigma=5.670374419e-8 -> T = 100 K
+        let sb_out = evaluate_formula(
+            "phys_therm_stefan_boltzmann",
+            "T",
+            &[
+                FormulaVarInput {
+                    symbol: "P".into(),
+                    value_expr: "5.670374419".into(),
+                    unit_id: Some("W".into()),
+                },
+                FormulaVarInput {
+                    symbol: "eps".into(),
+                    value_expr: "1".into(),
+                    unit_id: None,
+                },
+                FormulaVarInput {
+                    symbol: "A".into(),
+                    value_expr: "1".into(),
+                    unit_id: Some("m^2".into()),
+                },
+            ],
+            &limits,
+            &cancel,
+        )
+        .unwrap();
+        let t_val: f64 = match sb_out.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!((t_val - 100.0).abs() < 1e-4, "expected 100.0, got {t_val}");
+    }
+}

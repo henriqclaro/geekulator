@@ -336,6 +336,30 @@ fn peel_single_occurrence(
                             steps,
                         )
                     }
+                    SymExpr::Const(r) if *r == RBig::from(-3) => {
+                        let inv = simplify(
+                            SymExpr::Pow(Box::new(rhs.clone()), Box::new(SymExpr::int(-1))),
+                            limits,
+                            cancel,
+                            steps,
+                        )?;
+                        let root = simplify(
+                            SymExpr::Call("cbrt".to_string(), vec![inv]),
+                            limits,
+                            cancel,
+                            steps,
+                        )?;
+                        peel_single_occurrence(
+                            base,
+                            &root,
+                            target_var,
+                            hint,
+                            depth + 1,
+                            limits,
+                            cancel,
+                            steps,
+                        )
+                    }
                     SymExpr::Const(r) if !r.is_zero() => {
                         let inv_exp = RBig::ONE / r.clone();
                         let new_rhs = simplify(
