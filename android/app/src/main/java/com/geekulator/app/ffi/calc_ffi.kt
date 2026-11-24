@@ -713,6 +713,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots_fast(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_percentage_mode(
@@ -788,6 +790,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_prime_factorize(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots_fast(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -976,6 +980,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_sample_plots() and 0xFFFF) != 24230) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_sample_plots_fast() and 0xFFFF) != 24237) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
@@ -1416,6 +1423,8 @@ public interface CalcEngineInterface {
     
     fun `samplePlots`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
     
+    fun `samplePlotsFast`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
+    
     fun `setAngleMode`(`mode`: FfiAngleMode)
     
     fun `setPercentageMode`(`mode`: FfiPercentageMode)
@@ -1786,6 +1795,22 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_calc_ffi_fn_method_calcengine_sample_plots(
+        it,
+        
+        FfiConverterSequenceString.lower(`functions`),
+        FfiConverterTypeFfiViewport2D.lower(`viewport`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `samplePlotsFast`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch {
+            return FfiConverterTypeFfiPlotBatch.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_sample_plots_fast(
         it,
         
         FfiConverterSequenceString.lower(`functions`),

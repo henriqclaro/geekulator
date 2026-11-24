@@ -30,6 +30,9 @@ data class GraphingUiState(
     val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
     val viewport: Viewport2D = Viewport2D(),
     val batch: PlotBatchResult? = null,
+    val sampledViewport: Viewport2D? = null,
+    val batchRevision: Long = 0L,
+    val previousCoveredXRange: ClosedFloatingPointRange<Double>? = null,
     val isSampling: Boolean = false,
     val selectedFeature: PlotFeaturePoint? = null,
 )

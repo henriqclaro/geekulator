@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -84,6 +85,7 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.FeaturePointKind
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.PlotPoint
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
@@ -98,6 +100,7 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
+import kotlin.math.sqrt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -105,7 +108,90 @@ private class CachedCurveStroke(
     val path: Path,
     val totalLength: Float,
     val color: Color,
+    val isRevealExtension: Boolean,
 )
+
+private enum class RevealZone { LEFT, STATIC, RIGHT }
+
+private fun splitSegmentByCoverage(
+    points: List<PlotPoint>,
+    coveredRange: ClosedFloatingPointRange<Double>,
+): List<Pair<List<PlotPoint>, RevealZone>> {
+    if (points.size < 2) return emptyList()
+    val lo = coveredRange.start
+    val hi = coveredRange.endInclusive
+
+    fun zoneOf(x: Double): RevealZone = when {
+        x < lo -> RevealZone.LEFT
+        x > hi -> RevealZone.RIGHT
+        else -> RevealZone.STATIC
+    }
+
+    fun interp(a: PlotPoint, b: PlotPoint, targetX: Double): PlotPoint {
+        val dx = b.x - a.x
+        val t = if (dx != 0.0) ((targetX - a.x) / dx).coerceIn(0.0, 1.0) else 0.0
+        return PlotPoint(targetX, a.y + (b.y - a.y) * t)
+    }
+
+    val runs = mutableListOf<Pair<List<PlotPoint>, RevealZone>>()
+    var currentZone = zoneOf(points[0].x)
+    var currentRun = mutableListOf(points[0])
+
+    for (i in 1 until points.size) {
+        val prev = points[i - 1]
+        val curr = points[i]
+        val nextZone = zoneOf(curr.x)
+
+        if (nextZone == currentZone) {
+            currentRun.add(curr)
+            continue
+        }
+
+        // Crosses one or both boundaries (lo, hi) between prev and curr
+        if (currentZone == RevealZone.LEFT && nextZone == RevealZone.STATIC) {
+            val bLo = interp(prev, curr, lo)
+            currentRun.add(bLo)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.LEFT)
+            currentRun = mutableListOf(bLo, curr)
+        } else if (currentZone == RevealZone.STATIC && nextZone == RevealZone.LEFT) {
+            val bLo = interp(prev, curr, lo)
+            currentRun.add(bLo)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.STATIC)
+            currentRun = mutableListOf(bLo, curr)
+        } else if (currentZone == RevealZone.STATIC && nextZone == RevealZone.RIGHT) {
+            val bHi = interp(prev, curr, hi)
+            currentRun.add(bHi)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.STATIC)
+            currentRun = mutableListOf(bHi, curr)
+        } else if (currentZone == RevealZone.RIGHT && nextZone == RevealZone.STATIC) {
+            val bHi = interp(prev, curr, hi)
+            currentRun.add(bHi)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.RIGHT)
+            currentRun = mutableListOf(bHi, curr)
+        } else if (currentZone == RevealZone.LEFT && nextZone == RevealZone.RIGHT) {
+            val bLo = interp(prev, curr, lo)
+            val bHi = interp(prev, curr, hi)
+            currentRun.add(bLo)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.LEFT)
+            runs.add(listOf(bLo, bHi) to RevealZone.STATIC)
+            currentRun = mutableListOf(bHi, curr)
+        } else {
+            // RIGHT -> LEFT
+            val bHi = interp(prev, curr, hi)
+            val bLo = interp(prev, curr, lo)
+            currentRun.add(bHi)
+            if (currentRun.size >= 2) runs.add(currentRun to RevealZone.RIGHT)
+            runs.add(listOf(bHi, bLo) to RevealZone.STATIC)
+            currentRun = mutableListOf(bLo, curr)
+        }
+        currentZone = nextZone
+    }
+
+    if (currentRun.size >= 2) {
+        runs.add(currentRun to currentZone)
+    }
+    return runs
+}
 
 @Composable
 fun GraphingWorkspaceScreen(
@@ -161,6 +247,23 @@ fun GraphingWorkspaceScreen(
                     easing = FastOutSlowInEasing,
                 ),
             )
+        }
+    }
+
+    // Fallback short stroke draw animation ONLY for newly uncovered regions after abrupt jumps
+    val revealStrokeProgress = remember { Animatable(1f) }
+    LaunchedEffect(state.batchRevision) {
+        if (hasPlayedEntryAnimation && state.previousCoveredXRange != null) {
+            revealStrokeProgress.snapTo(0f)
+            revealStrokeProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 150,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+        } else {
+            revealStrokeProgress.snapTo(1f)
         }
     }
 
@@ -420,60 +523,99 @@ fun GraphingWorkspaceScreen(
                     val gridColor = colors.outlineVariant.copy(alpha = 0.35f)
                     val axisColor = colors.onSurfaceVariant.copy(alpha = 0.65f)
                     val markerFill = colors.surfaceContainerLowest
-                    val vp = state.viewport
                     val batch = state.batch
-                    val selectedFeature = state.selectedFeature
+                    val sampledVp = state.sampledViewport
+                    val prevCoveredXRange = state.previousCoveredXRange
+                    val viewportState = rememberUpdatedState(state.viewport)
+                    val featuresState = rememberUpdatedState(allFeatures)
+                    val selectedFeatureState = rememberUpdatedState(state.selectedFeature)
 
-                    // Cached Path + PathMeasure in drawWithCache; entryStrokeProgress read only in onDrawBehind
+                    // Cache Paths + PathMeasure ONLY when batch / sampledViewport / size changes (never on pan/zoom frames)
                     Spacer(
                         modifier = Modifier
                             .fillMaxSize()
                             .drawWithCache {
-                                val xSpan = vp.xMax - vp.xMin
-                                val ySpan = vp.yMax - vp.yMin
                                 val w = size.width
                                 val h = size.height
-
-                                fun toScreenX(wx: Double): Float =
-                                    (((wx - vp.xMin) / xSpan) * w).toFloat()
-
-                                fun toScreenY(wy: Double): Float =
-                                    (((vp.yMax - wy) / ySpan) * h).toFloat()
-
                                 val strokeWidthPx = 2.5.dp.toPx()
-                                val baseStroke = Stroke(
-                                    width = strokeWidthPx,
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round,
-                                )
 
-                                val cachedStrokes = if (batch != null && xSpan > 0.0 && ySpan > 0.0) {
+                                val refVp = sampledVp
+                                val refXSpan = if (refVp != null) refVp.xMax - refVp.xMin else 0.0
+                                val refYSpan = if (refVp != null) refVp.yMax - refVp.yMin else 0.0
+
+                                val cachedStrokes = if (
+                                    batch != null &&
+                                    refVp != null &&
+                                    refXSpan > 0.0 &&
+                                    refYSpan > 0.0 &&
+                                    w > 0f &&
+                                    h > 0f
+                                ) {
+                                    fun refScreenX(wx: Double): Float =
+                                        (((wx - refVp.xMin) / refXSpan) * w).toFloat()
+
+                                    fun refScreenY(wy: Double): Float =
+                                        (((refVp.yMax - wy) / refYSpan) * h).toFloat()
+
                                     val measure = PathMeasure()
+                                    val yClipLo = -h * 8f
+                                    val yClipHi = h * 9f
+
+                                    fun buildStroke(
+                                        pts: List<PlotPoint>,
+                                        color: Color,
+                                        reverseOrder: Boolean,
+                                        isRevealExtension: Boolean,
+                                    ): CachedCurveStroke? {
+                                        if (pts.size < 2) return null
+                                        val path = Path()
+                                        val count = pts.size
+                                        for (i in 0 until count) {
+                                            val pt = if (reverseOrder) pts[count - 1 - i] else pts[i]
+                                            val sx = refScreenX(pt.x)
+                                            val sy = refScreenY(pt.y).coerceIn(yClipLo, yClipHi)
+                                            if (i == 0) {
+                                                path.moveTo(sx, sy)
+                                            } else {
+                                                path.lineTo(sx, sy)
+                                            }
+                                        }
+                                        measure.setPath(path, false)
+                                        return CachedCurveStroke(
+                                            path = path,
+                                            totalLength = measure.length,
+                                            color = color,
+                                            isRevealExtension = isRevealExtension,
+                                        )
+                                    }
+
                                     buildList {
                                         batch.curves.forEachIndexed { idx, curve ->
                                             val curveColor = curvePalette[idx % curvePalette.size]
                                             for (seg in curve.segments) {
                                                 if (seg.points.size < 2) continue
-                                                val path = Path()
-                                                var started = false
-                                                for (pt in seg.points) {
-                                                    val sx = toScreenX(pt.x)
-                                                    val sy = toScreenY(pt.y).coerceIn(-h * 4f, h * 5f)
-                                                    if (!started) {
-                                                        path.moveTo(sx, sy)
-                                                        started = true
-                                                    } else {
-                                                        path.lineTo(sx, sy)
+                                                if (prevCoveredXRange == null) {
+                                                    buildStroke(
+                                                        pts = seg.points,
+                                                        color = curveColor,
+                                                        reverseOrder = false,
+                                                        isRevealExtension = false,
+                                                    )?.let(::add)
+                                                } else {
+                                                    val splitRuns = splitSegmentByCoverage(
+                                                        points = seg.points,
+                                                        coveredRange = prevCoveredXRange,
+                                                    )
+                                                    for ((runPts, zone) in splitRuns) {
+                                                        buildStroke(
+                                                            pts = runPts,
+                                                            color = curveColor,
+                                                            // Left extensions grow outward from the existing edge toward xMin
+                                                            reverseOrder = zone == RevealZone.LEFT,
+                                                            isRevealExtension = zone != RevealZone.STATIC,
+                                                        )?.let(::add)
                                                     }
                                                 }
-                                                measure.setPath(path, false)
-                                                add(
-                                                    CachedCurveStroke(
-                                                        path = path,
-                                                        totalLength = measure.length,
-                                                        color = curveColor,
-                                                    ),
-                                                )
                                             }
                                         }
                                     }
@@ -482,7 +624,16 @@ fun GraphingWorkspaceScreen(
                                 }
 
                                 onDrawBehind {
+                                    val vp = viewportState.value
+                                    val xSpan = vp.xMax - vp.xMin
+                                    val ySpan = vp.yMax - vp.yMin
                                     if (xSpan <= 0.0 || ySpan <= 0.0) return@onDrawBehind
+
+                                    fun toScreenX(wx: Double): Float =
+                                        (((wx - vp.xMin) / xSpan) * w).toFloat()
+
+                                    fun toScreenY(wy: Double): Float =
+                                        (((vp.yMax - wy) / ySpan) * h).toFloat()
 
                                     val xStep = niceGridStep(xSpan / 6.0)
                                     val yStep = niceGridStep(ySpan / 6.0)
@@ -542,36 +693,66 @@ fun GraphingWorkspaceScreen(
                                         )
                                     }
 
-                                    // Draw-phase only progress read (zero recomposition & zero Path rebuilds)
-                                    val progress = entryStrokeProgress.value.coerceIn(0f, 1f)
-                                    for (cached in cachedStrokes) {
-                                        val style = if (progress >= 0.999f || cached.totalLength <= 0f) {
-                                            baseStroke
-                                        } else {
-                                            Stroke(
-                                                width = strokeWidthPx,
-                                                cap = StrokeCap.Round,
-                                                join = StrokeJoin.Round,
-                                                pathEffect = PathEffect.dashPathEffect(
-                                                    intervals = floatArrayOf(
-                                                        cached.totalLength,
-                                                        cached.totalLength,
-                                                    ),
-                                                    phase = cached.totalLength * (1f - progress),
-                                                ),
-                                            )
-                                        }
-                                        drawPath(
-                                            path = cached.path,
-                                            color = cached.color,
-                                            style = style,
+                                    // GPU affine transform from cached sampledViewport space to live viewport (zero Path rebuilds)
+                                    val entryProgress = entryStrokeProgress.value.coerceIn(0f, 1f)
+                                    val revealProgress = revealStrokeProgress.value.coerceIn(0f, 1f)
+                                    if (cachedStrokes.isNotEmpty() && refVp != null && refXSpan > 0.0 && refYSpan > 0.0) {
+                                        val scaleX = (refXSpan / xSpan).toFloat()
+                                        val scaleY = (refYSpan / ySpan).toFloat()
+                                        val translateX = (((refVp.xMin - vp.xMin) / xSpan) * w).toFloat()
+                                        val translateY = (((vp.yMax - refVp.yMax) / ySpan) * h).toFloat()
+                                        val avgScale = sqrt((scaleX * scaleY).coerceAtLeast(1e-4f))
+                                        val compensatedStrokePx =
+                                            (strokeWidthPx / avgScale).coerceIn(0.4f, strokeWidthPx * 4f)
+                                        val solidStroke = Stroke(
+                                            width = compensatedStrokePx,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
                                         )
+
+                                        withTransform({
+                                            translate(left = translateX, top = translateY)
+                                            scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero)
+                                        }) {
+                                            for (cached in cachedStrokes) {
+                                                val progress = if (entryProgress < 0.999f) {
+                                                    entryProgress
+                                                } else if (cached.isRevealExtension) {
+                                                    revealProgress
+                                                } else {
+                                                    1f
+                                                }
+                                                val style = if (progress >= 0.999f || cached.totalLength <= 0f) {
+                                                    solidStroke
+                                                } else {
+                                                    Stroke(
+                                                        width = compensatedStrokePx,
+                                                        cap = StrokeCap.Round,
+                                                        join = StrokeJoin.Round,
+                                                        pathEffect = PathEffect.dashPathEffect(
+                                                            intervals = floatArrayOf(
+                                                                cached.totalLength,
+                                                                cached.totalLength,
+                                                            ),
+                                                            phase = cached.totalLength * (1f - progress),
+                                                        ),
+                                                    )
+                                                }
+                                                drawPath(
+                                                    path = cached.path,
+                                                    color = cached.color,
+                                                    style = style,
+                                                )
+                                            }
+                                        }
                                     }
 
                                     // Feature markers fade in gently as curves finish drawing
-                                    val markerAlpha = ((progress - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                                    val markerAlpha = ((entryProgress - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                                    val features = featuresState.value
+                                    val selectedFeature = selectedFeatureState.value
                                     if (markerAlpha > 0f) {
-                                        for (fp in allFeatures) {
+                                        for (fp in features) {
                                             val sx = toScreenX(fp.x)
                                             val sy = toScreenY(fp.y)
                                             if (sx !in -16f..(w + 16f) || sy !in -16f..(h + 16f)) {

@@ -69,13 +69,17 @@ class CalculatorViewModel(
     private var evalJob: Job? = null
     private var disclosureJob: Job? = null
     private var plotJob: Job? = null
+    private var plotInteractiveJob: Job? = null
     private var statsJob: Job? = null
     private var activeCancelToken: CancelToken? = null
     private var activePlotCancelToken: CancelToken? = null
+    private var activeInteractivePlotToken: CancelToken? = null
     private var activeStatsCancelToken: CancelToken? = null
     private val requestGeneration = AtomicLong(0L)
     private val plotGeneration = AtomicLong(0L)
+    private val interactivePlotGeneration = AtomicLong(0L)
     private val statsGeneration = AtomicLong(0L)
+    private var lastInteractivePlotStartMs: Long = 0L
 
     fun syncSessionFromStorage() {
         viewModelScope.launch {
@@ -723,7 +727,22 @@ class CalculatorViewModel(
                 ),
             )
         }
-        schedulePlotSample(debounceMs = debounceMs)
+        if (debounceMs <= 0L) {
+            schedulePlotSample(debounceMs = 0L, allowRevealFallback = true)
+            return
+        }
+
+        // Only trigger an interactive fast pass when approaching the overscan edge or changing zoom significantly
+        val sampledVp = _uiState.value.graphing.sampledViewport
+        if (!isViewportComfortablyCovered(viewport, sampledVp)) {
+            maybeLaunchInteractivePlotSample()
+        }
+
+        // Schedule full high-resolution settle pass (with roots/extrema/intersections) once gesture pauses
+        schedulePlotSample(
+            debounceMs = debounceMs.coerceAtLeast(120L),
+            allowRevealFallback = true,
+        )
     }
 
     fun onPlotFunctionsChanged(functions: List<String>) {
@@ -732,16 +751,19 @@ class CalculatorViewModel(
                 graphing = state.graphing.copy(
                     functions = functions,
                     selectedFeature = null,
+                    previousCoveredXRange = null,
                 ),
             )
         }
         viewModelScope.launch(evalDispatcher) {
             sessionPersistenceRepository.persistPlottedFunctions(functions)
         }
-        schedulePlotSample(debounceMs = 120L)
+        cancelInteractivePlotSample()
+        schedulePlotSample(debounceMs = 120L, allowRevealFallback = false)
     }
 
     fun onResetPlotViewport() {
+        cancelInteractivePlotSample()
         onPlotViewportChanged(Viewport2D(), debounceMs = 0L)
     }
 
@@ -751,7 +773,103 @@ class CalculatorViewModel(
         }
     }
 
-    private fun schedulePlotSample(debounceMs: Long) {
+    private fun buildOverscanViewport(visible: Viewport2D, maxPoints: Int): Viewport2D {
+        val xSpan = (visible.xMax - visible.xMin).coerceAtLeast(1e-6)
+        // 100% horizontal overscan on each side (total 3x visible width)
+        return visible.copy(
+            xMin = visible.xMin - xSpan,
+            xMax = visible.xMax + xSpan,
+            maxPointsPerCurve = maxPoints,
+        )
+    }
+
+    private fun isViewportComfortablyCovered(visible: Viewport2D, sampled: Viewport2D?): Boolean {
+        if (sampled == null) return false
+        val xSpan = visible.xMax - visible.xMin
+        val ySpan = visible.yMax - visible.yMin
+        val sXSpan = sampled.xMax - sampled.xMin
+        val sYSpan = sampled.yMax - sampled.yMin
+        if (xSpan <= 0.0 || ySpan <= 0.0 || sXSpan <= 0.0 || sYSpan <= 0.0) return false
+        val edgeMargin = xSpan * 0.25
+        val insideX =
+            visible.xMin >= sampled.xMin + edgeMargin && visible.xMax <= sampled.xMax - edgeMargin
+        val xZoomRatio = sXSpan / (3.0 * xSpan)
+        val yZoomRatio = sYSpan / ySpan
+        return insideX && xZoomRatio in 0.65..1.55 && yZoomRatio in 0.55..1.85
+    }
+
+    private fun didVisibleExceedSampled(visible: Viewport2D, sampled: Viewport2D?): Boolean {
+        if (sampled == null) return false
+        val tol = (visible.xMax - visible.xMin) * 0.01
+        return visible.xMin < sampled.xMin - tol || visible.xMax > sampled.xMax + tol
+    }
+
+    private fun cancelInteractivePlotSample() {
+        activeInteractivePlotToken?.cancel()
+        activeInteractivePlotToken = null
+        plotInteractiveJob?.cancel()
+        plotInteractiveJob = null
+        interactivePlotGeneration.incrementAndGet()
+    }
+
+    private fun maybeLaunchInteractivePlotSample() {
+        // Let an in-flight fast pass finish so overscan refreshes continuously during rapid gestures
+        if (plotInteractiveJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        val waitMs = (50L - (now - lastInteractivePlotStartMs)).coerceAtLeast(0L)
+
+        val gen = interactivePlotGeneration.incrementAndGet()
+        val token = engine.createCancelToken()
+        activeInteractivePlotToken = token
+
+        plotInteractiveJob = viewModelScope.launch {
+            if (waitMs > 0L) {
+                delay(waitMs)
+            }
+            if (!isActive || gen != interactivePlotGeneration.get()) return@launch
+
+            val snapshot = _uiState.value.graphing
+            val activeFunctions = snapshot.functions.map { it.trim() }.filter { it.isNotEmpty() }
+            if (activeFunctions.isEmpty()) return@launch
+            if (isViewportComfortablyCovered(snapshot.viewport, snapshot.sampledViewport)) return@launch
+
+            lastInteractivePlotStartMs = System.currentTimeMillis()
+            val overscanVp = buildOverscanViewport(snapshot.viewport, maxPoints = 720)
+            val batch = withContext(evalDispatcher) {
+                engine.samplePlotsFast(activeFunctions, overscanVp, token)
+            }
+            if (!isActive || gen != interactivePlotGeneration.get()) return@launch
+            if (activeInteractivePlotToken === token) {
+                activeInteractivePlotToken = null
+            }
+            if (batch.ok) {
+                _uiState.update { state ->
+                    val prevSampled = state.graphing.sampledViewport
+                    val hadVisibleGap = didVisibleExceedSampled(state.graphing.viewport, prevSampled)
+                    state.copy(
+                        graphing = state.graphing.copy(
+                            batch = batch,
+                            sampledViewport = overscanVp,
+                            batchRevision = state.graphing.batchRevision + 1L,
+                            previousCoveredXRange = if (hadVisibleGap && prevSampled != null) {
+                                prevSampled.xMin..prevSampled.xMax
+                            } else {
+                                null
+                            },
+                        ),
+                    )
+                }
+                // If user moved even further while this fast pass ran, immediately refresh overscan again
+                val after = _uiState.value.graphing
+                if (!isViewportComfortablyCovered(after.viewport, after.sampledViewport)) {
+                    plotInteractiveJob = null
+                    maybeLaunchInteractivePlotSample()
+                }
+            }
+        }
+    }
+
+    private fun schedulePlotSample(debounceMs: Long, allowRevealFallback: Boolean = false) {
         activePlotCancelToken?.cancel()
         activePlotCancelToken = null
         plotJob?.cancel()
@@ -761,10 +879,13 @@ class CalculatorViewModel(
         val activeFunctions = snapshot.functions.map { it.trim() }.filter { it.isNotEmpty() }
 
         if (activeFunctions.isEmpty()) {
+            cancelInteractivePlotSample()
             _uiState.update { state ->
                 state.copy(
                     graphing = state.graphing.copy(
                         batch = null,
+                        sampledViewport = null,
+                        previousCoveredXRange = null,
                         isSampling = false,
                         selectedFeature = null,
                     ),
@@ -786,17 +907,39 @@ class CalculatorViewModel(
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
 
+            // Settle pass supersedes any still-running interactive fast pass
+            cancelInteractivePlotSample()
+
+            val currentGraphing = _uiState.value.graphing
+            val currentFunctions = currentGraphing.functions.map { it.trim() }.filter { it.isNotEmpty() }
+            if (currentFunctions.isEmpty()) return@launch
+
+            val overscanVp = buildOverscanViewport(currentGraphing.viewport, maxPoints = 2400)
             val batch = withContext(evalDispatcher) {
-                engine.samplePlots(activeFunctions, snapshot.viewport, token)
+                engine.samplePlots(currentFunctions, overscanVp, token)
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
             if (activePlotCancelToken === token) {
                 activePlotCancelToken = null
             }
             _uiState.update { state ->
+                val prevSampled = state.graphing.sampledViewport
+                val hadVisibleGap =
+                    allowRevealFallback && didVisibleExceedSampled(state.graphing.viewport, prevSampled)
                 state.copy(
                     graphing = state.graphing.copy(
                         batch = if (batch.ok) batch else state.graphing.batch,
+                        sampledViewport = if (batch.ok) overscanVp else state.graphing.sampledViewport,
+                        batchRevision = if (batch.ok) {
+                            state.graphing.batchRevision + 1L
+                        } else {
+                            state.graphing.batchRevision
+                        },
+                        previousCoveredXRange = if (batch.ok && hadVisibleGap && prevSampled != null) {
+                            prevSampled.xMin..prevSampled.xMax
+                        } else {
+                            null
+                        },
                         isSampling = false,
                     ),
                 )
@@ -1332,6 +1475,7 @@ class CalculatorViewModel(
 
     override fun onCleared() {
         cancelInFlightEvaluation()
+        cancelInteractivePlotSample()
         activePlotCancelToken?.cancel()
         activePlotCancelToken = null
         plotJob?.cancel()

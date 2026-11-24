@@ -53,6 +53,12 @@ interface CalcEngineGateway {
         cancelToken: CancelToken,
     ): PlotBatchResult = PlotBatchResult(ok = false)
 
+    fun samplePlotsFast(
+        functions: List<String>,
+        viewport: Viewport2D,
+        cancelToken: CancelToken,
+    ): PlotBatchResult = samplePlots(functions, viewport, cancelToken)
+
     fun computeDescriptiveStats(
         data: List<Double>,
         cancelToken: CancelToken,

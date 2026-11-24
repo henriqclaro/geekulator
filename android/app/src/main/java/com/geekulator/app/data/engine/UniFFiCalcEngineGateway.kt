@@ -218,6 +218,19 @@ class UniFFiCalcEngineGateway(
         functions: List<String>,
         viewport: Viewport2D,
         cancelToken: CancelToken,
+    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = false)
+
+    override fun samplePlotsFast(
+        functions: List<String>,
+        viewport: Viewport2D,
+        cancelToken: CancelToken,
+    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = true)
+
+    private fun samplePlotsInternal(
+        functions: List<String>,
+        viewport: Viewport2D,
+        cancelToken: CancelToken,
+        fast: Boolean,
     ): PlotBatchResult {
         if (cancelToken.isCancelled()) {
             return PlotBatchResult(ok = false, error = CalcError.Cancelled)
@@ -239,7 +252,11 @@ class UniFFiCalcEngineGateway(
                 yMax = viewport.yMax,
                 maxPointsPerCurve = viewport.maxPointsPerCurve.coerceIn(64, 4096).toUInt(),
             )
-            val batch = engineLazy.value.samplePlots(functions, ffiVp, ffiHandle)
+            val batch = if (fast) {
+                engineLazy.value.samplePlotsFast(functions, ffiVp, ffiHandle)
+            } else {
+                engineLazy.value.samplePlots(functions, ffiVp, ffiHandle)
+            }
             PlotBatchResult(
                 ok = batch.ok,
                 curves = batch.curves.map { curve ->
