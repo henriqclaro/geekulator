@@ -136,6 +136,28 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
             },
             divide_by_two_pi: false,
         }),
+        "g_0" => Some(PhysicalConstant {
+            symbol: "g_0",
+            value_str: "9.80665",
+            dim: Dimension::ACCELERATION,
+            divide_by_two_pi: false,
+        }),
+        "k_0" => Some(PhysicalConstant {
+            symbol: "k_0",
+            value_str: "8.9875517923e9",
+            dim: Dimension {
+                exps: [3, 1, -4, -2, 0, 0, 0, 0, 0],
+            },
+            divide_by_two_pi: false,
+        }),
+        "R_gas" => Some(PhysicalConstant {
+            symbol: "R_gas",
+            value_str: "8.314462618",
+            dim: Dimension {
+                exps: [2, 1, -2, 0, -1, -1, 0, 0, 0],
+            },
+            divide_by_two_pi: false,
+        }),
         _ => None,
     }
 }

@@ -124,6 +124,24 @@ fn physical_constants_equations() {
 
     // sqrt(9 m^2) == 3 m
     assert_quantity_close(session.commit_expression("sqrt(9 m^2)"), 3.0, "m", 1e-12);
+
+    // Formula physical constants: g_0, k_0, R_gas
+    // 10 kg * g_0 == 98.0665 N
+    assert_quantity_close(session.commit_expression("10 kg * g_0"), 98.0665, "N", 1e-9);
+    // 1 mol * R_gas * 300 K == 2494.3387854 J
+    assert_quantity_close(
+        session.commit_expression("1 mol * R_gas * 300 K"),
+        8.314462618 * 300.0,
+        "J",
+        1e-9,
+    );
+    // k_0 * (1 uC)^2 / (1 m)^2 == 8.9875517923e-3 N
+    assert_quantity_close(
+        session.commit_expression("k_0 * (1 uC)^2 / (1 m)^2"),
+        8.9875517923e-3,
+        "N",
+        1e-12,
+    );
 }
 
 #[test]
