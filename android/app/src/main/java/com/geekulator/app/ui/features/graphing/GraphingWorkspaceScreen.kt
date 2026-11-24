@@ -1,11 +1,13 @@
 package com.geekulator.app.ui.features.graphing
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -16,6 +18,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,6 +113,8 @@ private class CachedCurveStroke(
     val totalLength: Float,
     val color: Color,
     val isRevealExtension: Boolean,
+    val entryPath: Path? = null,
+    val entryLength: Float = 0f,
 )
 
 private enum class RevealZone { LEFT, STATIC, RIGHT }
@@ -236,17 +242,22 @@ fun GraphingWorkspaceScreen(
     // One-shot entry stroke draw animation when switching into the Graphing tab (never replayed inside tab)
     val entryStrokeProgress = remember { Animatable(0f) }
     var hasPlayedEntryAnimation by remember { mutableStateOf(false) }
+    var entryAnimationCompleted by remember { mutableStateOf(false) }
     LaunchedEffect(state.batch != null) {
         if (!hasPlayedEntryAnimation && state.batch != null) {
             hasPlayedEntryAnimation = true
             entryStrokeProgress.snapTo(0f)
-            entryStrokeProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 680,
-                    easing = FastOutSlowInEasing,
-                ),
-            )
+            try {
+                entryStrokeProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 680,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            } finally {
+                entryAnimationCompleted = true
+            }
         }
     }
 
@@ -431,7 +442,7 @@ fun GraphingWorkspaceScreen(
                 targetValue = targetGraphHeight,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
+                    stiffness = if (isEditing) 360f else Spring.StiffnessMedium,
                 ),
                 label = "graph_canvas_height",
             )
@@ -453,6 +464,10 @@ fun GraphingWorkspaceScreen(
                         .pointerInput(Unit) {
                             detectTransformGestures { centroid, pan, zoom, _ ->
                                 resetAnimJob?.cancel()
+                                if (!entryAnimationCompleted) {
+                                    entryAnimationCompleted = true
+                                    resetScope.launch { entryStrokeProgress.snapTo(1f) }
+                                }
                                 val size = latestCanvasSize
                                 if (size.width <= 0 || size.height <= 0) return@detectTransformGestures
                                 val vp = latestViewport
@@ -531,6 +546,7 @@ fun GraphingWorkspaceScreen(
                     val selectedFeatureState = rememberUpdatedState(state.selectedFeature)
 
                     // Cache Paths + PathMeasure ONLY when batch / sampledViewport / size changes (never on pan/zoom frames)
+                    val needEntryPaths = !entryAnimationCompleted
                     Spacer(
                         modifier = Modifier
                             .fillMaxSize()
@@ -542,17 +558,22 @@ fun GraphingWorkspaceScreen(
                                 val refVp = sampledVp
                                 val refXSpan = if (refVp != null) refVp.xMax - refVp.xMin else 0.0
                                 val refYSpan = if (refVp != null) refVp.yMax - refVp.yMin else 0.0
+                                // refVp was sampled with 3x horizontal overscan; project at 1:1 visible pixel scale
+                                // so scaleX == scaleY == 1.0 at rest and during pan (zero anisotropic stroke distortion)
+                                val baseXSpan = refXSpan / 3.0
+                                val baseXMin = if (refVp != null) refVp.xMin + baseXSpan else 0.0
+                                val baseXMax = baseXMin + baseXSpan
 
                                 val cachedStrokes = if (
                                     batch != null &&
                                     refVp != null &&
-                                    refXSpan > 0.0 &&
+                                    baseXSpan > 0.0 &&
                                     refYSpan > 0.0 &&
                                     w > 0f &&
                                     h > 0f
                                 ) {
                                     fun refScreenX(wx: Double): Float =
-                                        (((wx - refVp.xMin) / refXSpan) * w).toFloat()
+                                        (((wx - baseXMin) / baseXSpan) * w).toFloat()
 
                                     fun refScreenY(wy: Double): Float =
                                         (((refVp.yMax - wy) / refYSpan) * h).toFloat()
@@ -560,6 +581,45 @@ fun GraphingWorkspaceScreen(
                                     val measure = PathMeasure()
                                     val yClipLo = -h * 8f
                                     val yClipHi = h * 9f
+                                    val visibleYLo = -h * 0.25f
+                                    val visibleYHi = h * 1.25f
+
+                                    fun buildVisibleClippedPath(pts: List<PlotPoint>): Pair<Path, Float>? {
+                                        if (pts.size < 2) return null
+                                        val path = Path()
+                                        var hasSegment = false
+                                        var inRun = false
+                                        for (i in 0 until pts.size - 1) {
+                                            val a = pts[i]
+                                            val b = pts[i + 1]
+                                            // Skip segments completely outside the visible horizontal or vertical bounds
+                                            if ((a.x < baseXMin && b.x < baseXMin) ||
+                                                (a.x > baseXMax && b.x > baseXMax)
+                                            ) {
+                                                inRun = false
+                                                continue
+                                            }
+                                            val sx0 = refScreenX(a.x)
+                                            val sy0 = refScreenY(a.y).coerceIn(yClipLo, yClipHi)
+                                            val sx1 = refScreenX(b.x)
+                                            val sy1 = refScreenY(b.y).coerceIn(yClipLo, yClipHi)
+                                            if ((sy0 < visibleYLo && sy1 < visibleYLo) ||
+                                                (sy0 > visibleYHi && sy1 > visibleYHi)
+                                            ) {
+                                                inRun = false
+                                                continue
+                                            }
+                                            if (!inRun) {
+                                                path.moveTo(sx0, sy0)
+                                                inRun = true
+                                            }
+                                            path.lineTo(sx1, sy1)
+                                            hasSegment = true
+                                        }
+                                        if (!hasSegment) return null
+                                        measure.setPath(path, false)
+                                        return path to measure.length
+                                    }
 
                                     fun buildStroke(
                                         pts: List<PlotPoint>,
@@ -580,12 +640,24 @@ fun GraphingWorkspaceScreen(
                                                 path.lineTo(sx, sy)
                                             }
                                         }
-                                        measure.setPath(path, false)
+                                        val length = if (isRevealExtension) {
+                                            measure.setPath(path, false)
+                                            measure.length
+                                        } else {
+                                            0f
+                                        }
+                                        val entryPair = if (needEntryPaths && !isRevealExtension) {
+                                            buildVisibleClippedPath(pts)
+                                        } else {
+                                            null
+                                        }
                                         return CachedCurveStroke(
                                             path = path,
-                                            totalLength = measure.length,
+                                            totalLength = length,
                                             color = color,
                                             isRevealExtension = isRevealExtension,
+                                            entryPath = entryPair?.first,
+                                            entryLength = entryPair?.second ?: 0f,
                                         )
                                     }
 
@@ -607,13 +679,30 @@ fun GraphingWorkspaceScreen(
                                                         coveredRange = prevCoveredXRange,
                                                     )
                                                     for ((runPts, zone) in splitRuns) {
-                                                        buildStroke(
-                                                            pts = runPts,
-                                                            color = curveColor,
-                                                            // Left extensions grow outward from the existing edge toward xMin
-                                                            reverseOrder = zone == RevealZone.LEFT,
-                                                            isRevealExtension = zone != RevealZone.STATIC,
-                                                        )?.let(::add)
+                                                        if (zone == RevealZone.STATIC) {
+                                                            buildStroke(
+                                                                pts = runPts,
+                                                                color = curveColor,
+                                                                reverseOrder = false,
+                                                                isRevealExtension = false,
+                                                            )?.let(::add)
+                                                        } else {
+                                                            // Animate ONLY the newly revealed portion inside the visible window;
+                                                            // keep off-screen overscan tails static so the 150ms dash plays at full speed on screen
+                                                            val visibleSplit = splitSegmentByCoverage(
+                                                                points = runPts,
+                                                                coveredRange = baseXMin..baseXMax,
+                                                            )
+                                                            for ((subPts, subZone) in visibleSplit) {
+                                                                val isVisibleReveal = subZone == RevealZone.STATIC
+                                                                buildStroke(
+                                                                    pts = subPts,
+                                                                    color = curveColor,
+                                                                    reverseOrder = isVisibleReveal && zone == RevealZone.LEFT,
+                                                                    isRevealExtension = isVisibleReveal,
+                                                                )?.let(::add)
+                                                            }
+                                                        }
                                                     }
                                                 }
                                             }
@@ -693,13 +782,13 @@ fun GraphingWorkspaceScreen(
                                         )
                                     }
 
-                                    // GPU affine transform from cached sampledViewport space to live viewport (zero Path rebuilds)
+                                    // Isotropic GPU affine transform from 1:1 visible ref space to live viewport (zero Path rebuilds)
                                     val entryProgress = entryStrokeProgress.value.coerceIn(0f, 1f)
                                     val revealProgress = revealStrokeProgress.value.coerceIn(0f, 1f)
-                                    if (cachedStrokes.isNotEmpty() && refVp != null && refXSpan > 0.0 && refYSpan > 0.0) {
-                                        val scaleX = (refXSpan / xSpan).toFloat()
+                                    if (cachedStrokes.isNotEmpty() && refVp != null && baseXSpan > 0.0 && refYSpan > 0.0) {
+                                        val scaleX = (baseXSpan / xSpan).toFloat()
                                         val scaleY = (refYSpan / ySpan).toFloat()
-                                        val translateX = (((refVp.xMin - vp.xMin) / xSpan) * w).toFloat()
+                                        val translateX = (((baseXMin - vp.xMin) / xSpan) * w).toFloat()
                                         val translateY = (((vp.yMax - refVp.yMax) / ySpan) * h).toFloat()
                                         val avgScale = sqrt((scaleX * scaleY).coerceAtLeast(1e-4f))
                                         val compensatedStrokePx =
@@ -715,34 +804,50 @@ fun GraphingWorkspaceScreen(
                                             scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero)
                                         }) {
                                             for (cached in cachedStrokes) {
-                                                val progress = if (entryProgress < 0.999f) {
-                                                    entryProgress
-                                                } else if (cached.isRevealExtension) {
-                                                    revealProgress
-                                                } else {
-                                                    1f
-                                                }
-                                                val style = if (progress >= 0.999f || cached.totalLength <= 0f) {
-                                                    solidStroke
-                                                } else {
-                                                    Stroke(
-                                                        width = compensatedStrokePx,
-                                                        cap = StrokeCap.Round,
-                                                        join = StrokeJoin.Round,
-                                                        pathEffect = PathEffect.dashPathEffect(
-                                                            intervals = floatArrayOf(
-                                                                cached.totalLength,
-                                                                cached.totalLength,
+                                                if (entryProgress < 0.999f) {
+                                                    val ePath = cached.entryPath ?: continue
+                                                    val eLen = cached.entryLength
+                                                    if (eLen <= 0f) continue
+                                                    drawPath(
+                                                        path = ePath,
+                                                        color = cached.color,
+                                                        style = Stroke(
+                                                            width = compensatedStrokePx,
+                                                            cap = StrokeCap.Round,
+                                                            join = StrokeJoin.Round,
+                                                            pathEffect = PathEffect.dashPathEffect(
+                                                                intervals = floatArrayOf(eLen, eLen),
+                                                                phase = eLen * (1f - entryProgress),
                                                             ),
-                                                            phase = cached.totalLength * (1f - progress),
                                                         ),
                                                     )
+                                                } else if (cached.isRevealExtension &&
+                                                    revealProgress < 0.999f &&
+                                                    cached.totalLength > 0f
+                                                ) {
+                                                    drawPath(
+                                                        path = cached.path,
+                                                        color = cached.color,
+                                                        style = Stroke(
+                                                            width = compensatedStrokePx,
+                                                            cap = StrokeCap.Round,
+                                                            join = StrokeJoin.Round,
+                                                            pathEffect = PathEffect.dashPathEffect(
+                                                                intervals = floatArrayOf(
+                                                                    cached.totalLength,
+                                                                    cached.totalLength,
+                                                                ),
+                                                                phase = cached.totalLength * (1f - revealProgress),
+                                                            ),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    drawPath(
+                                                        path = cached.path,
+                                                        color = cached.color,
+                                                        style = solidStroke,
+                                                    )
                                                 }
-                                                drawPath(
-                                                    path = cached.path,
-                                                    color = cached.color,
-                                                    style = style,
-                                                )
                                             }
                                         }
                                     }
@@ -872,7 +977,31 @@ fun GraphingWorkspaceScreen(
                 // Bottom Half: Either focused Function Editor + Compact Math Keypad OR scrollable Function List
                 AnimatedContent(
                     targetState = editingFunctionIndex,
-                    transitionSpec = { expressiveContentTransform() },
+                    transitionSpec = {
+                        if (initialState == null && targetState != null) {
+                            // Synchronized upward glide with the graph height spring (no scale pivot jump at settle)
+                            val expandSpring = spring<androidx.compose.ui.unit.IntOffset>(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = 360f,
+                            )
+                            (slideInVertically(
+                                animationSpec = expandSpring,
+                                initialOffsetY = { fullHeight -> (fullHeight * 0.24f).toInt() },
+                            ) + fadeIn(
+                                animationSpec = tween(
+                                    durationMillis = 200,
+                                    easing = FastOutSlowInEasing,
+                                ),
+                            )).togetherWith(
+                                fadeOut(animationSpec = tween(durationMillis = 110)),
+                            ).using(
+                                SizeTransform(clip = true) { _, _ -> snap() },
+                            )
+                        } else {
+                            // Keep the smooth retraction animation unchanged
+                            expressiveContentTransform()
+                        }
+                    },
                     label = "graph_bottom_panel_mode",
                     modifier = Modifier
                         .fillMaxWidth()
