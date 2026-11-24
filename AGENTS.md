@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Geekulator** is an offline-first scientific, symbolic, matrix, statistical, graphing, and unit-conversion calculator for Android.
+**Geekulator** is an offline-first scientific, symbolic, matrix, statistical, graphing, unit-conversion, and math/physics formula calculator for Android.
 
 - **Math Core (`calc-core/`):** 100% pure Rust (arbitrary-precision arithmetic, fault-tolerant parser, bounded lightweight CAS, inline dimensional analysis, linear algebra, numerical calculus, statistics, and adaptive 2D plot sampling).
 - **FFI Bridge (`calc-core/crates/calc-ffi`):** Mozilla UniFFI using proc-macros (`#[uniffi::export]`). Manual JNI code is strictly forbidden.
@@ -42,7 +42,7 @@ Before implementing any feature, consult:
    - Enforce hard bounds in `EvalLimits` to prevent OOM or CPU hangs on pathological inputs (e.g., `9^(9^9)`): cap maximum AST recursion depth, maximum exponent/integer bit-length, maximum matrix dimensions, and maximum quadrature/iteration step budgets, returning `CalcError::ResourceLimitExceeded`.
 
 4. **Pragmatic CAS Scope:**
-   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, exact symbolic differentiation (`diff`, also used first for point derivatives `d/dx(expr) | x = a` with arbitrary-precision evaluation before falling back to Ridders' numerical method), table-driven symbolic indefinite integration (`∫ f(x) dx`), and symbolic identity verification (`lhs - rhs == 0`) for `==` / `!=` comparisons with unbound variables.
+   - Keep the symbolic engine strictly bounded to deterministic, terminating rewrite passes: basic algebraic simplification, polynomial expansion, exact symbolic differentiation (`diff`, also used first for point derivatives `d/dx(expr) | x = a` with arbitrary-precision evaluation before falling back to Ridders' numerical method), table-driven symbolic indefinite integration (`∫ f(x) dx`), symbolic identity verification (`lhs - rhs == 0`) for `==` / `!=` comparisons with unbound variables, and bounded algebraic variable isolation (linear, reciprocal, power/root, log/exp, basic trigonometric inverses, and domain-constrained quadratic equations) for the Math & Physics Formula solver.
    - Indefinite symbolic results MUST include the integration constant (`+ C`) in their display representation while also exposing a `plottable_expression` with `+ C` omitted so the `Plot 2D` shortcut plots the principal antiderivative cleanly. Do not implement unbounded heuristic integration searches or symbolic inequality solving.
 
 5. **Lean FFI Boundary:**
@@ -141,7 +141,7 @@ All Git commits in this repository MUST follow the **Conventional Commits** spec
 
 ### Allowed Scopes (`<escopo>`)
 
-`kernel`, `parser`, `cas`, `units`, `converter`, `linalg`, `calculus`, `stats`, `plot`, `ffi`, `cli`, `ui`, `keypad`, `theme`, `db`, `i18n`, `build`, `docs`
+`kernel`, `parser`, `logic`, `cas`, `units`, `converter`, `formulas`, `linalg`, `calculus`, `stats`, `plot`, `ffi`, `cli`, `ui`, `keypad`, `theme`, `db`, `i18n`, `build`, `docs`
 
 ### Examples
 

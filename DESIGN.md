@@ -465,10 +465,10 @@ fun RetractableExpressiveToolbar(
     onSelectFeature: (CalculatorFeature) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Supports 5 core workspaces (Expression, Graphing, Matrix, Statistics, Converter)
+    // Supports 6 core workspaces (Expression, Graphing, Matrix, Statistics, Converter, Formulas)
     // plus dynamic CalculatorFeature plugins:
-    // - 38.dp retracted capsule with active icon, label, and 5 page dots
-    // - 56.dp expanded overlay dock with horizontal drag scrubbing and haptic ticks
+    // - 36.dp retracted capsule with active icon, 6 page dots, and chevron
+    // - 54.dp expanded overlay dock with horizontal drag scrubbing and haptic ticks
 }
 ```
 
@@ -502,3 +502,9 @@ fun RetractableExpressiveToolbar(
   3. **Grouped Limits Container (`Limites`):** Two stacked positional fields (`a` and `b`) styled with `ExpressiveShapeDefaults.byIndex(index, 2, outerCorner = 20.dp, innerCorner = 6.dp)` and `surfaceContainerLowest` wells. When **Indefinite** is checked, animate opacity (`0.38f`) and collapse/disable interaction smoothly using `expressiveSpringSpec(dampingRatio = 0.78f)`.
   4. **Indefinite Toggle Row (`Indefinida`):** Clean tactile row with Material 3 `Checkbox` (or `ExpressiveToggle`) and `expressivePressScale`.
   5. **Docked Compact Entry & Action Bar:** Provides quick mathematical input keys (`0`–`9`, `x`, `π`, `∞`, `^`, `(`, `)`, `+`, `−`, `×`, `÷`, `⌫`) while a field is focused, alongside a primary `primary` pill **Insert** button (`expressivePressScale`).
+
+### Math & Physics Formulas Surfaces (`Formulas`)
+
+- **Highlighted Hero Formula Card (`FormulaHeroCard`):** Accent-tinted `expressiveContainer` (`surfaceContainer`, `24.dp` corner radius) featuring a subtle `primary` tonal accent strip, localized title, and the active equation rendered in crisp `headlineMedium` tabular typography (`tnum`). Transitions between isolated variable rearrangements using `AnimatedContent(transitionSpec = { sharedAxisXTransform() })`.
+- **Variable Isolation Pills:** Horizontal `carouselViewport` + `carouselEdgeItem` strip of selectable variable chips; the active isolated target variable uses `primary` fill (`onPrimary` text) with `expressivePressScale`, while known variables use `surfaceContainerHigh`.
+- **Parameter & Solved Cards:** Known variable inputs use `ExpressiveShapeDefaults.byIndex` (`surfaceContainerLow`, `1.5.dp` `primary` outline when focused) with trailing `secondaryContainer` unit pills (`m/s`, `kg`, `J`). The solved target output sits in a prominent `primaryContainer` card (`20.dp` corner radius) with `headlineSmall` `tnum` readout—zero decorative status badges or bitmap emojis.
