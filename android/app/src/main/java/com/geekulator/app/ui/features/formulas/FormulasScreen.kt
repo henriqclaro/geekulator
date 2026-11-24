@@ -1,12 +1,20 @@
 package com.geekulator.app.ui.features.formulas
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +24,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +37,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -74,9 +85,11 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.carouselEdgeItem
 import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.sharedAxisXTransform
+import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
 import kotlinx.coroutines.launch
 
 data class FormulasCallbacks(
@@ -115,6 +128,11 @@ fun FormulasScreen(
 ) {
     val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
         state.allFormulas.find { it.id == state.activeFormulaId }
+    }
+
+    // Intercept system Back while inside a specific formula solver to return to the catalog
+    BackHandler(enabled = activeFormula != null) {
+        onCloseFormula()
     }
 
     AnimatedContent(
@@ -235,7 +253,11 @@ private fun FormulasCatalogView(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (state.searchQuery.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = state.searchQuery.isNotEmpty(),
+                enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.78f, animationSpec = M3MotionTokens.fastSpatial()),
+                exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.78f),
+            ) {
                 Box(
                     modifier = Modifier
                         .size(24.dp)
@@ -253,10 +275,11 @@ private fun FormulasCatalogView(
             }
         }
 
-        // Horizontal Carousel Category Strip (All + Physics categories first, then Mathematics)
+        // Horizontal Carousel Category Strip (rounded PillShape clip eliminates sharp lateral edges)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(PillShape)
                 .carouselViewport(categoryCarousel)
                 .horizontalScroll(categoryScrollState),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -291,48 +314,67 @@ private fun FormulasCatalogView(
             }
         }
 
-        // Positional Grouped Formula Cards
-        if (filtered.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.formulas_no_results),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                itemsIndexed(filtered, key = { _, item -> item.id }) { index, formula ->
-                    val shape = ExpressiveShapeDefaults.byIndex(
-                        index = index,
-                        size = filtered.size,
-                        outerCorner = 20.dp,
-                        innerCorner = 6.dp,
-                    )
-                    FormulaCatalogCard(
-                        formula = formula,
-                        title = localizedTitles[formula.id].orEmpty(),
-                        shape = shape,
-                        onClick = {
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onOpenFormula(formula.id)
-                        },
+        // Positional Grouped Formula Cards with vertical carousel edge transition, rounded clip, and item animation
+        val catalogListState = rememberLazyListState()
+        AnimatedContent(
+            targetState = filtered.isEmpty(),
+            transitionSpec = {
+                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(120))
+            },
+            label = "formulas_catalog_list_state",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) { isEmpty ->
+            if (isEmpty) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.formulas_no_results),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.onSurfaceVariant,
                     )
                 }
-                item {
-                    Spacer(modifier = Modifier.height(76.dp))
+            } else {
+                LazyColumn(
+                    state = catalogListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(20.dp)),
+                    contentPadding = PaddingValues(bottom = 76.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    itemsIndexed(filtered, key = { _, item -> item.id }) { index, formula ->
+                        val shape = ExpressiveShapeDefaults.byIndex(
+                            index = index,
+                            size = filtered.size,
+                            outerCorner = 20.dp,
+                            innerCorner = 6.dp,
+                        )
+                        FormulaCatalogCard(
+                            formula = formula,
+                            title = localizedTitles[formula.id].orEmpty(),
+                            shape = shape,
+                            onClick = {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onOpenFormula(formula.id)
+                            },
+                            modifier = Modifier
+                                .animateItem(
+                                    fadeInSpec = tween(200, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = tween(140),
+                                    placementSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 420f,
+                                    ),
+                                )
+                                .verticalCarouselEdgeItem(catalogListState, index),
+                        )
+                    }
                 }
             }
         }
@@ -345,6 +387,7 @@ private fun FormulaCatalogCard(
     title: String,
     shape: RoundedCornerShape,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val bounce = LocalUserThemePreferences.current.motionBounceMode
@@ -352,7 +395,7 @@ private fun FormulaCatalogCard(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .expressivePressScale(
                 isPressed = isPressed,
@@ -442,22 +485,34 @@ private fun FormulaSolverView(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Top navigation bar (Back pill + Category badge)
+        // Top navigation bar (Back pill with press scale + Category badge)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             val backDesc = stringResource(R.string.formulas_back_catalog)
+            val backInteraction = remember { MutableInteractionSource() }
+            val backPressed by backInteraction.collectIsPressedAsState()
+            val bounce = prefs.motionBounceMode
             Row(
                 modifier = Modifier
+                    .expressivePressScale(
+                        isPressed = backPressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
+                    )
                     .clip(PillShape)
                     .background(colors.surfaceContainerHigh)
                     .semantics {
                         role = Role.Button
                         contentDescription = backDesc
                     }
-                    .clickable {
+                    .clickable(
+                        interactionSource = backInteraction,
+                        indication = null,
+                    ) {
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
@@ -493,11 +548,12 @@ private fun FormulaSolverView(
             }
         }
 
-        // Scrollable solver body (Hero Card + Target Strip + Output Card + Known Parameter Cards)
+        // Scrollable solver body (rounded clip prevents sharp edges at top/bottom scroll boundaries)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .clip(RoundedCornerShape(22.dp))
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -509,7 +565,7 @@ private fun FormulaSolverView(
                 forward = state.isolationTransitionForward,
             )
 
-            // Target Variable Isolation Strip
+            // Target Variable Isolation Strip (rounded PillShape clip)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = stringResource(R.string.formulas_solve_for),
@@ -520,6 +576,7 @@ private fun FormulaSolverView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(PillShape)
                         .carouselViewport(targetVarCarousel)
                         .horizontalScroll(targetVarScroll),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -721,19 +778,31 @@ private fun SolvedOutputCard(
                 modifier = Modifier.weight(1f),
             )
 
-            // Send to Expression action pill
+            // Send to Expression action pill (with press scale animation)
             val sendTarget = primaryDisplay ?: isolatedPlain
             if (sendTarget.isNotBlank()) {
                 val sendDesc = stringResource(R.string.formulas_send_expression)
+                val sendInteraction = remember { MutableInteractionSource() }
+                val sendPressed by sendInteraction.collectIsPressedAsState()
+                val bounce = prefs.motionBounceMode
                 Row(
                     modifier = Modifier
+                        .expressivePressScale(
+                            isPressed = sendPressed,
+                            pressedScale = bounce.pressedScale,
+                            dampingRatio = bounce.dampingRatio,
+                            stiffness = bounce.stiffness,
+                        )
                         .clip(PillShape)
                         .background(colors.primary)
                         .semantics {
                             role = Role.Button
                             contentDescription = sendDesc
                         }
-                        .clickable {
+                        .clickable(
+                            interactionSource = sendInteraction,
+                            indication = null,
+                        ) {
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
@@ -762,39 +831,47 @@ private fun SolvedOutputCard(
             }
         }
 
-        if (primaryDisplay != null) {
-            SelectionContainer {
-                Text(
-                    text = if (unitSuffix != null) "$primaryDisplay $unitSuffix" else primaryDisplay,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = colors.onPrimaryContainer,
-                )
-            }
-            if (secondaryDisplay != null && secondaryDisplay != primaryDisplay) {
-                SelectionContainer {
+        AnimatedContent(
+            targetState = Triple(primaryDisplay, secondaryDisplay, evalRes?.ok == false && evalRes.error != null),
+            transitionSpec = { expressiveContentTransform() },
+            label = "formula_solved_output_anim",
+        ) { (prim, sec, hasError) ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (prim != null) {
+                    SelectionContainer {
+                        Text(
+                            text = if (unitSuffix != null) "$prim $unitSuffix" else prim,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = colors.onPrimaryContainer,
+                        )
+                    }
+                    if (sec != null && sec != prim) {
+                        SelectionContainer {
+                            Text(
+                                text = "${stringResource(R.string.formulas_secondary_root)}: $sec" +
+                                    if (unitSuffix != null) " $unitSuffix" else "",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = colors.onPrimaryContainer.copy(alpha = 0.78f),
+                            )
+                        }
+                    }
+                } else if (hasError) {
                     Text(
-                        text = "${stringResource(R.string.formulas_secondary_root)}: $secondaryDisplay" +
-                            if (unitSuffix != null) " $unitSuffix" else "",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = colors.onPrimaryContainer.copy(alpha = 0.78f),
+                        text = stringResource(R.string.error_domain),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.error,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.formulas_enter_known),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.68f),
                     )
                 }
             }
-        } else if (evalRes != null && !evalRes.ok && evalRes.error != null) {
-            Text(
-                text = stringResource(R.string.error_domain),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.error,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.formulas_enter_known),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onPrimaryContainer.copy(alpha = 0.68f),
-            )
         }
     }
 }
@@ -814,8 +891,22 @@ private fun FormulaParameterCard(
     onSelectUnit: (String) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val bounce = prefs.motionBounceMode
+    val scope = rememberCoroutineScope()
     val varLabel = stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))
+    val unitChevronRotation by animateFloatAsState(
+        targetValue = if (unitPickerExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 420f,
+        ),
+        label = "formula_unit_chevron_rot",
+    )
 
+    // No Arrangement.spacedBy on outer Column — spacing lives INSIDE AnimatedVisibility
+    // so retracting the unit picker shrinks smoothly with zero final-frame 6dp snap
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -835,7 +926,6 @@ private fun FormulaParameterCard(
             )
             .clickable(onClick = onFocus)
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -888,51 +978,112 @@ private fun FormulaParameterCard(
                 )
             }
 
-            // Unit selector pill (tappable when multiple compatible units exist)
+            // Unit selector pill (animated press scale + rotating chevron when multiple units exist)
             if (selectedUnit != null) {
                 val hasChoices = spec.unitChoices.size > 1
-                Box(
+                val unitInteraction = remember { MutableInteractionSource() }
+                val unitPressed by unitInteraction.collectIsPressedAsState()
+                Row(
                     modifier = Modifier
+                        .then(
+                            if (hasChoices) {
+                                Modifier.expressivePressScale(
+                                    isPressed = unitPressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .clip(PillShape)
                         .background(
                             if (hasChoices) colors.secondaryContainer else colors.surfaceContainerHighest,
                         )
                         .then(
                             if (hasChoices) {
-                                Modifier.clickable(onClick = onToggleUnitPicker)
+                                Modifier.clickable(
+                                    interactionSource = unitInteraction,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onToggleUnitPicker()
+                                }
                             } else {
                                 Modifier
                             },
                         )
                         .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = if (hasChoices) "$selectedUnit ▾" else selectedUnit,
+                        text = selectedUnit,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = if (hasChoices) colors.onSecondaryContainer else colors.onSurfaceVariant,
                     )
+                    if (hasChoices) {
+                        Icon(
+                            imageVector = GeekulatorIcons.ChevronDown,
+                            contentDescription = null,
+                            tint = colors.onSecondaryContainer,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .graphicsLayer { rotationZ = unitChevronRotation },
+                        )
+                    }
                 }
             }
         }
 
-        // Inline unit picker row
+        // Inline unit picker row with synchronized smooth expand/retract + carousel edge animation
         AnimatedVisibility(
             visible = unitPickerExpanded && spec.unitChoices.size > 1,
-            enter = fadeIn(tween(140)) + expandVertically(),
-            exit = fadeOut(tween(100)) + shrinkVertically(),
+            enter = fadeIn(tween(160, easing = FastOutSlowInEasing)) + expandVertically(
+                expandFrom = Alignment.Top,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 420f,
+                ),
+            ),
+            exit = fadeOut(tween(120, easing = FastOutSlowInEasing)) + shrinkVertically(
+                shrinkTowards = Alignment.Top,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 420f,
+                ),
+            ),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                spec.unitChoices.forEach { u ->
-                    CategoryPillChip(
-                        label = u,
-                        selected = u == selectedUnit,
-                        onClick = { onSelectUnit(u) },
-                    )
+            val unitScrollState = rememberScrollState()
+            val unitCarousel = rememberCarouselViewportState()
+            Column {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(PillShape)
+                        .carouselViewport(unitCarousel)
+                        .horizontalScroll(unitScrollState),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    spec.unitChoices.forEach { u ->
+                        val unitKey = "unit_${spec.symbol}_$u"
+                        CategoryPillChip(
+                            label = u,
+                            selected = u == selectedUnit,
+                            onClick = {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                scope.launch { unitCarousel.centerItem(unitScrollState, unitKey) }
+                                onSelectUnit(u)
+                            },
+                            modifier = Modifier.carouselEdgeItem(unitScrollState, unitCarousel, unitKey),
+                        )
+                    }
                 }
             }
         }
@@ -974,75 +1125,106 @@ private fun FormulaCompactKeypad(
         )
     }
 
+    val constScrollState = rememberScrollState()
+    val constCarousel = rememberCarouselViewportState()
+    val scope = rememberCoroutineScope()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .expressiveContainer(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 containerColor = colors.surfaceContainerLow,
                 borderAlpha = 0.22f,
             )
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Constants + Done bar
+        // Constants + Done bar (slightly larger tactile pills with carousel edge & press animation)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .clip(PillShape)
+                    .carouselViewport(constCarousel)
+                    .horizontalScroll(constScrollState),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 constants.forEach { (label, value) ->
+                    val constKey = "const_$label"
+                    val constInteraction = remember { MutableInteractionSource() }
+                    val constPressed by constInteraction.collectIsPressedAsState()
                     Box(
                         modifier = Modifier
+                            .carouselEdgeItem(constScrollState, constCarousel, constKey)
+                            .expressivePressScale(
+                                isPressed = constPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
                             .clip(PillShape)
                             .background(colors.secondaryContainer)
-                            .clickable {
+                            .clickable(
+                                interactionSource = constInteraction,
+                                indication = null,
+                            ) {
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
+                                scope.launch { constCarousel.centerItem(constScrollState, constKey) }
                                 onToken(value)
                             }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 13.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.onSecondaryContainer,
                         )
                     }
                 }
             }
+            val doneInteraction = remember { MutableInteractionSource() }
+            val donePressed by doneInteraction.collectIsPressedAsState()
             Box(
                 modifier = Modifier
+                    .expressivePressScale(
+                        isPressed = donePressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
+                    )
                     .clip(PillShape)
                     .background(colors.primary)
-                    .clickable {
+                    .clickable(
+                        interactionSource = doneInteraction,
+                        indication = null,
+                    ) {
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onDone()
                     }
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 15.dp, vertical = 8.dp),
             ) {
                 Text(
                     text = stringResource(R.string.formulas_hide_keypad),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.onPrimary,
                 )
             }
         }
 
-        // 3×5 numeric & scientific key grid
+        // 3×5 numeric & scientific key grid (slightly taller 48.dp touch targets)
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 row.forEach { (label, action) ->
                     val interaction = remember { MutableInteractionSource() }
@@ -1063,14 +1245,14 @@ private fun FormulaCompactKeypad(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                             .expressivePressScale(
                                 isPressed = pressed,
                                 pressedScale = bounce.pressedScale,
                                 dampingRatio = bounce.dampingRatio,
                                 stiffness = bounce.stiffness,
                             )
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(bg)
                             .clickable(
                                 interactionSource = interaction,
