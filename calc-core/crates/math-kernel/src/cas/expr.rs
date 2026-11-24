@@ -129,6 +129,7 @@ impl SymExpr {
                     UnaryOp::Plus => Ok(inner),
                     UnaryOp::Neg => Ok(Self::Neg(Box::new(inner))),
                     UnaryOp::Sqrt => Ok(Self::Call("sqrt".to_string(), vec![inner])),
+                    UnaryOp::Cbrt => Ok(Self::Call("cbrt".to_string(), vec![inner])),
                     UnaryOp::Not => Err(CalcError::DomainError),
                 }
             }
@@ -136,6 +137,9 @@ impl SymExpr {
                 let inner = Self::from_ast(lhs, src, variables, limits, cancel, steps)?;
                 match op {
                     PostfixOp::Factorial => Ok(Self::Call("factorial".to_string(), vec![inner])),
+                    PostfixOp::PowInt(exp) => {
+                        Ok(Self::Pow(Box::new(inner), Box::new(Self::int(*exp as i64))))
+                    }
                     PostfixOp::Percent => Ok(Self::Mul(vec![
                         inner,
                         Self::Const(RBig::from_parts(1.into(), 100u32.into())),

@@ -547,3 +547,46 @@ fn complete_trig_hyperbolic_and_expanded_factorial_gamma() {
     assert!(!batch.curves[1].segments.is_empty());
     assert!(!batch.curves[2].segments.is_empty());
 }
+
+#[test]
+fn alternative_notations_power_delimiters_superscripts_roots_and_aliases() {
+    let mut session = CalcSession::new();
+    session.set_angle_mode(AngleMode::Degrees);
+
+    // `**` for right-associative exponentiation
+    assert_eq!(session.commit_expression("2 ** 3"), Ok(scalar("8")));
+    assert_eq!(session.commit_expression("2**3**2"), Ok(scalar("512")));
+    assert_eq!(session.commit_expression("(-2) ** 3"), Ok(scalar("-8")));
+
+    // Middle dots `·` / `⋅` for multiplication & `:` for division
+    assert_eq!(session.commit_expression("6 · 7"), Ok(scalar("42")));
+    assert_eq!(session.commit_expression("6 ⋅ 7"), Ok(scalar("42")));
+    assert_eq!(session.commit_expression("42 : 6"), Ok(scalar("7")));
+
+    // Curly braces `{}` as grouping delimiters
+    assert_eq!(
+        session.commit_expression("2 * {3 + (4 - 1)}"),
+        Ok(scalar("12"))
+    );
+
+    // Logical tilde `~` for negation
+    assert_eq!(
+        session.commit_expression("~(2 > 3)"),
+        Ok(EvalValue::Boolean(true))
+    );
+
+    // Unicode superscript powers (positive & negative)
+    assert_eq!(session.commit_expression("2³ + 3²"), Ok(scalar("17")));
+    assert_eq!(session.commit_expression("10⁻³"), Ok(scalar("0.001")));
+
+    // Unicode cube root `∛` (with implicit multiplication)
+    assert_eq!(session.commit_expression("∛27"), Ok(scalar("3")));
+    assert_eq!(session.commit_expression("2∛8"), Ok(scalar("4")));
+
+    // Trig & inverse trig spelling aliases
+    assert_scalar_close(session.commit_expression("sen(30)"), 0.5, 1e-12);
+    assert_scalar_close(session.commit_expression("tg(45)"), 1.0, 1e-12);
+    assert_scalar_close(session.commit_expression("arcsin(0.5)"), 30.0, 1e-12);
+    assert_scalar_close(session.commit_expression("arccos(0.5)"), 60.0, 1e-12);
+    assert_scalar_close(session.commit_expression("arctan(1)"), 45.0, 1e-12);
+}

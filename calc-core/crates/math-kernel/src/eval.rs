@@ -433,6 +433,9 @@ fn eval_expr_mode(
                 UnaryOp::Plus => Ok(val),
                 UnaryOp::Neg => negate_value(val, wp, ctx.limits),
                 UnaryOp::Sqrt => eval_sqrt(val, wp, ctx.limits, ctx.cancel, steps),
+                UnaryOp::Cbrt => {
+                    try_eval_builtin("cbrt", &[val], ctx, wp, steps)?.ok_or(CalcError::DomainError)
+                }
                 UnaryOp::Not => match val {
                     NumericValue::Boolean(b) => Ok(NumericValue::Boolean(!b)),
                     _ => Err(CalcError::DomainError),
@@ -443,6 +446,15 @@ fn eval_expr_mode(
             let val = eval_expr_mode(lhs, src, ctx, locals, call_depth, unit_mode, steps)?;
             match op {
                 PostfixOp::Factorial => eval_factorial(val, wp, ctx.limits, ctx.cancel, steps),
+                PostfixOp::PowInt(exp) => eval_binary(
+                    BinOp::Pow,
+                    val,
+                    NumericValue::Exact(RBig::from(*exp)),
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                ),
                 PostfixOp::Percent => eval_binary(
                     BinOp::Div,
                     val,
@@ -1493,7 +1505,27 @@ fn try_eval_builtin(
     let limits = ctx.limits;
     let cancel = ctx.cancel;
 
-    let res = match name {
+    let canonical_name = match name {
+        "sen" => "sin",
+        "tg" => "tan",
+        "ctg" => "cot",
+        "cosec" => "csc",
+        "arcsin" => "asin",
+        "arccos" => "acos",
+        "arctan" | "arctg" => "atan",
+        "arccsc" | "arccosec" => "acsc",
+        "arcsec" => "asec",
+        "arccot" | "arcctg" => "acot",
+        "arsinh" | "arcsinh" => "asinh",
+        "arcosh" | "arccosh" => "acosh",
+        "artanh" | "arctanh" => "atanh",
+        "arcsch" | "arccsch" => "acsch",
+        "arsech" | "arcsech" => "asech",
+        "arcoth" | "arccoth" => "acoth",
+        other => other,
+    };
+
+    let res = match canonical_name {
         "sin" => {
             expect_arity(name, args, 1)?;
             match &args[0] {

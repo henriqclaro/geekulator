@@ -14,6 +14,8 @@ pub(crate) enum TokenKind {
     Percent,
     PerMille,
     SqrtPrefix,
+    CbrtPrefix,
+    Superscript,
     LParen,
     RParen,
     LBracket,
@@ -95,6 +97,40 @@ fn is_ident_start(ch: char) -> bool {
         )
 }
 
+fn is_superscript_digit(ch: char) -> bool {
+    matches!(
+        ch,
+        '⁰' | '¹' | '²' | '³' | '⁴' | '⁵' | '⁶' | '⁷' | '⁸' | '⁹'
+    )
+}
+
+fn is_superscript_start(ch: char) -> bool {
+    ch == '⁻' || is_superscript_digit(ch)
+}
+
+fn lex_superscript(scanner: &mut Scanner<'_>, start_char: usize) -> Result<TokenKind, CalcError> {
+    if scanner.peek() == Some('⁻') {
+        scanner.bump();
+    }
+    let mut digits = 0usize;
+    while let Some(ch) = scanner.peek() {
+        if is_superscript_digit(ch) {
+            scanner.bump();
+            digits += 1;
+        } else {
+            break;
+        }
+    }
+    if digits == 0 {
+        return Err(CalcError::Syntax {
+            kind: SyntaxErrorKind::UnexpectedToken,
+            position: start_char,
+            length: 1,
+        });
+    }
+    Ok(TokenKind::Superscript)
+}
+
 fn is_ident_continue(ch: char) -> bool {
     is_ident_start(ch) || ch.is_ascii_digit() || ch == '_'
 }
@@ -126,11 +162,20 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::Minus
             }
-            '*' | '\u{00D7}' => {
+            '*' => {
+                scanner.bump();
+                if scanner.peek() == Some('*') {
+                    scanner.bump();
+                    TokenKind::Caret
+                } else {
+                    TokenKind::Star
+                }
+            }
+            '\u{00D7}' | '\u{00B7}' | '\u{22C5}' => {
                 scanner.bump();
                 TokenKind::Star
             }
-            '/' | '\u{00F7}' => {
+            '/' | '\u{00F7}' | ':' => {
                 scanner.bump();
                 TokenKind::Slash
             }
@@ -159,11 +204,15 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::SqrtPrefix
             }
-            '(' => {
+            '\u{221B}' => {
+                scanner.bump();
+                TokenKind::CbrtPrefix
+            }
+            '(' | '{' => {
                 scanner.bump();
                 TokenKind::LParen
             }
-            ')' => {
+            ')' | '}' => {
                 scanner.bump();
                 TokenKind::RParen
             }
@@ -261,10 +310,11 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::Xor
             }
-            '\u{00AC}' => {
+            '\u{00AC}' | '~' => {
                 scanner.bump();
                 TokenKind::Not
             }
+            c if is_superscript_start(c) => lex_superscript(&mut scanner, char_start)?,
             '\u{222B}' => {
                 scanner.bump();
                 TokenKind::Integral

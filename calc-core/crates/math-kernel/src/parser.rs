@@ -13,6 +13,7 @@ pub(crate) enum UnaryOp {
     Plus,
     Neg,
     Sqrt,
+    Cbrt,
     Not,
 }
 
@@ -21,6 +22,7 @@ pub(crate) enum PostfixOp {
     Factorial,
     Percent,
     PerMille,
+    PowInt(i32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +164,41 @@ struct Parser<'a> {
     limits: &'a EvalLimits,
     cancel: &'a CancellationToken,
     steps: &'a mut usize,
+}
+
+fn parse_superscript_i32(raw: &str) -> Option<i32> {
+    let mut neg = false;
+    let mut acc: i32 = 0;
+    let mut has_digit = false;
+    for ch in raw.chars() {
+        if ch == '⁻' && !has_digit && !neg {
+            neg = true;
+            continue;
+        }
+        let d = match ch {
+            '⁰' => 0,
+            '¹' => 1,
+            '²' => 2,
+            '³' => 3,
+            '⁴' => 4,
+            '⁵' => 5,
+            '⁶' => 6,
+            '⁷' => 7,
+            '⁸' => 8,
+            '⁹' => 9,
+            _ => return None,
+        };
+        acc = acc.checked_mul(10)?.checked_add(d)?;
+        has_digit = true;
+    }
+    if !has_digit {
+        return None;
+    }
+    if neg {
+        acc.checked_neg()
+    } else {
+        Some(acc)
+    }
 }
 
 pub(crate) fn parse_stmt(
@@ -402,10 +439,10 @@ impl<'a> Parser<'a> {
             tick_step(self.steps, self.limits, self.cancel)?;
             let next = self.peek();
 
-            // Postfix factorial `!`, percentage `%`, per-mille `‰` bind tighter than power (l_bp = 60)
+            // Postfix factorial `!`, percentage `%`, per-mille `‰`, and superscript powers `²`, `⁻³`
             if matches!(
                 next.kind,
-                TokenKind::Bang | TokenKind::Percent | TokenKind::PerMille
+                TokenKind::Bang | TokenKind::Percent | TokenKind::PerMille | TokenKind::Superscript
             ) {
                 if 60 < min_bp {
                     break;
@@ -415,6 +452,16 @@ impl<'a> Parser<'a> {
                     TokenKind::Bang => PostfixOp::Factorial,
                     TokenKind::Percent => PostfixOp::Percent,
                     TokenKind::PerMille => PostfixOp::PerMille,
+                    TokenKind::Superscript => {
+                        let raw =
+                            &self.src[post_tok.byte_start..post_tok.byte_start + post_tok.byte_len];
+                        let exp = parse_superscript_i32(raw).ok_or(CalcError::Syntax {
+                            kind: SyntaxErrorKind::InvalidNumber,
+                            position: post_tok.char_start,
+                            length: post_tok.char_len,
+                        })?;
+                        PostfixOp::PowInt(exp)
+                    }
                     _ => unreachable!(),
                 };
                 let height = 1usize.saturating_add(lhs.height);
@@ -546,7 +593,8 @@ impl<'a> Parser<'a> {
                 TokenKind::LParen
                 | TokenKind::LBracket
                 | TokenKind::Ident
-                | TokenKind::SqrtPrefix => (BinOp::Mul, 30, 31, None),
+                | TokenKind::SqrtPrefix
+                | TokenKind::CbrtPrefix => (BinOp::Mul, 30, 31, None),
                 TokenKind::Number if lhs.ended_with_rparen => (BinOp::Mul, 30, 31, None),
                 _ => break,
             };
@@ -728,7 +776,7 @@ impl<'a> Parser<'a> {
                     }),
                 }
             }
-            TokenKind::Plus | TokenKind::Minus | TokenKind::SqrtPrefix => {
+            TokenKind::Plus | TokenKind::Minus | TokenKind::SqrtPrefix | TokenKind::CbrtPrefix => {
                 let op_tok = self.advance();
                 let next_depth = call_depth + 1;
                 self.check_depth(next_depth)?;
@@ -749,6 +797,7 @@ impl<'a> Parser<'a> {
                     TokenKind::Plus => UnaryOp::Plus,
                     TokenKind::Minus => UnaryOp::Neg,
                     TokenKind::SqrtPrefix => UnaryOp::Sqrt,
+                    TokenKind::CbrtPrefix => UnaryOp::Cbrt,
                     _ => unreachable!(),
                 };
                 let ended_with_rparen = rhs.ended_with_rparen;
@@ -807,7 +856,8 @@ impl<'a> Parser<'a> {
             | TokenKind::Or
             | TokenKind::Xor
             | TokenKind::Not
-            | TokenKind::Pipe => Err(CalcError::Syntax {
+            | TokenKind::Pipe
+            | TokenKind::Superscript => Err(CalcError::Syntax {
                 kind: SyntaxErrorKind::UnexpectedToken,
                 position: tok.char_start,
                 length: tok.char_len,

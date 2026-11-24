@@ -77,6 +77,7 @@ pub(crate) fn eval_ast_f64(
                         Ok(v.sqrt())
                     }
                 }
+                UnaryOp::Cbrt => Ok(v.cbrt()),
                 UnaryOp::Not => Err(CalcError::DomainError),
             }
         }
@@ -86,6 +87,14 @@ pub(crate) fn eval_ast_f64(
             )?;
             match op {
                 PostfixOp::Factorial => factorial_f64(v),
+                PostfixOp::PowInt(exp) => {
+                    let out = v.powi(*exp);
+                    if out.is_finite() {
+                        Ok(out)
+                    } else {
+                        Err(CalcError::DomainError)
+                    }
+                }
                 PostfixOp::Percent => Ok(v / 100.0),
                 PostfixOp::PerMille => Ok(v / 1000.0),
             }
@@ -215,7 +224,26 @@ fn factorial_f64(v: f64) -> Result<f64, CalcError> {
 }
 
 fn eval_builtin_f64(name: &str, args: &[f64], mode: AngleMode) -> Result<f64, CalcError> {
-    let v = match name {
+    let canonical = match name {
+        "sen" => "sin",
+        "tg" => "tan",
+        "ctg" => "cot",
+        "cosec" => "csc",
+        "arcsin" => "asin",
+        "arccos" => "acos",
+        "arctan" | "arctg" => "atan",
+        "arccsc" | "arccosec" => "acsc",
+        "arcsec" => "asec",
+        "arccot" | "arcctg" => "acot",
+        "arsinh" | "arcsinh" => "asinh",
+        "arcosh" | "arccosh" => "acosh",
+        "artanh" | "arctanh" => "atanh",
+        "arcsch" | "arccsch" => "acsch",
+        "arsech" | "arcsech" => "asech",
+        "arcoth" | "arccoth" => "acoth",
+        other => other,
+    };
+    let v = match canonical {
         "sin" if args.len() == 1 => to_rad(args[0], mode).sin(),
         "cos" if args.len() == 1 => to_rad(args[0], mode).cos(),
         "tan" if args.len() == 1 => to_rad(args[0], mode).tan(),
