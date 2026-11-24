@@ -693,6 +693,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_delete_variable(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
@@ -704,6 +706,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_list_formulas(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_list_functions(
     ): Int
@@ -771,6 +777,8 @@ internal object UniffiLib {
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_delete_variable(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_formula(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_export_session_json(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -783,6 +791,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_isolate_formula_variable(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_list_formulas(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_list_functions(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_list_variables(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -952,6 +964,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_delete_variable() and 0xFFFF) != 39282) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula() and 0xFFFF) != 63764) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview() and 0xFFFF) != 2120) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -968,6 +983,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_import_session_json() and 0xFFFF) != 61009) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable() and 0xFFFF) != 49790) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_list_formulas() and 0xFFFF) != 12148) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_list_functions() and 0xFFFF) != 56530) {
@@ -1403,6 +1424,8 @@ public interface CalcEngineInterface {
     
     fun `deleteVariable`(`name`: kotlin.String): kotlin.Boolean
     
+    fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult
+    
     fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult
     
     fun `exportSessionJson`(): kotlin.String?
@@ -1414,6 +1437,10 @@ public interface CalcEngineInterface {
     fun `getPercentageMode`(): FfiPercentageMode
     
     fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
+    
+    fun `isolateFormulaVariable`(`formulaId`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula
+    
+    fun `listFormulas`(): List<FfiFormulaSummary>
     
     fun `listFunctions`(): List<FfiSessionFunction>
     
@@ -1667,6 +1694,23 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult {
+            return FfiConverterTypeFfiFormulaEvalResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_evaluate_formula(
+        it,
+        
+        FfiConverterString.lower(`formulaId`),
+        FfiConverterString.lower(`targetVar`),
+        FfiConverterSequenceTypeFfiFormulaVarInput.lower(`knownInputs`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult {
             return FfiConverterTypeEvalResult.lift(
     callWithHandle {
@@ -1743,6 +1787,34 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`json`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `isolateFormulaVariable`(`formulaId`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula {
+            return FfiConverterTypeFfiIsolatedFormula.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_isolate_formula_variable(
+        it,
+        
+        FfiConverterString.lower(`formulaId`),
+        FfiConverterString.lower(`targetVar`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `listFormulas`(): List<FfiFormulaSummary> {
+            return FfiConverterSequenceTypeFfiFormulaSummary.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_list_formulas(
+        it,
+        _status)
 }
     }
     )
@@ -2492,6 +2564,296 @@ public object FfiConverterTypeFfiDistributionResult: FfiConverterRustBuffer<FfiD
     override fun write(value: FfiDistributionResult, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`ok`, buf)
             FfiConverterDouble.write(value.`value`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiFormulaEvalResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `value`: FfiEvalValue?
+    , 
+    val `targetUnit`: kotlin.String?
+    , 
+    val `isolatedPretty`: kotlin.String
+    , 
+    val `isolatedPlain`: kotlin.String
+    , 
+    val `secondaryValue`: FfiEvalValue?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFormulaEvalResult: FfiConverterRustBuffer<FfiFormulaEvalResult> {
+    override fun read(buf: ByteBuffer): FfiFormulaEvalResult {
+        return FfiFormulaEvalResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiEvalValue.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeFfiEvalValue.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFormulaEvalResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalTypeFfiEvalValue.allocationSize(value.`value`) +
+            FfiConverterOptionalString.allocationSize(value.`targetUnit`) +
+            FfiConverterString.allocationSize(value.`isolatedPretty`) +
+            FfiConverterString.allocationSize(value.`isolatedPlain`) +
+            FfiConverterOptionalTypeFfiEvalValue.allocationSize(value.`secondaryValue`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiFormulaEvalResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalTypeFfiEvalValue.write(value.`value`, buf)
+            FfiConverterOptionalString.write(value.`targetUnit`, buf)
+            FfiConverterString.write(value.`isolatedPretty`, buf)
+            FfiConverterString.write(value.`isolatedPlain`, buf)
+            FfiConverterOptionalTypeFfiEvalValue.write(value.`secondaryValue`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiFormulaSummary (
+    val `id`: kotlin.String
+    , 
+    val `category`: FfiFormulaCategory
+    , 
+    val `canonicalPretty`: kotlin.String
+    , 
+    val `variables`: List<FfiFormulaVarSpec>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFormulaSummary: FfiConverterRustBuffer<FfiFormulaSummary> {
+    override fun read(buf: ByteBuffer): FfiFormulaSummary {
+        return FfiFormulaSummary(
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiFormulaCategory.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeFfiFormulaVarSpec.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFormulaSummary) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeFfiFormulaCategory.allocationSize(value.`category`) +
+            FfiConverterString.allocationSize(value.`canonicalPretty`) +
+            FfiConverterSequenceTypeFfiFormulaVarSpec.allocationSize(value.`variables`)
+    )
+
+    override fun write(value: FfiFormulaSummary, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeFfiFormulaCategory.write(value.`category`, buf)
+            FfiConverterString.write(value.`canonicalPretty`, buf)
+            FfiConverterSequenceTypeFfiFormulaVarSpec.write(value.`variables`, buf)
+    }
+}
+
+
+
+data class FfiFormulaVarInput (
+    val `symbol`: kotlin.String
+    , 
+    val `valueExpr`: kotlin.String
+    , 
+    val `unitId`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFormulaVarInput: FfiConverterRustBuffer<FfiFormulaVarInput> {
+    override fun read(buf: ByteBuffer): FfiFormulaVarInput {
+        return FfiFormulaVarInput(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFormulaVarInput) = (
+            FfiConverterString.allocationSize(value.`symbol`) +
+            FfiConverterString.allocationSize(value.`valueExpr`) +
+            FfiConverterOptionalString.allocationSize(value.`unitId`)
+    )
+
+    override fun write(value: FfiFormulaVarInput, buf: ByteBuffer) {
+            FfiConverterString.write(value.`symbol`, buf)
+            FfiConverterString.write(value.`valueExpr`, buf)
+            FfiConverterOptionalString.write(value.`unitId`, buf)
+    }
+}
+
+
+
+data class FfiFormulaVarSpec (
+    val `symbol`: kotlin.String
+    , 
+    val `displaySymbol`: kotlin.String
+    , 
+    val `labelKey`: kotlin.String
+    , 
+    val `defaultUnit`: kotlin.String?
+    , 
+    val `unitChoices`: List<kotlin.String>
+    , 
+    val `defaultValue`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFormulaVarSpec: FfiConverterRustBuffer<FfiFormulaVarSpec> {
+    override fun read(buf: ByteBuffer): FfiFormulaVarSpec {
+        return FfiFormulaVarSpec(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFormulaVarSpec) = (
+            FfiConverterString.allocationSize(value.`symbol`) +
+            FfiConverterString.allocationSize(value.`displaySymbol`) +
+            FfiConverterString.allocationSize(value.`labelKey`) +
+            FfiConverterOptionalString.allocationSize(value.`defaultUnit`) +
+            FfiConverterSequenceString.allocationSize(value.`unitChoices`) +
+            FfiConverterOptionalString.allocationSize(value.`defaultValue`)
+    )
+
+    override fun write(value: FfiFormulaVarSpec, buf: ByteBuffer) {
+            FfiConverterString.write(value.`symbol`, buf)
+            FfiConverterString.write(value.`displaySymbol`, buf)
+            FfiConverterString.write(value.`labelKey`, buf)
+            FfiConverterOptionalString.write(value.`defaultUnit`, buf)
+            FfiConverterSequenceString.write(value.`unitChoices`, buf)
+            FfiConverterOptionalString.write(value.`defaultValue`, buf)
+    }
+}
+
+
+
+data class FfiIsolatedFormula (
+    val `ok`: kotlin.Boolean
+    , 
+    val `formulaId`: kotlin.String
+    , 
+    val `targetVar`: kotlin.String
+    , 
+    val `targetDisplaySymbol`: kotlin.String
+    , 
+    val `targetUnit`: kotlin.String?
+    , 
+    val `isolatedPlain`: kotlin.String
+    , 
+    val `isolatedPretty`: kotlin.String
+    , 
+    val `secondaryPlain`: kotlin.String?
+    , 
+    val `secondaryPretty`: kotlin.String?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiIsolatedFormula: FfiConverterRustBuffer<FfiIsolatedFormula> {
+    override fun read(buf: ByteBuffer): FfiIsolatedFormula {
+        return FfiIsolatedFormula(
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiIsolatedFormula) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterString.allocationSize(value.`formulaId`) +
+            FfiConverterString.allocationSize(value.`targetVar`) +
+            FfiConverterString.allocationSize(value.`targetDisplaySymbol`) +
+            FfiConverterOptionalString.allocationSize(value.`targetUnit`) +
+            FfiConverterString.allocationSize(value.`isolatedPlain`) +
+            FfiConverterString.allocationSize(value.`isolatedPretty`) +
+            FfiConverterOptionalString.allocationSize(value.`secondaryPlain`) +
+            FfiConverterOptionalString.allocationSize(value.`secondaryPretty`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiIsolatedFormula, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterString.write(value.`formulaId`, buf)
+            FfiConverterString.write(value.`targetVar`, buf)
+            FfiConverterString.write(value.`targetDisplaySymbol`, buf)
+            FfiConverterOptionalString.write(value.`targetUnit`, buf)
+            FfiConverterString.write(value.`isolatedPlain`, buf)
+            FfiConverterString.write(value.`isolatedPretty`, buf)
+            FfiConverterOptionalString.write(value.`secondaryPlain`, buf)
+            FfiConverterOptionalString.write(value.`secondaryPretty`, buf)
             FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
     }
 }
@@ -3639,6 +4001,52 @@ public object FfiConverterTypeFfiFeaturePointKind: FfiConverterRustBuffer<FfiFea
 
 
 
+enum class FfiFormulaCategory {
+    
+    KINEMATICS,
+    DYNAMICS,
+    WORK_ENERGY_POWER,
+    MOMENTUM_IMPULSE,
+    CIRCULAR_GRAVITATION,
+    STATICS_HYDROSTATICS,
+    THERMAL_CALORIMETRY,
+    THERMODYNAMICS_GASES,
+    WAVES_OPTICS,
+    ELECTROMAGNETISM,
+    GEOMETRY,
+    ALGEBRA_TRIGONOMETRY;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFormulaCategory: FfiConverterRustBuffer<FfiFormulaCategory> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiFormulaCategory.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiFormulaCategory) = 4UL
+
+    override fun write(value: FfiFormulaCategory, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiPercentageMode {
     
     RELATIVE,
@@ -4111,6 +4519,90 @@ public object FfiConverterSequenceTypeFfiConvertedUnitItem: FfiConverterRustBuff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiConvertedUnitItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFormulaSummary: FfiConverterRustBuffer<List<FfiFormulaSummary>> {
+    override fun read(buf: ByteBuffer): List<FfiFormulaSummary> {
+        val len = buf.getInt()
+        return List<FfiFormulaSummary>(len) {
+            FfiConverterTypeFfiFormulaSummary.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFormulaSummary>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFormulaSummary.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFormulaSummary>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFormulaSummary.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFormulaVarInput: FfiConverterRustBuffer<List<FfiFormulaVarInput>> {
+    override fun read(buf: ByteBuffer): List<FfiFormulaVarInput> {
+        val len = buf.getInt()
+        return List<FfiFormulaVarInput>(len) {
+            FfiConverterTypeFfiFormulaVarInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFormulaVarInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFormulaVarInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFormulaVarInput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFormulaVarInput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFormulaVarSpec: FfiConverterRustBuffer<List<FfiFormulaVarSpec>> {
+    override fun read(buf: ByteBuffer): List<FfiFormulaVarSpec> {
+        val len = buf.getInt()
+        return List<FfiFormulaVarSpec>(len) {
+            FfiConverterTypeFfiFormulaVarSpec.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFormulaVarSpec>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFormulaVarSpec.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFormulaVarSpec>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFormulaVarSpec.write(it, buf)
         }
     }
 }

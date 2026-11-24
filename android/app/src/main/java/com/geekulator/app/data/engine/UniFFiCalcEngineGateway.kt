@@ -12,6 +12,12 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FeaturePointKind
+import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.FormulaEvalResult
+import com.geekulator.app.domain.model.FormulaSummary
+import com.geekulator.app.domain.model.FormulaVarInput
+import com.geekulator.app.domain.model.FormulaVarSpec
+import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
@@ -34,6 +40,8 @@ import com.geekulator.app.ffi.FfiCalcError
 import com.geekulator.app.ffi.FfiDistributionKind
 import com.geekulator.app.ffi.FfiEvalValue
 import com.geekulator.app.ffi.FfiFeaturePointKind
+import com.geekulator.app.ffi.FfiFormulaCategory
+import com.geekulator.app.ffi.FfiFormulaVarInput
 import com.geekulator.app.ffi.FfiPercentageMode
 import com.geekulator.app.ffi.FfiPlotFeaturePoint
 import com.geekulator.app.ffi.FfiRegressionKind
@@ -444,6 +452,111 @@ class UniFFiCalcEngineGateway(
         } catch (_: InternalException) {
             ConversionBatchResult(ok = false, error = CalcError.InternalError)
         }
+    }
+
+    override fun listFormulas(): List<FormulaSummary> {
+        return try {
+            engineLazy.value.listFormulas().map { f ->
+                FormulaSummary(
+                    id = f.id,
+                    category = mapFormulaCategory(f.category),
+                    canonicalPretty = f.canonicalPretty,
+                    variables = f.variables.map { v ->
+                        FormulaVarSpec(
+                            symbol = v.symbol,
+                            displaySymbol = v.displaySymbol,
+                            labelKey = v.labelKey,
+                            defaultUnit = v.defaultUnit,
+                            unitChoices = v.unitChoices,
+                            defaultValue = v.defaultValue,
+                        )
+                    },
+                )
+            }
+        } catch (_: InternalException) {
+            emptyList()
+        }
+    }
+
+    override fun isolateFormulaVariable(formulaId: String, targetVar: String): IsolatedFormula {
+        return try {
+            val res = engineLazy.value.isolateFormulaVariable(formulaId, targetVar)
+            IsolatedFormula(
+                ok = res.ok,
+                formulaId = res.formulaId,
+                targetVar = res.targetVar,
+                targetDisplaySymbol = res.targetDisplaySymbol,
+                targetUnit = res.targetUnit,
+                isolatedPlain = res.isolatedPlain,
+                isolatedPretty = res.isolatedPretty,
+                secondaryPlain = res.secondaryPlain,
+                secondaryPretty = res.secondaryPretty,
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            IsolatedFormula(ok = false, error = CalcError.InternalError)
+        }
+    }
+
+    override fun evaluateFormula(
+        formulaId: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): FormulaEvalResult {
+        if (cancelToken.isCancelled()) {
+            return FormulaEvalResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return FormulaEvalResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return FormulaEvalResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiInputs = knownInputs.map { inp ->
+                FfiFormulaVarInput(
+                    symbol = inp.symbol,
+                    valueExpr = inp.valueExpr,
+                    unitId = inp.unitId,
+                )
+            }
+            val res = engineLazy.value.evaluateFormula(formulaId, targetVar, ffiInputs, ffiHandle)
+            FormulaEvalResult(
+                ok = res.ok,
+                value = res.value?.let(::mapValue),
+                targetUnit = res.targetUnit,
+                isolatedPretty = res.isolatedPretty,
+                isolatedPlain = res.isolatedPlain,
+                secondaryValue = res.secondaryValue?.let(::mapValue),
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            FormulaEvalResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) {
+                cancelToken.detach()
+            }
+            ffiHandle.close()
+        }
+    }
+
+    private fun mapFormulaCategory(cat: FfiFormulaCategory): FormulaCategory = when (cat) {
+        FfiFormulaCategory.KINEMATICS -> FormulaCategory.KINEMATICS
+        FfiFormulaCategory.DYNAMICS -> FormulaCategory.DYNAMICS
+        FfiFormulaCategory.WORK_ENERGY_POWER -> FormulaCategory.WORK_ENERGY_POWER
+        FfiFormulaCategory.MOMENTUM_IMPULSE -> FormulaCategory.MOMENTUM_IMPULSE
+        FfiFormulaCategory.CIRCULAR_GRAVITATION -> FormulaCategory.CIRCULAR_GRAVITATION
+        FfiFormulaCategory.STATICS_HYDROSTATICS -> FormulaCategory.STATICS_HYDROSTATICS
+        FfiFormulaCategory.THERMAL_CALORIMETRY -> FormulaCategory.THERMAL_CALORIMETRY
+        FfiFormulaCategory.THERMODYNAMICS_GASES -> FormulaCategory.THERMODYNAMICS_GASES
+        FfiFormulaCategory.WAVES_OPTICS -> FormulaCategory.WAVES_OPTICS
+        FfiFormulaCategory.ELECTROMAGNETISM -> FormulaCategory.ELECTROMAGNETISM
+        FfiFormulaCategory.GEOMETRY -> FormulaCategory.GEOMETRY
+        FfiFormulaCategory.ALGEBRA_TRIGONOMETRY -> FormulaCategory.ALGEBRA_TRIGONOMETRY
     }
 
     private fun mapFeaturePoint(p: FfiPlotFeaturePoint): PlotFeaturePoint =

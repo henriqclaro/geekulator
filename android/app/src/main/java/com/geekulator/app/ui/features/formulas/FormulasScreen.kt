@@ -1,0 +1,1154 @@
+package com.geekulator.app.ui.features.formulas
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.geekulator.app.R
+import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.FormulaSummary
+import com.geekulator.app.domain.model.FormulaVarSpec
+import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.ui.components.CursorEditableMathText
+import com.geekulator.app.ui.components.GeekulatorIcons
+import com.geekulator.app.ui.features.calculator.FormulasUiState
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
+import com.geekulator.app.ui.theme.M3MotionTokens
+import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.carouselEdgeItem
+import com.geekulator.app.ui.theme.carouselViewport
+import com.geekulator.app.ui.theme.expressiveContainer
+import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import com.geekulator.app.ui.theme.sharedAxisXTransform
+import kotlinx.coroutines.launch
+
+data class FormulasCallbacks(
+    val onSelectCategory: (FormulaCategory?) -> Unit = {},
+    val onSearchQueryChanged: (String) -> Unit = {},
+    val onOpenFormula: (String) -> Unit = {},
+    val onCloseFormula: () -> Unit = {},
+    val onSelectTargetVar: (String) -> Unit = {},
+    val onFocusVar: (String?) -> Unit = {},
+    val onCursorChanged: (Int) -> Unit = {},
+    val onKeypadToken: (String) -> Unit = {},
+    val onKeypadBackspace: () -> Unit = {},
+    val onKeypadClear: () -> Unit = {},
+    val onToggleSign: () -> Unit = {},
+    val onUnitSelected: (String, String) -> Unit = { _, _ -> },
+    val onSendToExpression: (String) -> Unit = {},
+)
+
+@Composable
+fun FormulasScreen(
+    state: FormulasUiState,
+    onSelectCategory: (FormulaCategory?) -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onOpenFormula: (String) -> Unit,
+    onCloseFormula: () -> Unit,
+    onSelectTargetVar: (String) -> Unit,
+    onFocusVar: (String?) -> Unit,
+    onCursorChanged: (Int) -> Unit,
+    onKeypadToken: (String) -> Unit,
+    onKeypadBackspace: () -> Unit,
+    onKeypadClear: () -> Unit,
+    onToggleSign: () -> Unit,
+    onUnitSelected: (String, String) -> Unit,
+    onSendToExpression: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
+        state.allFormulas.find { it.id == state.activeFormulaId }
+    }
+
+    AnimatedContent(
+        targetState = activeFormula,
+        transitionSpec = {
+            sharedAxisXTransform(forward = targetState != null)
+        },
+        label = "formulas_catalog_vs_solver",
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) { formula ->
+        if (formula == null) {
+            FormulasCatalogView(
+                state = state,
+                onSelectCategory = onSelectCategory,
+                onSearchQueryChanged = onSearchQueryChanged,
+                onOpenFormula = onOpenFormula,
+            )
+        } else {
+            FormulaSolverView(
+                formula = formula,
+                state = state,
+                onBack = onCloseFormula,
+                onSelectTargetVar = onSelectTargetVar,
+                onFocusVar = onFocusVar,
+                onCursorChanged = onCursorChanged,
+                onKeypadToken = onKeypadToken,
+                onKeypadBackspace = onKeypadBackspace,
+                onKeypadClear = onKeypadClear,
+                onToggleSign = onToggleSign,
+                onUnitSelected = onUnitSelected,
+                onSendToExpression = onSendToExpression,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FormulasCatalogView(
+    state: FormulasUiState,
+    onSelectCategory: (FormulaCategory?) -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onOpenFormula: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val categoryScrollState = rememberScrollState()
+    val categoryCarousel = rememberCarouselViewportState()
+
+    val localizedTitles = state.allFormulas.associate { f ->
+        f.id to stringResource(FormulaLocalization.titleResFor(f.id))
+    }
+
+    val filtered = remember(state.allFormulas, state.selectedCategory, state.searchQuery, localizedTitles) {
+        val q = state.searchQuery.trim().lowercase()
+        state.allFormulas.filter { f ->
+            val catOk = state.selectedCategory == null || f.category == state.selectedCategory
+            if (!catOk) return@filter false
+            if (q.isEmpty()) return@filter true
+            val title = localizedTitles[f.id].orEmpty().lowercase()
+            title.contains(q) ||
+                f.canonicalPretty.lowercase().contains(q) ||
+                f.variables.any { it.symbol.lowercase().contains(q) || it.displaySymbol.lowercase().contains(q) }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Workspace title
+        Text(
+            text = stringResource(R.string.formulas_workspace_title),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSurface,
+        )
+
+        // Instant Search Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .expressiveContainer(
+                    shape = PillShape,
+                    containerColor = colors.surfaceContainerHigh,
+                    borderAlpha = 0.25f,
+                )
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = GeekulatorIcons.Search,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (state.searchQuery.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.formulas_search_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant.copy(alpha = 0.65f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchQueryChanged,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (state.searchQuery.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHighest)
+                        .clickable { onSearchQueryChanged("") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "×",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Horizontal Carousel Category Strip (All + Physics categories first, then Mathematics)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .carouselViewport(categoryCarousel)
+                .horizontalScroll(categoryScrollState),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CategoryPillChip(
+                label = stringResource(R.string.formulas_cat_all),
+                selected = state.selectedCategory == null,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onSelectCategory(null)
+                    scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_all") }
+                },
+                modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_all"),
+            )
+            FormulaCategory.entries.forEach { cat ->
+                val itemKey = "cat_${cat.name}"
+                CategoryPillChip(
+                    label = stringResource(cat.titleRes),
+                    selected = state.selectedCategory == cat,
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onSelectCategory(cat)
+                        scope.launch { categoryCarousel.centerItem(categoryScrollState, itemKey) }
+                    },
+                    modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, itemKey),
+                )
+            }
+        }
+
+        // Positional Grouped Formula Cards
+        if (filtered.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.formulas_no_results),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(filtered, key = { _, item -> item.id }) { index, formula ->
+                    val shape = ExpressiveShapeDefaults.byIndex(
+                        index = index,
+                        size = filtered.size,
+                        outerCorner = 20.dp,
+                        innerCorner = 6.dp,
+                    )
+                    FormulaCatalogCard(
+                        formula = formula,
+                        title = localizedTitles[formula.id].orEmpty(),
+                        shape = shape,
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenFormula(formula.id)
+                        },
+                    )
+                }
+                item {
+                    Spacer(modifier = Modifier.height(76.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormulaCatalogCard(
+    formula: FormulaSummary,
+    title: String,
+    shape: RoundedCornerShape,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressivePressScale(
+                isPressed = isPressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .expressiveContainer(
+                shape = shape,
+                containerColor = colors.surfaceContainerLow,
+                borderAlpha = 0.22f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(formula.category.titleRes),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.primary,
+                maxLines = 1,
+            )
+        }
+        Text(
+            text = formula.canonicalPretty,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontFeatureSettings = "tnum",
+                fontWeight = FontWeight.Medium,
+            ),
+            color = colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FormulaSolverView(
+    formula: FormulaSummary,
+    state: FormulasUiState,
+    onBack: () -> Unit,
+    onSelectTargetVar: (String) -> Unit,
+    onFocusVar: (String?) -> Unit,
+    onCursorChanged: (Int) -> Unit,
+    onKeypadToken: (String) -> Unit,
+    onKeypadBackspace: () -> Unit,
+    onKeypadClear: () -> Unit,
+    onToggleSign: () -> Unit,
+    onUnitSelected: (String, String) -> Unit,
+    onSendToExpression: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val targetVarScroll = rememberScrollState()
+    val targetVarCarousel = rememberCarouselViewportState()
+
+    val formulaTitle = stringResource(FormulaLocalization.titleResFor(formula.id))
+    val activeTarget = state.targetVar ?: formula.variables.first().symbol
+    val knownSpecs = remember(formula, activeTarget) {
+        formula.variables.filter { it.symbol != activeTarget }
+    }
+    var expandedUnitVar by remember(formula.id, activeTarget) { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Top navigation bar (Back pill + Category badge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val backDesc = stringResource(R.string.formulas_back_catalog)
+            Row(
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(colors.surfaceContainerHigh)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = backDesc
+                    }
+                    .clickable {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onBack()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = GeekulatorIcons.ArrowBack,
+                    contentDescription = null,
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.formulas_workspace_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurface,
+                )
+            }
+
+            Surface(
+                shape = PillShape,
+                color = colors.secondaryContainer,
+            ) {
+                Text(
+                    text = stringResource(formula.category.titleRes),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colors.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+
+        // Scrollable solver body (Hero Card + Target Strip + Output Card + Known Parameter Cards)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Highlighted Hero Formula Card (animated via sharedAxisXTransform on variable isolation change)
+            FormulaHeroCard(
+                title = formulaTitle,
+                equationText = state.isolatedFormula?.isolatedPretty ?: formula.canonicalPretty,
+                targetVarKey = activeTarget,
+                forward = state.isolationTransitionForward,
+            )
+
+            // Target Variable Isolation Strip
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.formulas_solve_for),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .carouselViewport(targetVarCarousel)
+                        .horizontalScroll(targetVarScroll),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    formula.variables.forEach { v ->
+                        val itemKey = "var_${v.symbol}"
+                        val isTarget = v.symbol == activeTarget
+                        CategoryPillChip(
+                            label = v.displaySymbol,
+                            selected = isTarget,
+                            onClick = {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSelectTargetVar(v.symbol)
+                                scope.launch { targetVarCarousel.centerItem(targetVarScroll, itemKey) }
+                            },
+                            modifier = Modifier.carouselEdgeItem(targetVarScroll, targetVarCarousel, itemKey),
+                        )
+                    }
+                }
+            }
+
+            // Solved Target Output Card (Primary Container)
+            val targetSpec = formula.variables.find { it.symbol == activeTarget }
+            SolvedOutputCard(
+                targetSpec = targetSpec,
+                state = state,
+                onSendToExpression = onSendToExpression,
+            )
+
+            // Known Parameter Cards & Unit Pickers
+            Text(
+                text = stringResource(R.string.formulas_known_params),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                knownSpecs.forEachIndexed { idx, spec ->
+                    val shape = ExpressiveShapeDefaults.byIndex(
+                        index = idx,
+                        size = knownSpecs.size,
+                        outerCorner = 18.dp,
+                        innerCorner = 6.dp,
+                    )
+                    val isFocused = state.focusedVar == spec.symbol
+                    val currentValue = state.knownValues[spec.symbol].orEmpty()
+                    val currentUnit = state.knownUnits[spec.symbol] ?: spec.defaultUnit
+                    val isUnitExpanded = expandedUnitVar == spec.symbol
+
+                    FormulaParameterCard(
+                        spec = spec,
+                        value = currentValue,
+                        cursor = if (isFocused) state.focusedCursor else currentValue.length,
+                        selectedUnit = currentUnit,
+                        focused = isFocused,
+                        unitPickerExpanded = isUnitExpanded,
+                        shape = shape,
+                        onFocus = { onFocusVar(spec.symbol) },
+                        onCursorChanged = onCursorChanged,
+                        onToggleUnitPicker = {
+                            expandedUnitVar = if (isUnitExpanded) null else spec.symbol
+                        },
+                        onSelectUnit = { unit ->
+                            onUnitSelected(spec.symbol, unit)
+                            expandedUnitVar = null
+                        },
+                    )
+                }
+            }
+
+            if (state.focusedVar == null) {
+                Spacer(modifier = Modifier.height(72.dp))
+            }
+        }
+
+        // Docked Compact Math & Physics Constants Keypad when a parameter is focused
+        AnimatedVisibility(
+            visible = state.focusedVar != null,
+            enter = fadeIn(tween(160)) + expandVertically(animationSpec = M3MotionTokens.defaultSpatial()),
+            exit = fadeOut(tween(110)) + shrinkVertically(animationSpec = M3MotionTokens.fastSpatial()),
+        ) {
+            FormulaCompactKeypad(
+                useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
+                onToken = onKeypadToken,
+                onBackspace = onKeypadBackspace,
+                onClear = onKeypadClear,
+                onToggleSign = onToggleSign,
+                onDone = { onFocusVar(null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FormulaHeroCard(
+    title: String,
+    equationText: String,
+    targetVarKey: String,
+    forward: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressiveContainer(
+                shape = RoundedCornerShape(24.dp),
+                containerColor = colors.surfaceContainerHigh,
+                drawBorder = false,
+            )
+            .border(
+                width = 1.dp,
+                color = colors.primary.copy(alpha = 0.25f),
+                shape = RoundedCornerShape(24.dp),
+            )
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        AnimatedContent(
+            targetState = targetVarKey to equationText,
+            transitionSpec = { sharedAxisXTransform(forward = forward) },
+            label = "formula_hero_equation_anim",
+        ) { (_, eq) ->
+            SelectionContainer {
+                Text(
+                    text = eq,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = colors.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SolvedOutputCard(
+    targetSpec: FormulaVarSpec?,
+    state: FormulasUiState,
+    onSendToExpression: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val evalRes = state.evalResult
+    val primaryDisplay = when (val v = evalRes?.value) {
+        is CalcValue.Scalar -> v.formatted
+        is CalcValue.Complex -> v.formattedRect
+        is CalcValue.Quantity -> v.formatted
+        else -> null
+    }
+    val secondaryDisplay = when (val v = evalRes?.secondaryValue) {
+        is CalcValue.Scalar -> v.formatted
+        else -> null
+    }
+    val unitSuffix = evalRes?.targetUnit ?: targetSpec?.defaultUnit
+    val isolatedPlain = state.isolatedFormula?.isolatedPlain.orEmpty()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressiveContainer(
+                shape = RoundedCornerShape(22.dp),
+                containerColor = colors.primaryContainer,
+                drawBorder = false,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val labelText = if (targetSpec != null) {
+                "${targetSpec.displaySymbol} · ${stringResource(FormulaLocalization.varLabelResFor(targetSpec.labelKey))}"
+            } else {
+                stringResource(R.string.formulas_result_label)
+            }
+            Text(
+                text = labelText,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+
+            // Send to Expression action pill
+            val sendTarget = primaryDisplay ?: isolatedPlain
+            if (sendTarget.isNotBlank()) {
+                val sendDesc = stringResource(R.string.formulas_send_expression)
+                Row(
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .background(colors.primary)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = sendDesc
+                        }
+                        .clickable {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSendToExpression(sendTarget)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = GeekulatorIcons.SendToExpression,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = if (primaryDisplay != null) {
+                            stringResource(R.string.formulas_send_result)
+                        } else {
+                            stringResource(R.string.formulas_send_equation)
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onPrimary,
+                    )
+                }
+            }
+        }
+
+        if (primaryDisplay != null) {
+            SelectionContainer {
+                Text(
+                    text = if (unitSuffix != null) "$primaryDisplay $unitSuffix" else primaryDisplay,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = colors.onPrimaryContainer,
+                )
+            }
+            if (secondaryDisplay != null && secondaryDisplay != primaryDisplay) {
+                SelectionContainer {
+                    Text(
+                        text = "${stringResource(R.string.formulas_secondary_root)}: $secondaryDisplay" +
+                            if (unitSuffix != null) " $unitSuffix" else "",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = colors.onPrimaryContainer.copy(alpha = 0.78f),
+                    )
+                }
+            }
+        } else if (evalRes != null && !evalRes.ok && evalRes.error != null) {
+            Text(
+                text = stringResource(R.string.error_domain),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.error,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.formulas_enter_known),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onPrimaryContainer.copy(alpha = 0.68f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FormulaParameterCard(
+    spec: FormulaVarSpec,
+    value: String,
+    cursor: Int,
+    selectedUnit: String?,
+    focused: Boolean,
+    unitPickerExpanded: Boolean,
+    shape: RoundedCornerShape,
+    onFocus: () -> Unit,
+    onCursorChanged: (Int) -> Unit,
+    onToggleUnitPicker: () -> Unit,
+    onSelectUnit: (String) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val varLabel = stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressiveContainer(
+                shape = shape,
+                containerColor = if (focused) colors.surfaceContainerHigh else colors.surfaceContainerLow,
+                drawBorder = false,
+            )
+            .border(
+                width = if (focused) 1.5.dp else 1.dp,
+                color = if (focused) {
+                    colors.primary
+                } else {
+                    colors.outlineVariant.copy(alpha = 0.22f)
+                },
+                shape = shape,
+            )
+            .clickable(onClick = onFocus)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Symbol badge
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (focused) colors.primaryContainer else colors.surfaceContainerHighest,
+                    )
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = spec.displaySymbol,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (focused) colors.onPrimaryContainer else colors.onSurface,
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = varLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                CursorEditableMathText(
+                    text = value,
+                    cursorPosition = cursor,
+                    onCursorChange = { newPos ->
+                        onFocus()
+                        onCursorChanged(newPos)
+                    },
+                    focused = focused,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = colors.onSurface,
+                    placeholder = "0",
+                    placeholderColor = colors.onSurfaceVariant.copy(alpha = 0.45f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // Unit selector pill (tappable when multiple compatible units exist)
+            if (selectedUnit != null) {
+                val hasChoices = spec.unitChoices.size > 1
+                Box(
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .background(
+                            if (hasChoices) colors.secondaryContainer else colors.surfaceContainerHighest,
+                        )
+                        .then(
+                            if (hasChoices) {
+                                Modifier.clickable(onClick = onToggleUnitPicker)
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = if (hasChoices) "$selectedUnit ▾" else selectedUnit,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (hasChoices) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Inline unit picker row
+        AnimatedVisibility(
+            visible = unitPickerExpanded && spec.unitChoices.size > 1,
+            enter = fadeIn(tween(140)) + expandVertically(),
+            exit = fadeOut(tween(100)) + shrinkVertically(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                spec.unitChoices.forEach { u ->
+                    CategoryPillChip(
+                        label = u,
+                        selected = u == selectedUnit,
+                        onClick = { onSelectUnit(u) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormulaCompactKeypad(
+    useCommaDecimal: Boolean,
+    onToken: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onClear: () -> Unit,
+    onToggleSign: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val bounce = prefs.motionBounceMode
+    val decLabel = if (useCommaDecimal) "," else "."
+
+    // Physical constants quick strip: π, g, c, G, k₀, R
+    val constants = remember {
+        listOf(
+            "π" to "pi",
+            "g" to "9.80665",
+            "c" to "299792458",
+            "G" to "6.6743e-11",
+            "k₀" to "8.9875517923e9",
+            "R" to "8.314462618",
+        )
+    }
+
+    val rows = remember(decLabel) {
+        listOf(
+            listOf("7" to "7", "8" to "8", "9" to "9", "EE" to "e", "BS" to "BS"),
+            listOf("4" to "4", "5" to "5", "6" to "6", "±" to "SIGN", "C" to "CLR"),
+            listOf("1" to "1", "2" to "2", "3" to "3", "0" to "0", decLabel to "."),
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressiveContainer(
+                shape = RoundedCornerShape(20.dp),
+                containerColor = colors.surfaceContainerLow,
+                borderAlpha = 0.22f,
+            )
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        // Constants + Done bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                constants.forEach { (label, value) ->
+                    Box(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(colors.secondaryContainer)
+                            .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onToken(value)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(colors.primary)
+                    .clickable {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onDone()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.formulas_hide_keypad),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onPrimary,
+                )
+            }
+        }
+
+        // 3×5 numeric & scientific key grid
+        rows.forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                row.forEach { (label, action) ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val isUtility = action == "BS" || action == "CLR"
+                    val isOp = action == "e" || action == "SIGN"
+                    val bg = when {
+                        isUtility -> colors.errorContainer.copy(alpha = 0.72f)
+                        isOp -> colors.secondaryContainer
+                        else -> colors.surfaceContainerHigh
+                    }
+                    val fg = when {
+                        isUtility -> colors.onErrorContainer
+                        isOp -> colors.onSecondaryContainer
+                        else -> colors.onSurface
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .expressivePressScale(
+                                isPressed = pressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(bg)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                when (action) {
+                                    "BS" -> onBackspace()
+                                    "CLR" -> onClear()
+                                    "SIGN" -> onToggleSign()
+                                    else -> onToken(action)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (action == "BS") {
+                            Icon(
+                                imageVector = GeekulatorIcons.Backspace,
+                                contentDescription = stringResource(R.string.cd_key_backspace),
+                                tint = fg,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = fg,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryPillChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    Box(
+        modifier = modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}

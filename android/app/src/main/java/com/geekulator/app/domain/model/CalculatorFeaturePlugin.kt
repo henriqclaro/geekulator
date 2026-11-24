@@ -61,5 +61,11 @@ object DefaultFeatureRegistry {
             labelResId = R.string.nav_statistics,
             icon = GeekulatorIcons.Statistics,
         ),
+        StandardFeaturePlugin(
+            id = "formulas",
+            feature = CalculatorFeature.FORMULAS,
+            labelResId = R.string.nav_formulas,
+            icon = GeekulatorIcons.Formulas,
+        ),
     )
 }

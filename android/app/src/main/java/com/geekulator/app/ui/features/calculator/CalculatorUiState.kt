@@ -6,6 +6,10 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.FormulaEvalResult
+import com.geekulator.app.domain.model.FormulaSummary
+import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
@@ -58,6 +62,22 @@ data class StatisticsUiState(
     val distributionHasError: Boolean = false,
 )
 
+data class FormulasUiState(
+    val allFormulas: List<FormulaSummary> = emptyList(),
+    val selectedCategory: FormulaCategory? = null,
+    val searchQuery: String = "",
+    val activeFormulaId: String? = null,
+    val targetVar: String? = null,
+    val isolatedFormula: IsolatedFormula? = null,
+    val knownValues: Map<String, String> = emptyMap(),
+    val knownUnits: Map<String, String> = emptyMap(),
+    val focusedVar: String? = null,
+    val focusedCursor: Int = 0,
+    val evalResult: FormulaEvalResult? = null,
+    val isEvaluating: Boolean = false,
+    val isolationTransitionForward: Boolean = true,
+)
+
 data class CalculatorUiState(
     val expression: String = "",
     val cursorPosition: Int = 0,
@@ -82,4 +102,5 @@ data class CalculatorUiState(
     val graphing: GraphingUiState = GraphingUiState(),
     val statistics: StatisticsUiState = StatisticsUiState(),
     val converter: ConverterUiState = ConverterUiState(),
+    val formulas: FormulasUiState = FormulasUiState(),
 )

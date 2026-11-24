@@ -23,6 +23,7 @@ import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.calculator.CalculatorScreen
 import com.geekulator.app.ui.features.calculator.CalculatorUiState
 import com.geekulator.app.ui.features.calculator.CalculatorViewModel
+import com.geekulator.app.ui.features.formulas.FormulasCallbacks
 import com.geekulator.app.ui.theme.GeekulatorTheme
 
 class MainActivity : AppCompatActivity() {
@@ -104,6 +105,21 @@ class MainActivity : AppCompatActivity() {
                     onConverterClear = calculatorViewModel::onConverterClear,
                     onConverterToggleSign = calculatorViewModel::onConverterToggleSign,
                     onSendConvertedToExpression = calculatorViewModel::onSendConvertedToExpression,
+                    formulasCallbacks = FormulasCallbacks(
+                        onSelectCategory = calculatorViewModel::onFormulasSelectCategory,
+                        onSearchQueryChanged = calculatorViewModel::onFormulasSearchQueryChanged,
+                        onOpenFormula = calculatorViewModel::onOpenFormula,
+                        onCloseFormula = calculatorViewModel::onCloseFormula,
+                        onSelectTargetVar = calculatorViewModel::onFormulaSelectTargetVar,
+                        onFocusVar = calculatorViewModel::onFormulaFocusVar,
+                        onCursorChanged = calculatorViewModel::onFormulaCursorChanged,
+                        onKeypadToken = calculatorViewModel::onFormulaKeypadToken,
+                        onKeypadBackspace = calculatorViewModel::onFormulaKeypadBackspace,
+                        onKeypadClear = calculatorViewModel::onFormulaKeypadClear,
+                        onToggleSign = calculatorViewModel::onFormulaToggleSign,
+                        onUnitSelected = calculatorViewModel::onFormulaVarUnitSelected,
+                        onSendToExpression = calculatorViewModel::onSendFormulaToExpression,
+                    ),
                     registeredFeatures = appContainer.registeredFeatures,
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,

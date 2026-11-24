@@ -106,6 +106,8 @@ import com.geekulator.app.ui.components.SavedVariablesBottomSheet
 import com.geekulator.app.ui.components.SeriesBuilderPanel
 import com.geekulator.app.ui.components.SettingsBottomSheet
 import com.geekulator.app.ui.features.converter.ConverterScreen
+import com.geekulator.app.ui.features.formulas.FormulasCallbacks
+import com.geekulator.app.ui.features.formulas.FormulasScreen
 import com.geekulator.app.ui.features.graphing.GraphingWorkspaceScreen
 import com.geekulator.app.ui.features.matrix.MatrixWorkspaceScreen
 import com.geekulator.app.ui.features.statistics.StatisticsWorkspaceScreen
@@ -187,6 +189,7 @@ fun CalculatorScreen(
     onConverterClear: () -> Unit = {},
     onConverterToggleSign: () -> Unit = {},
     onSendConvertedToExpression: (String, String) -> Unit = { _, _ -> },
+    formulasCallbacks: FormulasCallbacks = FormulasCallbacks(),
     registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
     onClearHistory: () -> Unit = {},
     onDeleteVariable: (String) -> Unit = {},
@@ -263,6 +266,7 @@ fun CalculatorScreen(
                     onConverterClear = onConverterClear,
                     onConverterToggleSign = onConverterToggleSign,
                     onSendConvertedToExpression = onSendConvertedToExpression,
+                    formulasCallbacks = formulasCallbacks,
                     registeredFeatures = registeredFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
@@ -312,6 +316,7 @@ fun CalculatorScreen(
                     onConverterClear = onConverterClear,
                     onConverterToggleSign = onConverterToggleSign,
                     onSendConvertedToExpression = onSendConvertedToExpression,
+                    formulasCallbacks = formulasCallbacks,
                     registeredFeatures = registeredFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
@@ -413,6 +418,7 @@ private fun CompactPortraitCalculatorLayout(
     onConverterClear: () -> Unit,
     onConverterToggleSign: () -> Unit,
     onSendConvertedToExpression: (String, String) -> Unit,
+    formulasCallbacks: FormulasCallbacks,
     registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -509,6 +515,26 @@ private fun CompactPortraitCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                CalculatorFeature.FORMULAS -> {
+                    FormulasScreen(
+                        state = uiState.formulas,
+                        onSelectCategory = formulasCallbacks.onSelectCategory,
+                        onSearchQueryChanged = formulasCallbacks.onSearchQueryChanged,
+                        onOpenFormula = formulasCallbacks.onOpenFormula,
+                        onCloseFormula = formulasCallbacks.onCloseFormula,
+                        onSelectTargetVar = formulasCallbacks.onSelectTargetVar,
+                        onFocusVar = formulasCallbacks.onFocusVar,
+                        onCursorChanged = formulasCallbacks.onCursorChanged,
+                        onKeypadToken = formulasCallbacks.onKeypadToken,
+                        onKeypadBackspace = formulasCallbacks.onKeypadBackspace,
+                        onKeypadClear = formulasCallbacks.onKeypadClear,
+                        onToggleSign = formulasCallbacks.onToggleSign,
+                        onUnitSelected = formulasCallbacks.onUnitSelected,
+                        onSendToExpression = formulasCallbacks.onSendToExpression,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -862,6 +888,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onConverterClear: () -> Unit,
     onConverterToggleSign: () -> Unit,
     onSendConvertedToExpression: (String, String) -> Unit,
+    formulasCallbacks: FormulasCallbacks,
     registeredFeatures: List<CalculatorFeaturePlugin>,
     onOpenMoreSheet: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -993,6 +1020,26 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                CalculatorFeature.FORMULAS -> {
+                    FormulasScreen(
+                        state = uiState.formulas,
+                        onSelectCategory = formulasCallbacks.onSelectCategory,
+                        onSearchQueryChanged = formulasCallbacks.onSearchQueryChanged,
+                        onOpenFormula = formulasCallbacks.onOpenFormula,
+                        onCloseFormula = formulasCallbacks.onCloseFormula,
+                        onSelectTargetVar = formulasCallbacks.onSelectTargetVar,
+                        onFocusVar = formulasCallbacks.onFocusVar,
+                        onCursorChanged = formulasCallbacks.onCursorChanged,
+                        onKeypadToken = formulasCallbacks.onKeypadToken,
+                        onKeypadBackspace = formulasCallbacks.onKeypadBackspace,
+                        onKeypadClear = formulasCallbacks.onKeypadClear,
+                        onToggleSign = formulasCallbacks.onToggleSign,
+                        onUnitSelected = formulasCallbacks.onUnitSelected,
+                        onSendToExpression = formulasCallbacks.onSendToExpression,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

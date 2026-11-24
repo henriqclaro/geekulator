@@ -16,6 +16,8 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.FormulaVarInput
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -71,14 +73,17 @@ class CalculatorViewModel(
     private var plotJob: Job? = null
     private var plotInteractiveJob: Job? = null
     private var statsJob: Job? = null
+    private var formulaEvalJob: Job? = null
     private var activeCancelToken: CancelToken? = null
     private var activePlotCancelToken: CancelToken? = null
     private var activeInteractivePlotToken: CancelToken? = null
     private var activeStatsCancelToken: CancelToken? = null
+    private var activeFormulaCancelToken: CancelToken? = null
     private val requestGeneration = AtomicLong(0L)
     private val plotGeneration = AtomicLong(0L)
     private val interactivePlotGeneration = AtomicLong(0L)
     private val statsGeneration = AtomicLong(0L)
+    private val formulaGeneration = AtomicLong(0L)
     private var lastInteractivePlotStartMs: Long = 0L
 
     fun syncSessionFromStorage() {
@@ -524,6 +529,12 @@ class CalculatorViewModel(
                 }
             }
 
+            CalculatorFeature.FORMULAS -> {
+                if (_uiState.value.formulas.allFormulas.isEmpty()) {
+                    loadFormulaCatalog()
+                }
+            }
+
             else -> Unit
         }
     }
@@ -770,6 +781,271 @@ class CalculatorViewModel(
     fun onSelectPlotFeature(feature: PlotFeaturePoint?) {
         _uiState.update { state ->
             state.copy(graphing = state.graphing.copy(selectedFeature = feature))
+        }
+    }
+
+    // =========================================================================
+    // Math & Physics Formulas Workspace + Interactive Variable Isolation
+    // =========================================================================
+
+    private fun loadFormulaCatalog() {
+        viewModelScope.launch {
+            val catalog = withContext(evalDispatcher) { engine.listFormulas() }
+            _uiState.update { state ->
+                state.copy(formulas = state.formulas.copy(allFormulas = catalog))
+            }
+        }
+    }
+
+    fun onFormulasSelectCategory(category: FormulaCategory?) {
+        _uiState.update { state ->
+            state.copy(formulas = state.formulas.copy(selectedCategory = category))
+        }
+    }
+
+    fun onFormulasSearchQueryChanged(query: String) {
+        _uiState.update { state ->
+            state.copy(formulas = state.formulas.copy(searchQuery = query))
+        }
+    }
+
+    fun onOpenFormula(formulaId: String) {
+        val summary = _uiState.value.formulas.allFormulas.find { it.id == formulaId } ?: return
+        val initialTarget = summary.variables.firstOrNull()?.symbol ?: return
+        val defaultValues = buildMap {
+            for (v in summary.variables) {
+                if (v.defaultValue != null) {
+                    put(v.symbol, v.defaultValue)
+                }
+            }
+        }
+        val defaultUnits = buildMap {
+            for (v in summary.variables) {
+                if (v.defaultUnit != null) {
+                    put(v.symbol, v.defaultUnit)
+                }
+            }
+        }
+        val firstInputVar = summary.variables.firstOrNull {
+            it.symbol != initialTarget && defaultValues[it.symbol].isNullOrEmpty()
+        }?.symbol ?: summary.variables.firstOrNull { it.symbol != initialTarget }?.symbol
+
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    activeFormulaId = formulaId,
+                    targetVar = initialTarget,
+                    isolatedFormula = null,
+                    knownValues = defaultValues,
+                    knownUnits = defaultUnits,
+                    focusedVar = firstInputVar,
+                    focusedCursor = (defaultValues[firstInputVar] ?: "").length,
+                    evalResult = null,
+                    isEvaluating = false,
+                    isolationTransitionForward = true,
+                ),
+            )
+        }
+        isolateAndEvaluateFormula()
+    }
+
+    fun onCloseFormula() {
+        activeFormulaCancelToken?.cancel()
+        activeFormulaCancelToken = null
+        formulaEvalJob?.cancel()
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    activeFormulaId = null,
+                    targetVar = null,
+                    isolatedFormula = null,
+                    focusedVar = null,
+                    evalResult = null,
+                    isEvaluating = false,
+                ),
+            )
+        }
+    }
+
+    fun onFormulaSelectTargetVar(symbol: String) {
+        val snap = _uiState.value.formulas
+        val summary = snap.allFormulas.find { it.id == snap.activeFormulaId } ?: return
+        if (snap.targetVar == symbol) return
+        val oldIdx = summary.variables.indexOfFirst { it.symbol == snap.targetVar }
+        val newIdx = summary.variables.indexOfFirst { it.symbol == symbol }
+        val forward = newIdx >= oldIdx
+        val nextFocused = if (snap.focusedVar == symbol) {
+            summary.variables.firstOrNull {
+                it.symbol != symbol && snap.knownValues[it.symbol].isNullOrBlank()
+            }?.symbol ?: summary.variables.firstOrNull { it.symbol != symbol }?.symbol
+        } else {
+            snap.focusedVar
+        }
+        val nextCursor = (snap.knownValues[nextFocused] ?: "").length
+
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    targetVar = symbol,
+                    focusedVar = nextFocused,
+                    focusedCursor = nextCursor,
+                    isolationTransitionForward = forward,
+                    evalResult = null,
+                ),
+            )
+        }
+        isolateAndEvaluateFormula()
+    }
+
+    fun onFormulaFocusVar(symbol: String?) {
+        val value = if (symbol != null) _uiState.value.formulas.knownValues[symbol].orEmpty() else ""
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    focusedVar = symbol,
+                    focusedCursor = value.length,
+                ),
+            )
+        }
+    }
+
+    fun onFormulaCursorChanged(cursor: Int) {
+        val snap = _uiState.value.formulas
+        val sym = snap.focusedVar ?: return
+        val len = snap.knownValues[sym].orEmpty().length
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    focusedCursor = cursor.coerceIn(0, len),
+                ),
+            )
+        }
+    }
+
+    fun onFormulaKeypadToken(token: String) {
+        val snap = _uiState.value.formulas
+        val sym = snap.focusedVar ?: return
+        val cur = snap.knownValues[sym].orEmpty()
+        val pos = snap.focusedCursor.coerceIn(0, cur.length)
+        val normalized = if (token == ",") "." else token
+        val updated = cur.substring(0, pos) + normalized + cur.substring(pos)
+        updateFormulaKnownValue(sym, updated, pos + normalized.length)
+    }
+
+    fun onFormulaKeypadBackspace() {
+        val snap = _uiState.value.formulas
+        val sym = snap.focusedVar ?: return
+        val cur = snap.knownValues[sym].orEmpty()
+        val pos = snap.focusedCursor.coerceIn(0, cur.length)
+        if (pos <= 0 || cur.isEmpty()) return
+        val updated = cur.removeRange(pos - 1, pos)
+        updateFormulaKnownValue(sym, updated, pos - 1)
+    }
+
+    fun onFormulaKeypadClear() {
+        val sym = _uiState.value.formulas.focusedVar ?: return
+        updateFormulaKnownValue(sym, "", 0)
+    }
+
+    fun onFormulaToggleSign() {
+        val snap = _uiState.value.formulas
+        val sym = snap.focusedVar ?: return
+        val cur = snap.knownValues[sym].orEmpty()
+        val (updated, newPos) = if (cur.startsWith("-")) {
+            cur.drop(1) to (snap.focusedCursor - 1).coerceAtLeast(0)
+        } else {
+            "-$cur" to (snap.focusedCursor + 1)
+        }
+        updateFormulaKnownValue(sym, updated, newPos)
+    }
+
+    fun onFormulaVarUnitSelected(symbol: String, unit: String) {
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    knownUnits = state.formulas.knownUnits + (symbol to unit),
+                ),
+            )
+        }
+        isolateAndEvaluateFormula()
+    }
+
+    fun onSendFormulaToExpression(expressionText: String) {
+        if (expressionText.isBlank()) return
+        _uiState.update { state ->
+            state.copy(activeFeature = CalculatorFeature.EXPRESSION)
+        }
+        updateExpressionInternal(
+            newExpression = expressionText,
+            newCursor = expressionText.length,
+            newActiveSlot = null,
+        )
+    }
+
+    private fun updateFormulaKnownValue(symbol: String, value: String, cursor: Int) {
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    knownValues = state.formulas.knownValues + (symbol to value),
+                    focusedCursor = cursor.coerceIn(0, value.length),
+                ),
+            )
+        }
+        isolateAndEvaluateFormula()
+    }
+
+    private fun isolateAndEvaluateFormula() {
+        activeFormulaCancelToken?.cancel()
+        activeFormulaCancelToken = null
+        formulaEvalJob?.cancel()
+
+        val gen = formulaGeneration.incrementAndGet()
+        val snap = _uiState.value.formulas
+        val formulaId = snap.activeFormulaId ?: return
+        val targetVar = snap.targetVar ?: return
+        val summary = snap.allFormulas.find { it.id == formulaId } ?: return
+
+        val knownInputs = summary.variables
+            .filter { it.symbol != targetVar }
+            .map { spec ->
+                FormulaVarInput(
+                    symbol = spec.symbol,
+                    valueExpr = snap.knownValues[spec.symbol].orEmpty(),
+                    unitId = snap.knownUnits[spec.symbol] ?: spec.defaultUnit,
+                )
+            }
+        val allKnownFilled = knownInputs.all { it.valueExpr.isNotBlank() }
+
+        val token = engine.createCancelToken()
+        activeFormulaCancelToken = token
+
+        _uiState.update { state ->
+            state.copy(formulas = state.formulas.copy(isEvaluating = allKnownFilled))
+        }
+
+        formulaEvalJob = viewModelScope.launch {
+            val (isolated, evalRes) = withContext(evalDispatcher) {
+                val iso = engine.isolateFormulaVariable(formulaId, targetVar)
+                val res = if (iso.ok && allKnownFilled) {
+                    engine.evaluateFormula(formulaId, targetVar, knownInputs, token)
+                } else {
+                    null
+                }
+                iso to res
+            }
+            if (!isActive || gen != formulaGeneration.get()) return@launch
+            if (activeFormulaCancelToken === token) {
+                activeFormulaCancelToken = null
+            }
+            _uiState.update { state ->
+                state.copy(
+                    formulas = state.formulas.copy(
+                        isolatedFormula = if (isolated.ok) isolated else state.formulas.isolatedFormula,
+                        evalResult = evalRes,
+                        isEvaluating = false,
+                    ),
+                )
+            }
         }
     }
 
@@ -1477,6 +1753,9 @@ class CalculatorViewModel(
     override fun onCleared() {
         cancelInFlightEvaluation()
         cancelInteractivePlotSample()
+        activeFormulaCancelToken?.cancel()
+        activeFormulaCancelToken = null
+        formulaEvalJob?.cancel()
         activePlotCancelToken?.cancel()
         activePlotCancelToken = null
         plotJob?.cancel()

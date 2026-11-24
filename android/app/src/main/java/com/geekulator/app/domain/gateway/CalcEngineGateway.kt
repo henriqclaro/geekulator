@@ -7,6 +7,10 @@ import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.FormulaEvalResult
+import com.geekulator.app.domain.model.FormulaSummary
+import com.geekulator.app.domain.model.FormulaVarInput
+import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.RegressionKind
@@ -84,4 +88,16 @@ interface CalcEngineGateway {
         fromUnitId: String,
         category: UnitCategory,
     ): ConversionBatchResult = ConversionBatchResult(ok = false)
+
+    fun listFormulas(): List<FormulaSummary> = emptyList()
+
+    fun isolateFormulaVariable(formulaId: String, targetVar: String): IsolatedFormula =
+        IsolatedFormula(ok = false)
+
+    fun evaluateFormula(
+        formulaId: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): FormulaEvalResult = FormulaEvalResult(ok = false)
 }

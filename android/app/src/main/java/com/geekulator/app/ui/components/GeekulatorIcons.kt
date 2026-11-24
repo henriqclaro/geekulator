@@ -439,6 +439,67 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val Formulas: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Formulas",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Clean open formula reference book with sigma/equation lines
+                moveTo(4f, 5.5f)
+                curveTo(6.5f, 4.5f, 9.5f, 4.5f, 12f, 6f)
+                curveTo(14.5f, 4.5f, 17.5f, 4.5f, 20f, 5.5f)
+                lineTo(20f, 18.5f)
+                curveTo(17.5f, 17.5f, 14.5f, 17.5f, 12f, 19f)
+                curveTo(9.5f, 17.5f, 6.5f, 17.5f, 4f, 18.5f)
+                close()
+                moveTo(12f, 6f)
+                lineTo(12f, 19f)
+                moveTo(6.8f, 9.5f)
+                lineTo(9.4f, 9.5f)
+                moveTo(6.8f, 13f)
+                lineTo(9.4f, 13f)
+                moveTo(14.6f, 10.2f)
+                lineTo(17.2f, 10.2f)
+                moveTo(14.6f, 13f)
+                lineTo(17.2f, 13f)
+            }
+        }.build()
+    }
+
+    val ArrowBack: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ArrowBack",
+            defaultWidth = 22.dp,
+            defaultHeight = 22.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(19f, 12f)
+                lineTo(5f, 12f)
+                moveTo(11f, 6f)
+                lineTo(5f, 12f)
+                lineTo(11f, 18f)
+            }
+        }.build()
+    }
 }
 
 /**
