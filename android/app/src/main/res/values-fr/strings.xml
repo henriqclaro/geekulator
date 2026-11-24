@@ -151,6 +151,10 @@
     <string name="settings_mul_sign_subtitle">Choisissez la touche principale du clavier (l\'autre reste en secondaire)</string>
     <string name="settings_mul_sign_cross">×</string>
     <string name="settings_mul_sign_asterisk">*</string>
+    <string name="settings_percentage_mode_title">Comportement du Pourcentage</string>
+    <string name="settings_percentage_mode_subtitle" formatted="false">Relatif : 9 + 5% = 9,45 · Littéral : 9 + 5% = 9,05</string>
+    <string name="settings_percentage_mode_relative">Relatif</string>
+    <string name="settings_percentage_mode_literal">Littéral</string>
     <string name="settings_reset_defaults">Réinitialiser</string>
     <string name="action_close">Fermer</string>
 

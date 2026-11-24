@@ -61,23 +61,51 @@ class CalcErrorMapperTest {
     }
 
     @Test
-    fun preview_mode_suppresses_cancelled_and_empty_input() {
+    fun preview_mode_suppresses_transient_typing_errors() {
         assertNull(mapper.map(CalcError.Cancelled, EvalMode.PREVIEW))
         assertNull(mapper.mapPreview(CalcError.Cancelled))
         assertNull(mapper.map(CalcError.EmptyInput, EvalMode.PREVIEW))
         assertNull(mapper.mapPreview(CalcError.EmptyInput))
+        assertNull(mapper.mapPreview(CalcError.Incomplete))
+        assertNull(
+            mapper.mapPreview(
+                CalcError.Syntax(SyntaxErrorKind.TRAILING_OPERATOR, position = 1, length = 1),
+            ),
+        )
+        assertNull(
+            mapper.mapPreview(
+                CalcError.Syntax(SyntaxErrorKind.UNEXPECTED_EOF, position = 2, length = 0),
+            ),
+        )
+        assertNull(
+            mapper.mapPreview(
+                CalcError.Syntax(SyntaxErrorKind.UNCLOSED_PARENTHESIS, position = 0, length = 1),
+            ),
+        )
+        assertNull(mapper.mapPreview(CalcError.UndefinedIdentifier("sq")))
+        assertNull(mapper.mapPreview(CalcError.WrongArgumentCount("if", expected = 3, found = 1)))
     }
 
     @Test
-    fun preview_mode_maps_non_suppressed_errors() {
+    fun preview_mode_maps_fundamental_errors() {
         assertEquals(
             LocalizedError(R.string.error_division_by_zero),
             mapper.mapPreview(CalcError.DivisionByZero),
         )
         assertEquals(
-            LocalizedError(R.string.error_syntax_trailing_operator, listOf(2)),
+            LocalizedError(R.string.error_syntax_unexpected_token, listOf(1)),
             mapper.mapPreview(
-                CalcError.Syntax(SyntaxErrorKind.TRAILING_OPERATOR, position = 1, length = 1),
+                CalcError.Syntax(SyntaxErrorKind.UNEXPECTED_TOKEN, position = 0, length = 1),
+            ),
+        )
+        assertEquals(
+            LocalizedError(R.string.error_syntax_unexpected_closing_parenthesis, listOf(4)),
+            mapper.mapPreview(
+                CalcError.Syntax(
+                    SyntaxErrorKind.UNEXPECTED_CLOSING_PARENTHESIS,
+                    position = 3,
+                    length = 1,
+                ),
             ),
         )
         assertEquals(

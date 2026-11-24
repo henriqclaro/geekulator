@@ -278,6 +278,15 @@ class CalculatorViewModelTest {
                     )
                 }
             },
+            onCommit = {
+                EvalOutcome.Failure(
+                    CalcError.Syntax(
+                        kind = SyntaxErrorKind.UNEXPECTED_EOF,
+                        position = 1,
+                        length = 0,
+                    ),
+                )
+            },
         )
         val viewModel = CalculatorViewModel(
             engine = gateway,
@@ -294,6 +303,11 @@ class CalculatorViewModelTest {
         assertEquals(3 until 4, viewModel.uiState.value.errorSpan)
 
         viewModel.onExpressionChanged("(")
+        scheduler.advanceUntilIdle()
+        assertNull(viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.errorSpan)
+
+        viewModel.onCommit()
         scheduler.advanceUntilIdle()
         assertEquals(
             LocalizedError(R.string.error_syntax_unexpected_eof),

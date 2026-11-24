@@ -151,6 +151,10 @@
     <string name="settings_mul_sign_subtitle">Choose primary keypad key (the other remains as secondary)</string>
     <string name="settings_mul_sign_cross">×</string>
     <string name="settings_mul_sign_asterisk">*</string>
+    <string name="settings_percentage_mode_title">Percentage Behavior</string>
+    <string name="settings_percentage_mode_subtitle" formatted="false">Relative: 9 + 5% = 9.45 · Literal: 9 + 5% = 9.05</string>
+    <string name="settings_percentage_mode_relative">Relative</string>
+    <string name="settings_percentage_mode_literal">Literal</string>
     <string name="settings_reset_defaults">Reset to Defaults</string>
     <string name="action_close">Close</string>
 

@@ -86,6 +86,7 @@ import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.ThemeAppearanceMode
@@ -121,6 +122,7 @@ fun SettingsBottomSheet(
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
+    onSelectPercentageMode: (PercentageMode) -> Unit = {},
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -170,6 +172,10 @@ fun SettingsBottomSheet(
     val mulSignSubtitle = stringResource(R.string.settings_mul_sign_subtitle)
     val mulSignCross = stringResource(R.string.settings_mul_sign_cross)
     val mulSignAsterisk = stringResource(R.string.settings_mul_sign_asterisk)
+    val pctModeTitle = stringResource(R.string.settings_percentage_mode_title)
+    val pctModeSubtitle = stringResource(R.string.settings_percentage_mode_subtitle)
+    val pctModeRelative = stringResource(R.string.settings_percentage_mode_relative)
+    val pctModeLiteral = stringResource(R.string.settings_percentage_mode_literal)
     val resetText = stringResource(R.string.settings_reset_defaults)
     val closeText = stringResource(R.string.action_close)
 
@@ -490,9 +496,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = languageHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 3: App Language Selector
+                // Card 0 of 4: App Language Selector
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -539,9 +545,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 3: Output Number Format Selector (1,234.56 vs 1.234,56)
+                // Card 1 of 4: Output Number Format Selector (1,234.56 vs 1.234,56)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -597,9 +603,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 3: Multiplication Sign Selector (× vs *)
+                // Card 2 of 4: Multiplication Sign Selector (× vs *)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -650,6 +656,64 @@ fun SettingsBottomSheet(
                                     onSelectMultiplicationSignStyle(
                                         MultiplicationSignStyle.ASTERISK,
                                     )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 3 of 4: Percentage Behavior Selector (Relative vs Literal)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = pctModeTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = pctModeSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = pctModeRelative,
+                                selected = themePreferences.percentageMode ==
+                                    PercentageMode.RELATIVE,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectPercentageMode(PercentageMode.RELATIVE)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = pctModeLiteral,
+                                selected = themePreferences.percentageMode ==
+                                    PercentageMode.LITERAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectPercentageMode(PercentageMode.LITERAL)
                                 },
                                 modifier = Modifier.weight(1f),
                             )

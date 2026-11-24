@@ -7,6 +7,7 @@ import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
@@ -25,6 +26,10 @@ interface CalcEngineGateway {
     fun setAngleMode(unit: AngleUnit) {}
 
     fun getAngleMode(): AngleUnit = AngleUnit.RAD
+
+    fun setPercentageMode(mode: PercentageMode) {}
+
+    fun getPercentageMode(): PercentageMode = PercentageMode.RELATIVE
 
     fun listVariables(): List<SessionVariable> = emptyList()
 

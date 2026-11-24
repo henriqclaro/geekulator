@@ -19,6 +19,7 @@ import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
@@ -40,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -78,6 +80,9 @@ class CalculatorViewModel(
     fun syncSessionFromStorage() {
         viewModelScope.launch {
             val (restored, convPrefs) = withContext(evalDispatcher) {
+                val savedTheme = themePreferencesRepository.preferencesFlow.first()
+                _themePreferences.value = savedTheme
+                engine.setPercentageMode(savedTheme.percentageMode)
                 sessionPersistenceRepository.restoreIntoEngine(engine) to
                     converterPreferencesRepository.getSavedPreferences()
             }
@@ -1008,10 +1013,29 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetPercentageMode(mode: PercentageMode) {
+        _themePreferences.update { it.copy(percentageMode = mode) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setPercentageMode(mode)
+            engine.setPercentageMode(mode)
+            val expr = _uiState.value.expression
+            if (expr.isNotBlank()) {
+                withContext(Dispatchers.Main.immediate) {
+                    updateExpressionInternal(
+                        newExpression = expr,
+                        newCursor = _uiState.value.cursorPosition,
+                        newActiveSlot = _uiState.value.activeSlotRange,
+                    )
+                }
+            }
+        }
+    }
+
     fun onResetThemeDefaults() {
         _themePreferences.value = UserThemePreferences()
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.resetToDefaults()
+            engine.setPercentageMode(PercentageMode.RELATIVE)
         }
     }
 

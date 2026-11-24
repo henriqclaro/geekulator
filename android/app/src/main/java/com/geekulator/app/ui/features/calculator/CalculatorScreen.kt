@@ -80,6 +80,7 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
@@ -162,6 +163,7 @@ fun CalculatorScreen(
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
+    onSelectPercentageMode: (PercentageMode) -> Unit = {},
     onResetThemeDefaults: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
@@ -352,6 +354,7 @@ fun CalculatorScreen(
             onSelectLanguageMode = onSelectLanguageMode,
             onSelectNumberFormatStyle = onSelectNumberFormatStyle,
             onSelectMultiplicationSignStyle = onSelectMultiplicationSignStyle,
+            onSelectPercentageMode = onSelectPercentageMode,
             onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
         )

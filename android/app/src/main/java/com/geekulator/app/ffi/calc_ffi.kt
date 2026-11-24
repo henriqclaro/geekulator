@@ -701,6 +701,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_list_functions(
@@ -712,6 +714,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_set_percentage_mode(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_variable(
     ): Int
@@ -773,6 +777,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_get_angle_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_get_percentage_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_list_functions(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -784,6 +790,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_calc_ffi_fn_method_calcengine_set_percentage_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_calc_ffi_fn_method_calcengine_set_variable(`ptr`: Long,`name`: RustBuffer.ByValue,`expr`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -952,6 +960,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode() and 0xFFFF) != 33525) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode() and 0xFFFF) != 56948) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_import_session_json() and 0xFFFF) != 61009) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -968,6 +979,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_percentage_mode() and 0xFFFF) != 24669) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_variable() and 0xFFFF) != 4861) {
@@ -1390,6 +1404,8 @@ public interface CalcEngineInterface {
     
     fun `getAngleMode`(): FfiAngleMode
     
+    fun `getPercentageMode`(): FfiPercentageMode
+    
     fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
     
     fun `listFunctions`(): List<FfiSessionFunction>
@@ -1401,6 +1417,8 @@ public interface CalcEngineInterface {
     fun `samplePlots`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
     
     fun `setAngleMode`(`mode`: FfiAngleMode)
+    
+    fun `setPercentageMode`(`mode`: FfiPercentageMode)
     
     fun `setVariable`(`name`: kotlin.String, `expr`: kotlin.String): EvalResult
     
@@ -1695,6 +1713,19 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `getPercentageMode`(): FfiPercentageMode {
+            return FfiConverterTypeFfiPercentageMode.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_get_percentage_mode(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
     override fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
@@ -1774,6 +1805,19 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterTypeFfiAngleMode.lower(`mode`),_status)
+}
+    }
+    
+    
+
+    override fun `setPercentageMode`(`mode`: FfiPercentageMode)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_set_percentage_mode(
+        it,
+        
+        FfiConverterTypeFfiPercentageMode.lower(`mode`),_status)
 }
     }
     
@@ -3561,6 +3605,42 @@ public object FfiConverterTypeFfiFeaturePointKind: FfiConverterRustBuffer<FfiFea
     override fun allocationSize(value: FfiFeaturePointKind) = 4UL
 
     override fun write(value: FfiFeaturePointKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiPercentageMode {
+    
+    RELATIVE,
+    LITERAL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPercentageMode: FfiConverterRustBuffer<FfiPercentageMode> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiPercentageMode.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiPercentageMode) = 4UL
+
+    override fun write(value: FfiPercentageMode, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

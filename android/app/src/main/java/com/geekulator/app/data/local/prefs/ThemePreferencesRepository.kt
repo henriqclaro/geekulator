@@ -13,6 +13,7 @@ import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -50,6 +51,8 @@ interface ThemePreferencesRepository {
     suspend fun setNumberFormatStyle(style: NumberFormatStyle)
 
     suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle)
+
+    suspend fun setPercentageMode(mode: PercentageMode)
 
     suspend fun resetToDefaults()
 }
@@ -92,6 +95,9 @@ class DataStoreThemePreferencesRepository(
                 val multiplicationSign = prefs[KEY_MULTIPLICATION_SIGN]
                     ?.let { raw -> MultiplicationSignStyle.entries.firstOrNull { it.name == raw } }
                     ?: MultiplicationSignStyle.CROSS
+                val percentageMode = prefs[KEY_PERCENTAGE_MODE]
+                    ?.let { raw -> PercentageMode.entries.firstOrNull { it.name == raw } }
+                    ?: PercentageMode.RELATIVE
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -104,6 +110,7 @@ class DataStoreThemePreferencesRepository(
                     languageMode = language,
                     numberFormatStyle = numberFormat,
                     multiplicationSignStyle = multiplicationSign,
+                    percentageMode = percentageMode,
                 )
             }
 
@@ -149,6 +156,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_MULTIPLICATION_SIGN] = style.name }
     }
 
+    override suspend fun setPercentageMode(mode: PercentageMode) {
+        dataStore.edit { prefs -> prefs[KEY_PERCENTAGE_MODE] = mode.name }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -164,6 +175,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_LANGUAGE_MODE = stringPreferencesKey("language_mode")
         val KEY_NUMBER_FORMAT = stringPreferencesKey("number_format_style")
         val KEY_MULTIPLICATION_SIGN = stringPreferencesKey("multiplication_sign_style")
+        val KEY_PERCENTAGE_MODE = stringPreferencesKey("percentage_mode")
     }
 }
 
@@ -211,6 +223,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setMultiplicationSignStyle(style: MultiplicationSignStyle) {
         state.update { it.copy(multiplicationSignStyle = style) }
+    }
+
+    override suspend fun setPercentageMode(mode: PercentageMode) {
+        state.update { it.copy(percentageMode = mode) }
     }
 
     override suspend fun resetToDefaults() {

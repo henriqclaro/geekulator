@@ -34,21 +34,30 @@ class CalcErrorMapper {
                 EvalMode.COMMIT -> LocalizedError(R.string.error_cancelled)
             }
 
-            is CalcError.Syntax -> mapSyntax(error)
+            is CalcError.Syntax -> when {
+                mode == EvalMode.PREVIEW && isTransientPreviewSyntax(error.kind) -> null
+                else -> mapSyntax(error)
+            }
             CalcError.DivisionByZero -> LocalizedError(R.string.error_division_by_zero)
             is CalcError.ResourceLimitExceeded -> mapResourceLimit(error.kind)
             CalcError.IndeterminateOrNonReal ->
                 LocalizedError(R.string.error_indeterminate_or_non_real)
 
-            is CalcError.UndefinedIdentifier -> LocalizedError(
-                messageRes = R.string.error_undefined_identifier,
-                formatArgs = listOf(error.name),
-            )
+            is CalcError.UndefinedIdentifier -> when (mode) {
+                EvalMode.PREVIEW -> null
+                EvalMode.COMMIT -> LocalizedError(
+                    messageRes = R.string.error_undefined_identifier,
+                    formatArgs = listOf(error.name),
+                )
+            }
 
-            is CalcError.WrongArgumentCount -> LocalizedError(
-                messageRes = R.string.error_wrong_arg_count,
-                formatArgs = listOf(error.name, error.expected, error.found),
-            )
+            is CalcError.WrongArgumentCount -> when (mode) {
+                EvalMode.PREVIEW -> null
+                EvalMode.COMMIT -> LocalizedError(
+                    messageRes = R.string.error_wrong_arg_count,
+                    formatArgs = listOf(error.name, error.expected, error.found),
+                )
+            }
 
             CalcError.DomainError -> LocalizedError(R.string.error_domain)
             CalcError.InvalidDefinition -> LocalizedError(R.string.error_invalid_definition)
@@ -75,6 +84,18 @@ class CalcErrorMapper {
 
     fun mapCommit(error: CalcError): LocalizedError =
         requireNotNull(map(error, EvalMode.COMMIT))
+
+    private fun isTransientPreviewSyntax(kind: SyntaxErrorKind): Boolean = when (kind) {
+        SyntaxErrorKind.TRAILING_OPERATOR,
+        SyntaxErrorKind.UNEXPECTED_EOF,
+        SyntaxErrorKind.UNCLOSED_PARENTHESIS,
+        -> true
+
+        SyntaxErrorKind.UNEXPECTED_TOKEN,
+        SyntaxErrorKind.UNEXPECTED_CLOSING_PARENTHESIS,
+        SyntaxErrorKind.INVALID_NUMBER,
+        -> false
+    }
 
     private fun mapSyntax(error: CalcError.Syntax): LocalizedError {
         val displayPosition = error.position.coerceIn(0, Int.MAX_VALUE - 1) + 1

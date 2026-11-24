@@ -151,6 +151,10 @@
     <string name="settings_mul_sign_subtitle">Wähle die Haupttaste auf der Tastatur (das andere bleibt sekundär)</string>
     <string name="settings_mul_sign_cross">×</string>
     <string name="settings_mul_sign_asterisk">*</string>
+    <string name="settings_percentage_mode_title">Prozentverhalten</string>
+    <string name="settings_percentage_mode_subtitle" formatted="false">Relativ: 9 + 5% = 9,45 · Literal: 9 + 5% = 9,05</string>
+    <string name="settings_percentage_mode_relative">Relativ</string>
+    <string name="settings_percentage_mode_literal">Literal</string>
     <string name="settings_reset_defaults">Standard wiederherstellen</string>
     <string name="action_close">Schließen</string>
 

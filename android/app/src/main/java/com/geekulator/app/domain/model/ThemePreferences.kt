@@ -36,6 +36,11 @@ enum class MultiplicationSignStyle {
     ASTERISK,
 }
 
+enum class PercentageMode {
+    RELATIVE,
+    LITERAL,
+}
+
 enum class MotionBounceMode(
     val pressedScale: Float,
     val dampingRatio: Float,
@@ -70,4 +75,5 @@ data class UserThemePreferences(
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
+    val percentageMode: PercentageMode = PercentageMode.RELATIVE,
 )

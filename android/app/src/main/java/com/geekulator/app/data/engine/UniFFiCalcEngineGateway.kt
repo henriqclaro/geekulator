@@ -12,6 +12,7 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FeaturePointKind
+import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.PlotPoint
@@ -33,6 +34,7 @@ import com.geekulator.app.ffi.FfiCalcError
 import com.geekulator.app.ffi.FfiDistributionKind
 import com.geekulator.app.ffi.FfiEvalValue
 import com.geekulator.app.ffi.FfiFeaturePointKind
+import com.geekulator.app.ffi.FfiPercentageMode
 import com.geekulator.app.ffi.FfiPlotFeaturePoint
 import com.geekulator.app.ffi.FfiRegressionKind
 import com.geekulator.app.ffi.FfiResourceLimitKind
@@ -103,6 +105,29 @@ class UniFFiCalcEngineGateway(
             mapAngleFromFfi(engineLazy.value.getAngleMode())
         } catch (_: InternalException) {
             AngleUnit.RAD
+        }
+    }
+
+    override fun setPercentageMode(mode: PercentageMode) {
+        try {
+            val ffiMode = when (mode) {
+                PercentageMode.RELATIVE -> FfiPercentageMode.RELATIVE
+                PercentageMode.LITERAL -> FfiPercentageMode.LITERAL
+            }
+            engineLazy.value.setPercentageMode(ffiMode)
+        } catch (_: InternalException) {
+            // No-op if native engine failed to initialize
+        }
+    }
+
+    override fun getPercentageMode(): PercentageMode {
+        return try {
+            when (engineLazy.value.getPercentageMode()) {
+                FfiPercentageMode.RELATIVE -> PercentageMode.RELATIVE
+                FfiPercentageMode.LITERAL -> PercentageMode.LITERAL
+            }
+        } catch (_: InternalException) {
+            PercentageMode.RELATIVE
         }
     }
 
