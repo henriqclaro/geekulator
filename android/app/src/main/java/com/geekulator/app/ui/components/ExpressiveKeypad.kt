@@ -233,7 +233,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "7",
                     secondaryGlyph = "sin",
                     secondaryInsert = "sin(",
-                    variants = listOf("sin(", "sinh(", "asin("),
+                    variants = listOf("sin(", "csc(", "sinh(", "asin("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -241,7 +241,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "8",
                     secondaryGlyph = "cos",
                     secondaryInsert = "cos(",
-                    variants = listOf("cos(", "cosh(", "acos("),
+                    variants = listOf("cos(", "sec(", "cosh(", "acos("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -249,7 +249,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "9",
                     secondaryGlyph = "tan",
                     secondaryInsert = "tan(",
-                    variants = listOf("tan(", "tanh(", "atan("),
+                    variants = listOf("tan(", "cot(", "tanh(", "atan("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -299,7 +299,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "1",
                     secondaryGlyph = "asin",
                     secondaryInsert = "asin(",
-                    variants = listOf("asin(", "asinh("),
+                    variants = listOf("asin(", "acsc(", "asinh(", "acsch("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -307,7 +307,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "2",
                     secondaryGlyph = "acos",
                     secondaryInsert = "acos(",
-                    variants = listOf("acos(", "acosh("),
+                    variants = listOf("acos(", "asec(", "acosh(", "asech("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -315,7 +315,7 @@ object DefaultKeypadLayout {
                     primaryGlyph = "3",
                     secondaryGlyph = "atan",
                     secondaryInsert = "atan(",
-                    variants = listOf("atan(", "atanh("),
+                    variants = listOf("atan(", "acot(", "atanh(", "acoth("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
                 KeypadKeySpec(
@@ -397,11 +397,11 @@ object DefaultKeypadLayout {
             ),
             KeypadKeySpec(
                 id = "ctx_r5c3",
-                primaryGlyph = "x",
-                primaryInsert = "x",
-                secondaryGlyph = "y",
-                secondaryInsert = "y",
-                variants = listOf("y", "t", "θ", "n"),
+                primaryGlyph = "!",
+                primaryInsert = "!",
+                secondaryGlyph = "Γ",
+                secondaryInsert = "gamma(",
+                variants = listOf("gamma(", "x", "y", "n"),
                 toneRole = KeyToneRole.CONTEXTUAL,
             ),
         )

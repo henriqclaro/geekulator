@@ -208,6 +208,10 @@ class CalculatorExpressiveUiTest {
         }
 
         // Verify exact contextual slots for each mode
+        val sciRows = DefaultKeypadLayout.rowsFor(KeypadContext.SCIENTIFIC)
+        assertEquals("!", sciRows[4][2].primaryGlyph)
+        assertEquals("Γ", sciRows[4][2].secondaryGlyph)
+
         val complexRows = DefaultKeypadLayout.rowsFor(KeypadContext.COMPLEX)
         assertEquals("∠", complexRows[2][4].primaryGlyph)
         assertEquals("i", complexRows[4][2].primaryGlyph)
