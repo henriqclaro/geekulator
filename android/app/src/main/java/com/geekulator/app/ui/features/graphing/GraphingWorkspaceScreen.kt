@@ -300,6 +300,21 @@ fun GraphingWorkspaceScreen(
         }
     }
 
+    // Smooth pop-in animation for peaks/roots/intersections after pan or zoom refinement
+    val featurePointsPopProgress = remember { Animatable(1f) }
+    LaunchedEffect(state.batchRevision, allFeatures.isNotEmpty()) {
+        if (entryAnimationCompleted && allFeatures.isNotEmpty()) {
+            featurePointsPopProgress.snapTo(0f)
+            featurePointsPopProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.68f,
+                    stiffness = 420f,
+                ),
+            )
+        }
+    }
+
     // Always read latest viewport/callbacks inside Unit-keyed pointerInput so pan & pinch never restart mid-gesture
     val latestViewport by rememberUpdatedState(state.viewport)
     val latestCanvasSize by rememberUpdatedState(canvasSize)
@@ -882,8 +897,11 @@ fun GraphingWorkspaceScreen(
                                         }
                                     }
 
-                                    // Feature markers fade in gently as curves finish drawing
-                                    val markerAlpha = ((entryProgress - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                                    // Feature markers fade & spring-pop smoothly on tab entry AND after pan/zoom refinement
+                                    val entryMarkerAlpha = ((entryProgress - 0.65f) / 0.35f).coerceIn(0f, 1f)
+                                    val popProgress = featurePointsPopProgress.value.coerceIn(0f, 1.15f)
+                                    val markerAlpha = (entryMarkerAlpha * popProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                                    val radiusScale = 0.35f + 0.65f * popProgress
                                     val features = featuresState.value
                                     val selectedFeature = selectedFeatureState.value
                                     if (markerAlpha > 0f) {
@@ -901,7 +919,8 @@ fun GraphingWorkspaceScreen(
                                                 FeaturePointKind.LOCAL_MIN,
                                                 FeaturePointKind.LOCAL_MAX -> colors.tertiary
                                             }
-                                            val outerR = if (isSelected) 8.dp.toPx() else 5.dp.toPx()
+                                            val outerR = (if (isSelected) 8.dp.toPx() else 5.dp.toPx()) * radiusScale
+                                            val innerR = (if (isSelected) 4.dp.toPx() else 2.4.dp.toPx()) * radiusScale
                                             drawCircle(
                                                 color = ringColor.copy(alpha = ringColor.alpha * markerAlpha),
                                                 radius = outerR,
@@ -909,7 +928,7 @@ fun GraphingWorkspaceScreen(
                                             )
                                             drawCircle(
                                                 color = markerFill.copy(alpha = markerAlpha),
-                                                radius = if (isSelected) 4.dp.toPx() else 2.4.dp.toPx(),
+                                                radius = innerR,
                                                 center = Offset(sx, sy),
                                             )
                                         }
