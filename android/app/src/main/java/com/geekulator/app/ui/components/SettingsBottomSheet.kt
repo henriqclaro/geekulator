@@ -1,10 +1,9 @@
 package com.geekulator.app.ui.components
 
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -58,6 +57,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -787,182 +787,202 @@ private fun NavigationTabsReorderSection(
     val orderedPlugins = remember(allPlugins, themePreferences.tabOrder) {
         themePreferences.orderedAllFeatures(allPlugins)
     }
-    val latestOrder by rememberUpdatedState(orderedPlugins.map { it.feature })
-    val latestOnReorder by rememberUpdatedState(onReorderTabs)
-    val latestHaptics by rememberUpdatedState(themePreferences.hapticsEnabled)
-
+    val pluginByFeature = remember(allPlugins) {
+        allPlugins.associateBy { it.feature }
+    }
+    var localOrder by remember { mutableStateOf(orderedPlugins.map { it.feature }) }
     var draggedFeature by remember { mutableStateOf<CalculatorFeature?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var rowHeightPx by remember { mutableFloatStateOf(with(density) { 58.dp.toPx() }) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        orderedPlugins.forEachIndexed { index, plugin ->
-            val feature = plugin.feature
-            val isExpression = feature == CalculatorFeature.EXPRESSION
-            val isEnabled = isExpression || feature !in themePreferences.disabledTabs
-            val isDragging = draggedFeature == feature
-            val dragScale by animateFloatAsState(
-                targetValue = if (isDragging) 1.025f else 1f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                label = "tab_drag_scale",
-            )
-            val rowBg by animateColorAsState(
-                targetValue = if (isDragging) {
-                    colors.surfaceContainerHighest
-                } else {
-                    colors.surfaceContainer
-                },
-                animationSpec = tween(140),
-                label = "tab_row_bg",
-            )
-            val shape = ExpressiveShapeDefaults.byIndex(index = index, size = orderedPlugins.size)
-            val tabLabel = stringResource(plugin.labelResId)
-            val dragDesc = stringResource(R.string.cd_drag_reorder_tab, tabLabel)
+    // Sync external DataStore order into localOrder only when not actively dragging
+    LaunchedEffect(orderedPlugins, draggedFeature) {
+        if (draggedFeature == null) {
+            localOrder = orderedPlugins.map { it.feature }
+        }
+    }
 
-            Surface(
-                shape = shape,
-                color = rowBg,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .zIndex(if (isDragging) 2f else 0f)
-                    .onSizeChanged { size ->
-                        if (size.height > 0) {
-                            rowHeightPx = size.height.toFloat() + with(density) { 3.dp.toPx() }
-                        }
-                    }
-                    .graphicsLayer {
-                        translationY = if (isDragging) dragOffsetY else 0f
-                        scaleX = dragScale
-                        scaleY = dragScale
-                        alpha = if (isEnabled || isDragging) 1f else 0.58f
+    val latestOnReorder by rememberUpdatedState(onReorderTabs)
+    val latestHaptics by rememberUpdatedState(themePreferences.hapticsEnabled)
+
+    val displayedPlugins = remember(localOrder, pluginByFeature) {
+        localOrder.mapNotNull { pluginByFeature[it] }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        displayedPlugins.forEachIndexed { index, plugin ->
+            val feature = plugin.feature
+            key(feature) {
+                val isExpression = feature == CalculatorFeature.EXPRESSION
+                val isEnabled = isExpression || feature !in themePreferences.disabledTabs
+                val isDragging = draggedFeature == feature
+                val dragScale by animateFloatAsState(
+                    targetValue = if (isDragging) 1.025f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "tab_drag_scale",
+                )
+                val rowBg by animateColorAsState(
+                    targetValue = if (isDragging) {
+                        colors.surfaceContainerHighest
+                    } else {
+                        colors.surfaceContainer
                     },
-            ) {
-                Row(
+                    animationSpec = tween(140),
+                    label = "tab_row_bg",
+                )
+                val shape = ExpressiveShapeDefaults.byIndex(index = index, size = displayedPlugins.size)
+                val tabLabel = stringResource(plugin.labelResId)
+                val dragDesc = stringResource(R.string.cd_drag_reorder_tab, tabLabel)
+
+                Surface(
+                    shape = shape,
+                    color = rowBg,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .zIndex(if (isDragging) 2f else 0f)
+                        .onSizeChanged { size ->
+                            if (size.height > 0) {
+                                rowHeightPx = size.height.toFloat() + with(density) { 3.dp.toPx() }
+                            }
+                        }
+                        .graphicsLayer {
+                            translationY = if (isDragging) dragOffsetY else 0f
+                            scaleX = dragScale
+                            scaleY = dragScale
+                            alpha = if (isEnabled || isDragging) 1f else 0.58f
+                        },
                 ) {
-                    // Dedicated vertical drag handle (consumes touch so outer scroll/sheet won't interfere)
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .semantics { contentDescription = dragDesc }
-                            .pointerInput(feature) {
-                                detectVerticalDragGestures(
-                                    onDragStart = {
-                                        draggedFeature = feature
-                                        dragOffsetY = 0f
-                                        if (latestHaptics) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        draggedFeature = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onDragCancel = {
-                                        draggedFeature = null
-                                        dragOffsetY = 0f
-                                    },
-                                    onVerticalDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragOffsetY += dragAmount
-                                        val step = rowHeightPx.coerceAtLeast(48f)
-                                        var order = latestOrder.toMutableList()
-                                        var curIdx = order.indexOf(feature)
-                                        if (curIdx < 0) return@detectVerticalDragGestures
-
-                                        var moved = false
-                                        while (dragOffsetY > step * 0.55f && curIdx < order.lastIndex) {
-                                            val next = order[curIdx + 1]
-                                            order[curIdx + 1] = feature
-                                            order[curIdx] = next
-                                            curIdx += 1
-                                            dragOffsetY -= step
-                                            moved = true
-                                        }
-                                        while (dragOffsetY < -step * 0.55f && curIdx > 0) {
-                                            val prev = order[curIdx - 1]
-                                            order[curIdx - 1] = feature
-                                            order[curIdx] = prev
-                                            curIdx -= 1
-                                            dragOffsetY += step
-                                            moved = true
-                                        }
-                                        if (moved) {
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Dedicated vertical drag handle inside key(feature) so swaps never cancel the active gesture
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .semantics { contentDescription = dragDesc }
+                                .pointerInput(feature) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            draggedFeature = feature
+                                            dragOffsetY = 0f
                                             if (latestHaptics) {
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.TextHandleMove,
-                                                )
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             }
-                                            latestOnReorder(order)
-                                        }
-                                    },
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = GeekulatorIcons.DragHandle,
-                            contentDescription = null,
-                            tint = if (isDragging) colors.primary else colors.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                                        },
+                                        onDragEnd = {
+                                            val committed = localOrder
+                                            draggedFeature = null
+                                            dragOffsetY = 0f
+                                            latestOnReorder(committed)
+                                        },
+                                        onDragCancel = {
+                                            val committed = localOrder
+                                            draggedFeature = null
+                                            dragOffsetY = 0f
+                                            latestOnReorder(committed)
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetY += dragAmount
+                                            val step = rowHeightPx.coerceAtLeast(48f)
+                                            val mutable = localOrder.toMutableList()
+                                            var curIdx = mutable.indexOf(feature)
+                                            if (curIdx < 0) return@detectVerticalDragGestures
 
-                    // Tab workspace icon badge
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isEnabled) colors.primaryContainer else colors.surfaceContainerHigh,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = plugin.icon,
-                            contentDescription = null,
-                            tint = if (isEnabled) {
-                                colors.onPrimaryContainer
-                            } else {
-                                colors.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = tabLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onSurface,
-                        )
-                        if (isExpression) {
-                            Text(
-                                text = stringResource(R.string.settings_tab_always_enabled),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.onSurfaceVariant,
+                                            var moved = false
+                                            while (dragOffsetY > step * 0.5f && curIdx < mutable.lastIndex) {
+                                                val next = mutable[curIdx + 1]
+                                                mutable[curIdx + 1] = feature
+                                                mutable[curIdx] = next
+                                                curIdx += 1
+                                                dragOffsetY -= step
+                                                moved = true
+                                            }
+                                            while (dragOffsetY < -step * 0.5f && curIdx > 0) {
+                                                val prev = mutable[curIdx - 1]
+                                                mutable[curIdx - 1] = feature
+                                                mutable[curIdx] = prev
+                                                curIdx -= 1
+                                                dragOffsetY += step
+                                                moved = true
+                                            }
+                                            if (moved) {
+                                                localOrder = mutable.toList()
+                                                if (latestHaptics) {
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.DragHandle,
+                                contentDescription = null,
+                                tint = if (isDragging) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                    }
 
-                    Switch(
-                        checked = isEnabled,
-                        enabled = !isExpression,
-                        onCheckedChange = { checked ->
-                            if (themePreferences.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        // Tab workspace icon badge
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isEnabled) colors.primaryContainer else colors.surfaceContainerHigh,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = plugin.icon,
+                                contentDescription = null,
+                                tint = if (isEnabled) {
+                                    colors.onPrimaryContainer
+                                } else {
+                                    colors.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tabLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.onSurface,
+                            )
+                            if (isExpression) {
+                                Text(
+                                    text = stringResource(R.string.settings_tab_always_enabled),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                )
                             }
-                            onToggleTabEnabled(feature, checked)
-                        },
-                    )
+                        }
+
+                        Switch(
+                            checked = isEnabled,
+                            enabled = !isExpression,
+                            onCheckedChange = { checked ->
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onToggleTabEnabled(feature, checked)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -1206,7 +1226,6 @@ fun HistoryTopSheet(
     val dismissThresholdPx = remember(density) { with(density) { 64.dp.toPx() } }
 
     var dragOffsetPx by remember(visible) { mutableFloatStateOf(0f) }
-    val predictiveBackProgress = remember(visible) { Animatable(0f) }
     val animatedDragOffset by animateFloatAsState(
         targetValue = dragOffsetPx,
         animationSpec = spring(
@@ -1216,21 +1235,8 @@ fun HistoryTopSheet(
         label = "history_top_sheet_drag",
     )
 
-    PredictiveBackHandler(enabled = visible) { progress ->
-        try {
-            progress.collect { event ->
-                predictiveBackProgress.snapTo(event.progress)
-            }
-            onDismiss()
-        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
-            predictiveBackProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
+    BackHandler(enabled = visible) {
+        onDismiss()
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -1243,12 +1249,7 @@ fun HistoryTopSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        MaterialTheme.colorScheme.scrim.copy(
-                            alpha = (0.42f * (1f - predictiveBackProgress.value * 0.65f))
-                                .coerceIn(0f, 0.42f),
-                        ),
-                    )
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1281,12 +1282,7 @@ fun HistoryTopSheet(
                     .fillMaxWidth()
                     .fillMaxHeight(0.72f)
                     .graphicsLayer {
-                        val backP = predictiveBackProgress.value
-                        val backLiftPx = backP * 120.dp.toPx()
-                        translationY = (animatedDragOffset - backLiftPx).coerceAtMost(0f)
-                        val s = 1f - backP * 0.04f
-                        scaleX = s
-                        scaleY = s
+                        translationY = animatedDragOffset.coerceAtMost(0f)
                     },
                 shape = ExpressionDisplayShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,

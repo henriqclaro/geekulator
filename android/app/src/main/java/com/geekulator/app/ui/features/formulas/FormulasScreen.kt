@@ -1,10 +1,9 @@
 package com.geekulator.app.ui.features.formulas
 
-import androidx.activity.BackEventCompat
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -132,27 +131,9 @@ fun FormulasScreen(
         state.allFormulas.find { it.id == state.activeFormulaId }
     }
 
-    val solverBackProgress = remember { Animatable(0f) }
-    var solverBackEdge by remember { mutableStateOf(BackEventCompat.EDGE_LEFT) }
-
-    // Predictive Back while inside a specific formula solver to return smoothly to the catalog
-    PredictiveBackHandler(enabled = activeFormula != null) { progress ->
-        try {
-            progress.collect { event ->
-                solverBackEdge = event.swipeEdge
-                solverBackProgress.snapTo(event.progress)
-            }
-            onCloseFormula()
-            solverBackProgress.snapTo(0f)
-        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
-            solverBackProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
+    // Intercept system Back while inside a specific formula solver to return to the catalog
+    BackHandler(enabled = activeFormula != null) {
+        onCloseFormula()
     }
 
     AnimatedContent(
@@ -173,38 +154,20 @@ fun FormulasScreen(
                 onOpenFormula = onOpenFormula,
             )
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val p = solverBackProgress.value
-                        if (p > 0f) {
-                            val s = 1f - p * 0.08f
-                            scaleX = s
-                            scaleY = s
-                            val dir = if (solverBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                            translationX = dir * p * 44.dp.toPx()
-                            alpha = (1f - p * 0.22f).coerceIn(0.65f, 1f)
-                            shape = RoundedCornerShape((p * 28f).dp)
-                            clip = true
-                        }
-                    },
-            ) {
-                FormulaSolverView(
-                    formula = formula,
-                    state = state,
-                    onBack = onCloseFormula,
-                    onSelectTargetVar = onSelectTargetVar,
-                    onFocusVar = onFocusVar,
-                    onCursorChanged = onCursorChanged,
-                    onKeypadToken = onKeypadToken,
-                    onKeypadBackspace = onKeypadBackspace,
-                    onKeypadClear = onKeypadClear,
-                    onToggleSign = onToggleSign,
-                    onUnitSelected = onUnitSelected,
-                    onSendToExpression = onSendToExpression,
-                )
-            }
+            FormulaSolverView(
+                formula = formula,
+                state = state,
+                onBack = onCloseFormula,
+                onSelectTargetVar = onSelectTargetVar,
+                onFocusVar = onFocusVar,
+                onCursorChanged = onCursorChanged,
+                onKeypadToken = onKeypadToken,
+                onKeypadBackspace = onKeypadBackspace,
+                onKeypadClear = onKeypadClear,
+                onToggleSign = onToggleSign,
+                onUnitSelected = onUnitSelected,
+                onSendToExpression = onSendToExpression,
+            )
         }
     }
 }
@@ -646,7 +609,7 @@ private fun FormulaSolverView(
                 onSendToExpression = onSendToExpression,
             )
 
-            // Known Parameter Cards & Unit Pickers
+            // Known Parameter Cards & Unit Pickers (animated in sync with isolated variable changes)
             Text(
                 text = stringResource(R.string.formulas_known_params),
                 style = MaterialTheme.typography.labelMedium,
@@ -654,37 +617,49 @@ private fun FormulaSolverView(
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                knownSpecs.forEachIndexed { idx, spec ->
-                    val shape = ExpressiveShapeDefaults.byIndex(
-                        index = idx,
-                        size = knownSpecs.size,
-                        outerCorner = 18.dp,
-                        innerCorner = 6.dp,
-                    )
-                    val isFocused = state.focusedVar == spec.symbol
-                    val currentValue = state.knownValues[spec.symbol].orEmpty()
-                    val currentUnit = state.knownUnits[spec.symbol] ?: spec.defaultUnit
-                    val isUnitExpanded = expandedUnitVar == spec.symbol
+            AnimatedContent(
+                targetState = activeTarget,
+                transitionSpec = { sharedAxisXTransform(forward = state.isolationTransitionForward) },
+                label = "formula_known_params_transition",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(animationSpec = M3MotionTokens.defaultSpatial()),
+            ) { isolatedSymbol ->
+                val animatedKnownSpecs = remember(formula.variables, isolatedSymbol) {
+                    formula.variables.filter { it.symbol != isolatedSymbol }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    animatedKnownSpecs.forEachIndexed { idx, spec ->
+                        val shape = ExpressiveShapeDefaults.byIndex(
+                            index = idx,
+                            size = animatedKnownSpecs.size,
+                            outerCorner = 18.dp,
+                            innerCorner = 6.dp,
+                        )
+                        val isFocused = state.focusedVar == spec.symbol
+                        val currentValue = state.knownValues[spec.symbol].orEmpty()
+                        val currentUnit = state.knownUnits[spec.symbol] ?: spec.defaultUnit
+                        val isUnitExpanded = expandedUnitVar == spec.symbol
 
-                    FormulaParameterCard(
-                        spec = spec,
-                        value = currentValue,
-                        cursor = if (isFocused) state.focusedCursor else currentValue.length,
-                        selectedUnit = currentUnit,
-                        focused = isFocused,
-                        unitPickerExpanded = isUnitExpanded,
-                        shape = shape,
-                        onFocus = { onFocusVar(spec.symbol) },
-                        onCursorChanged = onCursorChanged,
-                        onToggleUnitPicker = {
-                            expandedUnitVar = if (isUnitExpanded) null else spec.symbol
-                        },
-                        onSelectUnit = { unit ->
-                            onUnitSelected(spec.symbol, unit)
-                            expandedUnitVar = null
-                        },
-                    )
+                        FormulaParameterCard(
+                            spec = spec,
+                            value = currentValue,
+                            cursor = if (isFocused) state.focusedCursor else currentValue.length,
+                            selectedUnit = currentUnit,
+                            focused = isFocused,
+                            unitPickerExpanded = isUnitExpanded,
+                            shape = shape,
+                            onFocus = { onFocusVar(spec.symbol) },
+                            onCursorChanged = onCursorChanged,
+                            onToggleUnitPicker = {
+                                expandedUnitVar = if (isUnitExpanded) null else spec.symbol
+                            },
+                            onSelectUnit = { unit ->
+                                onUnitSelected(spec.symbol, unit)
+                                expandedUnitVar = null
+                            },
+                        )
+                    }
                 }
             }
 
@@ -722,6 +697,7 @@ private fun FormulaHeroCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = M3MotionTokens.defaultSpatial())
             .expressiveContainer(
                 shape = RoundedCornerShape(24.dp),
                 containerColor = colors.surfaceContainerHigh,
@@ -789,6 +765,7 @@ private fun SolvedOutputCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = M3MotionTokens.defaultSpatial())
             .expressiveContainer(
                 shape = RoundedCornerShape(22.dp),
                 containerColor = colors.primaryContainer,
@@ -802,19 +779,25 @@ private fun SolvedOutputCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val labelText = if (targetSpec != null) {
-                "${targetSpec.displaySymbol} · ${stringResource(FormulaLocalization.varLabelResFor(targetSpec.labelKey))}"
-            } else {
-                stringResource(R.string.formulas_result_label)
-            }
-            Text(
-                text = labelText,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.onPrimaryContainer.copy(alpha = 0.8f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            AnimatedContent(
+                targetState = targetSpec,
+                transitionSpec = { sharedAxisXTransform(forward = state.isolationTransitionForward) },
+                label = "formula_solved_header_anim",
                 modifier = Modifier.weight(1f),
-            )
+            ) { spec ->
+                val labelText = if (spec != null) {
+                    "${spec.displaySymbol} · ${stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))}"
+                } else {
+                    stringResource(R.string.formulas_result_label)
+                }
+                Text(
+                    text = labelText,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             // Send to Expression action pill (with press scale animation)
             val sendTarget = primaryDisplay ?: isolatedPlain
@@ -870,15 +853,25 @@ private fun SolvedOutputCard(
         }
 
         AnimatedContent(
-            targetState = Triple(primaryDisplay, secondaryDisplay, evalRes?.ok == false && evalRes.error != null),
-            transitionSpec = { expressiveContentTransform() },
+            targetState = listOf(
+                targetSpec?.symbol,
+                primaryDisplay,
+                secondaryDisplay,
+                unitSuffix,
+                evalRes?.ok == false && evalRes.error != null,
+            ),
+            transitionSpec = { sharedAxisXTransform(forward = state.isolationTransitionForward) },
             label = "formula_solved_output_anim",
-        ) { (prim, sec, hasError) ->
+        ) { stateList ->
+            val prim = stateList[1] as? String
+            val sec = stateList[2] as? String
+            val unit = stateList[3] as? String
+            val hasError = stateList[4] as Boolean
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (prim != null) {
                     SelectionContainer {
                         Text(
-                            text = if (unitSuffix != null) "$prim $unitSuffix" else prim,
+                            text = if (unit != null) "$prim $unit" else prim,
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontFeatureSettings = "tnum",
                                 fontWeight = FontWeight.Bold,
@@ -890,7 +883,7 @@ private fun SolvedOutputCard(
                         SelectionContainer {
                             Text(
                                 text = "${stringResource(R.string.formulas_secondary_root)}: $sec" +
-                                    if (unitSuffix != null) " $unitSuffix" else "",
+                                    if (unit != null) " $unit" else "",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = colors.onPrimaryContainer.copy(alpha = 0.78f),
                             )

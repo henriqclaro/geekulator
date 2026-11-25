@@ -243,14 +243,14 @@ fun RichMathEditor(
     val directDragModifier = if (onHistoryDragDelta != null) {
         Modifier
             .nestedScroll(morphNestedScroll)
-            .pointerInput(onHistoryDragDelta, onHistoryDragEnd) {
+            .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
-                        onHistoryDragDelta(dragAmount)
+                        currentDragDelta?.invoke(dragAmount)
                     },
-                    onDragEnd = { onHistoryDragEnd?.invoke(0f) },
-                    onDragCancel = { onHistoryDragEnd?.invoke(0f) },
+                    onDragEnd = { currentDragEnd?.invoke(0f) },
+                    onDragCancel = { currentDragEnd?.invoke(0f) },
                 )
             }
     } else {

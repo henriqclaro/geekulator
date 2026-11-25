@@ -1,8 +1,6 @@
 package com.geekulator.app.ui.features.graphing
 
-import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -340,32 +338,15 @@ fun GraphingWorkspaceScreen(
     }
 
     val isEditing = editingFunctionIndex != null
-    val editBackProgress = remember { Animatable(0f) }
-    var editBackEdge by remember { mutableStateOf(BackEventCompat.EDGE_LEFT) }
 
     // Dismiss selected feature callout on Back when not editing a function
     BackHandler(enabled = !isEditing && state.selectedFeature != null) {
         onSelectFeature(null)
     }
 
-    // Predictive Back to close function editor & return to function list
-    PredictiveBackHandler(enabled = isEditing) { progress ->
-        try {
-            progress.collect { event ->
-                editBackEdge = event.swipeEdge
-                editBackProgress.snapTo(event.progress)
-            }
-            editingFunctionIndex = null
-            editBackProgress.snapTo(0f)
-        } catch (_: kotlin.coroutines.cancellation.CancellationException) {
-            editBackProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            )
-        }
+    // Back closes function editor & returns to function list
+    BackHandler(enabled = isEditing) {
+        editingFunctionIndex = null
     }
 
     Column(
@@ -1071,18 +1052,6 @@ fun GraphingWorkspaceScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .requiredHeight(editPanelHeight)
-                                    .graphicsLayer {
-                                        val p = editBackProgress.value
-                                        if (p > 0f) {
-                                            val s = 1f - p * 0.05f
-                                            scaleX = s
-                                            scaleY = s
-                                            val dir = if (editBackEdge == BackEventCompat.EDGE_LEFT) 1f else -1f
-                                            translationX = dir * p * 16.dp.toPx()
-                                            translationY = p * 32.dp.toPx()
-                                            alpha = (1f - p * 0.22f).coerceIn(0.6f, 1f)
-                                        }
-                                    }
                                     .padding(top = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
