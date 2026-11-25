@@ -158,6 +158,22 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
             },
             divide_by_two_pi: false,
         }),
+        "sigma_sb" => Some(PhysicalConstant {
+            symbol: "sigma_sb",
+            value_str: "5.670374419e-8",
+            dim: Dimension {
+                exps: [0, 1, -3, 0, -4, 0, 0, 0, 0],
+            },
+            divide_by_two_pi: false,
+        }),
+        "I_0" => Some(PhysicalConstant {
+            symbol: "I_0",
+            value_str: "1e-12",
+            dim: Dimension {
+                exps: [0, 1, -3, 0, 0, 0, 0, 0, 0],
+            },
+            divide_by_two_pi: false,
+        }),
         _ => None,
     }
 }
