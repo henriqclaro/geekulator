@@ -691,4 +691,53 @@
     <string name="settings_palette_forest_sage">Forest Sage</string>
     <string name="settings_palette_midnight_cyan">Midnight Cyan</string>
     <string name="settings_palette_graphite_mono">Graphite Mono</string>
+
+    <!-- Additional Power, Work, Math & Statistics Formula Titles -->
+    <string name="formula_title_phys_en_work_kinetic">Work-Kinetic Energy Theorem</string>
+    <string name="formula_title_phys_en_electric_work">Electric Work</string>
+    <string name="formula_title_phys_en_power_energy_time">Energy from Power &amp; Time</string>
+    <string name="formula_title_phys_em_power_ri2">Electric Power (R · I²)</string>
+    <string name="formula_title_phys_em_power_v2r">Electric Power (U² / R)</string>
+    <string name="formula_title_phys_em_resistors_series">Resistors in Series</string>
+    <string name="formula_title_phys_em_capacitor_energy">Capacitor Stored Energy</string>
+    <string name="formula_title_math_geo_prism_vol">Prism Volume</string>
+    <string name="formula_title_math_geo_pyramid_vol">Pyramid Volume</string>
+    <string name="formula_title_math_geo_cylinder_area">Cylinder Lateral Area</string>
+    <string name="formula_title_math_geo_sector_area">Circular Sector Area</string>
+    <string name="formula_title_math_geo_arc_length">Arc Length</string>
+    <string name="formula_title_math_alg_law_sines">Law of Sines</string>
+    <string name="formula_title_math_alg_gp_inf_sum">Infinite Geometric Series</string>
+    <string name="formula_title_math_alg_slope">Line Slope</string>
+    <string name="formula_title_math_alg_midpoint">Midpoint (1D)</string>
+    <string name="formula_title_math_stat_z_score">Z-Score (Standardization)</string>
+    <string name="formula_title_math_stat_std_error">Standard Error of the Mean</string>
+    <string name="formula_title_math_stat_coeff_variation">Coefficient of Variation</string>
+    <string name="formula_title_math_stat_variance_std">Variance &amp; Std. Deviation</string>
+    <string name="formula_title_math_stat_weighted_mean2">Weighted Mean (2 terms)</string>
+    <string name="formula_title_math_stat_cond_prob">Conditional Probability</string>
+
+    <!-- Additional Math & Statistics Formula Variables -->
+    <string name="formula_var_base_area">Base area</string>
+    <string name="formula_var_lateral_area">Lateral area</string>
+    <string name="formula_var_sector_area">Sector area</string>
+    <string name="formula_var_arc_length">Arc length</string>
+    <string name="formula_var_angle_beta">Angle β</string>
+    <string name="formula_var_slope">Slope</string>
+    <string name="formula_var_midpoint">Midpoint</string>
+    <string name="formula_var_z_score">Z-score</string>
+    <string name="formula_var_data_value">Value x</string>
+    <string name="formula_var_mean">Mean μ</string>
+    <string name="formula_var_std_deviation">Std. deviation σ</string>
+    <string name="formula_var_std_error">Standard error</string>
+    <string name="formula_var_sample_size">Sample size n</string>
+    <string name="formula_var_coeff_variation">Coeff. of variation (%)</string>
+    <string name="formula_var_variance">Variance</string>
+    <string name="formula_var_weighted_mean">Weighted mean</string>
+    <string name="formula_var_value_1">Value 1</string>
+    <string name="formula_var_value_2">Value 2</string>
+    <string name="formula_var_weight_1">Weight 1</string>
+    <string name="formula_var_weight_2">Weight 2</string>
+    <string name="formula_var_cond_prob">Conditional prob. P(A|B)</string>
+    <string name="formula_var_joint_prob">Joint prob. P(A∩B)</string>
+    <string name="formula_var_event_b_prob">Probability P(B)</string>
 </resources>

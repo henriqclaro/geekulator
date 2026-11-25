@@ -28,6 +28,9 @@ object FormulaLocalization {
         "phys_en_elastic_potential" -> R.string.formula_title_phys_en_elastic_potential
         "phys_en_avg_power" -> R.string.formula_title_phys_en_avg_power
         "phys_en_inst_power" -> R.string.formula_title_phys_en_inst_power
+        "phys_en_work_kinetic" -> R.string.formula_title_phys_en_work_kinetic
+        "phys_en_electric_work" -> R.string.formula_title_phys_en_electric_work
+        "phys_en_power_energy_time" -> R.string.formula_title_phys_en_power_energy_time
         "phys_en_efficiency" -> R.string.formula_title_phys_en_efficiency
         "phys_mom_linear" -> R.string.formula_title_phys_mom_linear
         "phys_mom_impulse" -> R.string.formula_title_phys_mom_impulse
@@ -91,6 +94,10 @@ object FormulaLocalization {
         "phys_em_capacitance" -> R.string.formula_title_phys_em_capacitance
         "phys_em_mag_charge" -> R.string.formula_title_phys_em_mag_charge
         "phys_em_mag_wire" -> R.string.formula_title_phys_em_mag_wire
+        "phys_em_power_ri2" -> R.string.formula_title_phys_em_power_ri2
+        "phys_em_power_v2r" -> R.string.formula_title_phys_em_power_v2r
+        "phys_em_resistors_series" -> R.string.formula_title_phys_em_resistors_series
+        "phys_em_capacitor_energy" -> R.string.formula_title_phys_em_capacitor_energy
         "math_geo_triangle_area" -> R.string.formula_title_math_geo_triangle_area
         "math_geo_heron" -> R.string.formula_title_math_geo_heron
         "math_geo_circle_area" -> R.string.formula_title_math_geo_circle_area
@@ -101,14 +108,29 @@ object FormulaLocalization {
         "math_geo_cylinder_vol" -> R.string.formula_title_math_geo_cylinder_vol
         "math_geo_cone_vol" -> R.string.formula_title_math_geo_cone_vol
         "math_geo_pythagoras" -> R.string.formula_title_math_geo_pythagoras
+        "math_geo_prism_vol" -> R.string.formula_title_math_geo_prism_vol
+        "math_geo_pyramid_vol" -> R.string.formula_title_math_geo_pyramid_vol
+        "math_geo_cylinder_area" -> R.string.formula_title_math_geo_cylinder_area
+        "math_geo_sector_area" -> R.string.formula_title_math_geo_sector_area
+        "math_geo_arc_length" -> R.string.formula_title_math_geo_arc_length
         "math_alg_law_cosines" -> R.string.formula_title_math_alg_law_cosines
+        "math_alg_law_sines" -> R.string.formula_title_math_alg_law_sines
         "math_alg_discriminant" -> R.string.formula_title_math_alg_discriminant
         "math_alg_ap_term" -> R.string.formula_title_math_alg_ap_term
         "math_alg_ap_sum" -> R.string.formula_title_math_alg_ap_sum
         "math_alg_gp_term" -> R.string.formula_title_math_alg_gp_term
+        "math_alg_gp_inf_sum" -> R.string.formula_title_math_alg_gp_inf_sum
         "math_alg_point_dist" -> R.string.formula_title_math_alg_point_dist
+        "math_alg_slope" -> R.string.formula_title_math_alg_slope
+        "math_alg_midpoint" -> R.string.formula_title_math_alg_midpoint
         "math_alg_compound_interest" -> R.string.formula_title_math_alg_compound_interest
         "math_alg_simple_interest" -> R.string.formula_title_math_alg_simple_interest
+        "math_stat_z_score" -> R.string.formula_title_math_stat_z_score
+        "math_stat_std_error" -> R.string.formula_title_math_stat_std_error
+        "math_stat_coeff_variation" -> R.string.formula_title_math_stat_coeff_variation
+        "math_stat_variance_std" -> R.string.formula_title_math_stat_variance_std
+        "math_stat_weighted_mean2" -> R.string.formula_title_math_stat_weighted_mean2
+        "math_stat_cond_prob" -> R.string.formula_title_math_stat_cond_prob
         else -> R.string.formulas_workspace_title
     }
 
@@ -292,6 +314,29 @@ object FormulaLocalization {
         "velocity_change" -> R.string.formula_var_velocity_change
         "volume_change" -> R.string.formula_var_volume_change
         "volumetric_exp_coeff" -> R.string.formula_var_volumetric_exp_coeff
+        "base_area" -> R.string.formula_var_base_area
+        "lateral_area" -> R.string.formula_var_lateral_area
+        "sector_area" -> R.string.formula_var_sector_area
+        "arc_length" -> R.string.formula_var_arc_length
+        "angle_beta" -> R.string.formula_var_angle_beta
+        "slope" -> R.string.formula_var_slope
+        "midpoint" -> R.string.formula_var_midpoint
+        "z_score" -> R.string.formula_var_z_score
+        "data_value" -> R.string.formula_var_data_value
+        "mean" -> R.string.formula_var_mean
+        "std_deviation" -> R.string.formula_var_std_deviation
+        "std_error" -> R.string.formula_var_std_error
+        "sample_size" -> R.string.formula_var_sample_size
+        "coeff_variation" -> R.string.formula_var_coeff_variation
+        "variance" -> R.string.formula_var_variance
+        "weighted_mean" -> R.string.formula_var_weighted_mean
+        "value_1" -> R.string.formula_var_value_1
+        "value_2" -> R.string.formula_var_value_2
+        "weight_1" -> R.string.formula_var_weight_1
+        "weight_2" -> R.string.formula_var_weight_2
+        "cond_prob" -> R.string.formula_var_cond_prob
+        "joint_prob" -> R.string.formula_var_joint_prob
+        "event_b_prob" -> R.string.formula_var_event_b_prob
         else -> R.string.formulas_known_params
     }
 }

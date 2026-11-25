@@ -691,4 +691,53 @@
     <string name="settings_palette_forest_sage">Verde Salvia</string>
     <string name="settings_palette_midnight_cyan">Cian Nocturno</string>
     <string name="settings_palette_graphite_mono">Grafito Mono</string>
+
+    <!-- Títulos de Fórmulas Adicionales de Potencia, Trabajo, Matemáticas y Estadística -->
+    <string name="formula_title_phys_en_work_kinetic">Teorema Trabajo–Energía Cinética</string>
+    <string name="formula_title_phys_en_electric_work">Trabajo Eléctrico</string>
+    <string name="formula_title_phys_en_power_energy_time">Energía por Potencia y Tiempo</string>
+    <string name="formula_title_phys_em_power_ri2">Potencia Eléctrica (R · I²)</string>
+    <string name="formula_title_phys_em_power_v2r">Potencia Eléctrica (U² / R)</string>
+    <string name="formula_title_phys_em_resistors_series">Resistores en Serie</string>
+    <string name="formula_title_phys_em_capacitor_energy">Energía en Condensador</string>
+    <string name="formula_title_math_geo_prism_vol">Volumen del Prisma</string>
+    <string name="formula_title_math_geo_pyramid_vol">Volumen de la Pirámide</string>
+    <string name="formula_title_math_geo_cylinder_area">Área Lateral del Cilindro</string>
+    <string name="formula_title_math_geo_sector_area">Área del Sector Circular</string>
+    <string name="formula_title_math_geo_arc_length">Longitud de Arco</string>
+    <string name="formula_title_math_alg_law_sines">Ley de los Senos</string>
+    <string name="formula_title_math_alg_gp_inf_sum">Suma de PG Infinita</string>
+    <string name="formula_title_math_alg_slope">Pendiente de la Recta</string>
+    <string name="formula_title_math_alg_midpoint">Punto Medio (1D)</string>
+    <string name="formula_title_math_stat_z_score">Puntuación Z</string>
+    <string name="formula_title_math_stat_std_error">Error Estándar de la Media</string>
+    <string name="formula_title_math_stat_coeff_variation">Coeficiente de Variación</string>
+    <string name="formula_title_math_stat_variance_std">Varianza y Desviación Estándar</string>
+    <string name="formula_title_math_stat_weighted_mean2">Media Ponderada (2 términos)</string>
+    <string name="formula_title_math_stat_cond_prob">Probabilidad Condicional</string>
+
+    <!-- Variables Adicionales de Matemáticas y Estadística -->
+    <string name="formula_var_base_area">Área base</string>
+    <string name="formula_var_lateral_area">Área lateral</string>
+    <string name="formula_var_sector_area">Área del sector</string>
+    <string name="formula_var_arc_length">Long. de arco</string>
+    <string name="formula_var_angle_beta">Ángulo β</string>
+    <string name="formula_var_slope">Pendiente</string>
+    <string name="formula_var_midpoint">Punto medio</string>
+    <string name="formula_var_z_score">Puntuación Z</string>
+    <string name="formula_var_data_value">Valor x</string>
+    <string name="formula_var_mean">Media μ</string>
+    <string name="formula_var_std_deviation">Desv. estándar σ</string>
+    <string name="formula_var_std_error">Error estándar</string>
+    <string name="formula_var_sample_size">Tamaño muestra n</string>
+    <string name="formula_var_coeff_variation">Coef. variación (%)</string>
+    <string name="formula_var_variance">Varianza</string>
+    <string name="formula_var_weighted_mean">Media ponderada</string>
+    <string name="formula_var_value_1">Valor 1</string>
+    <string name="formula_var_value_2">Valor 2</string>
+    <string name="formula_var_weight_1">Peso 1</string>
+    <string name="formula_var_weight_2">Peso 2</string>
+    <string name="formula_var_cond_prob">Prob. condicional P(A|B)</string>
+    <string name="formula_var_joint_prob">Prob. conjunta P(A∩B)</string>
+    <string name="formula_var_event_b_prob">Probabilidad P(B)</string>
 </resources>

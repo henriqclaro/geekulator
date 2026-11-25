@@ -691,4 +691,53 @@
     <string name="settings_palette_forest_sage">Salbeigrün</string>
     <string name="settings_palette_midnight_cyan">Mitternachts-Cyan</string>
     <string name="settings_palette_graphite_mono">Graphit Mono</string>
+
+    <!-- Zusätzliche Formeltitel (Leistung, Arbeit, Mathematik & Statistik) -->
+    <string name="formula_title_phys_en_work_kinetic">Arbeit-Energie-Satz</string>
+    <string name="formula_title_phys_en_electric_work">Elektrische Arbeit</string>
+    <string name="formula_title_phys_en_power_energy_time">Energie aus Leistung &amp; Zeit</string>
+    <string name="formula_title_phys_em_power_ri2">Elektrische Leistung (R · I²)</string>
+    <string name="formula_title_phys_em_power_v2r">Elektrische Leistung (U² / R)</string>
+    <string name="formula_title_phys_em_resistors_series">Widerstände in Reihe</string>
+    <string name="formula_title_phys_em_capacitor_energy">Kondensatorenergie</string>
+    <string name="formula_title_math_geo_prism_vol">Prismavolumen</string>
+    <string name="formula_title_math_geo_pyramid_vol">Pyramidenvolumen</string>
+    <string name="formula_title_math_geo_cylinder_area">Zylindermantelfläche</string>
+    <string name="formula_title_math_geo_sector_area">Kreissektorfläche</string>
+    <string name="formula_title_math_geo_arc_length">Kreisbogenlänge</string>
+    <string name="formula_title_math_alg_law_sines">Sinussatz</string>
+    <string name="formula_title_math_alg_gp_inf_sum">Unendliche Geometrische Reihe</string>
+    <string name="formula_title_math_alg_slope">Geradensteigung</string>
+    <string name="formula_title_math_alg_midpoint">Mittelpunkt (1D)</string>
+    <string name="formula_title_math_stat_z_score">Z-Wert (Standardisierung)</string>
+    <string name="formula_title_math_stat_std_error">Standardfehler des Mittelwerts</string>
+    <string name="formula_title_math_stat_coeff_variation">Variationskoeffizient</string>
+    <string name="formula_title_math_stat_variance_std">Varianz &amp; Standardabweichung</string>
+    <string name="formula_title_math_stat_weighted_mean2">Gewichteter Mittelwert (2 Terme)</string>
+    <string name="formula_title_math_stat_cond_prob">Bedingte Wahrscheinlichkeit</string>
+
+    <!-- Zusätzliche Mathematik- & Statistikvariablen -->
+    <string name="formula_var_base_area">Grundfläche</string>
+    <string name="formula_var_lateral_area">Mantelfläche</string>
+    <string name="formula_var_sector_area">Sektorfläche</string>
+    <string name="formula_var_arc_length">Bogenlänge</string>
+    <string name="formula_var_angle_beta">Winkel β</string>
+    <string name="formula_var_slope">Steigung</string>
+    <string name="formula_var_midpoint">Mittelpunkt</string>
+    <string name="formula_var_z_score">Z-Wert</string>
+    <string name="formula_var_data_value">Wert x</string>
+    <string name="formula_var_mean">Mittelwert μ</string>
+    <string name="formula_var_std_deviation">Standardabw. σ</string>
+    <string name="formula_var_std_error">Standardfehler</string>
+    <string name="formula_var_sample_size">Stichprobengröße n</string>
+    <string name="formula_var_coeff_variation">Variationskoeff. (%)</string>
+    <string name="formula_var_variance">Varianz</string>
+    <string name="formula_var_weighted_mean">Gewichteter Mittelw.</string>
+    <string name="formula_var_value_1">Wert 1</string>
+    <string name="formula_var_value_2">Wert 2</string>
+    <string name="formula_var_weight_1">Gewicht 1</string>
+    <string name="formula_var_weight_2">Gewicht 2</string>
+    <string name="formula_var_cond_prob">Bedingte Wahrsch. P(A|B)</string>
+    <string name="formula_var_joint_prob">Gemeinsame Wahrsch. P(A∩B)</string>
+    <string name="formula_var_event_b_prob">Wahrscheinlichkeit P(B)</string>
 </resources>

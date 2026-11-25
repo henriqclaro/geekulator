@@ -691,4 +691,53 @@
     <string name="settings_palette_forest_sage">Sauge Forêt</string>
     <string name="settings_palette_midnight_cyan">Cyan Minuit</string>
     <string name="settings_palette_graphite_mono">Graphite Mono</string>
+
+    <!-- Titres de Formules Supplémentaires (Puissance, Travail, Maths et Statistiques) -->
+    <string name="formula_title_phys_en_work_kinetic">Théorème de l\'Énergie Cinétique</string>
+    <string name="formula_title_phys_en_electric_work">Travail Électrique</string>
+    <string name="formula_title_phys_en_power_energy_time">Énergie via Puissance et Temps</string>
+    <string name="formula_title_phys_em_power_ri2">Puissance Électrique (R · I²)</string>
+    <string name="formula_title_phys_em_power_v2r">Puissance Électrique (U² / R)</string>
+    <string name="formula_title_phys_em_resistors_series">Résistances en Série</string>
+    <string name="formula_title_phys_em_capacitor_energy">Énergie d\'un Condensateur</string>
+    <string name="formula_title_math_geo_prism_vol">Volume du Prisme</string>
+    <string name="formula_title_math_geo_pyramid_vol">Volume de la Pyramide</string>
+    <string name="formula_title_math_geo_cylinder_area">Aire Latérale du Cylindre</string>
+    <string name="formula_title_math_geo_sector_area">Aire du Secteur Circulaire</string>
+    <string name="formula_title_math_geo_arc_length">Longueur d\'Arc</string>
+    <string name="formula_title_math_alg_law_sines">Loi des Sinus</string>
+    <string name="formula_title_math_alg_gp_inf_sum">Somme de Suite Géom. Infinie</string>
+    <string name="formula_title_math_alg_slope">Pente d\'une Droite</string>
+    <string name="formula_title_math_alg_midpoint">Milieu d\'un Segment (1D)</string>
+    <string name="formula_title_math_stat_z_score">Score Z (Centré-Réduit)</string>
+    <string name="formula_title_math_stat_std_error">Erreur Type de la Moyenne</string>
+    <string name="formula_title_math_stat_coeff_variation">Coefficient de Variation</string>
+    <string name="formula_title_math_stat_variance_std">Variance et Écart-Type</string>
+    <string name="formula_title_math_stat_weighted_mean2">Moyenne Pondérée (2 termes)</string>
+    <string name="formula_title_math_stat_cond_prob">Probabilité Conditionnelle</string>
+
+    <!-- Variables Supplémentaires de Maths et Statistiques -->
+    <string name="formula_var_base_area">Aire de base</string>
+    <string name="formula_var_lateral_area">Aire latérale</string>
+    <string name="formula_var_sector_area">Aire du secteur</string>
+    <string name="formula_var_arc_length">Longueur d\'arc</string>
+    <string name="formula_var_angle_beta">Angle β</string>
+    <string name="formula_var_slope">Pente</string>
+    <string name="formula_var_midpoint">Milieu</string>
+    <string name="formula_var_z_score">Score Z</string>
+    <string name="formula_var_data_value">Valeur x</string>
+    <string name="formula_var_mean">Moyenne μ</string>
+    <string name="formula_var_std_deviation">Écart-type σ</string>
+    <string name="formula_var_std_error">Erreur type</string>
+    <string name="formula_var_sample_size">Taille échantillon n</string>
+    <string name="formula_var_coeff_variation">Coeff. variation (%)</string>
+    <string name="formula_var_variance">Variance</string>
+    <string name="formula_var_weighted_mean">Moyenne pondérée</string>
+    <string name="formula_var_value_1">Valeur 1</string>
+    <string name="formula_var_value_2">Valeur 2</string>
+    <string name="formula_var_weight_1">Poids 1</string>
+    <string name="formula_var_weight_2">Poids 2</string>
+    <string name="formula_var_cond_prob">Prob. conditionnelle P(A|B)</string>
+    <string name="formula_var_joint_prob">Prob. conjointe P(A∩B)</string>
+    <string name="formula_var_event_b_prob">Probabilité P(B)</string>
 </resources>

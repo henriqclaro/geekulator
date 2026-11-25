@@ -97,9 +97,11 @@ import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.IntegralCompactKeypad
+import com.geekulator.app.ui.components.MoreSymbolsBottomSheet
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.components.deleteAtCursor
 import com.geekulator.app.ui.components.insertAtCursor
+import com.geekulator.app.ui.components.unpackCursorTemplate
 import com.geekulator.app.ui.features.calculator.GraphingUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -227,6 +229,7 @@ fun GraphingWorkspaceScreen(
     var functionsExpanded by rememberSaveable { mutableStateOf(true) }
     var editingFunctionIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var editingCursor by rememberSaveable { mutableStateOf(0) }
+    var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Keep editing index & cursor valid if function list changes
@@ -1150,14 +1153,14 @@ fun GraphingWorkspaceScreen(
                                 )
                             }
 
-                            // Same compact math keypad used in calculus composers, adapted for 2D f(x)
+                            // Same compact math keypad used in calculus composers, with full f(x) catalog support
                             IntegralCompactKeypad(
                                 variable = "x",
                                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
-                                catalogKeyOverride = "tan" to "tan(",
                                 onToken = { token ->
+                                    val (clean, _) = unpackCursorTemplate(token)
                                     val cur = state.functions[activeEditIdx]
-                                    val (updated, newCursor) = insertAtCursor(cur, editingCursor, token)
+                                    val (updated, newCursor) = insertAtCursor(cur, editingCursor, clean)
                                     val next = state.functions.toMutableList()
                                     next[activeEditIdx] = updated
                                     editingCursor = newCursor
@@ -1179,7 +1182,7 @@ fun GraphingWorkspaceScreen(
                                     editingCursor = 0
                                     onFunctionsChanged(next)
                                 },
-                                onOpenCatalog = {},
+                                onOpenCatalog = { showCatalogSheet = true },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
@@ -1350,6 +1353,25 @@ fun GraphingWorkspaceScreen(
                 }
             }
         }
+    }
+
+    if (showCatalogSheet) {
+        val activeEditIdx = editingFunctionIndex
+        MoreSymbolsBottomSheet(
+            onInsertSymbol = { token ->
+                if (activeEditIdx != null && activeEditIdx < state.functions.size) {
+                    val (clean, _) = unpackCursorTemplate(token)
+                    val cur = state.functions[activeEditIdx]
+                    val (updated, newCursor) = insertAtCursor(cur, editingCursor, clean)
+                    val next = state.functions.toMutableList()
+                    next[activeEditIdx] = updated
+                    editingCursor = newCursor
+                    onFunctionsChanged(next)
+                }
+                showCatalogSheet = false
+            },
+            onDismiss = { showCatalogSheet = false },
+        )
     }
 }
 

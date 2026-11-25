@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -184,47 +186,52 @@ fun MatrixWorkspaceScreen(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Header row matching 2D Graphing & Formulas (Title + Settings button)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = titleText,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+                }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MATRIX_SLOTS.forEach { slot ->
-                            val selected = activeSlot == slot
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    if (prefs.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    activeSlot = slot
-                                },
-                                label = {
-                                    Text(
-                                        text = slot,
-                                        style = MaterialTheme.typography.labelLarge,
+                // Matrix Slot Selector Row (A, B, C) placed cleanly below header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MATRIX_SLOTS.forEach { slot ->
+                        val selected = activeSlot == slot
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(
+                                        HapticFeedbackType.TextHandleMove,
                                     )
-                                },
-                                shape = PillShape,
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                            )
-                        }
-                        WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+                                }
+                                activeSlot = slot
+                            },
+                            label = {
+                                Text(
+                                    text = slot,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            },
+                            shape = PillShape,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        )
                     }
                 }
 

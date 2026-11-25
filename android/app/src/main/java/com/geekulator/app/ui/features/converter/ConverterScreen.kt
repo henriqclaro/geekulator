@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -176,6 +177,22 @@ fun ConverterScreen(
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Header row matching 2D Graphing & Formulas (Title + Settings button)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.nav_converter),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+            )
+            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+        }
+
         // 1. Top Category Pill Strip + Searchable Picker Button
         val categoryScrollState = rememberScrollState()
         val categoryCarouselViewport = rememberCarouselViewportState()
@@ -259,8 +276,6 @@ fun ConverterScreen(
                     modifier = Modifier.size(18.dp),
                 )
             }
-
-            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
         }
 
         // 2. Dual Conversion Cards (From & To) with Overlapping 180° Rotating Swap Button
