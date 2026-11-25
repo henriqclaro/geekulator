@@ -497,6 +497,15 @@ object MathSymbolCatalog {
         CatalogSymbolItem("T", " T", SymbolCategory.UNITS, "tesla magnetic field"),
         CatalogSymbolItem("mT", " mT", SymbolCategory.UNITS, "millitesla magnetic field"),
         CatalogSymbolItem("μT", " uT", SymbolCategory.UNITS, "microtesla magnetic field"),
+        CatalogSymbolItem("H", " H", SymbolCategory.UNITS, "henry inductance coil"),
+        CatalogSymbolItem("mH", " mH", SymbolCategory.UNITS, "millihenry inductance"),
+        CatalogSymbolItem("μH", " uH", SymbolCategory.UNITS, "microhenry inductance"),
+        // Flow, Intensity & Molar Energy
+        CatalogSymbolItem("m³/s", " m^3/s", SymbolCategory.UNITS, "cubic meter per second flow rate"),
+        CatalogSymbolItem("L/s", " L/s", SymbolCategory.UNITS, "liter per second flow rate"),
+        CatalogSymbolItem("W/m²", " W/m^2", SymbolCategory.UNITS, "watt per square meter intensity irradiance"),
+        CatalogSymbolItem("J/mol", " J/mol", SymbolCategory.UNITS, "joule per mole activation energy"),
+        CatalogSymbolItem("kJ/mol", " kJ/mol", SymbolCategory.UNITS, "kilojoule per mole activation energy"),
         // Digital Storage & Data Rate
         CatalogSymbolItem("GiB", " GiB", SymbolCategory.UNITS, "gibibyte binary storage"),
         CatalogSymbolItem("TB", " TB", SymbolCategory.UNITS, "terabyte decimal storage"),
@@ -520,6 +529,8 @@ object MathSymbolCatalog {
         CatalogSymbolItem("N_A", "N_A", SymbolCategory.CONSTANTS, "avogadro constant"),
         CatalogSymbolItem("ε₀", "eps_0", SymbolCategory.CONSTANTS, "vacuum permittivity epsilon"),
         CatalogSymbolItem("μ₀", "mu_0", SymbolCategory.CONSTANTS, "vacuum permeability mu"),
+        CatalogSymbolItem("σ", "sigma_sb", SymbolCategory.CONSTANTS, "stefan boltzmann radiation constant"),
+        CatalogSymbolItem("I₀", "I_0", SymbolCategory.CONSTANTS, "hearing threshold sound intensity 1e-12"),
 
         // 9. Logic & Relations (Elementary Pills + Multi-Argument Cards)
         CatalogSymbolItem("≠", "≠", SymbolCategory.LOGIC, "not equal inequality relation"),

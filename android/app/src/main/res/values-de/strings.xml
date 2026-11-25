@@ -789,4 +789,61 @@
     <string name="formula_var_circular_perm">Zykl. Perm.</string>
     <string name="formula_var_elements_n">Gesamtanzahl n</string>
     <string name="formula_var_chosen_k">Auswahl k</string>
+
+    <!-- Erweiterte Wissenschafts- & Mathematik-Formeltitel -->
+    <string name="formula_title_math_comb_perm_rep">Permutation mit Wiederholung</string>
+    <string name="formula_title_math_comb_comb_rep">Kombination mit Wiederholung</string>
+    <string name="formula_title_math_stat_geometric_prob">Geometrische Verteilung</string>
+    <string name="formula_title_math_comb_stirling">Stirling-Formel</string>
+    <string name="formula_title_math_fin_fv_annuity">Endwert einer Rente (FV)</string>
+    <string name="formula_title_math_fin_pv_annuity">Barwert einer Rente (PV)</string>
+    <string name="formula_title_math_fin_effective_rate">Effektivzinssatz (m Perioden)</string>
+    <string name="formula_title_math_alg_logistic_growth">Logistisches Wachstum (Verhulst)</string>
+    <string name="formula_title_math_geo_circular_segment">Kreissegmentfläche</string>
+    <string name="formula_title_math_geo_regular_polygon">Fläche Reguläres Polygon</string>
+    <string name="formula_title_math_geo_cone_total_area">Gesamtoberfläche Kegel</string>
+    <string name="formula_title_math_geo_brahmagupta">Formel von Brahmagupta</string>
+    <string name="formula_title_phys_therm_planck_law">Plancksches Strahlungsgesetz</string>
+    <string name="formula_title_phys_circ_damped_oscillator">Gedämpfter Oszillator</string>
+    <string name="formula_title_phys_dyn_quadratic_drag">Fall mit Quadratischem Widerstand</string>
+    <string name="formula_title_phys_em_rlc_impedance">RLC-Reihenschaltung Impedanz</string>
+    <string name="formula_title_phys_therm_arrhenius">Arrhenius-Gleichung</string>
+    <string name="formula_title_phys_opt_lensmaker">Linsenschleiferformel</string>
+    <string name="formula_title_phys_wave_sound_db">Schallintensitätspegel (dB)</string>
+
+    <!-- Erweiterte Wissenschafts- & Mathematik-Formelvariablen -->
+    <string name="formula_var_repeat_a">Wiederholung a</string>
+    <string name="formula_var_repeat_b">Wiederholung b</string>
+    <string name="formula_var_trial_k">Versuch k</string>
+    <string name="formula_var_stirling_approx">Stirling-Näherung</string>
+    <string name="formula_var_future_value">Endwert</string>
+    <string name="formula_var_present_value">Barwert</string>
+    <string name="formula_var_effective_rate">Effektivzins</string>
+    <string name="formula_var_nominal_rate">Nominalzins</string>
+    <string name="formula_var_compoundings_m">Zinsperioden m</string>
+    <string name="formula_var_population">Population P(t)</string>
+    <string name="formula_var_carrying_capacity">Kapazitätsgrenze</string>
+    <string name="formula_var_initial_factor_a">Anfangsfaktor A</string>
+    <string name="formula_var_growth_rate">Wachstumsrate r</string>
+    <string name="formula_var_segment_area">Segmentfläche</string>
+    <string name="formula_var_sides_count">Anzahl Seiten</string>
+    <string name="formula_var_side_length">Seitenlänge</string>
+    <string name="formula_var_side_d">Seite d</string>
+    <string name="formula_var_spectral_radiance">Spektr. Strahldichte</string>
+    <string name="formula_var_boltzmann_constant">Boltzmann-Konst.</string>
+    <string name="formula_var_amplitude">Amplitude</string>
+    <string name="formula_var_damping_coeff">Dämpfungskoeff. γ</string>
+    <string name="formula_var_phase_angle">Phasenwinkel φ</string>
+    <string name="formula_var_terminal_velocity">Grenzgeschw.</string>
+    <string name="formula_var_impedance">Impedanz</string>
+    <string name="formula_var_inductance">Induktivität</string>
+    <string name="formula_var_rate_constant">Geschw.-Konst. k</string>
+    <string name="formula_var_pre_exp_factor">Präexp.-Faktor A</string>
+    <string name="formula_var_activation_energy">Aktivierungsenergie</string>
+    <string name="formula_var_refractive_index">Brechungsindex</string>
+    <string name="formula_var_curvature_r1">Radius R₁</string>
+    <string name="formula_var_curvature_r2">Radius R₂</string>
+    <string name="formula_var_sound_level">Schallpegel (dB)</string>
+    <string name="formula_var_sound_intensity">Schallintensität</string>
+    <string name="formula_var_threshold_intensity">Hörschwelle I₀</string>
 </resources>

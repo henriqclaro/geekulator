@@ -144,6 +144,25 @@ object FormulaLocalization {
         "math_comb_arrangement" -> R.string.formula_title_math_comb_arrangement
         "math_comb_combination" -> R.string.formula_title_math_comb_combination
         "math_comb_circular" -> R.string.formula_title_math_comb_circular
+        "math_comb_perm_rep" -> R.string.formula_title_math_comb_perm_rep
+        "math_comb_comb_rep" -> R.string.formula_title_math_comb_comb_rep
+        "math_stat_geometric_prob" -> R.string.formula_title_math_stat_geometric_prob
+        "math_comb_stirling" -> R.string.formula_title_math_comb_stirling
+        "math_fin_fv_annuity" -> R.string.formula_title_math_fin_fv_annuity
+        "math_fin_pv_annuity" -> R.string.formula_title_math_fin_pv_annuity
+        "math_fin_effective_rate" -> R.string.formula_title_math_fin_effective_rate
+        "math_alg_logistic_growth" -> R.string.formula_title_math_alg_logistic_growth
+        "math_geo_circular_segment" -> R.string.formula_title_math_geo_circular_segment
+        "math_geo_regular_polygon" -> R.string.formula_title_math_geo_regular_polygon
+        "math_geo_cone_total_area" -> R.string.formula_title_math_geo_cone_total_area
+        "math_geo_brahmagupta" -> R.string.formula_title_math_geo_brahmagupta
+        "phys_therm_planck_law" -> R.string.formula_title_phys_therm_planck_law
+        "phys_circ_damped_oscillator" -> R.string.formula_title_phys_circ_damped_oscillator
+        "phys_dyn_quadratic_drag" -> R.string.formula_title_phys_dyn_quadratic_drag
+        "phys_em_rlc_impedance" -> R.string.formula_title_phys_em_rlc_impedance
+        "phys_therm_arrhenius" -> R.string.formula_title_phys_therm_arrhenius
+        "phys_opt_lensmaker" -> R.string.formula_title_phys_opt_lensmaker
+        "phys_wave_sound_db" -> R.string.formula_title_phys_wave_sound_db
         else -> R.string.formulas_workspace_title
     }
 
@@ -373,6 +392,40 @@ object FormulaLocalization {
         "circular_perm" -> R.string.formula_var_circular_perm
         "elements_n" -> R.string.formula_var_elements_n
         "chosen_k" -> R.string.formula_var_chosen_k
+        "repeat_a" -> R.string.formula_var_repeat_a
+        "repeat_b" -> R.string.formula_var_repeat_b
+        "trial_k" -> R.string.formula_var_trial_k
+        "stirling_approx" -> R.string.formula_var_stirling_approx
+        "future_value" -> R.string.formula_var_future_value
+        "present_value" -> R.string.formula_var_present_value
+        "effective_rate" -> R.string.formula_var_effective_rate
+        "nominal_rate" -> R.string.formula_var_nominal_rate
+        "compoundings_m" -> R.string.formula_var_compoundings_m
+        "population" -> R.string.formula_var_population
+        "carrying_capacity" -> R.string.formula_var_carrying_capacity
+        "initial_factor_a" -> R.string.formula_var_initial_factor_a
+        "growth_rate" -> R.string.formula_var_growth_rate
+        "segment_area" -> R.string.formula_var_segment_area
+        "sides_count" -> R.string.formula_var_sides_count
+        "side_length" -> R.string.formula_var_side_length
+        "side_d" -> R.string.formula_var_side_d
+        "spectral_radiance" -> R.string.formula_var_spectral_radiance
+        "boltzmann_constant" -> R.string.formula_var_boltzmann_constant
+        "amplitude" -> R.string.formula_var_amplitude
+        "damping_coeff" -> R.string.formula_var_damping_coeff
+        "phase_angle" -> R.string.formula_var_phase_angle
+        "terminal_velocity" -> R.string.formula_var_terminal_velocity
+        "impedance" -> R.string.formula_var_impedance
+        "inductance" -> R.string.formula_var_inductance
+        "rate_constant" -> R.string.formula_var_rate_constant
+        "pre_exp_factor" -> R.string.formula_var_pre_exp_factor
+        "activation_energy" -> R.string.formula_var_activation_energy
+        "refractive_index" -> R.string.formula_var_refractive_index
+        "curvature_r1" -> R.string.formula_var_curvature_r1
+        "curvature_r2" -> R.string.formula_var_curvature_r2
+        "sound_level" -> R.string.formula_var_sound_level
+        "sound_intensity" -> R.string.formula_var_sound_intensity
+        "threshold_intensity" -> R.string.formula_var_threshold_intensity
         else -> R.string.formulas_known_params
     }
 }

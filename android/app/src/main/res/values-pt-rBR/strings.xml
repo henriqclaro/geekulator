@@ -789,4 +789,61 @@
     <string name="formula_var_circular_perm">Perm. circular</string>
     <string name="formula_var_elements_n">Total elementos n</string>
     <string name="formula_var_chosen_k">Escolhidos k</string>
+
+    <!-- Títulos de Fórmulas Científicas e Matemáticas Avançadas -->
+    <string name="formula_title_math_comb_perm_rep">Permutação com Repetição</string>
+    <string name="formula_title_math_comb_comb_rep">Combinação com Repetição</string>
+    <string name="formula_title_math_stat_geometric_prob">Distribuição Geométrica</string>
+    <string name="formula_title_math_comb_stirling">Aproximação de Stirling</string>
+    <string name="formula_title_math_fin_fv_annuity">Valor Futuro (Anuidade)</string>
+    <string name="formula_title_math_fin_pv_annuity">Valor Presente (Anuidade)</string>
+    <string name="formula_title_math_fin_effective_rate">Taxa Efetiva (m capitalizações)</string>
+    <string name="formula_title_math_alg_logistic_growth">Crescimento Logístico (Verhulst)</string>
+    <string name="formula_title_math_geo_circular_segment">Área do Segmento Circular</string>
+    <string name="formula_title_math_geo_regular_polygon">Área de Polígono Regular</string>
+    <string name="formula_title_math_geo_cone_total_area">Área Total do Cone</string>
+    <string name="formula_title_math_geo_brahmagupta">Fórmula de Brahmagupta</string>
+    <string name="formula_title_phys_therm_planck_law">Lei de Planck (Corpo Negro)</string>
+    <string name="formula_title_phys_circ_damped_oscillator">Oscilador Harmônico Amortecido</string>
+    <string name="formula_title_phys_dyn_quadratic_drag">Queda com Arrasto Quadrático</string>
+    <string name="formula_title_phys_em_rlc_impedance">Impedância RLC em Série</string>
+    <string name="formula_title_phys_therm_arrhenius">Equação de Arrhenius</string>
+    <string name="formula_title_phys_opt_lensmaker">Equação do Fabricante de Lentes</string>
+    <string name="formula_title_phys_wave_sound_db">Nível Sonoro (dB)</string>
+
+    <!-- Variáveis de Fórmulas Científicas e Matemáticas Avançadas -->
+    <string name="formula_var_repeat_a">Repetição a</string>
+    <string name="formula_var_repeat_b">Repetição b</string>
+    <string name="formula_var_trial_k">Tentativa k</string>
+    <string name="formula_var_stirling_approx">Aprox. Stirling</string>
+    <string name="formula_var_future_value">Valor futuro</string>
+    <string name="formula_var_present_value">Valor presente</string>
+    <string name="formula_var_effective_rate">Taxa efetiva</string>
+    <string name="formula_var_nominal_rate">Taxa nominal</string>
+    <string name="formula_var_compoundings_m">Capitalizações m</string>
+    <string name="formula_var_population">População P(t)</string>
+    <string name="formula_var_carrying_capacity">Capacidade suporte</string>
+    <string name="formula_var_initial_factor_a">Fator inicial A</string>
+    <string name="formula_var_growth_rate">Taxa crescimento r</string>
+    <string name="formula_var_segment_area">Área do segmento</string>
+    <string name="formula_var_sides_count">Número de lados</string>
+    <string name="formula_var_side_length">Medida do lado</string>
+    <string name="formula_var_side_d">Lado d</string>
+    <string name="formula_var_spectral_radiance">Radiância espectral</string>
+    <string name="formula_var_boltzmann_constant">Const. Boltzmann</string>
+    <string name="formula_var_amplitude">Amplitude</string>
+    <string name="formula_var_damping_coeff">Coef. amortec. γ</string>
+    <string name="formula_var_phase_angle">Fase inicial φ</string>
+    <string name="formula_var_terminal_velocity">Velocidade terminal</string>
+    <string name="formula_var_impedance">Impedância</string>
+    <string name="formula_var_inductance">Indutância</string>
+    <string name="formula_var_rate_constant">Const. velocidade k</string>
+    <string name="formula_var_pre_exp_factor">Fator pré-exp. A</string>
+    <string name="formula_var_activation_energy">Energia ativação</string>
+    <string name="formula_var_refractive_index">Índice refração</string>
+    <string name="formula_var_curvature_r1">Raio R₁</string>
+    <string name="formula_var_curvature_r2">Raio R₂</string>
+    <string name="formula_var_sound_level">Nível sonoro (dB)</string>
+    <string name="formula_var_sound_intensity">Intensidade sonora</string>
+    <string name="formula_var_threshold_intensity">Limiar audição I₀</string>
 </resources>
