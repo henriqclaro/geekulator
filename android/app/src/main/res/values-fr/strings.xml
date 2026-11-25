@@ -672,4 +672,22 @@
     <string name="formula_var_velocity_change">Variation vit. Δv</string>
     <string name="formula_var_volume_change">Variation vol. ΔV</string>
     <string name="formula_var_volumetric_exp_coeff">Coeff. dilatation vol.</string>
+
+    <!-- Studio de Thèmes Rétractable et Nouvelles Palettes -->
+    <string name="settings_theme_studio_heading">Thèmes et Apparence</string>
+    <string name="settings_theme_studio_title">Studio de Thèmes</string>
+    <string name="cd_expand_theme_studio">Déplier le studio de thèmes</string>
+    <string name="cd_collapse_theme_studio">Replier le studio de thèmes</string>
+    <string name="settings_contrast_title">Niveau de contraste</string>
+    <string name="settings_contrast_standard">Standard</string>
+    <string name="settings_contrast_medium">Moyen</string>
+    <string name="settings_contrast_high">Élevé</string>
+    <string name="settings_surface_tint_title">Teinte des surfaces (%1$d%%)</string>
+    <string name="settings_surface_tint_subtitle">Nuance la couleur d\'accent sur les cartes et touches</string>
+    <string name="settings_palette_carbon_orange">Carbone Orange</string>
+    <string name="settings_palette_royal_indigo">Indigo Royal</string>
+    <string name="settings_palette_amber_gold">Ambre Doré</string>
+    <string name="settings_palette_forest_sage">Sauge Forêt</string>
+    <string name="settings_palette_midnight_cyan">Cyan Minuit</string>
+    <string name="settings_palette_graphite_mono">Graphite Mono</string>
 </resources>

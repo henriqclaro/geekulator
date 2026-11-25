@@ -3,12 +3,24 @@ package com.geekulator.app.domain.model
 enum class ThemePaletteMode {
     DYNAMIC,
     CLASSIC_BLUE,
+    CARBON_ORANGE,
     APERTURE_PURPLE,
     EMERALD,
     CINEMA_RED,
     SUNSET_ORANGE,
     OCEAN_TEAL,
     NEON_PINK,
+    ROYAL_INDIGO,
+    AMBER_GOLD,
+    FOREST_SAGE,
+    MIDNIGHT_CYAN,
+    GRAPHITE_MONO,
+}
+
+enum class ThemeContrastLevel {
+    STANDARD,
+    MEDIUM,
+    HIGH,
 }
 
 enum class ThemeAppearanceMode {
@@ -68,6 +80,8 @@ data class UserThemePreferences(
     val paletteMode: ThemePaletteMode = ThemePaletteMode.DYNAMIC,
     val appearanceMode: ThemeAppearanceMode = ThemeAppearanceMode.SYSTEM,
     val amoledBlack: Boolean = false,
+    val contrastLevel: ThemeContrastLevel = ThemeContrastLevel.STANDARD,
+    val surfaceTintStrength: Float = 0.55f,
     val cornerRoundness: Float = 0.56f,
     val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
     val showKeyBorders: Boolean = true,

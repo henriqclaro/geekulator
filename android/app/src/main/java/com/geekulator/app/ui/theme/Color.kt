@@ -235,6 +235,145 @@ val NeonPinkSeeds = ExpressiveSeedColors(
     lightOnTertiaryContainer = Color(0xFF21005D),
 )
 
+// Industrial High-Contrast Gray & Orange (Dieter Rams / Studio Carbon aesthetic)
+val CarbonOrangeSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFFFF7A21),
+    darkOnPrimary = Color(0xFF1F0D00),
+    darkPrimaryContainer = Color(0xFF662A00),
+    darkOnPrimaryContainer = Color(0xFFFFDCC4),
+    darkSecondary = Color(0xFFB8BDC4),
+    darkSecondaryContainer = Color(0xFF32353B),
+    darkOnSecondaryContainer = Color(0xFFE5E8EC),
+    darkTertiary = Color(0xFFFFA85C),
+    darkTertiaryContainer = Color(0xFF3E352E),
+    darkOnTertiaryContainer = Color(0xFFFFE1C6),
+    lightPrimary = Color(0xFFD84E00),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFFFDBCA),
+    lightOnPrimaryContainer = Color(0xFF381200),
+    lightSecondary = Color(0xFF52565E),
+    lightSecondaryContainer = Color(0xFFE0E2E7),
+    lightOnSecondaryContainer = Color(0xFF1A1C20),
+    lightTertiary = Color(0xFF7D5236),
+    lightTertiaryContainer = Color(0xFFFFE0CC),
+    lightOnTertiaryContainer = Color(0xFF2B1608),
+)
+
+val RoyalIndigoSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFFBAC3FF),
+    darkOnPrimary = Color(0xFF1A2878),
+    darkPrimaryContainer = Color(0xFF324090),
+    darkOnPrimaryContainer = Color(0xFFDFE2FF),
+    darkSecondary = Color(0xFFC3C5DD),
+    darkSecondaryContainer = Color(0xFF424659),
+    darkOnSecondaryContainer = Color(0xFFE0E1F9),
+    darkTertiary = Color(0xFFE5BAD8),
+    darkTertiaryContainer = Color(0xFF5D3C55),
+    darkOnTertiaryContainer = Color(0xFFFFD7F2),
+    lightPrimary = Color(0xFF3F51B5),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFDFE2FF),
+    lightOnPrimaryContainer = Color(0xFF000F5C),
+    lightSecondary = Color(0xFF5A5D72),
+    lightSecondaryContainer = Color(0xFFE0E1F9),
+    lightOnSecondaryContainer = Color(0xFF171A2C),
+    lightTertiary = Color(0xFF76546E),
+    lightTertiaryContainer = Color(0xFFFFD7F2),
+    lightOnTertiaryContainer = Color(0xFF2D1228),
+)
+
+val AmberGoldSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFFF4C554),
+    darkOnPrimary = Color(0xFF3E2E00),
+    darkPrimaryContainer = Color(0xFF5A4400),
+    darkOnPrimaryContainer = Color(0xFFFFE08D),
+    darkSecondary = Color(0xFFD9C598),
+    darkSecondaryContainer = Color(0xFF524523),
+    darkOnSecondaryContainer = Color(0xFFF6E1B2),
+    darkTertiary = Color(0xFFB3CFA0),
+    darkTertiaryContainer = Color(0xFF354D28),
+    darkOnTertiaryContainer = Color(0xFFCFEBB9),
+    lightPrimary = Color(0xFF785A00),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFFFE08D),
+    lightOnPrimaryContainer = Color(0xFF251A00),
+    lightSecondary = Color(0xFF6A5D3B),
+    lightSecondaryContainer = Color(0xFFF4E1B6),
+    lightOnSecondaryContainer = Color(0xFF231A03),
+    lightTertiary = Color(0xFF4C653E),
+    lightTertiaryContainer = Color(0xFFCFEBB9),
+    lightOnTertiaryContainer = Color(0xFF0B2003),
+)
+
+val ForestSageSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFFA7D3A6),
+    darkOnPrimary = Color(0xFF123817),
+    darkPrimaryContainer = Color(0xFF294F2B),
+    darkOnPrimaryContainer = Color(0xFFC2EFC1),
+    darkSecondary = Color(0xFFBBCBB8),
+    darkSecondaryContainer = Color(0xFF3C4B3B),
+    darkOnSecondaryContainer = Color(0xFFD7E8D4),
+    darkTertiary = Color(0xFFA3CED5),
+    darkTertiaryContainer = Color(0xFF224D53),
+    darkOnTertiaryContainer = Color(0xFFBEEAF1),
+    lightPrimary = Color(0xFF3B663D),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFBEEDBE),
+    lightOnPrimaryContainer = Color(0xFF002106),
+    lightSecondary = Color(0xFF536351),
+    lightSecondaryContainer = Color(0xFFD7E8D2),
+    lightOnSecondaryContainer = Color(0xFF111F11),
+    lightTertiary = Color(0xFF38656C),
+    lightTertiaryContainer = Color(0xFFBCEBF2),
+    lightOnTertiaryContainer = Color(0xFF001F24),
+)
+
+val MidnightCyanSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFF66D9FF),
+    darkOnPrimary = Color(0xFF003546),
+    darkPrimaryContainer = Color(0xFF004D65),
+    darkOnPrimaryContainer = Color(0xFFBDE9FF),
+    darkSecondary = Color(0xFFB3CBD6),
+    darkSecondaryContainer = Color(0xFF344A54),
+    darkOnSecondaryContainer = Color(0xFFCFE7F2),
+    darkTertiary = Color(0xFFC4C2EA),
+    darkTertiaryContainer = Color(0xFF434264),
+    darkOnTertiaryContainer = Color(0xFFE2DFFF),
+    lightPrimary = Color(0xFF006685),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFBDE9FF),
+    lightOnPrimaryContainer = Color(0xFF001F2A),
+    lightSecondary = Color(0xFF4C616B),
+    lightSecondaryContainer = Color(0xFFCFE6F1),
+    lightOnSecondaryContainer = Color(0xFF071E26),
+    lightTertiary = Color(0xFF5B5B7E),
+    lightTertiaryContainer = Color(0xFFE1DFFF),
+    lightOnTertiaryContainer = Color(0xFF181837),
+)
+
+val GraphiteMonoSeeds = ExpressiveSeedColors(
+    darkPrimary = Color(0xFFE0E2E8),
+    darkOnPrimary = Color(0xFF1A1C20),
+    darkPrimaryContainer = Color(0xFF3B3E46),
+    darkOnPrimaryContainer = Color(0xFFF2F4F8),
+    darkSecondary = Color(0xFFBFC3CC),
+    darkSecondaryContainer = Color(0xFF2F3238),
+    darkOnSecondaryContainer = Color(0xFFE4E7EE),
+    darkTertiary = Color(0xFFA2A7B2),
+    darkTertiaryContainer = Color(0xFF353840),
+    darkOnTertiaryContainer = Color(0xFFDDE0E8),
+    lightPrimary = Color(0xFF34373E),
+    lightOnPrimary = Color(0xFFFFFFFF),
+    lightPrimaryContainer = Color(0xFFDDE0E7),
+    lightOnPrimaryContainer = Color(0xFF14161A),
+    lightSecondary = Color(0xFF5A5E66),
+    lightSecondaryContainer = Color(0xFFE5E7EC),
+    lightOnSecondaryContainer = Color(0xFF191B20),
+    lightTertiary = Color(0xFF6B707A),
+    lightTertiaryContainer = Color(0xFFE0E3EA),
+    lightOnTertiaryContainer = Color(0xFF1D2026),
+)
+
 val DynamicSweepGradientColors: List<Color> = listOf(
     Color(0xFFFFB4AB),
     Color(0xFFFFB86B),
@@ -287,5 +426,35 @@ fun swatchColorsForPalette(mode: ThemePaletteMode): Triple<Color, Color, Color> 
             NeonPinkSeeds.darkPrimary,
             NeonPinkSeeds.darkSecondary,
             NeonPinkSeeds.darkTertiary,
+        )
+        ThemePaletteMode.CARBON_ORANGE -> Triple(
+            CarbonOrangeSeeds.darkPrimary,
+            Color(0xFF4A4E57),
+            Color(0xFF22252A),
+        )
+        ThemePaletteMode.ROYAL_INDIGO -> Triple(
+            RoyalIndigoSeeds.darkPrimary,
+            RoyalIndigoSeeds.darkSecondary,
+            RoyalIndigoSeeds.darkTertiary,
+        )
+        ThemePaletteMode.AMBER_GOLD -> Triple(
+            AmberGoldSeeds.darkPrimary,
+            AmberGoldSeeds.darkSecondary,
+            AmberGoldSeeds.darkTertiary,
+        )
+        ThemePaletteMode.FOREST_SAGE -> Triple(
+            ForestSageSeeds.darkPrimary,
+            ForestSageSeeds.darkSecondary,
+            ForestSageSeeds.darkTertiary,
+        )
+        ThemePaletteMode.MIDNIGHT_CYAN -> Triple(
+            MidnightCyanSeeds.darkPrimary,
+            MidnightCyanSeeds.darkSecondary,
+            MidnightCyanSeeds.darkTertiary,
+        )
+        ThemePaletteMode.GRAPHITE_MONO -> Triple(
+            GraphiteMonoSeeds.darkPrimary,
+            Color(0xFF737882),
+            Color(0xFF2B2E35),
         )
     }

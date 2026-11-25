@@ -87,6 +87,7 @@ import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -159,6 +160,8 @@ fun CalculatorScreen(
     onReplaceExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
     onToggleAmoledBlack: (Boolean) -> Unit = {},
+    onSelectContrastLevel: (ThemeContrastLevel) -> Unit = {},
+    onChangeSurfaceTintStrength: (Float) -> Unit = {},
     onChangeCornerRoundness: (Float) -> Unit = {},
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
@@ -363,6 +366,8 @@ fun CalculatorScreen(
             onSelectPaletteMode = onSelectPaletteMode,
             onSelectAppearanceMode = onSelectAppearanceMode,
             onToggleAmoledBlack = onToggleAmoledBlack,
+            onSelectContrastLevel = onSelectContrastLevel,
+            onChangeSurfaceTintStrength = onChangeSurfaceTintStrength,
             onChangeCornerRoundness = onChangeCornerRoundness,
             onSelectMotionBounceMode = onSelectMotionBounceMode,
             onToggleShowKeyBorders = onToggleShowKeyBorders,

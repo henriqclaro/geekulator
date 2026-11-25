@@ -27,6 +27,7 @@ import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -1380,6 +1381,21 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(amoledBlack = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setAmoledBlack(enabled)
+        }
+    }
+
+    fun onSetContrastLevel(level: ThemeContrastLevel) {
+        _themePreferences.update { it.copy(contrastLevel = level) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setContrastLevel(level)
+        }
+    }
+
+    fun onSetSurfaceTintStrength(strength: Float) {
+        val clamped = strength.coerceIn(0f, 1f)
+        _themePreferences.update { it.copy(surfaceTintStrength = clamped) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setSurfaceTintStrength(clamped)
         }
     }
 

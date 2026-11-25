@@ -9,8 +9,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
@@ -100,6 +102,7 @@ import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
 import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.theme.DynamicSweepGradientColors
@@ -125,6 +128,8 @@ fun SettingsBottomSheet(
     onSelectAppearanceMode: (ThemeAppearanceMode) -> Unit,
     onDismiss: () -> Unit,
     onToggleAmoledBlack: (Boolean) -> Unit = {},
+    onSelectContrastLevel: (ThemeContrastLevel) -> Unit = {},
+    onChangeSurfaceTintStrength: (Float) -> Unit = {},
     onChangeCornerRoundness: (Float) -> Unit = {},
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
@@ -147,6 +152,21 @@ fun SettingsBottomSheet(
     LaunchedEffect(themePreferences.cornerRoundness) {
         localCornerRoundness = themePreferences.cornerRoundness
     }
+    var localSurfaceTint by remember {
+        mutableFloatStateOf(themePreferences.surfaceTintStrength)
+    }
+    LaunchedEffect(themePreferences.surfaceTintStrength) {
+        localSurfaceTint = themePreferences.surfaceTintStrength
+    }
+    var isThemeStudioExpanded by remember { mutableStateOf(false) }
+    val themeChevronRotation by animateFloatAsState(
+        targetValue = if (isThemeStudioExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "theme_studio_chevron",
+    )
 
     val titleText = stringResource(R.string.settings_title)
     val subtitleText = stringResource(R.string.settings_subtitle)
@@ -231,165 +251,364 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // Section 1: Color Palette
-            SectionHeading(title = paletteHeading)
-            Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 1),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    ThemePaletteMode.entries.forEach { palette ->
-                        val selected = themePreferences.paletteMode == palette
-                        val label = paletteDisplayName(palette)
-                        val (pColor, sColor, tColor) = swatchColorsForPalette(palette)
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isPressed by interactionSource.collectIsPressedAsState()
+            // Section 1: Retractable Theme Studio (Palettes, Appearance, AMOLED, Contrast, Surface Tint)
+            val activePaletteLabel = paletteDisplayName(themePreferences.paletteMode)
+            val activeAppearanceLabel = when (themePreferences.appearanceMode) {
+                ThemeAppearanceMode.SYSTEM -> systemText
+                ThemeAppearanceMode.LIGHT -> lightText
+                ThemeAppearanceMode.DARK -> darkText
+            }
+            val (activeP, activeS, activeT) = swatchColorsForPalette(themePreferences.paletteMode)
+            val themeStudioSummary = if (themePreferences.amoledBlack) {
+                "$activePaletteLabel · $activeAppearanceLabel · AMOLED"
+            } else {
+                "$activePaletteLabel · $activeAppearanceLabel"
+            }
+            val contrastTitle = stringResource(R.string.settings_contrast_title)
+            val contrastStandard = stringResource(R.string.settings_contrast_standard)
+            val contrastMedium = stringResource(R.string.settings_contrast_medium)
+            val contrastHigh = stringResource(R.string.settings_contrast_high)
+            val tintPercent = (localSurfaceTint * 100f + 0.5f).toInt()
+            val surfaceTintTitle = stringResource(R.string.settings_surface_tint_title, tintPercent)
+            val surfaceTintSubtitle = stringResource(R.string.settings_surface_tint_subtitle)
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            SectionHeading(title = stringResource(R.string.settings_theme_studio_heading))
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Always-visible collapsible header showing active palette swatch & summary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                isThemeStudioExpanded = !isThemeStudioExpanded
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ExpressiveThemeSwatch(
+                            primaryColor = activeP,
+                            secondaryColor = activeS,
+                            tertiaryColor = activeT,
+                            isDynamicSweep = themePreferences.paletteMode == ThemePaletteMode.DYNAMIC,
+                            dynamicSweepColors = DynamicSweepGradientColors,
+                            outlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                            modifier = Modifier.size(38.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_theme_studio_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = themeStudioSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        Box(
                             modifier = Modifier
-                                .width(76.dp)
-                                .expressivePressScale(
-                                    isPressed = isPressed,
-                                    pressedScale = themePreferences.motionBounceMode.pressedScale,
-                                    dampingRatio = themePreferences.motionBounceMode.dampingRatio,
-                                    stiffness = themePreferences.motionBounceMode.stiffness,
-                                )
-                                .clip(MaterialTheme.shapes.medium)
-                                .selectable(
-                                    selected = selected,
-                                    interactionSource = interactionSource,
-                                    indication = null,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove,
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.ChevronDown,
+                                contentDescription = stringResource(
+                                    if (isThemeStudioExpanded) R.string.cd_collapse_theme_studio
+                                    else R.string.cd_expand_theme_studio,
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = themeChevronRotation },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isThemeStudioExpanded,
+                        enter = fadeIn(tween(170)) + expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ),
+                        exit = fadeOut(tween(120)) + shrinkVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // Palette Swatch Grid
+                            Text(
+                                text = paletteHeading,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    ThemePaletteMode.entries.forEach { palette ->
+                                        val selected = themePreferences.paletteMode == palette
+                                        val label = paletteDisplayName(palette)
+                                        val (pColor, sColor, tColor) = swatchColorsForPalette(palette)
+                                        val interactionSource = remember { MutableInteractionSource() }
+                                        val isPressed by interactionSource.collectIsPressedAsState()
+
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .width(72.dp)
+                                                .expressivePressScale(
+                                                    isPressed = isPressed,
+                                                    pressedScale = themePreferences.motionBounceMode.pressedScale,
+                                                    dampingRatio = themePreferences.motionBounceMode.dampingRatio,
+                                                    stiffness = themePreferences.motionBounceMode.stiffness,
+                                                )
+                                                .clip(MaterialTheme.shapes.medium)
+                                                .selectable(
+                                                    selected = selected,
+                                                    interactionSource = interactionSource,
+                                                    indication = null,
+                                                    role = Role.RadioButton,
+                                                    onClick = {
+                                                        if (themePreferences.hapticsEnabled) {
+                                                            haptic.performHapticFeedback(
+                                                                HapticFeedbackType.TextHandleMove,
+                                                            )
+                                                        }
+                                                        onSelectPaletteMode(palette)
+                                                    },
+                                                )
+                                                .padding(3.dp),
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .size(54.dp)
+                                                    .then(
+                                                        if (selected) {
+                                                            Modifier.border(
+                                                                width = 2.5.dp,
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                                shape = CircleShape,
+                                                            )
+                                                        } else {
+                                                            Modifier
+                                                        },
+                                                    )
+                                                    .padding(4.dp),
+                                            ) {
+                                                ExpressiveThemeSwatch(
+                                                    primaryColor = pColor,
+                                                    secondaryColor = sColor,
+                                                    tertiaryColor = tColor,
+                                                    isDynamicSweep = palette == ThemePaletteMode.DYNAMIC,
+                                                    dynamicSweepColors = DynamicSweepGradientColors,
+                                                    outlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                                if (selected) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(20.dp)
+                                                            .clip(CircleShape)
+                                                            .background(MaterialTheme.colorScheme.primary),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = GeekulatorIcons.Check,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                                            modifier = Modifier.size(13.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2,
+                                                modifier = Modifier.padding(top = 3.dp),
                                             )
                                         }
-                                        onSelectPaletteMode(palette)
+                                    }
+                                }
+                            }
+
+                            // Appearance Mode (System / Light / Dark)
+                            Text(
+                                text = themeHeading,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Surface(
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        val appearanceOptions = listOf(
+                                            ThemeAppearanceMode.SYSTEM to systemText,
+                                            ThemeAppearanceMode.LIGHT to lightText,
+                                            ThemeAppearanceMode.DARK to darkText,
+                                        )
+                                        appearanceOptions.forEach { (mode, label) ->
+                                            val isSelected = themePreferences.appearanceMode == mode
+                                            ExpressiveSegmentPill(
+                                                label = label,
+                                                selected = isSelected,
+                                                onClick = {
+                                                    if (themePreferences.hapticsEnabled) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    onSelectAppearanceMode(mode)
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Enhanced Pure Black (AMOLED) toggle
+                                ExpressivePreferenceSwitchCard(
+                                    title = amoledTitle,
+                                    subtitle = amoledSubtitle,
+                                    checked = themePreferences.amoledBlack,
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    onCheckedChange = { enabled ->
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onToggleAmoledBlack(enabled)
                                     },
                                 )
-                                .padding(4.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(58.dp)
-                                    .then(
-                                        if (selected) {
-                                            Modifier.border(
-                                                width = 2.5.dp,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                shape = CircleShape,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .padding(4.dp),
-                            ) {
-                                ExpressiveThemeSwatch(
-                                    primaryColor = pColor,
-                                    secondaryColor = sColor,
-                                    tertiaryColor = tColor,
-                                    isDynamicSweep = palette == ThemePaletteMode.DYNAMIC,
-                                    dynamicSweepColors = DynamicSweepGradientColors,
-                                    outlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                if (selected) {
-                                    Box(
+
+                                // Contrast Level (Standard / Medium / High)
+                                Surface(
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
                                         modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center,
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = GeekulatorIcons.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(14.dp),
+                                        Text(
+                                            text = contrastTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            val contrastOptions = listOf(
+                                                ThemeContrastLevel.STANDARD to contrastStandard,
+                                                ThemeContrastLevel.MEDIUM to contrastMedium,
+                                                ThemeContrastLevel.HIGH to contrastHigh,
+                                            )
+                                            contrastOptions.forEach { (level, label) ->
+                                                ExpressiveSegmentPill(
+                                                    label = label,
+                                                    selected = themePreferences.contrastLevel == level,
+                                                    onClick = {
+                                                        if (themePreferences.hapticsEnabled) {
+                                                            haptic.performHapticFeedback(
+                                                                HapticFeedbackType.TextHandleMove,
+                                                            )
+                                                        }
+                                                        onSelectContrastLevel(level)
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Surface Accent Tint Intensity Slider
+                                Surface(
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    ) {
+                                        Text(
+                                            text = surfaceTintTitle,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = surfaceTintSubtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Slider(
+                                            value = localSurfaceTint,
+                                            onValueChange = { localSurfaceTint = it },
+                                            onValueChangeFinished = {
+                                                onChangeSurfaceTintStrength(localSurfaceTint)
+                                            },
+                                            valueRange = 0f..1f,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
                                 }
                             }
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
                         }
                     }
                 }
-            }
-
-            // Section 2: Appearance & Surface Contrast
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = themeHeading)
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 2: System / Light / Dark segmented pill bar
-                Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val appearanceOptions = listOf(
-                            ThemeAppearanceMode.SYSTEM to systemText,
-                            ThemeAppearanceMode.LIGHT to lightText,
-                            ThemeAppearanceMode.DARK to darkText,
-                        )
-                        appearanceOptions.forEach { (mode, label) ->
-                            val isSelected = themePreferences.appearanceMode == mode
-                            ExpressiveSegmentPill(
-                                label = label,
-                                selected = isSelected,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    onSelectAppearanceMode(mode)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                // Card 1 of 2: Pure Black (AMOLED) toggle row
-                ExpressivePreferenceSwitchCard(
-                    title = amoledTitle,
-                    subtitle = amoledSubtitle,
-                    checked = themePreferences.amoledBlack,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
-                    onCheckedChange = { enabled ->
-                        if (themePreferences.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onToggleAmoledBlack(enabled)
-                    },
-                )
             }
 
             // Section 3: Keypad & Interaction Feel
@@ -1054,10 +1273,11 @@ private fun ExpressivePreferenceSwitchCard(
     checked: Boolean,
     shape: RoundedCornerShape,
     onCheckedChange: (Boolean) -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = containerColor,
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -1198,12 +1418,18 @@ fun ExpressiveThemeSwatch(
 private fun paletteDisplayName(mode: ThemePaletteMode): String = when (mode) {
     ThemePaletteMode.DYNAMIC -> stringResource(R.string.settings_palette_dynamic)
     ThemePaletteMode.CLASSIC_BLUE -> stringResource(R.string.settings_palette_classic_blue)
+    ThemePaletteMode.CARBON_ORANGE -> stringResource(R.string.settings_palette_carbon_orange)
     ThemePaletteMode.APERTURE_PURPLE -> stringResource(R.string.settings_palette_aperture_purple)
     ThemePaletteMode.EMERALD -> stringResource(R.string.settings_palette_emerald)
     ThemePaletteMode.CINEMA_RED -> stringResource(R.string.settings_palette_cinema_red)
     ThemePaletteMode.SUNSET_ORANGE -> stringResource(R.string.settings_palette_sunset_orange)
     ThemePaletteMode.OCEAN_TEAL -> stringResource(R.string.settings_palette_ocean_teal)
     ThemePaletteMode.NEON_PINK -> stringResource(R.string.settings_palette_neon_pink)
+    ThemePaletteMode.ROYAL_INDIGO -> stringResource(R.string.settings_palette_royal_indigo)
+    ThemePaletteMode.AMBER_GOLD -> stringResource(R.string.settings_palette_amber_gold)
+    ThemePaletteMode.FOREST_SAGE -> stringResource(R.string.settings_palette_forest_sage)
+    ThemePaletteMode.MIDNIGHT_CYAN -> stringResource(R.string.settings_palette_midnight_cyan)
+    ThemePaletteMode.GRAPHITE_MONO -> stringResource(R.string.settings_palette_graphite_mono)
 }
 
 /**

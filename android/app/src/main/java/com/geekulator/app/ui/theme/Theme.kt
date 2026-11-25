@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 
@@ -132,12 +133,18 @@ fun resolvePaletteColorScheme(
     ThemePaletteMode.DYNAMIC,
     ThemePaletteMode.CLASSIC_BLUE,
     -> resolveStaticColorScheme(isDarkTheme)
+    ThemePaletteMode.CARBON_ORANGE -> buildSeededScheme(CarbonOrangeSeeds, isDarkTheme)
     ThemePaletteMode.APERTURE_PURPLE -> buildSeededScheme(AperturePurpleSeeds, isDarkTheme)
     ThemePaletteMode.EMERALD -> buildSeededScheme(EmeraldGreenSeeds, isDarkTheme)
     ThemePaletteMode.CINEMA_RED -> buildSeededScheme(CinemaRedSeeds, isDarkTheme)
     ThemePaletteMode.SUNSET_ORANGE -> buildSeededScheme(SunsetOrangeSeeds, isDarkTheme)
     ThemePaletteMode.OCEAN_TEAL -> buildSeededScheme(OceanTealSeeds, isDarkTheme)
     ThemePaletteMode.NEON_PINK -> buildSeededScheme(NeonPinkSeeds, isDarkTheme)
+    ThemePaletteMode.ROYAL_INDIGO -> buildSeededScheme(RoyalIndigoSeeds, isDarkTheme)
+    ThemePaletteMode.AMBER_GOLD -> buildSeededScheme(AmberGoldSeeds, isDarkTheme)
+    ThemePaletteMode.FOREST_SAGE -> buildSeededScheme(ForestSageSeeds, isDarkTheme)
+    ThemePaletteMode.MIDNIGHT_CYAN -> buildSeededScheme(MidnightCyanSeeds, isDarkTheme)
+    ThemePaletteMode.GRAPHITE_MONO -> buildSeededScheme(GraphiteMonoSeeds, isDarkTheme)
 }
 
 private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color(
@@ -148,53 +155,107 @@ private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color
 )
 
 /**
- * Tints neutral surface containers with the active primary accent for static palettes,
- * while preserving authentic system Material You dynamic color schemes when `isDynamic == true`.
+ * Applies balanced OLED pitch-black stepping, customizable surface tint strength, and
+ * contrast tuning while preserving authentic Material You system colors when `isDynamic == true`.
  */
 fun ColorScheme.withAccentTintedSurfaces(
     isDark: Boolean,
     amoledPitchBlack: Boolean = false,
     isDynamic: Boolean = false,
+    contrastLevel: ThemeContrastLevel = ThemeContrastLevel.STANDARD,
+    surfaceTintStrength: Float = 0.55f,
+    neutralSurfaceBias: Boolean = false,
 ): ColorScheme {
-    if (isDynamic) {
-        return if (isDark && amoledPitchBlack) {
-            copy(
-                background = Color.Black,
-                surface = Color.Black,
-                surfaceContainerLowest = Color.Black,
-            )
-        } else {
-            this
-        }
+    val tintScale = (surfaceTintStrength.coerceIn(0f, 1f) / 0.55f).let { raw ->
+        if (neutralSurfaceBias) raw * 0.28f else raw
     }
-
     val accent = primary
-    return if (isDark) {
-        val rootSurface = if (amoledPitchBlack) {
-            Color.Black
-        } else {
-            blendColor(surface, accent, 0.025f)
-        }
+
+    val surfaced = if (isDark && amoledPitchBlack) {
+        // Balanced AMOLED dark hierarchy:
+        // - Root background, surface, lowest & low containers are pure #000000 (OLED pixels off)
+        // - Digit keys / cards (`surfaceContainer`) use deep obsidian (#0A0B0D) with subtle accent tint
+        // - Elevated cards / display / toolbar (`High` & `Highest`) step cleanly (#13151A / #1D2027)
+        // - Outlines are crispened so borders stay legible against true black
+        val obsidian = Color(0xFF0A0B0D)
+        val deepElevated = Color(0xFF13151A)
+        val topElevated = Color(0xFF1D2027)
+        val amoledTint = if (isDynamic) 0.5f else tintScale
+        copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainerLowest = Color.Black,
+            surfaceContainerLow = Color.Black,
+            surfaceContainer = blendColor(obsidian, accent, (0.032f * amoledTint).coerceIn(0f, 0.12f)),
+            surfaceContainerHigh = blendColor(deepElevated, accent, (0.055f * amoledTint).coerceIn(0f, 0.16f)),
+            surfaceContainerHighest = blendColor(topElevated, accent, (0.082f * amoledTint).coerceIn(0f, 0.22f)),
+            outlineVariant = blendColor(Color(0xFF2D313A), accent, (0.14f * amoledTint).coerceIn(0f, 0.28f)),
+            secondaryContainer = blendColor(Color(0xFF17191F), secondaryContainer, 0.62f),
+        )
+    } else if (isDynamic) {
+        this
+    } else if (isDark) {
+        val rootSurface = blendColor(surface, accent, (0.025f * tintScale).coerceIn(0f, 0.09f))
         copy(
             background = rootSurface,
             surface = rootSurface,
-            surfaceContainerLowest = if (amoledPitchBlack) {
-                Color.Black
-            } else {
-                blendColor(surfaceContainerLowest, accent, 0.02f)
-            },
-            surfaceContainerLow = blendColor(surfaceContainerLow, accent, 0.045f),
-            surfaceContainer = blendColor(surfaceContainer, accent, 0.065f),
-            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, 0.085f),
-            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, 0.11f),
+            surfaceContainerLowest = blendColor(surfaceContainerLowest, accent, (0.02f * tintScale).coerceIn(0f, 0.08f)),
+            surfaceContainerLow = blendColor(surfaceContainerLow, accent, (0.045f * tintScale).coerceIn(0f, 0.14f)),
+            surfaceContainer = blendColor(surfaceContainer, accent, (0.065f * tintScale).coerceIn(0f, 0.18f)),
+            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, (0.085f * tintScale).coerceIn(0f, 0.22f)),
+            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, (0.11f * tintScale).coerceIn(0f, 0.26f)),
         )
     } else {
         copy(
-            surfaceContainerLow = blendColor(surfaceContainerLow, accent, 0.025f),
-            surfaceContainer = blendColor(surfaceContainer, accent, 0.04f),
-            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, 0.055f),
-            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, 0.075f),
+            surfaceContainerLow = blendColor(surfaceContainerLow, accent, (0.025f * tintScale).coerceIn(0f, 0.09f)),
+            surfaceContainer = blendColor(surfaceContainer, accent, (0.04f * tintScale).coerceIn(0f, 0.12f)),
+            surfaceContainerHigh = blendColor(surfaceContainerHigh, accent, (0.055f * tintScale).coerceIn(0f, 0.16f)),
+            surfaceContainerHighest = blendColor(surfaceContainerHighest, accent, (0.075f * tintScale).coerceIn(0f, 0.20f)),
         )
+    }
+
+    return when (contrastLevel) {
+        ThemeContrastLevel.STANDARD -> surfaced
+        ThemeContrastLevel.MEDIUM -> if (isDark) {
+            surfaced.copy(
+                onSurface = blendColor(surfaced.onSurface, Color.White, 0.35f),
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.25f),
+                outline = blendColor(surfaced.outline, Color.White, 0.22f),
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.18f),
+                primary = blendColor(surfaced.primary, Color.White, 0.12f),
+            )
+        } else {
+            surfaced.copy(
+                onSurface = blendColor(surfaced.onSurface, Color.Black, 0.35f),
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.25f),
+                outline = blendColor(surfaced.outline, Color.Black, 0.22f),
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.18f),
+                primary = blendColor(surfaced.primary, Color.Black, 0.12f),
+            )
+        }
+        ThemeContrastLevel.HIGH -> if (isDark) {
+            surfaced.copy(
+                onSurface = Color.White,
+                onBackground = Color.White,
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.55f),
+                outline = blendColor(surfaced.outline, Color.White, 0.45f),
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.38f),
+                primary = blendColor(surfaced.primary, Color.White, 0.24f),
+                onPrimaryContainer = Color.White,
+                onSecondaryContainer = Color.White,
+            )
+        } else {
+            surfaced.copy(
+                onSurface = Color.Black,
+                onBackground = Color.Black,
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.55f),
+                outline = blendColor(surfaced.outline, Color.Black, 0.45f),
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.38f),
+                primary = blendColor(surfaced.primary, Color.Black, 0.24f),
+                onPrimaryContainer = Color.Black,
+                onSecondaryContainer = Color.Black,
+            )
+        }
     }
 }
 
@@ -235,6 +296,8 @@ private data class ThemeVisualKey(
     val paletteMode: ThemePaletteMode,
     val useDarkTheme: Boolean,
     val amoledBlack: Boolean,
+    val contrastLevel: ThemeContrastLevel,
+    val surfaceTintStrength: Float,
     val useDynamic: Boolean,
 )
 
@@ -264,12 +327,16 @@ fun GeekulatorTheme(
         themePreferences.paletteMode,
         useDarkTheme,
         themePreferences.amoledBlack,
+        themePreferences.contrastLevel,
+        themePreferences.surfaceTintStrength,
         useDynamic,
     ) {
         ThemeVisualKey(
             paletteMode = themePreferences.paletteMode,
             useDarkTheme = useDarkTheme,
             amoledBlack = themePreferences.amoledBlack,
+            contrastLevel = themePreferences.contrastLevel,
+            surfaceTintStrength = themePreferences.surfaceTintStrength,
             useDynamic = useDynamic,
         )
     }
@@ -284,10 +351,15 @@ fun GeekulatorTheme(
         } else {
             resolvePaletteColorScheme(visualKey.paletteMode, visualKey.useDarkTheme)
         }
+        val isNeutralGrayTheme = visualKey.paletteMode == ThemePaletteMode.CARBON_ORANGE ||
+            visualKey.paletteMode == ThemePaletteMode.GRAPHITE_MONO
         base.withAccentTintedSurfaces(
             isDark = visualKey.useDarkTheme,
             amoledPitchBlack = visualKey.amoledBlack,
             isDynamic = visualKey.useDynamic,
+            contrastLevel = visualKey.contrastLevel,
+            surfaceTintStrength = visualKey.surfaceTintStrength,
+            neutralSurfaceBias = isNeutralGrayTheme,
         )
     }
 

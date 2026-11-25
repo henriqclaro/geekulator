@@ -672,4 +672,22 @@
     <string name="formula_var_velocity_change">Geschw.-änd. Δv</string>
     <string name="formula_var_volume_change">Volumenänd. ΔV</string>
     <string name="formula_var_volumetric_exp_coeff">Volumenausd.-Koeff.</string>
+
+    <!-- Einklappbares Theme-Studio & Neue Paletten -->
+    <string name="settings_theme_studio_heading">Themes &amp; Darstellung</string>
+    <string name="settings_theme_studio_title">Theme-Studio</string>
+    <string name="cd_expand_theme_studio">Theme-Studio ausklappen</string>
+    <string name="cd_collapse_theme_studio">Theme-Studio einklappen</string>
+    <string name="settings_contrast_title">Kontraststufe</string>
+    <string name="settings_contrast_standard">Standard</string>
+    <string name="settings_contrast_medium">Mittel</string>
+    <string name="settings_contrast_high">Hoch</string>
+    <string name="settings_surface_tint_title">Oberflächentönung (%1$d%%)</string>
+    <string name="settings_surface_tint_subtitle">Mischt die Akzentfarbe in Karten und Tasten</string>
+    <string name="settings_palette_carbon_orange">Karbon Orange</string>
+    <string name="settings_palette_royal_indigo">Königsindigo</string>
+    <string name="settings_palette_amber_gold">Bernstein Gold</string>
+    <string name="settings_palette_forest_sage">Salbeigrün</string>
+    <string name="settings_palette_midnight_cyan">Mitternachts-Cyan</string>
+    <string name="settings_palette_graphite_mono">Graphit Mono</string>
 </resources>

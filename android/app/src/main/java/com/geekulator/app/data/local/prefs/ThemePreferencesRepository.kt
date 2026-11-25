@@ -16,6 +16,7 @@ import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
+import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import java.io.IOException
@@ -38,6 +39,10 @@ interface ThemePreferencesRepository {
     suspend fun setAppearanceMode(mode: ThemeAppearanceMode)
 
     suspend fun setAmoledBlack(enabled: Boolean)
+
+    suspend fun setContrastLevel(level: ThemeContrastLevel)
+
+    suspend fun setSurfaceTintStrength(strength: Float)
 
     suspend fun setCornerRoundness(roundness: Float)
 
@@ -85,6 +90,10 @@ class DataStoreThemePreferencesRepository(
                     ?.let { raw -> ThemeAppearanceMode.entries.firstOrNull { it.name == raw } }
                     ?: ThemeAppearanceMode.SYSTEM
                 val amoled = prefs[KEY_AMOLED_BLACK] ?: false
+                val contrast = prefs[KEY_CONTRAST_LEVEL]
+                    ?.let { raw -> ThemeContrastLevel.entries.firstOrNull { it.name == raw } }
+                    ?: ThemeContrastLevel.STANDARD
+                val surfaceTint = (prefs[KEY_SURFACE_TINT_STRENGTH] ?: 0.55f).coerceIn(0f, 1f)
                 val roundness = (prefs[KEY_CORNER_ROUNDNESS] ?: 0.56f).coerceIn(0.20f, 1.00f)
                 val bounce = prefs[KEY_MOTION_BOUNCE]
                     ?.let { raw -> MotionBounceMode.entries.firstOrNull { it.name == raw } }
@@ -120,6 +129,8 @@ class DataStoreThemePreferencesRepository(
                     paletteMode = palette,
                     appearanceMode = appearance,
                     amoledBlack = amoled,
+                    contrastLevel = contrast,
+                    surfaceTintStrength = surfaceTint,
                     cornerRoundness = roundness,
                     motionBounceMode = bounce,
                     showKeyBorders = borders,
@@ -143,6 +154,14 @@ class DataStoreThemePreferencesRepository(
 
     override suspend fun setAmoledBlack(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_AMOLED_BLACK] = enabled }
+    }
+
+    override suspend fun setContrastLevel(level: ThemeContrastLevel) {
+        dataStore.edit { prefs -> prefs[KEY_CONTRAST_LEVEL] = level.name }
+    }
+
+    override suspend fun setSurfaceTintStrength(strength: Float) {
+        dataStore.edit { prefs -> prefs[KEY_SURFACE_TINT_STRENGTH] = strength.coerceIn(0f, 1f) }
     }
 
     override suspend fun setCornerRoundness(roundness: Float) {
@@ -199,6 +218,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_PALETTE_MODE = stringPreferencesKey("palette_mode")
         val KEY_APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
         val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
+        val KEY_CONTRAST_LEVEL = stringPreferencesKey("contrast_level")
+        val KEY_SURFACE_TINT_STRENGTH = floatPreferencesKey("surface_tint_strength")
         val KEY_CORNER_ROUNDNESS = floatPreferencesKey("corner_roundness")
         val KEY_MOTION_BOUNCE = stringPreferencesKey("motion_bounce")
         val KEY_SHOW_BORDERS = booleanPreferencesKey("show_key_borders")
@@ -228,6 +249,14 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setAmoledBlack(enabled: Boolean) {
         state.update { it.copy(amoledBlack = enabled) }
+    }
+
+    override suspend fun setContrastLevel(level: ThemeContrastLevel) {
+        state.update { it.copy(contrastLevel = level) }
+    }
+
+    override suspend fun setSurfaceTintStrength(strength: Float) {
+        state.update { it.copy(surfaceTintStrength = strength.coerceIn(0f, 1f)) }
     }
 
     override suspend fun setCornerRoundness(roundness: Float) {

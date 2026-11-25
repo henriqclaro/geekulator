@@ -672,4 +672,22 @@
     <string name="formula_var_velocity_change">Velocity change Δv</string>
     <string name="formula_var_volume_change">Volume change ΔV</string>
     <string name="formula_var_volumetric_exp_coeff">Volumetric exp. coeff.</string>
+
+    <!-- Retractable Theme Studio & New Palettes -->
+    <string name="settings_theme_studio_heading">Themes &amp; Appearance</string>
+    <string name="settings_theme_studio_title">Theme Studio</string>
+    <string name="cd_expand_theme_studio">Expand theme studio</string>
+    <string name="cd_collapse_theme_studio">Collapse theme studio</string>
+    <string name="settings_contrast_title">Contrast level</string>
+    <string name="settings_contrast_standard">Standard</string>
+    <string name="settings_contrast_medium">Medium</string>
+    <string name="settings_contrast_high">High</string>
+    <string name="settings_surface_tint_title">Surface color tint (%1$d%%)</string>
+    <string name="settings_surface_tint_subtitle">Blend accent tint into cards and keypad surfaces</string>
+    <string name="settings_palette_carbon_orange">Carbon Orange</string>
+    <string name="settings_palette_royal_indigo">Royal Indigo</string>
+    <string name="settings_palette_amber_gold">Amber Gold</string>
+    <string name="settings_palette_forest_sage">Forest Sage</string>
+    <string name="settings_palette_midnight_cyan">Midnight Cyan</string>
+    <string name="settings_palette_graphite_mono">Graphite Mono</string>
 </resources>
