@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.FormulaDomainFilter
 import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarSpec
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -190,13 +191,35 @@ private fun FormulasCatalogView(
     val categoryScrollState = rememberScrollState()
     val categoryCarousel = rememberCarouselViewportState()
 
+    var selectedDomain by remember { mutableStateOf(FormulaDomainFilter.ALL) }
+
+    val availableCategories = remember(selectedDomain) {
+        when (selectedDomain) {
+            FormulaDomainFilter.ALL -> FormulaCategory.entries
+            FormulaDomainFilter.PHYSICS -> FormulaCategory.entries.filter { it.isPhysics }
+            FormulaDomainFilter.MATHEMATICS -> FormulaCategory.entries.filter { !it.isPhysics }
+        }
+    }
+
     val localizedTitles = state.allFormulas.associate { f ->
         f.id to stringResource(FormulaLocalization.titleResFor(f.id))
     }
 
-    val filtered = remember(state.allFormulas, state.selectedCategory, state.searchQuery, localizedTitles) {
+    val filtered = remember(
+        state.allFormulas,
+        selectedDomain,
+        state.selectedCategory,
+        state.searchQuery,
+        localizedTitles,
+    ) {
         val q = state.searchQuery.trim().lowercase()
         state.allFormulas.filter { f ->
+            val domainOk = when (selectedDomain) {
+                FormulaDomainFilter.ALL -> true
+                FormulaDomainFilter.PHYSICS -> f.category.isPhysics
+                FormulaDomainFilter.MATHEMATICS -> !f.category.isPhysics
+            }
+            if (!domainOk) return@filter false
             val catOk = state.selectedCategory == null || f.category == state.selectedCategory
             if (!catOk) return@filter false
             if (q.isEmpty()) return@filter true
@@ -287,7 +310,48 @@ private fun FormulasCatalogView(
             }
         }
 
-        // Horizontal Carousel Category Strip (rounded PillShape clip eliminates sharp lateral edges)
+        // Domain Filter Row (Both / Physics / Math)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(PillShape)
+                .background(colors.surfaceContainerHigh)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val domainOptions = listOf(
+                FormulaDomainFilter.ALL to stringResource(R.string.formulas_domain_all),
+                FormulaDomainFilter.PHYSICS to stringResource(R.string.formulas_domain_physics),
+                FormulaDomainFilter.MATHEMATICS to stringResource(R.string.formulas_domain_math),
+            )
+            domainOptions.forEach { (domain, label) ->
+                val isSelected = selectedDomain == domain
+                CategoryPillChip(
+                    label = label,
+                    selected = isSelected,
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        selectedDomain = domain
+                        val currentCat = state.selectedCategory
+                        val stillValid = currentCat == null || when (domain) {
+                            FormulaDomainFilter.ALL -> true
+                            FormulaDomainFilter.PHYSICS -> currentCat.isPhysics
+                            FormulaDomainFilter.MATHEMATICS -> !currentCat.isPhysics
+                        }
+                        if (!stillValid) {
+                            onSelectCategory(null)
+                        }
+                        scope.launch { categoryScrollState.animateScrollTo(0) }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        // Horizontal Carousel Category Strip (filtered by selected domain, rounded PillShape clip)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -309,7 +373,7 @@ private fun FormulasCatalogView(
                 },
                 modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_all"),
             )
-            FormulaCategory.entries.forEach { cat ->
+            availableCategories.forEach { cat ->
                 val itemKey = "cat_${cat.name}"
                 CategoryPillChip(
                     label = stringResource(cat.titleRes),
@@ -577,37 +641,42 @@ private fun FormulaSolverView(
                 forward = state.isolationTransitionForward,
             )
 
-            // Target Variable Isolation Strip (rounded PillShape clip)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.formulas_solve_for),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(PillShape)
-                        .carouselViewport(targetVarCarousel)
-                        .horizontalScroll(targetVarScroll),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    formula.variables.forEach { v ->
-                        val itemKey = "var_${v.symbol}"
-                        val isTarget = v.symbol == activeTarget
-                        CategoryPillChip(
-                            label = v.displaySymbol,
-                            selected = isTarget,
-                            onClick = {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onSelectTargetVar(v.symbol)
-                                scope.launch { targetVarCarousel.centerItem(targetVarScroll, itemKey) }
-                            },
-                            modifier = Modifier.carouselEdgeItem(targetVarScroll, targetVarCarousel, itemKey),
-                        )
+            // Target Variable Isolation Strip (only shows variables that can be symbolically isolated)
+            val solvableVars = remember(formula.variables) {
+                formula.variables.filter { it.solvable }
+            }
+            if (solvableVars.size > 1) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = stringResource(R.string.formulas_solve_for),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(PillShape)
+                            .carouselViewport(targetVarCarousel)
+                            .horizontalScroll(targetVarScroll),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        solvableVars.forEach { v ->
+                            val itemKey = "var_${v.symbol}"
+                            val isTarget = v.symbol == activeTarget
+                            CategoryPillChip(
+                                label = v.displaySymbol,
+                                selected = isTarget,
+                                onClick = {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectTargetVar(v.symbol)
+                                    scope.launch { targetVarCarousel.centerItem(targetVarScroll, itemKey) }
+                                },
+                                modifier = Modifier.carouselEdgeItem(targetVarScroll, targetVarCarousel, itemKey),
+                            )
+                        }
                     }
                 }
             }

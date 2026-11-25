@@ -469,6 +469,7 @@ class UniFFiCalcEngineGateway(
                             defaultUnit = v.defaultUnit,
                             unitChoices = v.unitChoices,
                             defaultValue = v.defaultValue,
+                            solvable = v.solvable,
                         )
                     },
                 )
@@ -556,7 +557,10 @@ class UniFFiCalcEngineGateway(
         FfiFormulaCategory.WAVES_OPTICS -> FormulaCategory.WAVES_OPTICS
         FfiFormulaCategory.ELECTROMAGNETISM -> FormulaCategory.ELECTROMAGNETISM
         FfiFormulaCategory.GEOMETRY -> FormulaCategory.GEOMETRY
-        FfiFormulaCategory.ALGEBRA_TRIGONOMETRY -> FormulaCategory.ALGEBRA_TRIGONOMETRY
+        FfiFormulaCategory.ALGEBRA -> FormulaCategory.ALGEBRA
+        FfiFormulaCategory.TRIGONOMETRY -> FormulaCategory.TRIGONOMETRY
+        FfiFormulaCategory.STATISTICS_PROBABILITY -> FormulaCategory.STATISTICS_PROBABILITY
+        FfiFormulaCategory.COMBINATORICS -> FormulaCategory.COMBINATORICS
     }
 
     private fun mapFeaturePoint(p: FfiPlotFeaturePoint): PlotFeaturePoint =

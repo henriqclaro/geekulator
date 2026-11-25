@@ -2736,6 +2736,8 @@ data class FfiFormulaVarSpec (
     val `unitChoices`: List<kotlin.String>
     , 
     val `defaultValue`: kotlin.String?
+    , 
+    val `solvable`: kotlin.Boolean
     
 ){
     
@@ -2758,6 +2760,7 @@ public object FfiConverterTypeFfiFormulaVarSpec: FfiConverterRustBuffer<FfiFormu
             FfiConverterOptionalString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -2767,7 +2770,8 @@ public object FfiConverterTypeFfiFormulaVarSpec: FfiConverterRustBuffer<FfiFormu
             FfiConverterString.allocationSize(value.`labelKey`) +
             FfiConverterOptionalString.allocationSize(value.`defaultUnit`) +
             FfiConverterSequenceString.allocationSize(value.`unitChoices`) +
-            FfiConverterOptionalString.allocationSize(value.`defaultValue`)
+            FfiConverterOptionalString.allocationSize(value.`defaultValue`) +
+            FfiConverterBoolean.allocationSize(value.`solvable`)
     )
 
     override fun write(value: FfiFormulaVarSpec, buf: ByteBuffer) {
@@ -2777,6 +2781,7 @@ public object FfiConverterTypeFfiFormulaVarSpec: FfiConverterRustBuffer<FfiFormu
             FfiConverterOptionalString.write(value.`defaultUnit`, buf)
             FfiConverterSequenceString.write(value.`unitChoices`, buf)
             FfiConverterOptionalString.write(value.`defaultValue`, buf)
+            FfiConverterBoolean.write(value.`solvable`, buf)
     }
 }
 
@@ -4014,7 +4019,10 @@ enum class FfiFormulaCategory {
     WAVES_OPTICS,
     ELECTROMAGNETISM,
     GEOMETRY,
-    ALGEBRA_TRIGONOMETRY;
+    ALGEBRA,
+    TRIGONOMETRY,
+    STATISTICS_PROBABILITY,
+    COMBINATORICS;
 
     
 

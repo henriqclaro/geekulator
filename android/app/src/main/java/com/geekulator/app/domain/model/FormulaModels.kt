@@ -3,6 +3,12 @@ package com.geekulator.app.domain.model
 import androidx.annotation.StringRes
 import com.geekulator.app.R
 
+enum class FormulaDomainFilter {
+    ALL,
+    PHYSICS,
+    MATHEMATICS,
+}
+
 enum class FormulaCategory(@StringRes val titleRes: Int, val isPhysics: Boolean) {
     KINEMATICS(R.string.formula_cat_kinematics, true),
     DYNAMICS(R.string.formula_cat_dynamics, true),
@@ -15,7 +21,10 @@ enum class FormulaCategory(@StringRes val titleRes: Int, val isPhysics: Boolean)
     WAVES_OPTICS(R.string.formula_cat_waves_optics, true),
     ELECTROMAGNETISM(R.string.formula_cat_electromagnetism, true),
     GEOMETRY(R.string.formula_cat_geometry, false),
-    ALGEBRA_TRIGONOMETRY(R.string.formula_cat_algebra_trigonometry, false),
+    ALGEBRA(R.string.formula_cat_algebra, false),
+    TRIGONOMETRY(R.string.formula_cat_trigonometry, false),
+    STATISTICS_PROBABILITY(R.string.formula_cat_statistics_probability, false),
+    COMBINATORICS(R.string.formula_cat_combinatorics, false),
 }
 
 data class FormulaVarSpec(
@@ -25,6 +34,7 @@ data class FormulaVarSpec(
     val defaultUnit: String? = null,
     val unitChoices: List<String> = emptyList(),
     val defaultValue: String? = null,
+    val solvable: Boolean = true,
 )
 
 data class FormulaSummary(

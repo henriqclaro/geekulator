@@ -812,7 +812,9 @@ class CalculatorViewModel(
 
     fun onOpenFormula(formulaId: String) {
         val summary = _uiState.value.formulas.allFormulas.find { it.id == formulaId } ?: return
-        val initialTarget = summary.variables.firstOrNull()?.symbol ?: return
+        val initialTarget = summary.variables.firstOrNull { it.solvable }?.symbol
+            ?: summary.variables.firstOrNull()?.symbol
+            ?: return
         val defaultValues = buildMap {
             for (v in summary.variables) {
                 if (v.defaultValue != null) {
@@ -871,6 +873,8 @@ class CalculatorViewModel(
     fun onFormulaSelectTargetVar(symbol: String) {
         val snap = _uiState.value.formulas
         val summary = snap.allFormulas.find { it.id == snap.activeFormulaId } ?: return
+        val targetSpec = summary.variables.find { it.symbol == symbol } ?: return
+        if (!targetSpec.solvable) return
         if (snap.targetVar == symbol) return
         val oldIdx = summary.variables.indexOfFirst { it.symbol == snap.targetVar }
         val newIdx = summary.variables.indexOfFirst { it.symbol == symbol }

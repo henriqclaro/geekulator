@@ -740,4 +740,53 @@
     <string name="formula_var_cond_prob">Prob. condicional P(A|B)</string>
     <string name="formula_var_joint_prob">Prob. conjunta P(A∩B)</string>
     <string name="formula_var_event_b_prob">Probabilidad P(B)</string>
+
+    <!-- Filtros de Dominio y Categorías de Matemáticas -->
+    <string name="formulas_domain_all">Ambas</string>
+    <string name="formulas_domain_physics">Física</string>
+    <string name="formulas_domain_math">Matemáticas</string>
+    <string name="formula_cat_algebra">Álgebra y Finanzas</string>
+    <string name="formula_cat_trigonometry">Trigonometría</string>
+    <string name="formula_cat_statistics_probability">Estadística y Prob.</string>
+    <string name="formula_cat_combinatorics">Combinatoria</string>
+
+    <!-- Títulos de Fórmulas con Aislamiento Parcial y Combinatoria -->
+    <string name="formula_title_phys_therm_newton_cooling">Ley de Enfriamiento de Newton</string>
+    <string name="formula_title_phys_gas_van_der_waals">Ecuación de Van der Waals</string>
+    <string name="formula_title_phys_wave_doppler">Efecto Doppler (1D)</string>
+    <string name="formula_title_phys_em_rc_charge">Carga de Condensador (RC)</string>
+    <string name="formula_title_math_alg_gp_sum">Suma de PG Finita</string>
+    <string name="formula_title_math_fin_pmt">Cuota Fija (PMT)</string>
+    <string name="formula_title_math_stat_binomial_prob">Distribución Binomial</string>
+    <string name="formula_title_math_stat_poisson_prob">Distribución de Poisson</string>
+    <string name="formula_title_math_stat_normal_pdf">Densidad Normal (Gaussiana)</string>
+    <string name="formula_title_math_comb_permutation">Permutación Simple</string>
+    <string name="formula_title_math_comb_arrangement">Variación Simple</string>
+    <string name="formula_title_math_comb_combination">Combinación Simple</string>
+    <string name="formula_title_math_comb_circular">Permutación Circular</string>
+
+    <!-- Variables de Fórmulas con Aislamiento Parcial y Combinatoria -->
+    <string name="formula_var_ambient_temp">Temp. ambiente</string>
+    <string name="formula_var_cooling_constant">Const. enfriamiento</string>
+    <string name="formula_var_vdw_attraction">Coef. atracción a</string>
+    <string name="formula_var_vdw_covolume">Covolumen b</string>
+    <string name="formula_var_observed_freq">Frec. observada</string>
+    <string name="formula_var_source_freq">Frec. de fuente</string>
+    <string name="formula_var_observer_vel">Vel. observador</string>
+    <string name="formula_var_source_vel">Vel. de fuente</string>
+    <string name="formula_var_source_voltage">Voltaje de fuente</string>
+    <string name="formula_var_installment">Cuota PMT</string>
+    <string name="formula_var_probability">Probabilidad</string>
+    <string name="formula_var_trials_n">Ensayos n</string>
+    <string name="formula_var_successes_k">Éxitos k</string>
+    <string name="formula_var_success_prob">Prob. éxito p</string>
+    <string name="formula_var_rate_lambda">Tasa media λ</string>
+    <string name="formula_var_events_k">Eventos k</string>
+    <string name="formula_var_prob_density">Densidad f(x)</string>
+    <string name="formula_var_permutations">Permutaciones</string>
+    <string name="formula_var_arrangements">Variaciones</string>
+    <string name="formula_var_combinations">Combinaciones</string>
+    <string name="formula_var_circular_perm">Perm. circular</string>
+    <string name="formula_var_elements_n">Total elementos n</string>
+    <string name="formula_var_chosen_k">Elegidos k</string>
 </resources>

@@ -68,8 +68,10 @@ object FormulaLocalization {
         "phys_therm_latent_heat" -> R.string.formula_title_phys_therm_latent_heat
         "phys_therm_fourier" -> R.string.formula_title_phys_therm_fourier
         "phys_therm_stefan_boltzmann" -> R.string.formula_title_phys_therm_stefan_boltzmann
+        "phys_therm_newton_cooling" -> R.string.formula_title_phys_therm_newton_cooling
         "phys_gas_clapeyron" -> R.string.formula_title_phys_gas_clapeyron
         "phys_gas_general" -> R.string.formula_title_phys_gas_general
+        "phys_gas_van_der_waals" -> R.string.formula_title_phys_gas_van_der_waals
         "phys_thermo_first_law" -> R.string.formula_title_phys_thermo_first_law
         "phys_thermo_isobaric_work" -> R.string.formula_title_phys_thermo_isobaric_work
         "phys_thermo_carnot" -> R.string.formula_title_phys_thermo_carnot
@@ -82,6 +84,7 @@ object FormulaLocalization {
         "phys_wave_photon_energy" -> R.string.formula_title_phys_wave_photon_energy
         "phys_wave_photon_wavelength" -> R.string.formula_title_phys_wave_photon_wavelength
         "phys_wave_de_broglie" -> R.string.formula_title_phys_wave_de_broglie
+        "phys_wave_doppler" -> R.string.formula_title_phys_wave_doppler
         "phys_em_quantized_charge" -> R.string.formula_title_phys_em_quantized_charge
         "phys_em_coulomb" -> R.string.formula_title_phys_em_coulomb
         "phys_em_potential" -> R.string.formula_title_phys_em_potential
@@ -98,6 +101,7 @@ object FormulaLocalization {
         "phys_em_power_v2r" -> R.string.formula_title_phys_em_power_v2r
         "phys_em_resistors_series" -> R.string.formula_title_phys_em_resistors_series
         "phys_em_capacitor_energy" -> R.string.formula_title_phys_em_capacitor_energy
+        "phys_em_rc_charge" -> R.string.formula_title_phys_em_rc_charge
         "math_geo_triangle_area" -> R.string.formula_title_math_geo_triangle_area
         "math_geo_heron" -> R.string.formula_title_math_geo_heron
         "math_geo_circle_area" -> R.string.formula_title_math_geo_circle_area
@@ -131,6 +135,15 @@ object FormulaLocalization {
         "math_stat_variance_std" -> R.string.formula_title_math_stat_variance_std
         "math_stat_weighted_mean2" -> R.string.formula_title_math_stat_weighted_mean2
         "math_stat_cond_prob" -> R.string.formula_title_math_stat_cond_prob
+        "math_alg_gp_sum" -> R.string.formula_title_math_alg_gp_sum
+        "math_fin_pmt" -> R.string.formula_title_math_fin_pmt
+        "math_stat_binomial_prob" -> R.string.formula_title_math_stat_binomial_prob
+        "math_stat_poisson_prob" -> R.string.formula_title_math_stat_poisson_prob
+        "math_stat_normal_pdf" -> R.string.formula_title_math_stat_normal_pdf
+        "math_comb_permutation" -> R.string.formula_title_math_comb_permutation
+        "math_comb_arrangement" -> R.string.formula_title_math_comb_arrangement
+        "math_comb_combination" -> R.string.formula_title_math_comb_combination
+        "math_comb_circular" -> R.string.formula_title_math_comb_circular
         else -> R.string.formulas_workspace_title
     }
 
@@ -337,6 +350,29 @@ object FormulaLocalization {
         "cond_prob" -> R.string.formula_var_cond_prob
         "joint_prob" -> R.string.formula_var_joint_prob
         "event_b_prob" -> R.string.formula_var_event_b_prob
+        "ambient_temp" -> R.string.formula_var_ambient_temp
+        "cooling_constant" -> R.string.formula_var_cooling_constant
+        "vdw_attraction" -> R.string.formula_var_vdw_attraction
+        "vdw_covolume" -> R.string.formula_var_vdw_covolume
+        "observed_freq" -> R.string.formula_var_observed_freq
+        "source_freq" -> R.string.formula_var_source_freq
+        "observer_vel" -> R.string.formula_var_observer_vel
+        "source_vel" -> R.string.formula_var_source_vel
+        "source_voltage" -> R.string.formula_var_source_voltage
+        "installment" -> R.string.formula_var_installment
+        "probability" -> R.string.formula_var_probability
+        "trials_n" -> R.string.formula_var_trials_n
+        "successes_k" -> R.string.formula_var_successes_k
+        "success_prob" -> R.string.formula_var_success_prob
+        "rate_lambda" -> R.string.formula_var_rate_lambda
+        "events_k" -> R.string.formula_var_events_k
+        "prob_density" -> R.string.formula_var_prob_density
+        "permutations" -> R.string.formula_var_permutations
+        "arrangements" -> R.string.formula_var_arrangements
+        "combinations" -> R.string.formula_var_combinations
+        "circular_perm" -> R.string.formula_var_circular_perm
+        "elements_n" -> R.string.formula_var_elements_n
+        "chosen_k" -> R.string.formula_var_chosen_k
         else -> R.string.formulas_known_params
     }
 }
