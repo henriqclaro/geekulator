@@ -78,6 +78,7 @@ import com.geekulator.app.domain.model.FormulaVarSpec
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
+import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.FormulasUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -126,6 +127,7 @@ fun FormulasScreen(
     onUnitSelected: (String, String) -> Unit,
     onSendToExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
         state.allFormulas.find { it.id == state.activeFormulaId }
@@ -152,6 +154,7 @@ fun FormulasScreen(
                 onSelectCategory = onSelectCategory,
                 onSearchQueryChanged = onSearchQueryChanged,
                 onOpenFormula = onOpenFormula,
+                onOpenSettings = onOpenSettings,
             )
         } else {
             FormulaSolverView(
@@ -178,6 +181,7 @@ private fun FormulasCatalogView(
     onSelectCategory: (FormulaCategory?) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onOpenFormula: (String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -209,12 +213,19 @@ private fun FormulasCatalogView(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Workspace title
-        Text(
-            text = stringResource(R.string.formulas_workspace_title),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.onSurface,
-        )
+        // Workspace title + Settings button (catalog root only)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.formulas_workspace_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+            )
+            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+        }
 
         // Instant Search Bar
         Row(

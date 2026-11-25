@@ -85,6 +85,7 @@ import com.geekulator.app.ui.components.KeyActionType
 import com.geekulator.app.ui.components.KeyToneRole
 import com.geekulator.app.ui.components.KeypadKeySpec
 import com.geekulator.app.ui.components.MorphingExpressiveKey
+import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.ConverterUiState
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -122,6 +123,7 @@ fun ConverterScreen(
     onToggleSign: () -> Unit,
     onSendToExpression: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -257,6 +259,8 @@ fun ConverterScreen(
                     modifier = Modifier.size(18.dp),
                 )
             }
+
+            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
         }
 
         // 2. Dual Conversion Cards (From & To) with Overlapping 180° Rotating Swap Button

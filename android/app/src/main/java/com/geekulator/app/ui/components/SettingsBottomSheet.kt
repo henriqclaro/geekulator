@@ -573,11 +573,23 @@ fun SettingsBottomSheet(
                                     }
                                 }
 
-                                // Surface Accent Tint Intensity Slider
+                                // Surface Accent Tint Intensity Slider (locked when Material You Dynamic Color is active)
+                                val isDynamicActive =
+                                    themePreferences.paletteMode == ThemePaletteMode.DYNAMIC &&
+                                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                                val tintCardSubtitle = if (isDynamicActive) {
+                                    stringResource(R.string.settings_surface_tint_dynamic_disabled)
+                                } else {
+                                    surfaceTintSubtitle
+                                }
                                 Surface(
                                     shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer {
+                                            alpha = if (isDynamicActive) 0.50f else 1f
+                                        },
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -590,12 +602,13 @@ fun SettingsBottomSheet(
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = surfaceTintSubtitle,
+                                            text = tintCardSubtitle,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Slider(
                                             value = localSurfaceTint,
+                                            enabled = !isDynamicActive,
                                             onValueChange = { localSurfaceTint = it },
                                             onValueChangeFinished = {
                                                 onChangeSurfaceTintStrength(localSurfaceTint)

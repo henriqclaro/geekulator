@@ -502,6 +502,7 @@ private fun CompactPortraitCalculatorLayout(
                         onClear = onConverterClear,
                         onToggleSign = onConverterToggleSign,
                         onSendToExpression = onSendConvertedToExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -512,6 +513,7 @@ private fun CompactPortraitCalculatorLayout(
                         resultDisplay = uiState.committedDisplay,
                         error = uiState.error,
                         onExecuteExpression = onExecuteDirectExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -523,6 +525,7 @@ private fun CompactPortraitCalculatorLayout(
                         onFunctionsChanged = onPlotFunctionsChanged,
                         onResetViewport = onResetPlotViewport,
                         onSelectFeature = onSelectPlotFeature,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -534,6 +537,7 @@ private fun CompactPortraitCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -554,6 +558,7 @@ private fun CompactPortraitCalculatorLayout(
                         onToggleSign = formulasCallbacks.onToggleSign,
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1032,6 +1037,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onClear = onConverterClear,
                         onToggleSign = onConverterToggleSign,
                         onSendToExpression = onSendConvertedToExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1042,6 +1048,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         resultDisplay = uiState.committedDisplay,
                         error = uiState.error,
                         onExecuteExpression = onExecuteDirectExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1053,6 +1060,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onFunctionsChanged = onPlotFunctionsChanged,
                         onResetViewport = onResetPlotViewport,
                         onSelectFeature = onSelectPlotFeature,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1064,6 +1072,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -1084,6 +1093,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onToggleSign = formulasCallbacks.onToggleSign,
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
+                        onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

@@ -737,6 +737,21 @@ private fun TopUtilityRow(
 }
 
 @Composable
+fun WorkspaceSettingsButton(
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        ExpressiveUtilityIconButton(
+            icon = GeekulatorIcons.Settings,
+            contentDesc = stringResource(R.string.cd_settings),
+            onClick = onOpenSettings,
+            emphasized = true,
+        )
+    }
+}
+
+@Composable
 private fun ExpressiveUtilityIconButton(
     icon: ImageVector,
     contentDesc: String,

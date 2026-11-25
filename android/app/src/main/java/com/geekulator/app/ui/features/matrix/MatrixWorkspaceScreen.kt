@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.LocalizedError
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
@@ -105,6 +106,7 @@ fun MatrixWorkspaceScreen(
     error: LocalizedError?,
     onExecuteExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -193,7 +195,10 @@ fun MatrixWorkspaceScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         MATRIX_SLOTS.forEach { slot ->
                             val selected = activeSlot == slot
                             FilterChip(
@@ -219,6 +224,7 @@ fun MatrixWorkspaceScreen(
                                 ),
                             )
                         }
+                        WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
                     }
                 }
 

@@ -684,6 +684,7 @@
     <string name="settings_contrast_high">Alto</string>
     <string name="settings_surface_tint_title">Tinte en superficies (%1$d%%)</string>
     <string name="settings_surface_tint_subtitle">Mezcla el color de acento en tarjetas y teclas</string>
+    <string name="settings_surface_tint_dynamic_disabled">Gestionado automáticamente por Material You</string>
     <string name="settings_palette_carbon_orange">Carbón Naranja</string>
     <string name="settings_palette_royal_indigo">Índigo Real</string>
     <string name="settings_palette_amber_gold">Ámbar Dorado</string>

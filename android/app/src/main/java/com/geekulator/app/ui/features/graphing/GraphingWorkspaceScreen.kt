@@ -97,6 +97,7 @@ import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.IntegralCompactKeypad
+import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.components.deleteAtCursor
 import com.geekulator.app.ui.components.insertAtCursor
 import com.geekulator.app.ui.features.calculator.GraphingUiState
@@ -209,6 +210,7 @@ fun GraphingWorkspaceScreen(
     onResetViewport: () -> Unit,
     onSelectFeature: (PlotFeaturePoint?) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -300,18 +302,31 @@ fun GraphingWorkspaceScreen(
         }
     }
 
-    // Smooth pop-in animation for peaks/roots/intersections after pan or zoom refinement
+    // Smooth pop-in animation for peaks/roots/intersections after pan or zoom refinement (zero 1-frame flash)
     val featurePointsPopProgress = remember { Animatable(1f) }
-    LaunchedEffect(state.batchRevision, allFeatures.isNotEmpty()) {
-        if (entryAnimationCompleted && allFeatures.isNotEmpty()) {
-            featurePointsPopProgress.snapTo(0f)
-            featurePointsPopProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.68f,
-                    stiffness = 420f,
-                ),
-            )
+    var lastPoppedBatchRevision by remember { mutableStateOf(-1L) }
+    val latestBatchRevision = rememberUpdatedState(state.batchRevision)
+    val latestEntryCompleted = rememberUpdatedState(entryAnimationCompleted)
+    LaunchedEffect(state.batchRevision) {
+        if (entryAnimationCompleted) {
+            if (allFeatures.isNotEmpty()) {
+                featurePointsPopProgress.snapTo(0f)
+                lastPoppedBatchRevision = state.batchRevision
+                featurePointsPopProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = 0.72f,
+                        stiffness = 380f,
+                    ),
+                )
+            } else {
+                // Fast interactive pass has no features yet: hold pop at 0 so the upcoming high-res pass
+                // never flashes at 100% before animating in.
+                featurePointsPopProgress.snapTo(0f)
+                lastPoppedBatchRevision = state.batchRevision
+            }
+        } else {
+            lastPoppedBatchRevision = state.batchRevision
         }
     }
 
@@ -371,12 +386,12 @@ fun GraphingWorkspaceScreen(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Header row with title, reset control, and collapsible function sheet toggle
-        // Locked to min 34.dp so exiting the 34.dp chevron never causes a 6.dp vertical snap
+        // Header row with title, reset control, collapsible function sheet toggle, and Settings button
+        // Locked to min 40.dp so exiting the 40.dp action buttons never causes a vertical snap
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 34.dp),
+                .heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -449,6 +464,8 @@ fun GraphingWorkspaceScreen(
                                     .graphicsLayer { rotationZ = chevronRotation },
                             )
                         }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
                     }
                 }
             }
@@ -899,7 +916,13 @@ fun GraphingWorkspaceScreen(
 
                                     // Feature markers fade & spring-pop smoothly on tab entry AND after pan/zoom refinement
                                     val entryMarkerAlpha = ((entryProgress - 0.65f) / 0.35f).coerceIn(0f, 1f)
-                                    val popProgress = featurePointsPopProgress.value.coerceIn(0f, 1.15f)
+                                    val popProgress = if (!latestEntryCompleted.value) {
+                                        1f
+                                    } else if (lastPoppedBatchRevision != latestBatchRevision.value) {
+                                        0f
+                                    } else {
+                                        featurePointsPopProgress.value.coerceIn(0f, 1.15f)
+                                    }
                                     val markerAlpha = (entryMarkerAlpha * popProgress.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                                     val radiusScale = 0.35f + 0.65f * popProgress
                                     val features = featuresState.value

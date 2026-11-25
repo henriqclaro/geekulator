@@ -684,6 +684,7 @@
     <string name="settings_contrast_high">High</string>
     <string name="settings_surface_tint_title">Surface color tint (%1$d%%)</string>
     <string name="settings_surface_tint_subtitle">Blend accent tint into cards and keypad surfaces</string>
+    <string name="settings_surface_tint_dynamic_disabled">Managed automatically by Material You</string>
     <string name="settings_palette_carbon_orange">Carbon Orange</string>
     <string name="settings_palette_royal_indigo">Royal Indigo</string>
     <string name="settings_palette_amber_gold">Amber Gold</string>

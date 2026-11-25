@@ -54,6 +54,7 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.StatisticsUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -76,6 +77,7 @@ fun StatisticsWorkspaceScreen(
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
@@ -91,11 +93,18 @@ fun StatisticsWorkspaceScreen(
             .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.stats_workspace_title),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.onSurface,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.stats_workspace_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+            )
+            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+        }
 
         // 1. Tabular X / Y Dataset Editor
         Column(

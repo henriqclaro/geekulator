@@ -217,41 +217,98 @@ fun ColorScheme.withAccentTintedSurfaces(
     return when (contrastLevel) {
         ThemeContrastLevel.STANDARD -> surfaced
         ThemeContrastLevel.MEDIUM -> if (isDark) {
-            surfaced.copy(
-                onSurface = blendColor(surfaced.onSurface, Color.White, 0.35f),
-                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.25f),
-                outline = blendColor(surfaced.outline, Color.White, 0.22f),
-                outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.18f),
-                primary = blendColor(surfaced.primary, Color.White, 0.12f),
-            )
+            if (amoledPitchBlack) {
+                surfaced.copy(
+                    onSurface = Color.White,
+                    onBackground = Color.White,
+                    onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.35f),
+                    surfaceContainer = blendColor(Color(0xFF101217), accent, (0.05f * tintScale).coerceIn(0f, 0.14f)),
+                    surfaceContainerHigh = blendColor(Color(0xFF1A1E26), accent, (0.08f * tintScale).coerceIn(0f, 0.18f)),
+                    surfaceContainerHighest = blendColor(Color(0xFF252A36), accent, (0.11f * tintScale).coerceIn(0f, 0.24f)),
+                    outline = blendColor(surfaced.outline, Color.White, 0.32f),
+                    outlineVariant = blendColor(Color(0xFF4B5160), accent, 0.18f),
+                    primary = blendColor(surfaced.primary, Color.White, 0.18f),
+                    primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.22f),
+                    onPrimaryContainer = Color.White,
+                )
+            } else {
+                surfaced.copy(
+                    background = blendColor(surfaced.background, Color.Black, 0.28f),
+                    surface = blendColor(surfaced.surface, Color.Black, 0.28f),
+                    onSurface = Color.White,
+                    onBackground = Color.White,
+                    onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.35f),
+                    surfaceContainer = blendColor(surfaced.surfaceContainer, Color.White, 0.04f),
+                    surfaceContainerHigh = blendColor(surfaced.surfaceContainerHigh, Color.White, 0.06f),
+                    surfaceContainerHighest = blendColor(surfaced.surfaceContainerHighest, Color.White, 0.08f),
+                    outline = blendColor(surfaced.outline, Color.White, 0.32f),
+                    outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.26f),
+                    primary = blendColor(surfaced.primary, Color.White, 0.18f),
+                    primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.20f),
+                    onPrimaryContainer = Color.White,
+                )
+            }
         } else {
             surfaced.copy(
-                onSurface = blendColor(surfaced.onSurface, Color.Black, 0.35f),
-                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.25f),
-                outline = blendColor(surfaced.outline, Color.Black, 0.22f),
-                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.18f),
-                primary = blendColor(surfaced.primary, Color.Black, 0.12f),
+                onSurface = blendColor(surfaced.onSurface, Color.Black, 0.45f),
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.35f),
+                outline = blendColor(surfaced.outline, Color.Black, 0.30f),
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.26f),
+                primary = blendColor(surfaced.primary, Color.Black, 0.16f),
+                primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.14f),
             )
         }
         ThemeContrastLevel.HIGH -> if (isDark) {
-            surfaced.copy(
-                onSurface = Color.White,
-                onBackground = Color.White,
-                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.55f),
-                outline = blendColor(surfaced.outline, Color.White, 0.45f),
-                outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.38f),
-                primary = blendColor(surfaced.primary, Color.White, 0.24f),
-                onPrimaryContainer = Color.White,
-                onSecondaryContainer = Color.White,
-            )
+            if (amoledPitchBlack) {
+                surfaced.copy(
+                    onSurface = Color.White,
+                    onBackground = Color.White,
+                    onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.72f),
+                    surfaceContainer = blendColor(Color(0xFF161920), accent, (0.07f * tintScale).coerceIn(0f, 0.18f)),
+                    surfaceContainerHigh = blendColor(Color(0xFF232833), accent, (0.11f * tintScale).coerceIn(0f, 0.24f)),
+                    surfaceContainerHighest = blendColor(Color(0xFF303746), accent, (0.15f * tintScale).coerceIn(0f, 0.30f)),
+                    outline = Color.White,
+                    outlineVariant = blendColor(Color(0xFF7B8396), accent, 0.22f),
+                    primary = blendColor(surfaced.primary, Color.White, 0.36f),
+                    onPrimary = Color.Black,
+                    primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.40f),
+                    onPrimaryContainer = Color.White,
+                    secondaryContainer = blendColor(Color(0xFF282D38), surfaced.secondaryContainer, 0.55f),
+                    onSecondaryContainer = Color.White,
+                )
+            } else {
+                surfaced.copy(
+                    background = blendColor(surfaced.background, Color.Black, 0.55f),
+                    surface = blendColor(surfaced.surface, Color.Black, 0.55f),
+                    surfaceContainerLowest = blendColor(surfaced.surfaceContainerLowest, Color.Black, 0.65f),
+                    surfaceContainerLow = blendColor(surfaced.surfaceContainerLow, Color.Black, 0.30f),
+                    surfaceContainer = blendColor(surfaced.surfaceContainer, Color.White, 0.08f),
+                    surfaceContainerHigh = blendColor(surfaced.surfaceContainerHigh, Color.White, 0.12f),
+                    surfaceContainerHighest = blendColor(surfaced.surfaceContainerHighest, Color.White, 0.16f),
+                    onSurface = Color.White,
+                    onBackground = Color.White,
+                    onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.White, 0.70f),
+                    outline = Color.White,
+                    outlineVariant = blendColor(surfaced.outlineVariant, Color.White, 0.52f),
+                    primary = blendColor(surfaced.primary, Color.White, 0.36f),
+                    onPrimary = Color.Black,
+                    primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.38f),
+                    onPrimaryContainer = Color.White,
+                    onSecondaryContainer = Color.White,
+                )
+            }
         } else {
             surfaced.copy(
+                background = Color.White,
+                surface = Color.White,
                 onSurface = Color.Black,
                 onBackground = Color.Black,
-                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.55f),
-                outline = blendColor(surfaced.outline, Color.Black, 0.45f),
-                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.38f),
-                primary = blendColor(surfaced.primary, Color.Black, 0.24f),
+                onSurfaceVariant = blendColor(surfaced.onSurfaceVariant, Color.Black, 0.68f),
+                outline = Color.Black,
+                outlineVariant = blendColor(surfaced.outlineVariant, Color.Black, 0.52f),
+                primary = blendColor(surfaced.primary, Color.Black, 0.32f),
+                onPrimary = Color.White,
+                primaryContainer = blendColor(surfaced.primaryContainer, surfaced.primary, 0.28f),
                 onPrimaryContainer = Color.Black,
                 onSecondaryContainer = Color.Black,
             )

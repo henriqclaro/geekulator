@@ -684,6 +684,7 @@
     <string name="settings_contrast_high">Élevé</string>
     <string name="settings_surface_tint_title">Teinte des surfaces (%1$d%%)</string>
     <string name="settings_surface_tint_subtitle">Nuance la couleur d\'accent sur les cartes et touches</string>
+    <string name="settings_surface_tint_dynamic_disabled">Géré automatiquement par Material You</string>
     <string name="settings_palette_carbon_orange">Carbone Orange</string>
     <string name="settings_palette_royal_indigo">Indigo Royal</string>
     <string name="settings_palette_amber_gold">Ambre Doré</string>
