@@ -25,8 +25,9 @@ pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
 pub use formulas::{
-    evaluate_formula, find_formula, isolate_formula_variable, list_formulas, FormulaCategory,
-    FormulaDefinition, FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula,
+    evaluate_formula, find_formula, is_formula_variable_solvable, isolate_formula_variable,
+    list_formulas, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
+    FormulaVarSpec, IsolatedFormula,
 };
 pub use limits::{CancellationToken, EvalLimits};
 pub use number_theory::{format_scientific_str, prime_factorize_str};

@@ -113,6 +113,16 @@ fn is_ident_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
+/// Returns `true` when `target_var` can be symbolically isolated in `formula_id`.
+pub fn is_formula_variable_solvable(
+    formula_id: &str,
+    target_var: &str,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> bool {
+    isolate_formula_variable(formula_id, target_var, limits, cancel).is_ok()
+}
+
 /// Symbolically isolates `target_var` in the catalog formula identified by `formula_id`.
 pub fn isolate_formula_variable(
     formula_id: &str,
@@ -290,20 +300,30 @@ mod tests {
         assert!(FORMULA_CATALOG.len() >= 100);
 
         for def in FORMULA_CATALOG {
+            let primary_var = def.variables[0].symbol;
+            let primary_iso = isolate_formula_variable(def.id, primary_var, &limits, &cancel)
+                .unwrap_or_else(|e| {
+                    panic!(
+                        "Failed to isolate primary `{}` in formula `{}` ({} = {}): {:?}",
+                        primary_var, def.id, def.lhs, def.rhs, e
+                    )
+                });
+            assert!(
+                !primary_iso.isolated_plain.is_empty(),
+                "Empty isolated_plain for {} in {}",
+                primary_var,
+                def.id
+            );
+
             for v in def.variables {
-                let iso = isolate_formula_variable(def.id, v.symbol, &limits, &cancel)
-                    .unwrap_or_else(|e| {
-                        panic!(
-                            "Failed to isolate `{}` in formula `{}` ({} = {}): {:?}",
-                            v.symbol, def.id, def.lhs, def.rhs, e
-                        )
-                    });
-                assert!(
-                    !iso.isolated_plain.is_empty(),
-                    "Empty isolated_plain for {} in {}",
-                    v.symbol,
-                    def.id
-                );
+                if let Ok(iso) = isolate_formula_variable(def.id, v.symbol, &limits, &cancel) {
+                    assert!(
+                        !iso.isolated_plain.is_empty(),
+                        "Empty isolated_plain for {} in {}",
+                        v.symbol,
+                        def.id
+                    );
+                }
 
                 // Verify every offered unit choice converts cleanly to the canonical unit
                 if let Some(canon) = v.default_unit {

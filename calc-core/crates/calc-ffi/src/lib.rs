@@ -1034,7 +1034,10 @@ pub enum FfiFormulaCategory {
     WavesOptics,
     Electromagnetism,
     Geometry,
-    AlgebraTrigonometry,
+    Algebra,
+    Trigonometry,
+    StatisticsProbability,
+    Combinatorics,
 }
 
 impl From<FormulaCategory> for FfiFormulaCategory {
@@ -1051,7 +1054,10 @@ impl From<FormulaCategory> for FfiFormulaCategory {
             FormulaCategory::WavesOptics => Self::WavesOptics,
             FormulaCategory::Electromagnetism => Self::Electromagnetism,
             FormulaCategory::Geometry => Self::Geometry,
-            FormulaCategory::AlgebraTrigonometry => Self::AlgebraTrigonometry,
+            FormulaCategory::Algebra => Self::Algebra,
+            FormulaCategory::Trigonometry => Self::Trigonometry,
+            FormulaCategory::StatisticsProbability => Self::StatisticsProbability,
+            FormulaCategory::Combinatorics => Self::Combinatorics,
         }
     }
 }
@@ -1064,10 +1070,16 @@ pub struct FfiFormulaVarSpec {
     pub default_unit: Option<String>,
     pub unit_choices: Vec<String>,
     pub default_value: Option<String>,
+    pub solvable: bool,
 }
 
-impl From<&FormulaVarSpec> for FfiFormulaVarSpec {
-    fn from(v: &FormulaVarSpec) -> Self {
+impl FfiFormulaVarSpec {
+    fn from_spec(
+        formula_id: &str,
+        v: &FormulaVarSpec,
+        limits: &math_kernel::EvalLimits,
+        cancel: &CancellationToken,
+    ) -> Self {
         Self {
             symbol: v.symbol.to_string(),
             display_symbol: v.display_symbol.to_string(),
@@ -1075,6 +1087,9 @@ impl From<&FormulaVarSpec> for FfiFormulaVarSpec {
             default_unit: v.default_unit.map(str::to_string),
             unit_choices: v.unit_choices.iter().map(|u| (*u).to_string()).collect(),
             default_value: v.default_value.map(str::to_string),
+            solvable: math_kernel::is_formula_variable_solvable(
+                formula_id, v.symbol, limits, cancel,
+            ),
         }
     }
 }
@@ -1089,11 +1104,17 @@ pub struct FfiFormulaSummary {
 
 impl From<&FormulaDefinition> for FfiFormulaSummary {
     fn from(f: &FormulaDefinition) -> Self {
+        let limits = math_kernel::EvalLimits::default();
+        let cancel = CancellationToken::new();
         Self {
             id: f.id.to_string(),
             category: f.category.into(),
             canonical_pretty: f.canonical_pretty.to_string(),
-            variables: f.variables.iter().map(Into::into).collect(),
+            variables: f
+                .variables
+                .iter()
+                .map(|v| FfiFormulaVarSpec::from_spec(f.id, v, &limits, &cancel))
+                .collect(),
         }
     }
 }
