@@ -105,7 +105,9 @@ import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.theme.DynamicSweepGradientColors
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.PillShape
@@ -1430,6 +1432,7 @@ fun HistoryTopSheet(
     modifier: Modifier = Modifier,
 ) {
     val titleText = stringResource(R.string.history_sheet_title)
+    val prefs = LocalUserThemePreferences.current
     val emptyText = stringResource(R.string.history_empty)
     val clearText = stringResource(R.string.history_clear_all)
     val density = LocalDensity.current
@@ -1545,7 +1548,11 @@ fun HistoryTopSheet(
                             )
                         } else {
                             historyEntries.forEachIndexed { idx, (expr, result) ->
-                                val entryText = expr + EQUALS_JOINER + result
+                                val formattedResult = DisplayNumberFormatter.formatForDisplay(
+                                    result,
+                                    prefs.numberFormatStyle,
+                                )
+                                val entryText = expr + EQUALS_JOINER + formattedResult
                                 val cardShape = ExpressiveShapeDefaults.byIndex(
                                     index = idx,
                                     size = historyEntries.size,
@@ -1629,6 +1636,7 @@ fun SavedVariablesBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
+    val prefs = LocalUserThemePreferences.current
     val titleText = stringResource(R.string.variables_sheet_title)
     val varsHeading = stringResource(R.string.variables_section_heading)
     val funcsHeading = stringResource(R.string.functions_section_heading)
@@ -1675,7 +1683,11 @@ fun SavedVariablesBottomSheet(
                             index = idx,
                             size = savedVariables.size,
                         )
-                        val rowText = variable.name + EQUALS_JOINER + variable.displayValue
+                        val formattedValue = DisplayNumberFormatter.formatForDisplay(
+                            variable.displayValue,
+                            prefs.numberFormatStyle,
+                        )
+                        val rowText = variable.name + EQUALS_JOINER + formattedValue
                         val deleteDesc = stringResource(R.string.cd_delete_item, variable.name)
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceContainerLow,

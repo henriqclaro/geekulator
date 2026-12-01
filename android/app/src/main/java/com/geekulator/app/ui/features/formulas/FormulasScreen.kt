@@ -80,6 +80,7 @@ import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
+import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.FormulasUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -832,13 +833,13 @@ private fun SolvedOutputCard(
     val haptic = LocalHapticFeedback.current
     val evalRes = state.evalResult
     val primaryDisplay = when (val v = evalRes?.value) {
-        is CalcValue.Scalar -> v.formatted
-        is CalcValue.Complex -> v.formattedRect
-        is CalcValue.Quantity -> v.formatted
+        is CalcValue.Scalar -> DisplayNumberFormatter.formatForDisplay(v.formatted, prefs.numberFormatStyle)
+        is CalcValue.Complex -> DisplayNumberFormatter.formatForDisplay(v.formattedRect, prefs.numberFormatStyle)
+        is CalcValue.Quantity -> DisplayNumberFormatter.formatForDisplay(v.formatted, prefs.numberFormatStyle)
         else -> null
     }
     val secondaryDisplay = when (val v = evalRes?.secondaryValue) {
-        is CalcValue.Scalar -> v.formatted
+        is CalcValue.Scalar -> DisplayNumberFormatter.formatForDisplay(v.formatted, prefs.numberFormatStyle)
         else -> null
     }
     val unitSuffix = evalRes?.targetUnit ?: targetSpec?.defaultUnit
@@ -1234,7 +1235,7 @@ private fun FormulaCompactKeypad(
         listOf(
             listOf("7" to "7", "8" to "8", "9" to "9", "EE" to "e", "BS" to "BS"),
             listOf("4" to "4", "5" to "5", "6" to "6", "±" to "SIGN", "C" to "CLR"),
-            listOf("1" to "1", "2" to "2", "3" to "3", "0" to "0", decLabel to "."),
+            listOf("1" to "1", "2" to "2", "3" to "3", "0" to "0", decLabel to decLabel),
         )
     }
 

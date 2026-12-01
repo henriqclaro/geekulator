@@ -558,7 +558,11 @@ fun RichMathEditor(
                                 items = historyEntries,
                                 key = { idx, (expr, res) -> "${idx}_${expr}_$res" },
                             ) { idx, (expr, result) ->
-                                val entryText = "$expr = $result"
+                                val formattedResult = DisplayNumberFormatter.formatForDisplay(
+                                    result,
+                                    prefs.numberFormatStyle,
+                                )
+                                val entryText = "$expr = $formattedResult"
                                 val cardShape = ExpressiveShapeDefaults.byIndex(
                                     index = idx,
                                     size = historyEntries.size,
