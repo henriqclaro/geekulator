@@ -32,6 +32,7 @@ pub(crate) enum BinOp {
     Mul,
     Div,
     Pow,
+    PolarAngle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +165,13 @@ struct Parser<'a> {
     limits: &'a EvalLimits,
     cancel: &'a CancellationToken,
     steps: &'a mut usize,
+}
+
+fn is_non_callable_constant_ident(name: &str) -> bool {
+    matches!(
+        name,
+        "i" | "pi" | "\u{03C0}" | "e" | "tau" | "\u{03C4}" | "phi" | "\u{03C6}" | "ans"
+    ) || (name.len() >= 2 && name.bytes().all(|b| b == b'i'))
 }
 
 fn parse_superscript_i32(raw: &str) -> Option<i32> {
@@ -586,6 +594,7 @@ impl<'a> Parser<'a> {
                 TokenKind::Minus => (BinOp::Sub, 20, 21, Some(next)),
                 TokenKind::Star => (BinOp::Mul, 30, 31, Some(next)),
                 TokenKind::Slash => (BinOp::Div, 30, 31, Some(next)),
+                TokenKind::Angle => (BinOp::PolarAngle, 32, 33, Some(next)),
                 TokenKind::Caret => (BinOp::Pow, 51, 50, Some(next)),
                 // Implicit `Number Ident` (e.g. `120 km / 1.5 h`) binds tighter than `/`
                 // so `120 km / 1.5 h` parses cleanly as `(120 km) / (1.5 h)`.
@@ -700,7 +709,10 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.advance();
-                if self.peek().kind == TokenKind::LParen {
+                let ident_name = slice_token(self.src, tok);
+                if self.peek().kind == TokenKind::LParen
+                    && !is_non_callable_constant_ident(ident_name)
+                {
                     let lparen = self.advance();
                     self.parse_call_args(tok, lparen, call_depth + 1)
                 } else {
@@ -840,6 +852,7 @@ impl<'a> Parser<'a> {
             TokenKind::Star
             | TokenKind::Slash
             | TokenKind::Caret
+            | TokenKind::Angle
             | TokenKind::Bang
             | TokenKind::Percent
             | TokenKind::PerMille

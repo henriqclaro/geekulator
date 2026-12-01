@@ -28,7 +28,14 @@ pub(crate) fn eval_ast_f64(
             byte_len,
         } => {
             let lit = &src[*byte_start..(*byte_start + *byte_len)];
-            lit.parse::<f64>().map_err(|_| CalcError::DomainError)
+            let normalized: std::borrow::Cow<'_, str> = if lit.contains(',') {
+                std::borrow::Cow::Owned(lit.replace(',', "."))
+            } else {
+                std::borrow::Cow::Borrowed(lit)
+            };
+            normalized
+                .parse::<f64>()
+                .map_err(|_| CalcError::DomainError)
         }
         Expr::Ident {
             byte_start,
@@ -117,6 +124,7 @@ pub(crate) fn eval_ast_f64(
                     l / r
                 }
                 BinOp::Pow => l.powf(r),
+                BinOp::PolarAngle => return Err(CalcError::DomainError),
             };
             if !out.is_finite() {
                 return Err(CalcError::DomainError);

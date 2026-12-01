@@ -10,6 +10,7 @@ pub(crate) enum TokenKind {
     Star,
     Slash,
     Caret,
+    Angle,
     Bang,
     Percent,
     PerMille,
@@ -68,6 +69,12 @@ impl<'a> Scanner<'a> {
         self.src[self.byte_pos..].chars().next()
     }
 
+    fn peek_second(&self) -> Option<char> {
+        let mut chars = self.src[self.byte_pos..].chars();
+        chars.next()?;
+        chars.next()
+    }
+
     fn bump(&mut self) -> Option<char> {
         let ch = self.peek()?;
         self.byte_pos += ch.len_utf8();
@@ -88,6 +95,14 @@ fn is_ident_start(ch: char) -> bool {
                 | '\u{03B2}' // β
                 | '\u{03B3}' // γ
                 | '\u{03C3}' // σ
+                | '\u{03BB}' // λ
+                | '\u{03C9}' // ω
+                | '\u{03C1}' // ρ
+                | '\u{03B5}' // ε
+                | '\u{03B7}' // η
+                | '\u{03BA}' // κ
+                | '\u{0394}' // Δ
+                | '\u{0393}' // Γ
                 | '\u{00B5}' // µ micro
                 | '\u{03BC}' // μ greek mu
                 | '\u{03A9}' // Ω ohm
@@ -132,7 +147,21 @@ fn lex_superscript(scanner: &mut Scanner<'_>, start_char: usize) -> Result<Token
 }
 
 fn is_ident_continue(ch: char) -> bool {
-    is_ident_start(ch) || ch.is_ascii_digit() || ch == '_'
+    ch.is_ascii_alphanumeric() || ch == '_'
+}
+
+fn token_ends_value(kind: TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Number
+            | TokenKind::Ident
+            | TokenKind::RParen
+            | TokenKind::RBracket
+            | TokenKind::Bang
+            | TokenKind::Percent
+            | TokenKind::PerMille
+            | TokenKind::Superscript
+    )
 }
 
 pub(crate) fn tokenize(
@@ -143,6 +172,8 @@ pub(crate) fn tokenize(
 ) -> Result<Vec<Token>, CalcError> {
     let mut scanner = Scanner::new(input);
     let mut tokens = Vec::new();
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
 
     while let Some(ch) = scanner.peek() {
         if ch.is_whitespace() {
@@ -152,13 +183,17 @@ pub(crate) fn tokenize(
 
         let byte_start = scanner.byte_pos;
         let char_start = scanner.char_pos;
+        let prev_ends_value = tokens
+            .last()
+            .is_some_and(|t: &Token| token_ends_value(t.kind));
+        let top_level = paren_depth == 0 && bracket_depth == 0;
 
         let kind = match ch {
             '+' => {
                 scanner.bump();
                 TokenKind::Plus
             }
-            '-' | '\u{2212}' => {
+            '-' | '\u{2212}' | '\u{2013}' => {
                 scanner.bump();
                 TokenKind::Minus
             }
@@ -210,18 +245,22 @@ pub(crate) fn tokenize(
             }
             '(' | '{' => {
                 scanner.bump();
+                paren_depth = paren_depth.saturating_add(1);
                 TokenKind::LParen
             }
             ')' | '}' => {
                 scanner.bump();
+                paren_depth = paren_depth.saturating_sub(1);
                 TokenKind::RParen
             }
             '[' => {
                 scanner.bump();
+                bracket_depth = bracket_depth.saturating_add(1);
                 TokenKind::LBracket
             }
             ']' => {
                 scanner.bump();
+                bracket_depth = bracket_depth.saturating_sub(1);
                 TokenKind::RBracket
             }
             ';' => {
@@ -229,8 +268,16 @@ pub(crate) fn tokenize(
                 TokenKind::Semicolon
             }
             ',' => {
+                if !prev_ends_value && matches!(scanner.peek_second(), Some('0'..='9')) {
+                    lex_number(&mut scanner, char_start, top_level)?
+                } else {
+                    scanner.bump();
+                    TokenKind::Comma
+                }
+            }
+            '\u{2220}' => {
                 scanner.bump();
-                TokenKind::Comma
+                TokenKind::Angle
             }
             '=' => {
                 scanner.bump();
@@ -327,12 +374,12 @@ pub(crate) fn tokenize(
                 scanner.bump();
                 TokenKind::Prod
             }
-            '0'..='9' | '.' => lex_number(&mut scanner, char_start)?,
+            '0'..='9' | '.' => lex_number(&mut scanner, char_start, top_level)?,
             c if is_ident_start(c) => {
                 scanner.bump();
                 if c == '\u{00B0}' {
-                    // `°C` and `°F` lex as a single unit token; standalone `°` is degree.
-                    if matches!(scanner.peek(), Some('C' | 'F')) {
+                    // `°C`, `°F`, and `°R` lex as a single unit token; standalone `°` is degree.
+                    if matches!(scanner.peek(), Some('C' | 'F' | 'R')) {
                         scanner.bump();
                     }
                     TokenKind::Ident
@@ -392,7 +439,11 @@ pub(crate) fn tokenize(
     Ok(tokens)
 }
 
-fn lex_number(scanner: &mut Scanner<'_>, char_start: usize) -> Result<TokenKind, CalcError> {
+fn lex_number(
+    scanner: &mut Scanner<'_>,
+    char_start: usize,
+    allow_trailing_comma: bool,
+) -> Result<TokenKind, CalcError> {
     let mut int_digits = 0usize;
     while matches!(scanner.peek(), Some('0'..='9')) {
         scanner.bump();
@@ -400,15 +451,23 @@ fn lex_number(scanner: &mut Scanner<'_>, char_start: usize) -> Result<TokenKind,
     }
 
     let mut frac_digits = 0usize;
-    if scanner.peek() == Some('.') {
+    let has_dot = scanner.peek() == Some('.');
+    let has_decimal_comma = !has_dot
+        && scanner.peek() == Some(',')
+        && (matches!(scanner.peek_second(), Some('0'..='9'))
+            || (allow_trailing_comma && scanner.peek_second().is_none()));
+
+    if has_dot || has_decimal_comma {
         scanner.bump();
         while matches!(scanner.peek(), Some('0'..='9')) {
             scanner.bump();
             frac_digits += 1;
         }
 
-        if scanner.peek() == Some('.') {
-            while matches!(scanner.peek(), Some('0'..='9' | '.')) {
+        let extra_decimal_sep = scanner.peek() == Some('.')
+            || (scanner.peek() == Some(',') && matches!(scanner.peek_second(), Some('0'..='9')));
+        if extra_decimal_sep {
+            while matches!(scanner.peek(), Some('0'..='9' | '.' | ',')) {
                 scanner.bump();
             }
             return Err(CalcError::Syntax {

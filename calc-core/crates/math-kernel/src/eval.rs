@@ -529,6 +529,17 @@ fn eval_expr_mode(
                     && matches!(rhs.as_ref(), Expr::Ident { .. })
                     && lval.dimension() == Dimension::LENGTH);
             let rval = eval_expr_mode(rhs, src, ctx, locals, call_depth, rhs_unit_mode, steps)?;
+            if *op == BinOp::PolarAngle {
+                return eval_polar_angle(
+                    lval,
+                    rval,
+                    ctx.angle_mode,
+                    wp,
+                    ctx.limits,
+                    ctx.cancel,
+                    steps,
+                );
+            }
             eval_binary(*op, lval, rval, wp, ctx.limits, ctx.cancel, steps)
         }
         Expr::ChainedComparison { operands, ops } => {
@@ -1228,6 +1239,17 @@ fn resolve_ident(
     // User-defined session variables
     if let Some(v) = ctx.variables.get(name) {
         return Ok(v.clone());
+    }
+
+    // Repeated imaginary unit (`ii` = i^2 = -1, `iii` = i^3 = -i, `iiii` = i^4 = 1, ...)
+    if name.len() >= 2 && name.bytes().all(|b| b == b'i') {
+        return Ok(match name.len() % 4 {
+            0 => NumericValue::Exact(RBig::ONE),
+            1 => NumericValue::Complex(ComplexBig::new(DBig::ZERO, DBig::ONE)),
+            2 => NumericValue::Exact(-RBig::ONE),
+            3 => NumericValue::Complex(ComplexBig::new(DBig::ZERO, -DBig::ONE)),
+            _ => unreachable!(),
+        });
     }
 
     // Built-in physical constants (`c`, `G`, `h`, `hbar`, `k_B`, `N_A`, `q_e`, `eps_0`, `mu_0`)
@@ -3055,7 +3077,7 @@ fn eval_binary(
             BinOp::Sub => c_sub(&a, &b, wp, limits)?,
             BinOp::Mul => c_mul(&a, &b, wp, limits)?,
             BinOp::Div => c_div(&a, &b, wp, limits)?,
-            BinOp::Pow => unreachable!(),
+            BinOp::Pow | BinOp::PolarAngle => unreachable!(),
         };
         return Ok(NumericValue::from_complex(c, wp));
     }
@@ -3072,7 +3094,7 @@ fn eval_binary(
                     }
                     a / b
                 }
-                BinOp::Pow => unreachable!(),
+                BinOp::Pow | BinOp::PolarAngle => unreachable!(),
             };
             check_rbig_bits(&res, limits)?;
             Ok(NumericValue::Exact(res))
@@ -3086,11 +3108,47 @@ fn eval_binary(
                 BinOp::Sub => fp_sub(&ctx, &a, &b, limits)?,
                 BinOp::Mul => fp_mul(&ctx, &a, &b, limits)?,
                 BinOp::Div => fp_div(&ctx, &a, &b, limits)?,
-                BinOp::Pow => unreachable!(),
+                BinOp::Pow | BinOp::PolarAngle => unreachable!(),
             };
             Ok(NumericValue::Approx(snap_zero(res, wp)))
         }
     }
+}
+
+#[inline(never)]
+fn eval_polar_angle(
+    r_val: NumericValue,
+    theta_val: NumericValue,
+    angle_mode: AngleMode,
+    wp: usize,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let r = r_val.into_dbig(wp)?;
+    let theta_rad = match theta_val {
+        NumericValue::Quantity {
+            si_value,
+            dim: Dimension::ANGLE,
+            ..
+        } => si_value.into_dbig(wp)?,
+        NumericValue::Quantity { dim, .. } => {
+            return Err(CalcError::DimensionMismatch {
+                expected: Dimension::ANGLE.format_dim_signature(),
+                found: dim.format_dim_signature(),
+            });
+        }
+        other => {
+            let angle = other.into_dbig(wp)?;
+            angle_to_radians(&angle, angle_mode, wp, limits, cancel, steps)?
+        }
+    };
+
+    let (sin_t, cos_t) = sin_cos_rad(&theta_rad, wp, limits, cancel, steps)?;
+    let fctx = fp_ctx(wp);
+    let re = snap_zero(fp_mul(&fctx, &r, &cos_t, limits)?, wp);
+    let im = snap_zero(fp_mul(&fctx, &r, &sin_t, limits)?, wp);
+    Ok(NumericValue::from_complex(ComplexBig::new(re, im), wp))
 }
 
 fn eval_binary_matrix(
@@ -3272,6 +3330,7 @@ fn eval_binary_quantity(
                 })
             }
         }
+        BinOp::PolarAngle => Err(CalcError::DomainError),
     }
 }
 
@@ -3448,6 +3507,12 @@ fn eval_power_approx(
 }
 
 fn parse_literal(lit: &str, limits: &EvalLimits) -> Result<RBig, CalcError> {
+    let normalized: std::borrow::Cow<'_, str> = if lit.contains(',') {
+        std::borrow::Cow::Owned(lit.replace(',', "."))
+    } else {
+        std::borrow::Cow::Borrowed(lit)
+    };
+    let lit = normalized.as_ref();
     let (mantissa, exp_opt) = match lit.split_once(['e', 'E']) {
         Some((m, e)) => (m, Some(e)),
         None => (lit, None),

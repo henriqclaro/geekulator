@@ -103,7 +103,12 @@ impl SymExpr {
                 byte_len,
             } => {
                 let lit = &src[*byte_start..(*byte_start + *byte_len)];
-                let db = DBig::from_str(lit).map_err(|_| CalcError::Syntax {
+                let normalized: std::borrow::Cow<'_, str> = if lit.contains(',') {
+                    std::borrow::Cow::Owned(lit.replace(',', "."))
+                } else {
+                    std::borrow::Cow::Borrowed(lit)
+                };
+                let db = DBig::from_str(normalized.as_ref()).map_err(|_| CalcError::Syntax {
                     kind: SyntaxErrorKind::InvalidNumber,
                     position: 0,
                     length: lit.chars().count(),
@@ -162,6 +167,7 @@ impl SymExpr {
                         Self::Pow(Box::new(r), Box::new(Self::int(-1))),
                     ])),
                     BinOp::Pow => Ok(Self::Pow(Box::new(l), Box::new(r))),
+                    BinOp::PolarAngle => Err(CalcError::DomainError),
                 }
             }
             Expr::Convert { lhs, .. } => Self::from_ast(lhs, src, variables, limits, cancel, steps),

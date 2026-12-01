@@ -590,3 +590,117 @@ fn alternative_notations_power_delimiters_superscripts_roots_and_aliases() {
     assert_scalar_close(session.commit_expression("arccos(0.5)"), 60.0, 1e-12);
     assert_scalar_close(session.commit_expression("arctan(1)"), 45.0, 1e-12);
 }
+
+#[test]
+fn comma_decimals_polar_complex_and_implicit_imaginary_multiplication() {
+    let mut session = CalcSession::new();
+    session.set_angle_mode(AngleMode::Degrees);
+
+    // 1. Comma decimal inputs (including leading comma, scientific notation, live trailing comma, units, CAS)
+    assert_eq!(session.commit_expression("1,5 + 2,25"), Ok(scalar("3.75")));
+    assert_eq!(session.commit_expression(",5 * 4"), Ok(scalar("2")));
+    assert_eq!(session.commit_expression("1,5e3"), Ok(scalar("1500")));
+    assert_scalar_close(session.commit_expression("sin(30,0)"), 0.5, 1e-12);
+    assert_eq!(
+        session.evaluate_preview("1,", &CancellationToken::new()),
+        Ok(scalar("1"))
+    );
+    match session.commit_expression("1,5 km to m").unwrap() {
+        EvalValue::Quantity {
+            formatted, unit, ..
+        } => {
+            assert_eq!(formatted, "1500 m");
+            assert_eq!(unit, "m");
+        }
+        other => panic!("expected Quantity 1500 m, got {other:?}"),
+    }
+    assert_scalar_close(
+        session.commit_expression("solve(x^2 - 2,25 = 0, x)"),
+        1.5,
+        1e-9,
+    );
+    // Comma-separated lists/matrices/integrals with spaces still work cleanly
+    assert_eq!(
+        session.commit_expression("mean([2, 4, 6])"),
+        Ok(scalar("4"))
+    );
+    assert_eq!(
+        session.commit_expression("det([[1, 2], [3, 4]])"),
+        Ok(scalar("-2"))
+    );
+
+    // 2. Polar complex phasor operator `∠`
+    match session.commit_expression("1∠90").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "i"),
+        other => panic!("expected Complex i, got {other:?}"),
+    }
+    assert_eq!(session.commit_expression("2∠180"), Ok(scalar("-2")));
+    assert_eq!(session.commit_expression("5∠0"), Ok(scalar("5")));
+    match session.commit_expression("2∠-90").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "-2i"),
+        other => panic!("expected Complex -2i, got {other:?}"),
+    }
+    match session.commit_expression("5∠30° * 2∠60°").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "10i"),
+        other => panic!("expected Complex 10i, got {other:?}"),
+    }
+    match session.commit_expression("2,5∠0 + 1,5∠90").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "2.5 + 1.5i"),
+        other => panic!("expected Complex 2.5 + 1.5i, got {other:?}"),
+    }
+    // Radians mode with both radians and explicit `°` override
+    session.set_angle_mode(AngleMode::Radians);
+    match session.commit_expression("1∠(π/2)").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "i"),
+        other => panic!("expected Complex i in rad, got {other:?}"),
+    }
+    match session.commit_expression("1∠90°").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "i"),
+        other => panic!("expected Complex i with explicit degree unit, got {other:?}"),
+    }
+
+    // 3. Implicit multiplication with `i` and constants (`i(pi)` == `(pi)i`, `iπ` == `πi`, etc.)
+    let lhs = session.commit_expression("i(pi)").unwrap();
+    let rhs = session.commit_expression("(pi)i").unwrap();
+    assert_eq!(lhs, rhs);
+    let ipi = session.commit_expression("iπ").unwrap();
+    let pii = session.commit_expression("πi").unwrap();
+    assert_eq!(ipi, pii);
+    assert_eq!(ipi, lhs);
+    assert_scalar_close(
+        session.commit_expression("pi(2)"),
+        2.0 * std::f64::consts::PI,
+        1e-12,
+    );
+    assert_scalar_close(
+        session.commit_expression("e(3)"),
+        3.0 * std::f64::consts::E,
+        1e-12,
+    );
+    match session.commit_expression("i(3 + 4i)").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "-4 + 3i"),
+        other => panic!("expected Complex -4 + 3i, got {other:?}"),
+    }
+
+    // 4. Consecutive imaginary units (`ii`, `iii`, `iiii`, `2iii`, `iii(2)`)
+    assert_eq!(session.commit_expression("ii"), Ok(scalar("-1")));
+    match session.commit_expression("iii").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "-i"),
+        other => panic!("expected Complex -i, got {other:?}"),
+    }
+    assert_eq!(session.commit_expression("iiii"), Ok(scalar("1")));
+    match session.commit_expression("iiiii").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "i"),
+        other => panic!("expected Complex i, got {other:?}"),
+    }
+    match session.commit_expression("2iii").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "-2i"),
+        other => panic!("expected Complex -2i, got {other:?}"),
+    }
+    match session.commit_expression("iii(2)").unwrap() {
+        EvalValue::Complex { formatted_rect, .. } => assert_eq!(formatted_rect, "-2i"),
+        other => panic!("expected Complex -2i, got {other:?}"),
+    }
+    assert_eq!(session.commit_expression("iii^2"), Ok(scalar("-1")));
+    assert_eq!(session.commit_expression("5 – 2"), Ok(scalar("3")));
+}
