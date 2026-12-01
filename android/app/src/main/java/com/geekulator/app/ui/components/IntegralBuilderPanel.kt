@@ -62,6 +62,8 @@ import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.destructiveKeyContainer
+import com.geekulator.app.ui.theme.destructiveKeyContent
 import com.geekulator.app.ui.theme.carouselEdgeItem
 import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
@@ -771,13 +773,13 @@ internal fun IntegralCompactKeypad(
                         label == invVarLabel ||
                         label == sqVarLabel
                     val bg = when {
-                        isUtility -> colors.errorContainer.copy(alpha = 0.72f)
+                        isUtility -> colors.destructiveKeyContainer(prefs.classicDestructiveColors)
                         isCatalog -> colors.secondaryContainer
                         isAccent -> colors.primaryContainer.copy(alpha = 0.80f)
                         else -> colors.surfaceContainerHigh
                     }
                     val fg = when {
-                        isUtility -> colors.onErrorContainer
+                        isUtility -> colors.destructiveKeyContent(prefs.classicDestructiveColors)
                         isCatalog -> colors.onSecondaryContainer
                         isAccent -> colors.onPrimaryContainer
                         else -> colors.onSurface

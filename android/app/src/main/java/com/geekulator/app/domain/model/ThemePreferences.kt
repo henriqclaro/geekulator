@@ -82,6 +82,7 @@ data class UserThemePreferences(
     val amoledBlack: Boolean = false,
     val contrastLevel: ThemeContrastLevel = ThemeContrastLevel.STANDARD,
     val surfaceTintStrength: Float = 0.55f,
+    val classicDestructiveColors: Boolean = false,
     val cornerRoundness: Float = 0.56f,
     val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
     val showKeyBorders: Boolean = true,

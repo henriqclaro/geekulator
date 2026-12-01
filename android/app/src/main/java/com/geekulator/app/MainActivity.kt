@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
                     onToggleAmoledBlack = calculatorViewModel::onSetAmoledBlack,
                     onSelectContrastLevel = calculatorViewModel::onSetContrastLevel,
                     onChangeSurfaceTintStrength = calculatorViewModel::onSetSurfaceTintStrength,
+                    onToggleClassicDestructiveColors = calculatorViewModel::onSetClassicDestructiveColors,
                     onChangeCornerRoundness = calculatorViewModel::onSetCornerRoundness,
                     onSelectMotionBounceMode = calculatorViewModel::onSetMotionBounceMode,
                     onToggleShowKeyBorders = calculatorViewModel::onSetShowKeyBorders,

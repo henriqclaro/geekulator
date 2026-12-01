@@ -155,6 +155,28 @@ private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color
 )
 
 /**
+ * Resolves the container color for Clear (`C`) and Backspace (`⌫`) keys:
+ * - Default (`classicRed == false`): harmonizes with the active theme / Material You via `tertiaryContainer`.
+ * - Classic (`classicRed == true`): reverts to the classic red-tinted `errorContainer` styling.
+ */
+fun ColorScheme.destructiveKeyContainer(classicRed: Boolean): Color =
+    if (classicRed) {
+        lerp(surfaceContainerHighest, errorContainer, 0.42f)
+    } else {
+        tertiaryContainer
+    }
+
+/**
+ * Resolves the high-contrast foreground color for Clear (`C`) and Backspace (`⌫`) keys.
+ */
+fun ColorScheme.destructiveKeyContent(classicRed: Boolean): Color =
+    if (classicRed) {
+        lerp(onSurface, error, 0.58f)
+    } else {
+        onTertiaryContainer
+    }
+
+/**
  * Applies balanced OLED pitch-black stepping, customizable surface tint strength, and
  * contrast tuning while preserving authentic Material You system colors when `isDynamic == true`.
  */

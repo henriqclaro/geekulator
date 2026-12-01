@@ -846,4 +846,8 @@
     <string name="formula_var_sound_level">Nível sonoro (dB)</string>
     <string name="formula_var_sound_intensity">Intensidade sonora</string>
     <string name="formula_var_threshold_intensity">Limiar audição I₀</string>
+
+    <!-- Cores Clássicas de Limpar/Apagar -->
+    <string name="settings_classic_destructive_title">Cores clássicas em Limpar e Apagar</string>
+    <string name="settings_classic_destructive_subtitle">Usa vermelho fixo em vez de acompanhar as cores do tema</string>
 </resources>

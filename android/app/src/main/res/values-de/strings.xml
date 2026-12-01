@@ -846,4 +846,8 @@
     <string name="formula_var_sound_level">Schallpegel (dB)</string>
     <string name="formula_var_sound_intensity">Schallintensität</string>
     <string name="formula_var_threshold_intensity">Hörschwelle I₀</string>
+
+    <!-- Klassische Lösch-Tastenfarben -->
+    <string name="settings_classic_destructive_title">Klassisches Rot für Löschtasten</string>
+    <string name="settings_classic_destructive_subtitle">Verwendet festes Rot statt der aktiven Theme-Farben</string>
 </resources>

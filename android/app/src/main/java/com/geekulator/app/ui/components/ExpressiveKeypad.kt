@@ -95,6 +95,8 @@ import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.destructiveKeyContainer
+import com.geekulator.app.ui.theme.destructiveKeyContent
 import com.geekulator.app.ui.theme.expressiveContentTransform
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
@@ -1011,7 +1013,7 @@ fun MorphingExpressiveKey(
 
     val baseContainerColor = when {
         spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
-        isDestructiveKey -> lerp(scheme.surfaceContainerHighest, scheme.errorContainer, 0.32f)
+        isDestructiveKey -> scheme.destructiveKeyContainer(prefs.classicDestructiveColors)
         spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
         spec.toneRole == KeyToneRole.CONTEXTUAL -> lerp(
@@ -1024,7 +1026,7 @@ fun MorphingExpressiveKey(
 
     val primaryContentColor = when {
         spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
-        isDestructiveKey -> lerp(scheme.onSurface, scheme.error, 0.55f)
+        isDestructiveKey -> scheme.destructiveKeyContent(prefs.classicDestructiveColors)
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
         spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
         else -> scheme.onSurface

@@ -846,4 +846,8 @@
     <string name="formula_var_sound_level">Nivel sonoro (dB)</string>
     <string name="formula_var_sound_intensity">Intensidad sonora</string>
     <string name="formula_var_threshold_intensity">Umbral audición I₀</string>
+
+    <!-- Colores Clásicos de Limpiar/Borrar -->
+    <string name="settings_classic_destructive_title">Colores clásicos en Limpiar y Borrar</string>
+    <string name="settings_classic_destructive_subtitle">Usa rojo fijo en lugar de adaptarse al tema activo</string>
 </resources>

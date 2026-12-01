@@ -85,6 +85,8 @@ import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.M3MotionTokens
 import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.destructiveKeyContainer
+import com.geekulator.app.ui.theme.destructiveKeyContent
 import com.geekulator.app.ui.theme.carouselEdgeItem
 import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressiveContainer
@@ -1246,11 +1248,14 @@ private fun FormulaCompactKeypad(
             .expressiveContainer(
                 shape = RoundedCornerShape(22.dp),
                 containerColor = colors.surfaceContainerLow,
+                drawBorder = prefs.showKeyBorders,
                 borderAlpha = 0.22f,
             )
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val keyCorner = (10f + prefs.cornerRoundness * 10f).dp
+        val keyShape = RoundedCornerShape(keyCorner)
         // Constants + Done bar (slightly larger tactile pills with carousel edge & press animation)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1280,6 +1285,17 @@ private fun FormulaCompactKeypad(
                             )
                             .clip(PillShape)
                             .background(colors.secondaryContainer)
+                            .then(
+                                if (prefs.showKeyBorders) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = colors.outlineVariant.copy(alpha = 0.26f),
+                                        shape = PillShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable(
                                 interactionSource = constInteraction,
                                 indication = null,
@@ -1331,7 +1347,7 @@ private fun FormulaCompactKeypad(
             }
         }
 
-        // 3×5 numeric & scientific key grid (slightly taller 48.dp touch targets)
+        // 3×5 numeric & scientific key grid matching ExpressiveKeypad & IntegralCompactKeypad styling
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1343,12 +1359,12 @@ private fun FormulaCompactKeypad(
                     val isUtility = action == "BS" || action == "CLR"
                     val isOp = action == "e" || action == "SIGN"
                     val bg = when {
-                        isUtility -> colors.errorContainer.copy(alpha = 0.72f)
+                        isUtility -> colors.destructiveKeyContainer(prefs.classicDestructiveColors)
                         isOp -> colors.secondaryContainer
                         else -> colors.surfaceContainerHigh
                     }
                     val fg = when {
-                        isUtility -> colors.onErrorContainer
+                        isUtility -> colors.destructiveKeyContent(prefs.classicDestructiveColors)
                         isOp -> colors.onSecondaryContainer
                         else -> colors.onSurface
                     }
@@ -1363,8 +1379,23 @@ private fun FormulaCompactKeypad(
                                 dampingRatio = bounce.dampingRatio,
                                 stiffness = bounce.stiffness,
                             )
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(keyShape)
                             .background(bg)
+                            .then(
+                                if (prefs.showKeyBorders) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = if (pressed) {
+                                            colors.primary.copy(alpha = 0.50f)
+                                        } else {
+                                            colors.outlineVariant.copy(alpha = 0.28f)
+                                        },
+                                        shape = keyShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,

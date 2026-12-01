@@ -130,6 +130,7 @@ fun SettingsBottomSheet(
     onToggleAmoledBlack: (Boolean) -> Unit = {},
     onSelectContrastLevel: (ThemeContrastLevel) -> Unit = {},
     onChangeSurfaceTintStrength: (Float) -> Unit = {},
+    onToggleClassicDestructiveColors: (Boolean) -> Unit = {},
     onChangeCornerRoundness: (Float) -> Unit = {},
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
@@ -481,7 +482,7 @@ fun SettingsBottomSheet(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -518,7 +519,7 @@ fun SettingsBottomSheet(
                                     title = amoledTitle,
                                     subtitle = amoledSubtitle,
                                     checked = themePreferences.amoledBlack,
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                     onCheckedChange = { enabled ->
                                         if (themePreferences.hapticsEnabled) {
@@ -530,7 +531,7 @@ fun SettingsBottomSheet(
 
                                 // Contrast Level (Standard / Medium / High)
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -583,7 +584,7 @@ fun SettingsBottomSheet(
                                     surfaceTintSubtitle
                                 }
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -618,6 +619,21 @@ fun SettingsBottomSheet(
                                         )
                                     }
                                 }
+
+                                // Classic red Clear/Delete key colors toggle
+                                ExpressivePreferenceSwitchCard(
+                                    title = stringResource(R.string.settings_classic_destructive_title),
+                                    subtitle = stringResource(R.string.settings_classic_destructive_subtitle),
+                                    checked = themePreferences.classicDestructiveColors,
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    onCheckedChange = { enabled ->
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onToggleClassicDestructiveColors(enabled)
+                                    },
+                                )
                             }
                         }
                     }
@@ -628,9 +644,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = geometryHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 4: Key Corner Roundness Slider
+                // Card 0 of 3: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -663,57 +679,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 4: Spring Bounce Physics Selector
-                Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = bounceTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val bounceOptions = listOf(
-                                MotionBounceMode.SUBTLE to bounceSubtle,
-                                MotionBounceMode.EXPRESSIVE to bounceExpressive,
-                                MotionBounceMode.BOUNCY to bounceBouncy,
-                            )
-                            bounceOptions.forEach { (mode, label) ->
-                                ExpressiveSegmentPill(
-                                    label = label,
-                                    selected = themePreferences.motionBounceMode == mode,
-                                    onClick = {
-                                        if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove,
-                                            )
-                                        }
-                                        onSelectMotionBounceMode(mode)
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Card 2 of 4: Tonal Key Outlines toggle
+                // Card 1 of 3: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -722,12 +693,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 4: Tactile Haptic Feedback toggle
+                // Card 2 of 3: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

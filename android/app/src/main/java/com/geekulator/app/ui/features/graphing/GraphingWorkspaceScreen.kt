@@ -3,6 +3,7 @@ package com.geekulator.app.ui.features.graphing
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -112,6 +113,7 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
 import kotlin.math.sqrt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private class CachedCurveStroke(
@@ -1211,11 +1213,19 @@ fun GraphingWorkspaceScreen(
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 Spacer(modifier = Modifier.height(8.dp))
+                                var deletingIndex by remember { mutableStateOf<Int?>(null) }
+                                val listAnimScope = rememberCoroutineScope()
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(18.dp))
                                         .verticalScroll(rememberScrollState())
+                                        .animateContentSize(
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = 420f,
+                                            ),
+                                        )
                                         .padding(bottom = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
@@ -1234,83 +1244,103 @@ fun GraphingWorkspaceScreen(
                                         )
                                         val curveError = state.batch?.curves?.getOrNull(idx)?.error
                                         val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(cardShape)
-                                                .background(colors.surfaceContainerLow)
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (curveError != null) {
-                                                        colors.error.copy(alpha = 0.55f)
-                                                    } else {
-                                                        colors.outlineVariant.copy(alpha = 0.25f)
-                                                    },
-                                                    shape = cardShape,
-                                                )
-                                                .clickable {
-                                                    if (prefs.hapticsEnabled) {
-                                                        haptic.performHapticFeedback(
-                                                            HapticFeedbackType.TextHandleMove,
-                                                        )
-                                                    }
-                                                    editingFunctionIndex = idx
-                                                }
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = deletingIndex != idx,
+                                            exit = fadeOut(tween(120)) + shrinkVertically(
+                                                shrinkTowards = Alignment.Top,
+                                                animationSpec = tween(140, easing = FastOutSlowInEasing),
+                                            ),
                                         ) {
-                                            Box(
+                                            Row(
                                                 modifier = Modifier
-                                                    .size(12.dp)
-                                                    .clip(CircleShape)
-                                                    .background(swatch),
-                                            )
-                                            Text(
-                                                text = fnTag,
-                                                style = MaterialTheme.typography.labelLarge.copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                ),
-                                                color = swatch,
-                                            )
-                                            Text(
-                                                text = expr.ifEmpty { "…" },
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                color = if (expr.isEmpty()) {
-                                                    colors.onSurfaceVariant.copy(alpha = 0.5f)
-                                                } else {
-                                                    colors.onSurface
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            if (state.functions.size > 1) {
-                                                val removeDesc = stringResource(
-                                                    R.string.cd_delete_item,
-                                                    fnTag,
-                                                )
+                                                    .fillMaxWidth()
+                                                    .clip(cardShape)
+                                                    .background(colors.surfaceContainerLow)
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (curveError != null) {
+                                                            colors.error.copy(alpha = 0.55f)
+                                                        } else {
+                                                            colors.outlineVariant.copy(alpha = 0.25f)
+                                                        },
+                                                        shape = cardShape,
+                                                    )
+                                                    .clickable {
+                                                        if (prefs.hapticsEnabled) {
+                                                            haptic.performHapticFeedback(
+                                                                HapticFeedbackType.TextHandleMove,
+                                                            )
+                                                        }
+                                                        editingFunctionIndex = idx
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(28.dp)
+                                                        .size(12.dp)
                                                         .clip(CircleShape)
-                                                        .background(colors.surfaceContainerHigh)
-                                                        .semantics {
-                                                            role = Role.Button
-                                                            contentDescription = removeDesc
-                                                        }
-                                                        .clickable {
-                                                            val next = state.functions.toMutableList()
-                                                            next.removeAt(idx)
-                                                            onFunctionsChanged(next)
-                                                        },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = "×",
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        color = colors.onSurfaceVariant,
+                                                        .background(swatch),
+                                                )
+                                                Text(
+                                                    text = fnTag,
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    ),
+                                                    color = swatch,
+                                                )
+                                                Text(
+                                                    text = expr.ifEmpty { "…" },
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = if (expr.isEmpty()) {
+                                                        colors.onSurfaceVariant.copy(alpha = 0.5f)
+                                                    } else {
+                                                        colors.onSurface
+                                                    },
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                if (state.functions.size > 1) {
+                                                    val removeDesc = stringResource(
+                                                        R.string.cd_delete_item,
+                                                        fnTag,
                                                     )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(28.dp)
+                                                            .clip(CircleShape)
+                                                            .background(colors.surfaceContainerHigh)
+                                                            .semantics {
+                                                                role = Role.Button
+                                                                contentDescription = removeDesc
+                                                            }
+                                                            .clickable(enabled = deletingIndex == null) {
+                                                                if (prefs.hapticsEnabled) {
+                                                                    haptic.performHapticFeedback(
+                                                                        HapticFeedbackType.TextHandleMove,
+                                                                    )
+                                                                }
+                                                                deletingIndex = idx
+                                                                listAnimScope.launch {
+                                                                    delay(145L)
+                                                                    val next = state.functions.toMutableList()
+                                                                    if (idx in next.indices) {
+                                                                        next.removeAt(idx)
+                                                                        onFunctionsChanged(next)
+                                                                    }
+                                                                    deletingIndex = null
+                                                                }
+                                                            },
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = "×",
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            color = colors.onSurfaceVariant,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

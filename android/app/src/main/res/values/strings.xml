@@ -846,4 +846,8 @@
     <string name="formula_var_sound_level">Sound level (dB)</string>
     <string name="formula_var_sound_intensity">Sound intensity</string>
     <string name="formula_var_threshold_intensity">Ref. intensity I₀</string>
+
+    <!-- Classic Destructive Key Colors Toggle -->
+    <string name="settings_classic_destructive_title">Classic red clear/delete keys</string>
+    <string name="settings_classic_destructive_subtitle">Use fixed red tones instead of theme-matched colors</string>
 </resources>

@@ -846,4 +846,8 @@
     <string name="formula_var_sound_level">Niveau sonore (dB)</string>
     <string name="formula_var_sound_intensity">Intensité sonore</string>
     <string name="formula_var_threshold_intensity">Seuil audibilité I₀</string>
+
+    <!-- Couleurs Classiques Effacer/Supprimer -->
+    <string name="settings_classic_destructive_title">Couleurs classiques Effacer/Supprimer</string>
+    <string name="settings_classic_destructive_subtitle">Utilise du rouge fixe au lieu des couleurs du thème</string>
 </resources>

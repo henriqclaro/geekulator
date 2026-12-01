@@ -1403,6 +1403,13 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetClassicDestructiveColors(enabled: Boolean) {
+        _themePreferences.update { it.copy(classicDestructiveColors = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setClassicDestructiveColors(enabled)
+        }
+    }
+
     fun onSetCornerRoundness(roundness: Float) {
         val clamped = roundness.coerceIn(0.20f, 1.00f)
         _themePreferences.update { it.copy(cornerRoundness = clamped) }
