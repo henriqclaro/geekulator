@@ -188,6 +188,7 @@ class CalculatorExpressiveUiTest {
         assertEquals(KeypadContext.CALCULUS, vm.uiState.value.keypadContext)
 
         // Verify the 20 invariant core keys stay at identical coordinates across all 5 modes
+        // (except Row 5 Col 4 where Logic mode swaps `%` for `if`)
         val baseRows = DefaultKeypadLayout.rowsFor(KeypadContext.SCIENTIFIC)
         val contextualCoords = setOf(0 to 0, 1 to 4, 2 to 4, 4 to 2)
         KeypadContext.entries.forEach { ctx ->
@@ -195,7 +196,8 @@ class CalculatorExpressiveUiTest {
             assertEquals(5, rows.size)
             for (r in rows.indices) {
                 for (c in rows[r].indices) {
-                    if ((r to c) !in contextualCoords) {
+                    val isLogicIfSwap = ctx == KeypadContext.LOGIC && r == 4 && c == 3
+                    if ((r to c) !in contextualCoords && !isLogicIfSwap) {
                         assertEquals(
                             "Core key at ($r,$c) must remain invariant in $ctx",
                             baseRows[r][c].primaryGlyph,
@@ -231,7 +233,10 @@ class CalculatorExpressiveUiTest {
         val logicRows = DefaultKeypadLayout.rowsFor(KeypadContext.LOGIC)
         assertEquals("==", logicRows[1][4].primaryGlyph)
         assertEquals("and", logicRows[2][4].primaryGlyph)
-        assertEquals("if", logicRows[4][2].primaryGlyph)
+        assertEquals("x", logicRows[4][2].primaryGlyph)
+        assertEquals("y", logicRows[4][2].secondaryGlyph)
+        assertEquals("if", logicRows[4][3].primaryGlyph)
+        assertEquals("not", logicRows[4][3].secondaryGlyph)
         assertEquals("sin", logicRows[1][0].secondaryGlyph)
         assertEquals("ln", logicRows[2][0].secondaryGlyph)
         assertEquals("<", logicRows[3][0].secondaryGlyph)

@@ -389,7 +389,7 @@ object DefaultKeypadLayout {
                     toneRole = KeyToneRole.OPERATOR,
                 ),
             ),
-            // Row 5: 0, ., [Contextual Slot 3], %, = (uniform 5x5 single-cell grid)
+            // Row 5: 0, ., [Contextual Slot 3], % (or `if` in Logic mode), = (uniform 5x5 single-cell grid)
             listOf(
                 KeypadKeySpec(
                     id = "num0",
@@ -401,15 +401,27 @@ object DefaultKeypadLayout {
                 ),
                 decimalKey,
                 slotRow5Col3,
-                KeypadKeySpec(
-                    id = "percent",
-                    primaryGlyph = "%",
-                    primaryInsert = "%",
-                    secondaryGlyph = "‰",
-                    secondaryInsert = "‰",
-                    variants = listOf("‰"),
-                    toneRole = KeyToneRole.OPERATOR,
-                ),
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "percent",
+                        primaryGlyph = "if",
+                        primaryInsert = "if(|; ; )",
+                        secondaryGlyph = "not",
+                        secondaryInsert = "not ",
+                        variants = listOf("true", "false", "not ", "; "),
+                        toneRole = KeyToneRole.CONTEXTUAL,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "percent",
+                        primaryGlyph = "%",
+                        primaryInsert = "%",
+                        secondaryGlyph = "‰",
+                        secondaryInsert = "‰",
+                        variants = listOf("‰"),
+                        toneRole = KeyToneRole.OPERATOR,
+                    )
+                },
                 KeypadKeySpec(
                     id = "commit_equals",
                     primaryGlyph = EQUALS_GLYPH,
@@ -569,11 +581,11 @@ object DefaultKeypadLayout {
             ),
             KeypadKeySpec(
                 id = "ctx_r5c3",
-                primaryGlyph = "if",
-                primaryInsert = "if(|; ; )",
-                secondaryGlyph = "not",
-                secondaryInsert = "not ",
-                variants = listOf("true", "false", "not ", "; "),
+                primaryGlyph = "x",
+                primaryInsert = "x",
+                secondaryGlyph = "y",
+                secondaryInsert = "y",
+                variants = listOf("y", "t", "n", "k"),
                 toneRole = KeyToneRole.CONTEXTUAL,
             ),
         )
