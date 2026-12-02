@@ -23,7 +23,9 @@ Before implementing any feature, consult:
 - `calc-core/crates/calc-cli`: Local CLI REPL for rapid manual testing and fuzzing without an Android emulator.
 - `android/app/src/main/jniLibs/`: Cross-compiled `.so` binaries (`arm64-v8a`, `x86_64`).
 - `android/app/src/main/java/com/geekulator/app/`: Android application organized by `di`, `data` (`local/db`, `local/prefs`, `repository`), `domain` (`model`, `usecase`), and `ui` (`theme`, `components`, `features`).
+- `version.properties`: Single Source of Truth for application SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`, `VERSION_CODE`, `VERSION_CHANNEL`), consumed by Gradle (`BuildConfig` / `AppVersion`) and synchronized to `calc-core/Cargo.toml` via `scripts/bump-version.sh`.
 - `scripts/build-rust-android.sh`: Automated build script invoking `cargo-ndk` and `uniffi-bindgen`.
+- `scripts/bump-version.sh`: Centralized version bumper synchronizing `version.properties` and `calc-core/Cargo.toml`.
 
 ---
 
@@ -99,11 +101,19 @@ A task or phase is ONLY considered complete when **all** of the following checks
    - All Rust calls execute off the main thread (`Dispatchers.Default`) and wire up cooperative `CancelHandle` cancellation.
    - Every secondary key symbol is verified reachable by tap (`ALT`/`2nd`, long-press popup, or `...` sheet).
 
-5. **Clean Working Tree & Atomic Commit:**
+5. **Centralized Versioning (SemVer 2.0.0):**
+   - `version.properties` at the repository root is the **Single Source of Truth** for Geekulator's version (`AppVersion.current` in Android and `[workspace.package].version` in `calc-core/Cargo.toml`).
+   - At the end of every task that changes app behavior, UI, or math core (before the final commit and release install), ALWAYS update the version using `./scripts/bump-version.sh <patch|minor|major>` according to the scope of the implementation:
+     - `patch` (`X.Y.Z+1`): bug fixes (`fix`), visual/style polish (`style`), performance improvements (`perf`), localization updates (`i18n`), or internal refactors (`refactor`).
+     - `minor` (`X.Y+1.0`): new backwards-compatible features (`feat`), new keypad/workspace modes, new formulas, or new math kernel capabilities.
+     - `major` (`X+1.0.0`): breaking architectural/storage changes or explicit major release milestones.
+   - Purely documentation-only (`docs`) or internal maintenance tasks with no APK impact may keep the current version unchanged.
+
+6. **Clean Working Tree & Atomic Commit:**
    - No temporary build artifacts, untracked scratch files, or stray debug logs (`println!`, `Log.d`) remain in `git status`.
    - All changes are committed following the **Commit Guide** below.
 
-6. **Post-Task Release Build & Install:**
+7. **Post-Task Release Build & Install:**
    - Unless explicitly instructed otherwise by the user, ALWAYS run `./scripts/install-release-debug-signed.sh` at the end of every task to build, sign, and install the release APK.
 
 ---

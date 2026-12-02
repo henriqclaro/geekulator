@@ -1,9 +1,26 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val versionPropsFile = rootProject.file("../version.properties")
+val versionProps = Properties().apply {
+    check(versionPropsFile.exists()) {
+        "Missing centralized version file: ${versionPropsFile.absolutePath}"
+    }
+    versionPropsFile.inputStream().use(::load)
+}
+val appVersionMajor = versionProps.getProperty("VERSION_MAJOR").trim().toInt()
+val appVersionMinor = versionProps.getProperty("VERSION_MINOR").trim().toInt()
+val appVersionPatch = versionProps.getProperty("VERSION_PATCH").trim().toInt()
+val appVersionCode = versionProps.getProperty("VERSION_CODE")?.trim()?.toInt()
+    ?: (appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch)
+val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
+val appVersionChannel = versionProps.getProperty("VERSION_CHANNEL", "stable").trim()
 
 android {
     namespace = "com.geekulator.app"
@@ -13,8 +30,15 @@ android {
         applicationId = "com.geekulator.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+
+        buildConfigField("int", "APP_VERSION_MAJOR", appVersionMajor.toString())
+        buildConfigField("int", "APP_VERSION_MINOR", appVersionMinor.toString())
+        buildConfigField("int", "APP_VERSION_PATCH", appVersionPatch.toString())
+        buildConfigField("int", "APP_VERSION_CODE", appVersionCode.toString())
+        buildConfigField("String", "APP_VERSION_NAME", "\"$appVersionName\"")
+        buildConfigField("String", "APP_VERSION_CHANNEL", "\"$appVersionChannel\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -42,6 +66,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {
