@@ -103,6 +103,9 @@ A task or phase is ONLY considered complete when **all** of the following checks
    - No temporary build artifacts, untracked scratch files, or stray debug logs (`println!`, `Log.d`) remain in `git status`.
    - All changes are committed following the **Commit Guide** below.
 
+6. **Post-Task Release Build & Install:**
+   - Unless explicitly instructed otherwise by the user, ALWAYS run `./scripts/install-release-debug-signed.sh` at the end of every task to build, sign, and install the release APK.
+
 ---
 
 ## Commit Guide (Conventional Commits in Brazilian Portuguese)
