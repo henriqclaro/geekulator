@@ -173,6 +173,8 @@ fun CalculatorScreen(
     onSelectPercentageMode: (PercentageMode) -> Unit = {},
     onReorderTabs: (List<CalculatorFeature>) -> Unit = {},
     onToggleTabEnabled: (CalculatorFeature, Boolean) -> Unit = { _, _ -> },
+    onReorderKeypadModes: (List<KeypadContext>) -> Unit = {},
+    onToggleKeypadModeEnabled: (KeypadContext, Boolean) -> Unit = { _, _ -> },
     onResetThemeDefaults: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
@@ -381,6 +383,8 @@ fun CalculatorScreen(
             registeredFeatures = registeredFeatures,
             onReorderTabs = onReorderTabs,
             onToggleTabEnabled = onToggleTabEnabled,
+            onReorderKeypadModes = onReorderKeypadModes,
+            onToggleKeypadModeEnabled = onToggleKeypadModeEnabled,
             onResetDefaults = onResetThemeDefaults,
             onDismiss = { showSettingsSheet = false },
         )

@@ -33,9 +33,22 @@ enum class KeypadContext(
         compactLabel = "SI",
         titleRes = R.string.keypad_ctx_units,
         subtitleRes = R.string.keypad_ctx_units_desc,
+    ),
+    LOGIC(
+        compactLabel = "Log",
+        titleRes = R.string.keypad_ctx_logic,
+        subtitleRes = R.string.keypad_ctx_logic_desc,
     );
 
-    fun next(): KeypadContext = entries[(ordinal + 1) % entries.size]
+    fun next(enabledOrder: List<KeypadContext> = entries): KeypadContext {
+        val list = enabledOrder.ifEmpty { entries }
+        val idx = list.indexOf(this)
+        return if (idx < 0) list.first() else list[(idx + 1) % list.size]
+    }
 
-    fun previous(): KeypadContext = entries[(ordinal - 1 + entries.size) % entries.size]
+    fun previous(enabledOrder: List<KeypadContext> = entries): KeypadContext {
+        val list = enabledOrder.ifEmpty { entries }
+        val idx = list.indexOf(this)
+        return if (idx < 0) list.first() else list[(idx - 1 + list.size) % list.size]
+    }
 }

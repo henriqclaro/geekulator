@@ -97,8 +97,15 @@ class CalculatorViewModel(
                     converterPreferencesRepository.getSavedPreferences()
             }
             _uiState.update { state ->
+                val enabledModes = _themePreferences.value.orderedEnabledKeypadContexts()
+                val validContext = if (state.keypadContext in enabledModes) {
+                    state.keypadContext
+                } else {
+                    enabledModes.first()
+                }
                 state.copy(
                     angleUnit = restored.angleUnit,
+                    keypadContext = validContext,
                     committedHistory = restored.history.map { it.expression to it.resultDisplay },
                     savedVariables = restored.variables,
                     savedFunctions = restored.functions,
@@ -266,8 +273,9 @@ class CalculatorViewModel(
     }
 
     fun onCycleKeypadContext() {
+        val enabled = _themePreferences.value.orderedEnabledKeypadContexts()
         _uiState.update { state ->
-            state.copy(keypadContext = state.keypadContext.next())
+            state.copy(keypadContext = state.keypadContext.next(enabled))
         }
     }
 
@@ -1502,6 +1510,36 @@ class CalculatorViewModel(
         }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setDisabledTabs(nextDisabled)
+        }
+    }
+
+    fun onReorderKeypadModes(newOrder: List<KeypadContext>) {
+        val normalized = (newOrder + KeypadContext.entries).distinct()
+        _themePreferences.update { it.copy(keypadModeOrder = normalized) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setKeypadModeOrder(normalized)
+        }
+    }
+
+    fun onToggleKeypadModeEnabled(context: KeypadContext, enabled: Boolean) {
+        val currentDisabled = _themePreferences.value.disabledKeypadModes
+        val nextDisabled = if (enabled) {
+            currentDisabled - context
+        } else {
+            val candidate = currentDisabled + context
+            // Always keep at least one keypad mode enabled
+            if (candidate.size >= KeypadContext.entries.size) return
+            candidate
+        }
+        _themePreferences.update { it.copy(disabledKeypadModes = nextDisabled) }
+        val enabledList = _themePreferences.value.orderedEnabledKeypadContexts()
+        if (!enabled && _uiState.value.keypadContext == context) {
+            _uiState.update { state ->
+                state.copy(keypadContext = enabledList.first())
+            }
+        }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setDisabledKeypadModes(nextDisabled)
         }
     }
 

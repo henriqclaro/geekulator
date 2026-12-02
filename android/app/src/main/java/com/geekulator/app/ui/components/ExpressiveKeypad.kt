@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,8 +20,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -51,16 +53,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -70,6 +77,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -84,6 +94,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.zIndex
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -98,6 +109,8 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.destructiveKeyContainer
 import com.geekulator.app.ui.theme.destructiveKeyContent
 import com.geekulator.app.ui.theme.expressiveContentTransform
+import kotlin.math.hypot
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MAX_KEYPAD_FONT_SCALE = 1.15f
 private const val EQUALS_GLYPH = "="
@@ -142,6 +155,7 @@ object DefaultKeypadLayout {
         multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
     ): List<List<KeypadKeySpec>> {
         val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
+        val isLogicMode = context == KeypadContext.LOGIC
         val useCommaPrimary = numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
         val useAsteriskPrimary = multiplicationSignStyle == MultiplicationSignStyle.ASTERISK
         val multiplyKey = if (useAsteriskPrimary) {
@@ -231,30 +245,63 @@ object DefaultKeypadLayout {
             ),
             // Row 2: 7, 8, 9, ÷, [Contextual Slot 1]
             listOf(
-                KeypadKeySpec(
-                    id = "num7",
-                    primaryGlyph = "7",
-                    secondaryGlyph = "sin",
-                    secondaryInsert = "sin(",
-                    variants = listOf("sin(", "csc(", "sinh(", "asin("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num8",
-                    primaryGlyph = "8",
-                    secondaryGlyph = "cos",
-                    secondaryInsert = "cos(",
-                    variants = listOf("cos(", "sec(", "cosh(", "acos("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num9",
-                    primaryGlyph = "9",
-                    secondaryGlyph = "tan",
-                    secondaryInsert = "tan(",
-                    variants = listOf("tan(", "cot(", "tanh(", "atan("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num7",
+                        primaryGlyph = "7",
+                        secondaryGlyph = "<",
+                        secondaryInsert = " < ",
+                        variants = listOf(" < ", " ≤ "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num7",
+                        primaryGlyph = "7",
+                        secondaryGlyph = "sin",
+                        secondaryInsert = "sin(",
+                        variants = listOf("sin(", "csc(", "sinh(", "asin("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num8",
+                        primaryGlyph = "8",
+                        secondaryGlyph = ">",
+                        secondaryInsert = " > ",
+                        variants = listOf(" > ", " ≥ "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num8",
+                        primaryGlyph = "8",
+                        secondaryGlyph = "cos",
+                        secondaryInsert = "cos(",
+                        variants = listOf("cos(", "sec(", "cosh(", "acos("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num9",
+                        primaryGlyph = "9",
+                        secondaryGlyph = "≠",
+                        secondaryInsert = " ≠ ",
+                        variants = listOf(" ≠ ", " == "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num9",
+                        primaryGlyph = "9",
+                        secondaryGlyph = "tan",
+                        secondaryInsert = "tan(",
+                        variants = listOf("tan(", "cot(", "tanh(", "atan("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
                 KeypadKeySpec(
                     id = "div",
                     primaryGlyph = "÷",
@@ -268,59 +315,125 @@ object DefaultKeypadLayout {
             ),
             // Row 3: 4, 5, 6, ×, [Contextual Slot 2]
             listOf(
-                KeypadKeySpec(
-                    id = "num4",
-                    primaryGlyph = "4",
-                    secondaryGlyph = "ln",
-                    secondaryInsert = "ln(",
-                    variants = listOf("ln(", "log("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num5",
-                    primaryGlyph = "5",
-                    secondaryGlyph = "log",
-                    secondaryInsert = "log(",
-                    variants = listOf("log(", "10^"),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num6",
-                    primaryGlyph = "6",
-                    secondaryGlyph = "eˣ",
-                    secondaryInsert = "exp(",
-                    variants = listOf("exp("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num4",
+                        primaryGlyph = "4",
+                        secondaryGlyph = "and",
+                        secondaryInsert = " and ",
+                        variants = listOf(" and ", " ∧ "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num4",
+                        primaryGlyph = "4",
+                        secondaryGlyph = "ln",
+                        secondaryInsert = "ln(",
+                        variants = listOf("ln(", "log("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num5",
+                        primaryGlyph = "5",
+                        secondaryGlyph = "or",
+                        secondaryInsert = " or ",
+                        variants = listOf(" or ", " ∨ "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num5",
+                        primaryGlyph = "5",
+                        secondaryGlyph = "log",
+                        secondaryInsert = "log(",
+                        variants = listOf("log(", "10^"),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num6",
+                        primaryGlyph = "6",
+                        secondaryGlyph = "xor",
+                        secondaryInsert = " xor ",
+                        variants = listOf(" xor ", " ⊕ "),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num6",
+                        primaryGlyph = "6",
+                        secondaryGlyph = "eˣ",
+                        secondaryInsert = "exp(",
+                        variants = listOf("exp("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
                 multiplyKey,
                 slotRow3Col5,
             ),
             // Row 4: 1, 2, 3, −, +
             listOf(
-                KeypadKeySpec(
-                    id = "num1",
-                    primaryGlyph = "1",
-                    secondaryGlyph = "asin",
-                    secondaryInsert = "asin(",
-                    variants = listOf("asin(", "acsc(", "asinh(", "acsch("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num2",
-                    primaryGlyph = "2",
-                    secondaryGlyph = "acos",
-                    secondaryInsert = "acos(",
-                    variants = listOf("acos(", "asec(", "acosh(", "asech("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
-                KeypadKeySpec(
-                    id = "num3",
-                    primaryGlyph = "3",
-                    secondaryGlyph = "atan",
-                    secondaryInsert = "atan(",
-                    variants = listOf("atan(", "acot(", "atanh(", "acoth("),
-                    toneRole = KeyToneRole.NUMERIC,
-                ),
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num1",
+                        primaryGlyph = "1",
+                        secondaryGlyph = "not",
+                        secondaryInsert = "not ",
+                        variants = listOf("not ", "¬"),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num1",
+                        primaryGlyph = "1",
+                        secondaryGlyph = "asin",
+                        secondaryInsert = "asin(",
+                        variants = listOf("asin(", "acsc(", "asinh(", "acsch("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num2",
+                        primaryGlyph = "2",
+                        secondaryGlyph = "T",
+                        secondaryInsert = "true",
+                        variants = listOf("true", "false"),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num2",
+                        primaryGlyph = "2",
+                        secondaryGlyph = "acos",
+                        secondaryInsert = "acos(",
+                        variants = listOf("acos(", "asec(", "acosh(", "asech("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
+                if (isLogicMode) {
+                    KeypadKeySpec(
+                        id = "num3",
+                        primaryGlyph = "3",
+                        secondaryGlyph = "F",
+                        secondaryInsert = "false",
+                        variants = listOf("false", "true"),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "num3",
+                        primaryGlyph = "3",
+                        secondaryGlyph = "atan",
+                        secondaryInsert = "atan(",
+                        variants = listOf("atan(", "acot(", "atanh(", "acoth("),
+                        toneRole = KeyToneRole.NUMERIC,
+                    )
+                },
                 KeypadKeySpec(
                     id = "sub",
                     primaryGlyph = "−",
@@ -498,6 +611,36 @@ object DefaultKeypadLayout {
                 toneRole = KeyToneRole.CONTEXTUAL,
             ),
         )
+
+        KeypadContext.LOGIC -> Triple(
+            KeypadKeySpec(
+                id = "ctx_r2c5",
+                primaryGlyph = "==",
+                primaryInsert = " == ",
+                secondaryGlyph = "≠",
+                secondaryInsert = " ≠ ",
+                variants = listOf(" ≠ ", " < ", " ≤ ", " > ", " ≥ ", " == "),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r3c5",
+                primaryGlyph = "and",
+                primaryInsert = " and ",
+                secondaryGlyph = "or",
+                secondaryInsert = " or ",
+                variants = listOf(" or ", " xor ", " not ", " ∧ ", " ∨ ", " ⊕ "),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+            KeypadKeySpec(
+                id = "ctx_r5c3",
+                primaryGlyph = "if",
+                primaryInsert = "if(|; ; )",
+                secondaryGlyph = "not",
+                secondaryInsert = "not ",
+                variants = listOf("true", "false", "not ", "; "),
+                toneRole = KeyToneRole.CONTEXTUAL,
+            ),
+        )
     }
 
     // Pre-computed RoundedPolygon Morph template (androidx.graphics:graphics-shapes)
@@ -658,13 +801,26 @@ private fun ContextualModeCycleKey(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    var isGesturePressed by remember { mutableStateOf(false) }
     var showModePicker by remember { mutableStateOf(false) }
+    var hoveredModeIndex by remember { mutableStateOf<Int?>(null) }
+    var keyWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    val modeBounds = remember { mutableStateMapOf<Int, Rect>() }
+
+    val enabledContexts = remember(prefs.keypadModeOrder, prefs.disabledKeypadModes) {
+        prefs.orderedEnabledKeypadContexts()
+    }
+    val latestEnabledContexts by rememberUpdatedState(enabledContexts)
+    val latestActiveContext by rememberUpdatedState(activeContext)
+    val latestOnCycleContext by rememberUpdatedState(onCycleContext)
+    val latestOnSelectContext by rememberUpdatedState(onSelectContext)
+    val latestHaptics by rememberUpdatedState(prefs.hapticsEnabled)
 
     // Cache canonical RoundedPolygon Morph and keep spring progress in State<Float>
     // read solely inside graphicsLayer / drawBehind for 120 Hz zero-recomposition smoothness.
     remember { DefaultKeypadLayout.canonicalPolygonMorph }
     val pressProgressState = animateFloatAsState(
-        targetValue = if (isPressed || showModePicker) 1f else 0f,
+        targetValue = if (isPressed || isGesturePressed || showModePicker) 1f else 0f,
         animationSpec = spring(
             dampingRatio = 0.80f,
             stiffness = Spring.StiffnessMedium,
@@ -705,8 +861,9 @@ private fun ContextualModeCycleKey(
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
     val showBorder = prefs.showKeyBorders
     val density = LocalDensity.current
-    val modeSwipeThresholdPx = remember(density) { with(density) { 20.dp.toPx() } }
-    var modeHorizontalDragSum by remember { mutableFloatStateOf(0f) }
+    val modeSwipeThresholdPx = remember(density) { with(density) { 22.dp.toPx() } }
+    val dragActivationSlopPx = remember(density) { with(density) { 12.dp.toPx() } }
+    val hitTolerancePx = remember(density) { with(density) { 28.dp.toPx() } }
 
     val activeTitle = stringResource(activeContext.titleRes)
     val keyContentDesc = stringResource(R.string.cd_key_mode_cycle, activeTitle)
@@ -714,6 +871,9 @@ private fun ContextualModeCycleKey(
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .onGloballyPositioned { coords ->
+                keyWindowOrigin = coords.positionInWindow()
+            }
             .graphicsLayer {
                 val p = pressProgressState.value.coerceIn(0f, 1f)
                 val s = 1f - (1f - bounce.pressedScale) * p
@@ -745,46 +905,133 @@ private fun ContextualModeCycleKey(
                 contentDescription = keyContentDesc
                 stateDescription = activeTitle
             }
-            .pointerInput(activeContext, prefs.hapticsEnabled) {
-                detectHorizontalDragGestures(
-                    onDragStart = { modeHorizontalDragSum = 0f },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        modeHorizontalDragSum += dragAmount
-                        // Natural carousel physics: swipe right-to-left brings next mode,
-                        // swipe left-to-right brings previous mode.
-                        if (modeHorizontalDragSum <= -modeSwipeThresholdPx) {
-                            modeHorizontalDragSum = 0f
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            .pointerInput(Unit) {
+                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    isGesturePressed = true
+                    var lastPos = down.position
+                    var horizontalAccum = 0f
+                    var didHorizontalSwipe = false
+                    var pointerReleased = false
+
+                    val beforeLongPress = withTimeoutOrNull(longPressTimeout) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) {
+                                pointerReleased = true
+                                break
                             }
-                            onSelectContext(activeContext.next())
-                        } else if (modeHorizontalDragSum >= modeSwipeThresholdPx) {
-                            modeHorizontalDragSum = 0f
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val dx = change.position.x - lastPos.x
+                            lastPos = change.position
+                            horizontalAccum += dx
+                            if (horizontalAccum <= -modeSwipeThresholdPx) {
+                                change.consume()
+                                horizontalAccum = 0f
+                                didHorizontalSwipe = true
+                                if (latestHaptics) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnSelectContext(
+                                    latestActiveContext.next(latestEnabledContexts),
+                                )
+                            } else if (horizontalAccum >= modeSwipeThresholdPx) {
+                                change.consume()
+                                horizontalAccum = 0f
+                                didHorizontalSwipe = true
+                                if (latestHaptics) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnSelectContext(
+                                    latestActiveContext.previous(latestEnabledContexts),
+                                )
                             }
-                            onSelectContext(activeContext.previous())
                         }
-                    },
-                )
-            }
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    if (prefs.hapticsEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
-                    onCycleContext()
-                },
-                onLongClick = {
-                    if (prefs.hapticsEnabled) {
+
+                    if (pointerReleased || beforeLongPress != null) {
+                        isGesturePressed = false
+                        if (!didHorizontalSwipe) {
+                            if (latestHaptics) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            latestOnCycleContext()
+                        }
+                        return@awaitEachGesture
+                    }
+
+                    if (didHorizontalSwipe) {
+                        // Already swiped horizontally; just wait for release
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                        }
+                        isGesturePressed = false
+                        return@awaitEachGesture
+                    }
+
+                    // Long-press triggered: open mode picker and track Gboard-style drag-to-select
+                    if (latestHaptics) {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
+                    modeBounds.clear()
                     showModePicker = true
-                },
-            ),
+                    hoveredModeIndex = null
+                    val anchorPos = lastPos
+                    var hasDraggedAfterLongPress = false
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: event.changes.firstOrNull()
+                        if (change == null || !change.pressed) {
+                            isGesturePressed = false
+                            if (hasDraggedAfterLongPress) {
+                                val chosenIdx = hoveredModeIndex
+                                showModePicker = false
+                                hoveredModeIndex = null
+                                val list = latestEnabledContexts
+                                if (chosenIdx != null && chosenIdx in list.indices) {
+                                    if (latestHaptics) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    latestOnSelectContext(list[chosenIdx])
+                                }
+                            } else {
+                                // User held and lifted without dragging: keep picker open for tap
+                                hoveredModeIndex = null
+                            }
+                            break
+                        }
+
+                        val distFromAnchor = hypot(
+                            (change.position.x - anchorPos.x).toDouble(),
+                            (change.position.y - anchorPos.y).toDouble(),
+                        ).toFloat()
+                        if (!hasDraggedAfterLongPress && distFromAnchor >= dragActivationSlopPx) {
+                            hasDraggedAfterLongPress = true
+                        }
+                        if (hasDraggedAfterLongPress) {
+                            change.consume()
+                            val fingerWindow = keyWindowOrigin + change.position
+                            val nextHover = findNearestHoveredIndex(
+                                fingerInWindow = fingerWindow,
+                                itemBounds = modeBounds,
+                                tolerancePx = hitTolerancePx,
+                            )
+                            if (nextHover != hoveredModeIndex) {
+                                hoveredModeIndex = nextHover
+                                if (nextHover != null && latestHaptics) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
     ) {
         Box(
             modifier = Modifier.align(Alignment.Center),
@@ -806,7 +1053,7 @@ private fun ContextualModeCycleKey(
             }
         }
 
-        // Subtle 4-dot cycle progress indicator along the bottom edge
+        // Subtle cycle progress indicator dots matching enabled keypad modes
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -814,7 +1061,7 @@ private fun ContextualModeCycleKey(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KeypadContext.entries.forEach { ctx ->
+            enabledContexts.forEach { ctx ->
                 val isActive = ctx == activeContext
                 val dotWidth by animateDpAsState(
                     targetValue = if (isActive) 8.dp else 3.dp,
@@ -840,15 +1087,22 @@ private fun ContextualModeCycleKey(
 
         if (showModePicker) {
             KeypadContextSelectorPopup(
+                contexts = enabledContexts,
                 activeContext = activeContext,
+                hoveredIndex = hoveredModeIndex,
+                onItemBoundsChanged = { idx, rect -> modeBounds[idx] = rect },
                 onSelectContext = { chosen ->
                     showModePicker = false
+                    hoveredModeIndex = null
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onSelectContext(chosen)
                 },
-                onDismiss = { showModePicker = false },
+                onDismiss = {
+                    showModePicker = false
+                    hoveredModeIndex = null
+                },
             )
         }
     }
@@ -856,15 +1110,32 @@ private fun ContextualModeCycleKey(
 
 @Composable
 private fun KeypadContextSelectorPopup(
+    contexts: List<KeypadContext>,
     activeContext: KeypadContext,
+    hoveredIndex: Int?,
+    onItemBoundsChanged: (Int, Rect) -> Unit,
     onSelectContext: (KeypadContext) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val verticalOffsetPx = remember(density) { with(density) { (-236).dp.roundToPx() } }
+    val estimatedHeightDp = (52 + contexts.size * 50).coerceAtMost(310)
+    val verticalOffsetPx = remember(density, estimatedHeightDp) {
+        with(density) { (-estimatedHeightDp).dp.roundToPx() }
+    }
     val colors = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(22.dp)
     val pickerTitle = stringResource(R.string.keypad_mode_picker_title)
+
+    val enterAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.62f,
+                stiffness = 460f,
+            ),
+        )
+    }
 
     BackHandler(onBack = onDismiss)
 
@@ -878,7 +1149,15 @@ private fun KeypadContextSelectorPopup(
             color = colors.surfaceContainerHighest,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .width(236.dp)
+                .width(240.dp)
+                .graphicsLayer {
+                    val p = enterAnim.value
+                    val s = 0.78f + 0.22f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p.coerceIn(0f, 1f)
+                    translationY = (1f - p) * 14.dp.toPx()
+                }
                 .border(
                     width = 1.dp,
                     color = colors.primary.copy(alpha = 0.35f),
@@ -895,24 +1174,53 @@ private fun KeypadContextSelectorPopup(
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
-                val allContexts = KeypadContext.entries
-                allContexts.forEachIndexed { idx, ctx ->
+                contexts.forEachIndexed { idx, ctx ->
                     val isSelected = ctx == activeContext
+                    val isHovered = hoveredIndex == idx
+                    val hasAnyHover = hoveredIndex != null
                     val rowShape = ExpressiveShapeDefaults.byIndex(
                         index = idx,
-                        size = allContexts.size,
+                        size = contexts.size,
                         outerCorner = 16.dp,
                         innerCorner = 6.dp,
+                    )
+                    val rowScale by animateFloatAsState(
+                        targetValue = when {
+                            isHovered -> 1.05f
+                            hasAnyHover -> 0.97f
+                            else -> 1f
+                        },
+                        animationSpec = spring(
+                            dampingRatio = 0.56f,
+                            stiffness = 480f,
+                        ),
+                        label = "mode_picker_row_scale",
+                    )
+                    val rowBg by animateColorAsState(
+                        targetValue = when {
+                            isHovered -> colors.primary
+                            isSelected -> colors.primaryContainer
+                            else -> colors.surfaceContainerLow
+                        },
+                        animationSpec = tween(110),
+                        label = "mode_picker_row_bg",
                     )
                     val title = stringResource(ctx.titleRes)
                     val subtitle = stringResource(ctx.subtitleRes)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .zIndex(if (isHovered) 2f else 0f)
+                            .onGloballyPositioned { coords ->
+                                onItemBoundsChanged(idx, coords.boundsInWindow())
+                            }
+                            .graphicsLayer {
+                                scaleX = rowScale
+                                scaleY = rowScale
+                                alpha = if (hasAnyHover && !isHovered) 0.72f else 1f
+                            }
                             .clip(rowShape)
-                            .background(
-                                if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
-                            )
+                            .background(rowBg)
                             .clickable { onSelectContext(ctx) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -923,10 +1231,10 @@ private fun KeypadContextSelectorPopup(
                                 .sizeIn(minWidth = 40.dp, minHeight = 28.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    if (isSelected) {
-                                        colors.primary
-                                    } else {
-                                        colors.surfaceContainerHigh
+                                    when {
+                                        isHovered -> colors.onPrimary.copy(alpha = 0.22f)
+                                        isSelected -> colors.primary
+                                        else -> colors.surfaceContainerHigh
                                     },
                                 )
                                 .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -937,7 +1245,11 @@ private fun KeypadContextSelectorPopup(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = if (isSelected) colors.onPrimary else colors.onSurface,
+                                color = when {
+                                    isHovered -> colors.onPrimary
+                                    isSelected -> colors.onPrimary
+                                    else -> colors.onSurface
+                                },
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -946,20 +1258,20 @@ private fun KeypadContextSelectorPopup(
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = if (isSelected) {
-                                    colors.onPrimaryContainer
-                                } else {
-                                    colors.onSurface
+                                color = when {
+                                    isHovered -> colors.onPrimary
+                                    isSelected -> colors.onPrimaryContainer
+                                    else -> colors.onSurface
                                 },
                                 maxLines = 1,
                             )
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) {
-                                    colors.onPrimaryContainer.copy(alpha = 0.80f)
-                                } else {
-                                    colors.onSurfaceVariant
+                                color = when {
+                                    isHovered -> colors.onPrimary.copy(alpha = 0.86f)
+                                    isSelected -> colors.onPrimaryContainer.copy(alpha = 0.80f)
+                                    else -> colors.onSurfaceVariant
                                 },
                                 maxLines = 1,
                             )
@@ -985,14 +1297,23 @@ fun MorphingExpressiveKey(
     val bounce = prefs.motionBounceMode
     val density = LocalDensity.current
     val swipeThresholdPx = remember(density) { with(density) { 26.dp.toPx() } }
+    val dragActivationSlopPx = remember(density) { with(density) { 12.dp.toPx() } }
+    val hitTolerancePx = remember(density) { with(density) { 34.dp.toPx() } }
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    var isGesturePressed by remember { mutableStateOf(false) }
     var isSwipingUp by remember { mutableStateOf(false) }
     var showVariantsPopup by remember { mutableStateOf(false) }
-    var verticalDragSum by remember { mutableFloatStateOf(0f) }
+    var hoveredVariantIndex by remember { mutableStateOf<Int?>(null) }
+    var keyWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    val variantBounds = remember { mutableStateMapOf<Int, Rect>() }
 
-    val activeInteraction = isPressed || isSwipingUp || showVariantsPopup
+    val latestSpec by rememberUpdatedState(spec)
+    val latestOnPrimaryClick by rememberUpdatedState(onPrimaryClick)
+    val latestOnSecondarySwipe by rememberUpdatedState(onSecondarySwipe)
+    val latestOnSelectVariant by rememberUpdatedState(onSelectVariant)
+    val latestHaptics by rememberUpdatedState(prefs.hapticsEnabled)
+
+    val activeInteraction = isGesturePressed || isSwipingUp || showVariantsPopup
 
     // Kept as State<Float> and read only inside drawBehind / graphicsLayer (zero recomposition per frame)
     val pressProgressState = animateFloatAsState(
@@ -1051,6 +1372,9 @@ fun MorphingExpressiveKey(
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .onGloballyPositioned { coords ->
+                keyWindowOrigin = coords.positionInWindow()
+            }
             .graphicsLayer {
                 val p = pressProgressState.value.coerceIn(0f, 1f)
                 val s = 1f - (1f - bounce.pressedScale) * p
@@ -1085,55 +1409,143 @@ fun MorphingExpressiveKey(
                 role = Role.Button
                 contentDescription = resolvedContentDescription
             }
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    if (prefs.hapticsEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    onPrimaryClick()
-                },
-                onLongClick = {
-                    if (prefs.hapticsEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                    if (spec.variants.isNotEmpty()) {
-                        showVariantsPopup = true
-                    } else if (spec.secondaryInsert != null) {
-                        onSecondarySwipe()
-                    }
-                },
-            )
-            .pointerInput(spec.id, spec.secondaryInsert, prefs.hapticsEnabled) {
-                if (spec.secondaryInsert != null) {
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            verticalDragSum = 0f
-                            isSwipingUp = false
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            verticalDragSum += dragAmount
-                            if (verticalDragSum <= -swipeThresholdPx && !isSwipingUp) {
+            .pointerInput(spec.id) {
+                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    isGesturePressed = true
+                    isSwipingUp = false
+                    var lastPos = down.position
+                    var verticalAccum = 0f
+                    var pointerReleased = false
+
+                    val beforeLongPress = withTimeoutOrNull(longPressTimeout) {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) {
+                                pointerReleased = true
+                                break
+                            }
+                            val dy = change.position.y - lastPos.y
+                            lastPos = change.position
+                            verticalAccum += dy
+                            if (latestSpec.secondaryInsert != null &&
+                                verticalAccum <= -swipeThresholdPx &&
+                                !isSwipingUp
+                            ) {
                                 change.consume()
                                 isSwipingUp = true
-                                if (prefs.hapticsEnabled) {
+                                if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                             }
-                        },
-                        onDragEnd = {
-                            if (isSwipingUp) {
-                                isSwipingUp = false
-                                onSecondarySwipe()
-                            }
-                            verticalDragSum = 0f
-                        },
-                        onDragCancel = {
+                        }
+                    }
+
+                    if (pointerReleased || beforeLongPress != null) {
+                        isGesturePressed = false
+                        if (isSwipingUp) {
                             isSwipingUp = false
-                            verticalDragSum = 0f
-                        },
-                    )
+                            latestOnSecondarySwipe()
+                        } else {
+                            if (latestHaptics) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            latestOnPrimaryClick()
+                        }
+                        return@awaitEachGesture
+                    }
+
+                    if (isSwipingUp) {
+                        // Swipe-up already latched before long-press; wait for release to commit secondary
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                        }
+                        isGesturePressed = false
+                        isSwipingUp = false
+                        latestOnSecondarySwipe()
+                        return@awaitEachGesture
+                    }
+
+                    // Long-press triggered!
+                    val currentSpec = latestSpec
+                    if (latestHaptics) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    if (currentSpec.variants.isNotEmpty()) {
+                        variantBounds.clear()
+                        showVariantsPopup = true
+                        hoveredVariantIndex = null
+                        val anchorPos = lastPos
+                        var hasDraggedAfterLongPress = false
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) {
+                                isGesturePressed = false
+                                if (hasDraggedAfterLongPress) {
+                                    val chosenIdx = hoveredVariantIndex
+                                    showVariantsPopup = false
+                                    hoveredVariantIndex = null
+                                    val variantsList = latestSpec.variants
+                                    if (chosenIdx != null && chosenIdx in variantsList.indices) {
+                                        if (latestHaptics) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        latestOnSelectVariant(variantsList[chosenIdx])
+                                    }
+                                } else {
+                                    // Held and released without dragging: keep popup open awaiting click
+                                    hoveredVariantIndex = null
+                                }
+                                break
+                            }
+
+                            val distFromAnchor = hypot(
+                                (change.position.x - anchorPos.x).toDouble(),
+                                (change.position.y - anchorPos.y).toDouble(),
+                            ).toFloat()
+                            if (!hasDraggedAfterLongPress && distFromAnchor >= dragActivationSlopPx) {
+                                hasDraggedAfterLongPress = true
+                            }
+                            if (hasDraggedAfterLongPress) {
+                                change.consume()
+                                val fingerWindow = keyWindowOrigin + change.position
+                                val nextHover = findNearestHoveredIndex(
+                                    fingerInWindow = fingerWindow,
+                                    itemBounds = variantBounds,
+                                    tolerancePx = hitTolerancePx,
+                                )
+                                if (nextHover != hoveredVariantIndex) {
+                                    hoveredVariantIndex = nextHover
+                                    if (nextHover != null && latestHaptics) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            }
+                        }
+                    } else if (currentSpec.secondaryInsert != null) {
+                        isGesturePressed = false
+                        latestOnSecondarySwipe()
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                        }
+                    } else {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                        }
+                        isGesturePressed = false
+                    }
                 }
             },
     ) {
@@ -1148,24 +1560,16 @@ fun MorphingExpressiveKey(
                     .padding(horizontal = 5.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isContextualSlot) {
-                    AnimatedContent(
-                        targetState = spec.secondaryGlyph.orEmpty(),
-                        transitionSpec = {
-                            (fadeIn(tween(150)) + scaleIn(initialScale = 0.86f)) togetherWith
-                                (fadeOut(tween(100)) + scaleOut(targetScale = 0.90f))
-                        },
-                        label = "ctx_secondary_glyph",
-                    ) { secGlyph ->
-                        Text(
-                            text = secGlyph,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant.copy(alpha = 0.88f),
-                        )
-                    }
-                } else {
+                AnimatedContent(
+                    targetState = spec.secondaryGlyph.orEmpty(),
+                    transitionSpec = {
+                        (fadeIn(tween(150)) + scaleIn(initialScale = 0.86f)) togetherWith
+                            (fadeOut(tween(100)) + scaleOut(targetScale = 0.90f))
+                    },
+                    label = "key_secondary_glyph",
+                ) { secGlyph ->
                     Text(
-                        text = spec.secondaryGlyph.orEmpty(),
+                        text = secGlyph,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (spec.toneRole == KeyToneRole.COMMIT) {
                             scheme.onPrimary.copy(alpha = 0.85f)
@@ -1212,21 +1616,53 @@ fun MorphingExpressiveKey(
             }
         }
 
-        // Gboard-style Long-Press Variant Selector Pill
+        // Gboard-style Long-Press Variant Selector Pill with drag-to-select & expressive spring physics
         if (showVariantsPopup && spec.variants.isNotEmpty()) {
             GboardVariantPopup(
                 variants = spec.variants,
+                hoveredIndex = hoveredVariantIndex,
+                onItemBoundsChanged = { idx, rect -> variantBounds[idx] = rect },
                 onSelectVariant = { chosen ->
                     showVariantsPopup = false
+                    hoveredVariantIndex = null
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onSelectVariant(chosen)
                 },
-                onDismiss = { showVariantsPopup = false },
+                onDismiss = {
+                    showVariantsPopup = false
+                    hoveredVariantIndex = null
+                },
             )
         }
     }
+}
+
+private fun findNearestHoveredIndex(
+    fingerInWindow: Offset,
+    itemBounds: Map<Int, Rect>,
+    tolerancePx: Float,
+): Int? {
+    if (itemBounds.isEmpty()) return null
+    var bestIdx: Int? = null
+    var bestDist = Float.MAX_VALUE
+    for ((idx, rect) in itemBounds) {
+        if (rect.contains(fingerInWindow)) {
+            return idx
+        }
+        val clampedX = fingerInWindow.x.coerceIn(rect.left, rect.right)
+        val clampedY = fingerInWindow.y.coerceIn(rect.top, rect.bottom)
+        val dist = hypot(
+            (fingerInWindow.x - clampedX).toDouble(),
+            (fingerInWindow.y - clampedY).toDouble(),
+        ).toFloat()
+        if (dist <= tolerancePx && dist < bestDist) {
+            bestDist = dist
+            bestIdx = idx
+        }
+    }
+    return bestIdx
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1235,14 +1671,27 @@ fun GboardVariantPopup(
     variants: List<String>,
     onSelectVariant: (String) -> Unit,
     onDismiss: () -> Unit,
+    hoveredIndex: Int? = null,
+    onItemBoundsChanged: (Int, Rect) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
     val isMultiRowGrid = variants.size >= 4
     val verticalOffsetPx = remember(density, isMultiRowGrid) {
-        with(density) { (if (isMultiRowGrid) (-108).dp else (-58).dp).roundToPx() }
+        with(density) { (if (isMultiRowGrid) (-114).dp else (-62).dp).roundToPx() }
     }
     val cardShape = if (isMultiRowGrid) RoundedCornerShape(22.dp) else PillShape
     val keyCapShape = RoundedCornerShape(14.dp)
+
+    val enterAnim = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.60f,
+                stiffness = 460f,
+            ),
+        )
+    }
 
     BackHandler(onBack = onDismiss)
 
@@ -1255,11 +1704,22 @@ fun GboardVariantPopup(
             shape = cardShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
             tonalElevation = 6.dp,
-            modifier = Modifier.border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
-                shape = cardShape,
-            ),
+            modifier = Modifier
+                .graphicsLayer {
+                    val p = enterAnim.value
+                    val s = 0.74f + 0.26f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p.coerceIn(0f, 1f)
+                    translationY = (1f - p) * 16.dp.toPx()
+                }
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (hoveredIndex != null) 0.62f else 0.38f,
+                    ),
+                    shape = cardShape,
+                ),
         ) {
             if (isMultiRowGrid) {
                 val rows = remember(variants) { variants.chunked(3) }
@@ -1268,34 +1728,21 @@ fun GboardVariantPopup(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    rows.forEach { rowTokens ->
+                    rows.forEachIndexed { rowIdx, rowTokens ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            rowTokens.forEach { variantToken ->
-                                Box(
-                                    modifier = Modifier
-                                        .sizeIn(minWidth = 48.dp, minHeight = 40.dp)
-                                        .clip(keyCapShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                                        .border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                                alpha = 0.25f,
-                                            ),
-                                            shape = keyCapShape,
-                                        )
-                                        .clickable { onSelectVariant(variantToken) }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = variantToken,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
+                            rowTokens.forEachIndexed { colIdx, variantToken ->
+                                val flatIndex = rowIdx * 3 + colIdx
+                                GboardVariantCap(
+                                    label = variantToken.trim().ifEmpty { variantToken },
+                                    shape = keyCapShape,
+                                    isHovered = hoveredIndex == flatIndex,
+                                    hasAnyHover = hoveredIndex != null,
+                                    onBoundsChanged = { rect -> onItemBoundsChanged(flatIndex, rect) },
+                                    onClick = { onSelectVariant(variantToken) },
+                                )
                             }
                         }
                     }
@@ -1306,25 +1753,100 @@ fun GboardVariantPopup(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    variants.forEach { variantToken ->
-                        Box(
-                            modifier = Modifier
-                                .sizeIn(minWidth = 44.dp, minHeight = 38.dp)
-                                .clip(PillShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .clickable { onSelectVariant(variantToken) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = variantToken,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                    variants.forEachIndexed { idx, variantToken ->
+                        GboardVariantCap(
+                            label = variantToken.trim().ifEmpty { variantToken },
+                            shape = PillShape,
+                            isHovered = hoveredIndex == idx,
+                            hasAnyHover = hoveredIndex != null,
+                            onBoundsChanged = { rect -> onItemBoundsChanged(idx, rect) },
+                            onClick = { onSelectVariant(variantToken) },
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GboardVariantCap(
+    label: String,
+    shape: Shape,
+    isHovered: Boolean,
+    hasAnyHover: Boolean,
+    onBoundsChanged: (Rect) -> Unit,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val capScale by animateFloatAsState(
+        targetValue = when {
+            isHovered -> 1.20f
+            hasAnyHover -> 0.93f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = 0.52f,
+            stiffness = 500f,
+        ),
+        label = "gboard_cap_scale",
+    )
+    val liftDp by animateDpAsState(
+        targetValue = if (isHovered) (-7).dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = 0.54f,
+            stiffness = 480f,
+        ),
+        label = "gboard_cap_lift",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (isHovered) scheme.primary else scheme.surfaceContainer,
+        animationSpec = tween(durationMillis = 110),
+        label = "gboard_cap_bg",
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isHovered) scheme.onPrimary else scheme.onSurface,
+        animationSpec = tween(durationMillis = 110),
+        label = "gboard_cap_text",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isHovered) {
+            scheme.onPrimary.copy(alpha = 0.45f)
+        } else {
+            scheme.outlineVariant.copy(alpha = 0.25f)
+        },
+        animationSpec = tween(durationMillis = 110),
+        label = "gboard_cap_border",
+    )
+
+    Box(
+        modifier = Modifier
+            .zIndex(if (isHovered) 2f else 0f)
+            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInWindow()) }
+            .graphicsLayer {
+                scaleX = capScale
+                scaleY = capScale
+                translationY = liftDp.toPx()
+                alpha = if (hasAnyHover && !isHovered) 0.72f else 1f
+            }
+            .sizeIn(minWidth = 48.dp, minHeight = 40.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(
+                width = if (isHovered) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = if (isHovered) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = textColor,
+        )
     }
 }

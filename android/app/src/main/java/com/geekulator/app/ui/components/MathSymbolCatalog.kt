@@ -79,6 +79,9 @@ object MathSymbolCatalog {
         CatalogSymbolItem("ln", "ln(|)", SymbolCategory.CAS, "natural logarithm"),
         CatalogSymbolItem("log", "log(|)", SymbolCategory.CAS, "logarithm base 10"),
         CatalogSymbolItem("√", "sqrt(|)", SymbolCategory.CAS, "square root radical"),
+        CatalogSymbolItem("∛", "cbrt(|)", SymbolCategory.CAS, "cube root radical"),
+        CatalogSymbolItem("|x|", "abs(|)", SymbolCategory.CAS, "absolute value"),
+        CatalogSymbolItem("eˣ", "exp(|)", SymbolCategory.CAS, "exponential"),
     )
 
     private val complexQuickItems: List<CatalogSymbolItem> = listOf(
@@ -87,25 +90,52 @@ object MathSymbolCatalog {
         CatalogSymbolItem("conj", "conj(|)", SymbolCategory.CAS, "complex conjugate"),
         CatalogSymbolItem("arg", "arg(|)", SymbolCategory.CAS, "complex argument phase"),
         CatalogSymbolItem("|z|", "abs(|)", SymbolCategory.CAS, "modulus magnitude"),
-        CatalogSymbolItem("polar", "∠", SymbolCategory.CAS, "polar angle phasor"),
+        CatalogSymbolItem("∠", "∠", SymbolCategory.CAS, "polar angle phasor"),
+        CatalogSymbolItem("eⁱ", "e^(i*|)", SymbolCategory.CAS, "euler formula complex exponential"),
+        CatalogSymbolItem("°", "°", SymbolCategory.UNITS, "degree angle"),
     )
 
     private val calculusQuickItems: List<CatalogSymbolItem> = listOf(
         CatalogSymbolItem("d/dx", "d/dx(|)", SymbolCategory.CALCULUS, "derivative diff"),
         CatalogSymbolItem("∫", "∫(|, )  dx", SymbolCategory.CALCULUS, "integral integrate"),
+        CatalogSymbolItem("∫ dx", "∫ | dx", SymbolCategory.CALCULUS, "indefinite integral antiderivative"),
         CatalogSymbolItem("∑", "∑(k = |, ) ", SymbolCategory.CALCULUS, "summation sum sigma"),
         CatalogSymbolItem("∏", "∏(k = |, ) ", SymbolCategory.CALCULUS, "product prod pi"),
         CatalogSymbolItem("solve", "solve(| = 0, x)", SymbolCategory.CALCULUS, "root finding solve equation"),
         CatalogSymbolItem("expand", "expand(|)", SymbolCategory.CAS, "polynomial expand cas"),
+        CatalogSymbolItem("simplify", "simplify(|)", SymbolCategory.CAS, "algebraic simplify cas"),
     )
 
     private val unitsQuickItems: List<CatalogSymbolItem> = listOf(
+        CatalogSymbolItem("to", " to ", SymbolCategory.UNITS, "convert unit to"),
         CatalogSymbolItem("km", " km", SymbolCategory.UNITS, "kilometer distance length"),
         CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second velocity"),
+        CatalogSymbolItem("m/s²", " m/s^2", SymbolCategory.UNITS, "meters per second squared acceleration"),
+        CatalogSymbolItem("kg", " kg", SymbolCategory.UNITS, "kilogram mass"),
         CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton force"),
+        CatalogSymbolItem("Pa", " Pa", SymbolCategory.UNITS, "pascal pressure"),
         CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule energy work"),
         CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt power"),
+        CatalogSymbolItem("Hz", " Hz", SymbolCategory.UNITS, "hertz frequency"),
+        CatalogSymbolItem("V", " V", SymbolCategory.UNITS, "volt electric potential"),
+        CatalogSymbolItem("Ω", " ohm", SymbolCategory.UNITS, "ohm electrical resistance"),
+        CatalogSymbolItem("°C", " °C", SymbolCategory.UNITS, "celsius temperature"),
         CatalogSymbolItem("c", "c", SymbolCategory.CONSTANTS, "speed of light constant"),
+        CatalogSymbolItem("g₀", "g_0", SymbolCategory.CONSTANTS, "standard gravity constant"),
+    )
+
+    private val logicQuickItems: List<CatalogSymbolItem> = listOf(
+        CatalogSymbolItem("and", " and ", SymbolCategory.LOGIC, "logical conjunction and"),
+        CatalogSymbolItem("or", " or ", SymbolCategory.LOGIC, "logical disjunction or"),
+        CatalogSymbolItem("xor", " xor ", SymbolCategory.LOGIC, "exclusive or xor"),
+        CatalogSymbolItem("not", "not ", SymbolCategory.LOGIC, "logical negation not"),
+        CatalogSymbolItem("if", "if(|; ; )", SymbolCategory.LOGIC, "conditional if piecewise"),
+        CatalogSymbolItem("==", " == ", SymbolCategory.LOGIC, "equality comparison"),
+        CatalogSymbolItem("≠", " ≠ ", SymbolCategory.LOGIC, "not equal comparison"),
+        CatalogSymbolItem("≤", " ≤ ", SymbolCategory.LOGIC, "less than or equal"),
+        CatalogSymbolItem("≥", " ≥ ", SymbolCategory.LOGIC, "greater than or equal"),
+        CatalogSymbolItem("true", "true", SymbolCategory.LOGIC, "boolean true"),
+        CatalogSymbolItem("false", "false", SymbolCategory.LOGIC, "boolean false"),
     )
 
     fun contextualItemsFor(context: KeypadContext): List<CatalogSymbolItem> = when (context) {
@@ -113,6 +143,7 @@ object MathSymbolCatalog {
         KeypadContext.COMPLEX -> complexQuickItems
         KeypadContext.CALCULUS -> calculusQuickItems
         KeypadContext.UNITS -> unitsQuickItems
+        KeypadContext.LOGIC -> logicQuickItems
     }
 
     val autocompleteCandidates: List<MathAutocompleteCandidate> = listOf(

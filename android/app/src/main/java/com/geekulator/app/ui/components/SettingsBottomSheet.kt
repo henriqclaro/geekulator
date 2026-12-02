@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -86,6 +87,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -106,6 +108,7 @@ import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
+import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.DynamicSweepGradientColors
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
@@ -144,6 +147,8 @@ fun SettingsBottomSheet(
     registeredFeatures: List<CalculatorFeaturePlugin> = DefaultFeatureRegistry.builtInFeatures(),
     onReorderTabs: (List<CalculatorFeature>) -> Unit = {},
     onToggleTabEnabled: (CalculatorFeature, Boolean) -> Unit = { _, _ -> },
+    onReorderKeypadModes: (List<KeypadContext>) -> Unit = {},
+    onToggleKeypadModeEnabled: (KeypadContext, Boolean) -> Unit = { _, _ -> },
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -940,7 +945,22 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // Section 5: Bottom Navigation Tabs (Drag-to-reorder & toggle)
+            // Section 5: Keypad Modes (Drag-to-reorder & toggle)
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_keypad_modes))
+            Text(
+                text = stringResource(R.string.settings_keypad_modes_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            KeypadModesReorderSection(
+                themePreferences = themePreferences,
+                onReorderModes = onReorderKeypadModes,
+                onToggleModeEnabled = onToggleKeypadModeEnabled,
+            )
+
+            // Section 6: Bottom Navigation Tabs (Drag-to-reorder & toggle)
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_tabs))
             Text(
@@ -973,6 +993,216 @@ fun SettingsBottomSheet(
                     shape = PillShape,
                 ) {
                     Text(text = resetText)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeypadModesReorderSection(
+    themePreferences: UserThemePreferences,
+    onReorderModes: (List<KeypadContext>) -> Unit,
+    onToggleModeEnabled: (KeypadContext, Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val orderedModes = remember(themePreferences.keypadModeOrder) {
+        themePreferences.orderedAllKeypadContexts()
+    }
+    val enabledCount = remember(themePreferences.disabledKeypadModes) {
+        KeypadContext.entries.count { it !in themePreferences.disabledKeypadModes }
+    }
+    var localOrder by remember { mutableStateOf(orderedModes) }
+    var draggedMode by remember { mutableStateOf<KeypadContext?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var rowHeightPx by remember { mutableFloatStateOf(with(density) { 62.dp.toPx() }) }
+
+    LaunchedEffect(orderedModes, draggedMode) {
+        if (draggedMode == null) {
+            localOrder = orderedModes
+        }
+    }
+
+    val latestOnReorder by rememberUpdatedState(onReorderModes)
+    val latestHaptics by rememberUpdatedState(themePreferences.hapticsEnabled)
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        localOrder.forEachIndexed { index, mode ->
+            key(mode) {
+                val isEnabled = mode !in themePreferences.disabledKeypadModes
+                val isLastEnabled = isEnabled && enabledCount <= 1
+                val isDragging = draggedMode == mode
+                val dragScale by animateFloatAsState(
+                    targetValue = if (isDragging) 1.025f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "keypad_mode_drag_scale",
+                )
+                val rowBg by animateColorAsState(
+                    targetValue = if (isDragging) {
+                        colors.surfaceContainerHighest
+                    } else {
+                        colors.surfaceContainer
+                    },
+                    animationSpec = tween(140),
+                    label = "keypad_mode_row_bg",
+                )
+                val shape = ExpressiveShapeDefaults.byIndex(index = index, size = localOrder.size)
+                val modeTitle = stringResource(mode.titleRes)
+                val modeSubtitle = stringResource(mode.subtitleRes)
+                val dragDesc = stringResource(R.string.cd_drag_reorder_keypad_mode, modeTitle)
+
+                Surface(
+                    shape = shape,
+                    color = rowBg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(if (isDragging) 2f else 0f)
+                        .onSizeChanged { size ->
+                            if (size.height > 0) {
+                                rowHeightPx = size.height.toFloat() + with(density) { 3.dp.toPx() }
+                            }
+                        }
+                        .graphicsLayer {
+                            translationY = if (isDragging) dragOffsetY else 0f
+                            scaleX = dragScale
+                            scaleY = dragScale
+                            alpha = if (isEnabled || isDragging) 1f else 0.58f
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .semantics { contentDescription = dragDesc }
+                                .pointerInput(mode) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = {
+                                            draggedMode = mode
+                                            dragOffsetY = 0f
+                                            if (latestHaptics) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val committed = localOrder
+                                            draggedMode = null
+                                            dragOffsetY = 0f
+                                            latestOnReorder(committed)
+                                        },
+                                        onDragCancel = {
+                                            val committed = localOrder
+                                            draggedMode = null
+                                            dragOffsetY = 0f
+                                            latestOnReorder(committed)
+                                        },
+                                        onVerticalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffsetY += dragAmount
+                                            val step = rowHeightPx.coerceAtLeast(48f)
+                                            val mutable = localOrder.toMutableList()
+                                            var curIdx = mutable.indexOf(mode)
+                                            if (curIdx < 0) return@detectVerticalDragGestures
+
+                                            var moved = false
+                                            while (dragOffsetY > step * 0.5f && curIdx < mutable.lastIndex) {
+                                                val next = mutable[curIdx + 1]
+                                                mutable[curIdx + 1] = mode
+                                                mutable[curIdx] = next
+                                                curIdx += 1
+                                                dragOffsetY -= step
+                                                moved = true
+                                            }
+                                            while (dragOffsetY < -step * 0.5f && curIdx > 0) {
+                                                val prev = mutable[curIdx - 1]
+                                                mutable[curIdx - 1] = mode
+                                                mutable[curIdx] = prev
+                                                curIdx -= 1
+                                                dragOffsetY += step
+                                                moved = true
+                                            }
+                                            if (moved) {
+                                                localOrder = mutable.toList()
+                                                if (latestHaptics) {
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.DragHandle,
+                                contentDescription = null,
+                                tint = if (isDragging) colors.primary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        // Compact mode badge (`Sci`, `Im ∠`, `∫ dx`, `SI`, `Log`)
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 42.dp, minHeight = 32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isEnabled) colors.primaryContainer else colors.surfaceContainerHigh,
+                                )
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = mode.compactLabel,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = if (isEnabled) {
+                                    colors.onPrimaryContainer
+                                } else {
+                                    colors.onSurfaceVariant
+                                },
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = modeTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = modeSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+
+                        Switch(
+                            checked = isEnabled,
+                            enabled = !isLastEnabled,
+                            onCheckedChange = { checked ->
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onToggleModeEnabled(mode, checked)
+                            },
+                        )
+                    }
                 }
             }
         }

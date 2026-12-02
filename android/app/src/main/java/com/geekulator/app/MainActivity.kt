@@ -84,6 +84,8 @@ class MainActivity : AppCompatActivity() {
                     onSelectPercentageMode = calculatorViewModel::onSetPercentageMode,
                     onReorderTabs = calculatorViewModel::onReorderTabs,
                     onToggleTabEnabled = calculatorViewModel::onToggleTabEnabled,
+                    onReorderKeypadModes = calculatorViewModel::onReorderKeypadModes,
+                    onToggleKeypadModeEnabled = calculatorViewModel::onToggleKeypadModeEnabled,
                     onResetThemeDefaults = {
                         calculatorViewModel.onResetThemeDefaults()
                         applyAppLanguage(AppLanguageMode.SYSTEM)

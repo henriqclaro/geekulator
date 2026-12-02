@@ -242,6 +242,8 @@
     <string name="keypad_ctx_calculus_desc">d/dx, ∫, ∑, ∏, solve, expand</string>
     <string name="keypad_ctx_units">Einheiten &amp; SI</string>
     <string name="keypad_ctx_units_desc">Einheitenumrechnung, SI &amp; Konstanten</string>
+    <string name="keypad_ctx_logic">Logik</string>
+    <string name="keypad_ctx_logic_desc">and, or, xor, not, if, ==, ≠, &lt;, &gt;</string>
     <string name="cd_key_mode_cycle">Tastaturmodus: %1$s. Tippen zum Wechseln, lang drücken zum Auswählen</string>
 
     <!-- Einheitenumrechner -->
@@ -614,6 +616,9 @@
     <string name="formula_var_work">Arbeit</string>
 
     <!-- Navigations-Tab-Einstellungen -->
+    <string name="settings_section_keypad_modes">Tastaturmodi</string>
+    <string name="settings_keypad_modes_subtitle">Ziehen zum Neuordnen der Tastaturmodi oder einzelne Modi aktivieren/deaktivieren</string>
+    <string name="cd_drag_reorder_keypad_mode">Ziehen zum Neuordnen des Modus %1$s</string>
     <string name="settings_section_tabs">Navigations-Tabs</string>
     <string name="settings_tabs_subtitle">Ziehen zum Neuordnen der unteren Tabs oder Ein-/Ausblenden</string>
     <string name="settings_tab_always_enabled">Immer sichtbar</string>

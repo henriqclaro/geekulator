@@ -665,7 +665,7 @@ private fun TopUtilityRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Expressive Angle Unit Pill with active accent dot and AnimatedContent label flip
+        // Expressive Angle Unit Pill with AnimatedContent label flip
         Row(
             modifier = Modifier
                 .expressivePressScale(
@@ -696,13 +696,6 @@ private fun TopUtilityRow(
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-            Spacer(modifier = Modifier.width(7.dp))
             AnimatedContent(
                 targetState = angleLabel,
                 transitionSpec = { expressiveContentTransform() },

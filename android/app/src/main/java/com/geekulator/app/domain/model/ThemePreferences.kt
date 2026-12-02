@@ -1,5 +1,7 @@
 package com.geekulator.app.domain.model
 
+import com.geekulator.app.ui.features.calculator.KeypadContext
+
 enum class ThemePaletteMode {
     DYNAMIC,
     CLASSIC_BLUE,
@@ -93,6 +95,8 @@ data class UserThemePreferences(
     val percentageMode: PercentageMode = PercentageMode.RELATIVE,
     val tabOrder: List<CalculatorFeature> = CalculatorFeature.entries,
     val disabledTabs: Set<CalculatorFeature> = emptySet(),
+    val keypadModeOrder: List<KeypadContext> = KeypadContext.entries,
+    val disabledKeypadModes: Set<KeypadContext> = emptySet(),
 ) {
     fun orderedAllFeatures(
         allPlugins: List<CalculatorFeaturePlugin>,
@@ -112,5 +116,13 @@ data class UserThemePreferences(
         return enabled.ifEmpty {
             allPlugins.filter { it.feature == CalculatorFeature.EXPRESSION }
         }
+    }
+
+    fun orderedAllKeypadContexts(): List<KeypadContext> =
+        (keypadModeOrder + KeypadContext.entries).distinct()
+
+    fun orderedEnabledKeypadContexts(): List<KeypadContext> {
+        val enabled = orderedAllKeypadContexts().filter { it !in disabledKeypadModes }
+        return enabled.ifEmpty { listOf(KeypadContext.SCIENTIFIC) }
     }
 }

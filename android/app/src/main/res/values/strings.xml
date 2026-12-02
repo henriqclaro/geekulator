@@ -242,6 +242,8 @@
     <string name="keypad_ctx_calculus_desc">d/dx, ∫, ∑, ∏, solve, expand</string>
     <string name="keypad_ctx_units">Units &amp; SI</string>
     <string name="keypad_ctx_units_desc">Unit conversions, SI &amp; constants</string>
+    <string name="keypad_ctx_logic">Logic</string>
+    <string name="keypad_ctx_logic_desc">and, or, xor, not, if, ==, ≠, &lt;, &gt;</string>
     <string name="cd_key_mode_cycle">Keypad mode: %1$s. Tap to cycle, long-press to choose</string>
 
     <!-- Unit Converter Workspace -->
@@ -614,6 +616,9 @@
     <string name="formula_var_work">Work</string>
 
     <!-- Navigation Tabs Settings -->
+    <string name="settings_section_keypad_modes">Keypad Modes</string>
+    <string name="settings_keypad_modes_subtitle">Drag to reorder keypad modes or toggle which ones are active</string>
+    <string name="cd_drag_reorder_keypad_mode">Drag to reorder %1$s mode</string>
     <string name="settings_section_tabs">Navigation Tabs</string>
     <string name="settings_tabs_subtitle">Drag to reorder bottom tabs or toggle visibility</string>
     <string name="settings_tab_always_enabled">Always visible</string>

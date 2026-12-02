@@ -19,6 +19,7 @@ import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.ui.features.calculator.KeypadContext
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +66,10 @@ interface ThemePreferencesRepository {
     suspend fun setTabOrder(order: List<CalculatorFeature>)
 
     suspend fun setDisabledTabs(disabled: Set<CalculatorFeature>)
+
+    suspend fun setKeypadModeOrder(order: List<KeypadContext>)
+
+    suspend fun setDisabledKeypadModes(disabled: Set<KeypadContext>)
 
     suspend fun resetToDefaults()
 }
@@ -127,6 +132,22 @@ class DataStoreThemePreferencesRepository(
                     ?.filter { it != CalculatorFeature.EXPRESSION }
                     ?.toSet()
                     ?: emptySet()
+                val parsedKeypadOrder = prefs[KEY_KEYPAD_MODE_ORDER]
+                    ?.split(",")
+                    ?.mapNotNull { name -> KeypadContext.entries.firstOrNull { it.name == name } }
+                    ?.distinct()
+                    .orEmpty()
+                val keypadModeOrder = (parsedKeypadOrder + KeypadContext.entries).distinct()
+                val parsedDisabledKeypad = prefs[KEY_DISABLED_KEYPAD_MODES]
+                    ?.split(",")
+                    ?.mapNotNull { name -> KeypadContext.entries.firstOrNull { it.name == name } }
+                    ?.toSet()
+                    ?: emptySet()
+                val disabledKeypadModes = if (parsedDisabledKeypad.size >= KeypadContext.entries.size) {
+                    parsedDisabledKeypad - keypadModeOrder.first()
+                } else {
+                    parsedDisabledKeypad
+                }
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -145,6 +166,8 @@ class DataStoreThemePreferencesRepository(
                     percentageMode = percentageMode,
                     tabOrder = tabOrder,
                     disabledTabs = disabledTabs,
+                    keypadModeOrder = keypadModeOrder,
+                    disabledKeypadModes = disabledKeypadModes,
                 )
             }
 
@@ -218,6 +241,24 @@ class DataStoreThemePreferencesRepository(
         }
     }
 
+    override suspend fun setKeypadModeOrder(order: List<KeypadContext>) {
+        val normalized = (order + KeypadContext.entries).distinct()
+        dataStore.edit { prefs ->
+            prefs[KEY_KEYPAD_MODE_ORDER] = normalized.joinToString(",") { it.name }
+        }
+    }
+
+    override suspend fun setDisabledKeypadModes(disabled: Set<KeypadContext>) {
+        val sanitized = if (disabled.size >= KeypadContext.entries.size) {
+            disabled - KeypadContext.SCIENTIFIC
+        } else {
+            disabled
+        }
+        dataStore.edit { prefs ->
+            prefs[KEY_DISABLED_KEYPAD_MODES] = sanitized.joinToString(",") { it.name }
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -239,6 +280,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_PERCENTAGE_MODE = stringPreferencesKey("percentage_mode")
         val KEY_TAB_ORDER = stringPreferencesKey("tab_order")
         val KEY_DISABLED_TABS = stringPreferencesKey("disabled_tabs")
+        val KEY_KEYPAD_MODE_ORDER = stringPreferencesKey("keypad_mode_order")
+        val KEY_DISABLED_KEYPAD_MODES = stringPreferencesKey("disabled_keypad_modes")
     }
 }
 
@@ -312,6 +355,20 @@ class InMemoryThemePreferencesRepository(
     override suspend fun setDisabledTabs(disabled: Set<CalculatorFeature>) {
         val sanitized = disabled - CalculatorFeature.EXPRESSION
         state.update { it.copy(disabledTabs = sanitized) }
+    }
+
+    override suspend fun setKeypadModeOrder(order: List<KeypadContext>) {
+        val normalized = (order + KeypadContext.entries).distinct()
+        state.update { it.copy(keypadModeOrder = normalized) }
+    }
+
+    override suspend fun setDisabledKeypadModes(disabled: Set<KeypadContext>) {
+        val sanitized = if (disabled.size >= KeypadContext.entries.size) {
+            disabled - KeypadContext.SCIENTIFIC
+        } else {
+            disabled
+        }
+        state.update { it.copy(disabledKeypadModes = sanitized) }
     }
 
     override suspend fun resetToDefaults() {

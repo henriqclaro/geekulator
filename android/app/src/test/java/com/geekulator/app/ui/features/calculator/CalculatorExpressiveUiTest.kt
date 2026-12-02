@@ -171,7 +171,7 @@ class CalculatorExpressiveUiTest {
         val vm = createViewModel()
         assertEquals(KeypadContext.SCIENTIFIC, vm.uiState.value.keypadContext)
 
-        // Single tap cycles SCIENTIFIC -> COMPLEX -> CALCULUS -> UNITS -> SCIENTIFIC
+        // Single tap cycles SCIENTIFIC -> COMPLEX -> CALCULUS -> UNITS -> LOGIC -> SCIENTIFIC
         vm.onCycleKeypadContext()
         assertEquals(KeypadContext.COMPLEX, vm.uiState.value.keypadContext)
         vm.onCycleKeypadContext()
@@ -179,13 +179,15 @@ class CalculatorExpressiveUiTest {
         vm.onCycleKeypadContext()
         assertEquals(KeypadContext.UNITS, vm.uiState.value.keypadContext)
         vm.onCycleKeypadContext()
+        assertEquals(KeypadContext.LOGIC, vm.uiState.value.keypadContext)
+        vm.onCycleKeypadContext()
         assertEquals(KeypadContext.SCIENTIFIC, vm.uiState.value.keypadContext)
 
         // Direct selection jumps immediately to chosen context
         vm.onSelectKeypadContext(KeypadContext.CALCULUS)
         assertEquals(KeypadContext.CALCULUS, vm.uiState.value.keypadContext)
 
-        // Verify the 20 invariant core keys stay at identical coordinates across all 4 modes
+        // Verify the 20 invariant core keys stay at identical coordinates across all 5 modes
         val baseRows = DefaultKeypadLayout.rowsFor(KeypadContext.SCIENTIFIC)
         val contextualCoords = setOf(0 to 0, 1 to 4, 2 to 4, 4 to 2)
         KeypadContext.entries.forEach { ctx ->
@@ -202,10 +204,12 @@ class CalculatorExpressiveUiTest {
                     }
                 }
             }
-            // Verify mode cycle key label and 6 contextual strip items per mode
+            // Verify mode cycle key label and rich contextual strip items per mode
             assertEquals(ctx.compactLabel, rows[0][0].primaryGlyph)
-            assertEquals(6, MathSymbolCatalog.contextualItemsFor(ctx).size)
+            assertTrue(MathSymbolCatalog.contextualItemsFor(ctx).size >= 6)
         }
+        assertTrue(MathSymbolCatalog.contextualItemsFor(KeypadContext.UNITS).size >= 12)
+        assertTrue(MathSymbolCatalog.contextualItemsFor(KeypadContext.LOGIC).size >= 10)
 
         // Verify exact contextual slots for each mode
         val sciRows = DefaultKeypadLayout.rowsFor(KeypadContext.SCIENTIFIC)
@@ -224,9 +228,26 @@ class CalculatorExpressiveUiTest {
         assertEquals("to", unitsRows[2][4].primaryGlyph)
         assertEquals("Ans", unitsRows[4][2].primaryGlyph)
 
+        val logicRows = DefaultKeypadLayout.rowsFor(KeypadContext.LOGIC)
+        assertEquals("==", logicRows[1][4].primaryGlyph)
+        assertEquals("and", logicRows[2][4].primaryGlyph)
+        assertEquals("if", logicRows[4][2].primaryGlyph)
+        assertEquals("and", logicRows[2][0].secondaryGlyph)
+
         // Verify previous() wraps in reverse order (for horizontal swipe left-to-right on mode key)
-        assertEquals(KeypadContext.UNITS, KeypadContext.SCIENTIFIC.previous())
+        assertEquals(KeypadContext.LOGIC, KeypadContext.SCIENTIFIC.previous())
         assertEquals(KeypadContext.SCIENTIFIC, KeypadContext.COMPLEX.previous())
+
+        // Verify keypad mode reordering and toggling (including guarding last active mode)
+        vm.onReorderKeypadModes(listOf(KeypadContext.LOGIC, KeypadContext.UNITS))
+        assertEquals(
+            KeypadContext.LOGIC,
+            vm.themePreferences.value.orderedAllKeypadContexts().first(),
+        )
+        vm.onSelectKeypadContext(KeypadContext.LOGIC)
+        vm.onToggleKeypadModeEnabled(KeypadContext.LOGIC, false)
+        assertTrue(KeypadContext.LOGIC in vm.themePreferences.value.disabledKeypadModes)
+        assertEquals(KeypadContext.UNITS, vm.uiState.value.keypadContext)
 
         // Verify decimal key swaps `.` <-> `,` with NumberFormatStyle
         val dotDecimalKey = DefaultKeypadLayout.rowsFor(
