@@ -360,7 +360,9 @@ fun RichMathEditor(
                     placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                     textAlign = TextAlign.End,
                     maxLines = Int.MAX_VALUE,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
                 )
 
                 // Clickable legacy Argument Slot Pills ([expr], [var], [a], [b]) when present

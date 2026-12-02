@@ -64,7 +64,6 @@ import com.geekulator.app.ui.theme.carouselEdgeItem
 import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
-import com.geekulator.app.ui.theme.invertedBottomCornersShape
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -82,13 +81,13 @@ fun StatisticsWorkspaceScreen(
     val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
 
-    val invertedDockShape = remember { invertedBottomCornersShape(24.dp) }
+    val bottomRoundedShape = remember { RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .clip(invertedDockShape)
+            .clip(bottomRoundedShape)
             .verticalScroll(scroll)
             .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
