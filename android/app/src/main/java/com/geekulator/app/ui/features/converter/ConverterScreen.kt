@@ -961,6 +961,57 @@ private fun ConverterNumericKeypad(
     }
 }
 
+private val CONVERTER_CATEGORY_UNIT_TOKENS: Map<UnitCategory, List<String>> = mapOf(
+    UnitCategory.DIGITAL_STORAGE to listOf(
+        "bit", "b", "B", "byte", "KB", "KiB", "MB", "MiB", "GB", "GiB", "TB", "TiB", "PB", "PiB",
+    ),
+    UnitCategory.DATA_TRANSFER_RATE to listOf(
+        "bps", "Kbps", "Mbps", "Gbps", "Tbps", "B/s", "KB/s", "MB/s", "GB/s", "MiB/s", "GiB/s",
+    ),
+    UnitCategory.LENGTH to listOf(
+        "nm", "µm", "mm", "cm", "m", "km", "in", "inch", "ft", "yd", "mi", "nmi", "ly", "au",
+    ),
+    UnitCategory.MASS to listOf(
+        "µg", "mg", "g", "kg", "t", "ton", "oz", "lb", "st",
+    ),
+    UnitCategory.TIME to listOf(
+        "ns", "µs", "ms", "s", "min", "h", "d", "day", "wk", "mo", "yr",
+    ),
+    UnitCategory.FREQUENCY to listOf(
+        "Hz", "kHz", "MHz", "GHz", "THz", "rpm", "rad/s",
+    ),
+    UnitCategory.AREA to listOf(
+        "mm²", "mm2", "cm²", "cm2", "m²", "m2", "km²", "km2", "ha", "in²", "ft²", "yd²", "ac", "mi²",
+    ),
+    UnitCategory.VOLUME to listOf(
+        "mm³", "cm³", "m³", "mL", "cL", "dL", "L", "tsp", "tbsp", "fl oz", "cup", "pt", "qt", "gal",
+    ),
+    UnitCategory.SPEED to listOf(
+        "m/s", "km/h", "mph", "ft/s", "kn", "knot", "mach", "c",
+    ),
+    UnitCategory.TEMPERATURE to listOf(
+        "°C", "C", "celsius", "°F", "F", "fahrenheit", "K", "kelvin", "°R", "rankine",
+    ),
+    UnitCategory.PRESSURE to listOf(
+        "Pa", "hPa", "kPa", "MPa", "bar", "mbar", "atm", "psi", "torr", "mmHg",
+    ),
+    UnitCategory.ENERGY to listOf(
+        "J", "kJ", "MJ", "GJ", "cal", "kcal", "Wh", "kWh", "MWh", "eV", "keV", "MeV", "BTU", "erg",
+    ),
+    UnitCategory.POWER to listOf(
+        "mW", "W", "kW", "MW", "GW", "hp", "cv", "BTU/h",
+    ),
+    UnitCategory.FORCE to listOf(
+        "N", "kN", "MN", "dyn", "lbf", "kgf",
+    ),
+    UnitCategory.ANGLE to listOf(
+        "deg", "°", "rad", "grad", "arcmin", "arcsec", "turn", "rev",
+    ),
+    UnitCategory.FUEL_ECONOMY to listOf(
+        "km/L", "L/100km", "mpg", "mpg US", "mpg UK",
+    ),
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConverterSearchSheet(
@@ -1010,52 +1061,76 @@ private fun ConverterSearchSheet(
 
             val q = query.trim().lowercase()
             if (target == UnitPickerTarget.CATEGORY) {
-                val catList = UnitCategory.entries
+                val categoryEntries = UnitCategory.entries.map { cat ->
+                    val label = stringResource(cat.titleRes)
+                    val unitTokens = CONVERTER_CATEGORY_UNIT_TOKENS[cat].orEmpty()
+                    val matchedUnits = if (q.isNotEmpty()) {
+                        unitTokens.filter { it.lowercase().contains(q) }.take(3)
+                    } else {
+                        emptyList()
+                    }
+                    Triple(cat, label, matchedUnits)
+                }
+                val filteredCategories = categoryEntries.filter { (_, label, matchedUnits) ->
+                    q.isEmpty() || label.lowercase().contains(q) || matchedUnits.isNotEmpty()
+                }
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(340.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    itemsIndexed(catList) { idx, cat ->
-                        val catLabel = stringResource(cat.titleRes)
-                        if (q.isEmpty() || catLabel.lowercase().contains(q)) {
-                            val isSelected = cat == activeCategory
-                            val shape = ExpressiveShapeDefaults.byIndex(
-                                index = idx,
-                                size = catList.size,
-                                outerCorner = 18.dp,
-                                innerCorner = 6.dp,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(shape)
-                                    .background(
-                                        if (isSelected) {
-                                            colors.primaryContainer
-                                        } else {
-                                            colors.surfaceContainerLow
-                                        },
-                                    )
-                                    .clickable { onSelectCategory(cat) }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = catLabel,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = if (isSelected) {
-                                            FontWeight.SemiBold
-                                        } else {
-                                            FontWeight.Normal
-                                        },
-                                    ),
-                                    color = if (isSelected) {
-                                        colors.onPrimaryContainer
+                    itemsIndexed(
+                        items = filteredCategories,
+                        key = { _, (cat, _, _) -> cat.name },
+                    ) { idx, (cat, catLabel, matchedUnits) ->
+                        val isSelected = cat == activeCategory
+                        val shape = ExpressiveShapeDefaults.byIndex(
+                            index = idx,
+                            size = filteredCategories.size,
+                            outerCorner = 18.dp,
+                            innerCorner = 6.dp,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(
+                                    if (isSelected) {
+                                        colors.primaryContainer
                                     } else {
-                                        colors.onSurface
+                                        colors.surfaceContainerLow
+                                    },
+                                )
+                                .clickable { onSelectCategory(cat) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = catLabel,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = if (isSelected) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                ),
+                                color = if (isSelected) {
+                                    colors.onPrimaryContainer
+                                } else {
+                                    colors.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (matchedUnits.isNotEmpty()) {
+                                Text(
+                                    text = matchedUnits.joinToString(" · "),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) {
+                                        colors.onPrimaryContainer.copy(alpha = 0.85f)
+                                    } else {
+                                        colors.primary
                                     },
                                 )
                             }

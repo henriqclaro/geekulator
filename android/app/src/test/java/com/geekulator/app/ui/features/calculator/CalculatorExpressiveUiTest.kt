@@ -232,7 +232,9 @@ class CalculatorExpressiveUiTest {
         assertEquals("==", logicRows[1][4].primaryGlyph)
         assertEquals("and", logicRows[2][4].primaryGlyph)
         assertEquals("if", logicRows[4][2].primaryGlyph)
-        assertEquals("and", logicRows[2][0].secondaryGlyph)
+        assertEquals("sin", logicRows[1][0].secondaryGlyph)
+        assertEquals("ln", logicRows[2][0].secondaryGlyph)
+        assertEquals("<", logicRows[3][0].secondaryGlyph)
 
         // Verify previous() wraps in reverse order (for horizontal swipe left-to-right on mode key)
         assertEquals(KeypadContext.LOGIC, KeypadContext.SCIENTIFIC.previous())

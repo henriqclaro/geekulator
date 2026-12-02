@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -122,6 +123,7 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.swatchColorsForPalette
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlinx.coroutines.launch
 
 private const val EQUALS_JOINER = " = "
 
@@ -152,7 +154,17 @@ fun SettingsBottomSheet(
     onResetDefaults: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val dismissWithAnimation: () -> Unit = {
+        sheetScope.launch {
+            sheetState.hide()
+        }.invokeOnCompletion {
+            if (!sheetState.isVisible) {
+                onDismiss()
+            }
+        }
+    }
 
     var localCornerRoundness by remember {
         mutableFloatStateOf(themePreferences.cornerRoundness)
@@ -174,6 +186,15 @@ fun SettingsBottomSheet(
             stiffness = Spring.StiffnessMedium,
         ),
         label = "theme_studio_chevron",
+    )
+    var isLanguageExpanded by remember { mutableStateOf(false) }
+    val languageChevronRotation by animateFloatAsState(
+        targetValue = if (isLanguageExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "language_dropdown_chevron",
     )
 
     val titleText = stringResource(R.string.settings_title)
@@ -254,7 +275,7 @@ fun SettingsBottomSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = dismissWithAnimation) {
                     Text(text = closeText)
                 }
             }
@@ -731,11 +752,6 @@ fun SettingsBottomSheet(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = languageTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
                         val languageOptions = listOf(
                             AppLanguageMode.SYSTEM to langSystem,
                             AppLanguageMode.ENGLISH to langEn,
@@ -744,25 +760,131 @@ fun SettingsBottomSheet(
                             AppLanguageMode.FRENCH to langFr,
                             AppLanguageMode.GERMAN to langDe,
                         )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        val activeLanguageLabel = languageOptions
+                            .firstOrNull { it.first == themePreferences.languageMode }
+                            ?.second
+                            ?: langSystem
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    isLanguageExpanded = !isLanguageExpanded
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            languageOptions.forEach { (mode, label) ->
-                                FilterChip(
-                                    selected = themePreferences.languageMode == mode,
-                                    onClick = {
-                                        if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove,
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = languageTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = activeLanguageLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = languageChevronRotation },
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = isLanguageExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ) + fadeIn(tween(180)),
+                            exit = shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ) + fadeOut(tween(130)),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                languageOptions.forEachIndexed { idx, (mode, label) ->
+                                    val isSelected = themePreferences.languageMode == mode
+                                    val optionShape = ExpressiveShapeDefaults.byIndex(
+                                        index = idx,
+                                        size = languageOptions.size,
+                                        outerCorner = 16.dp,
+                                        innerCorner = 6.dp,
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(optionShape)
+                                            .background(
+                                                if (isSelected) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                                },
+                                            )
+                                            .clickable {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                                onSelectLanguageMode(mode)
+                                                isLanguageExpanded = false
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) {
+                                                    FontWeight.SemiBold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                            ),
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
                                             )
                                         }
-                                        onSelectLanguageMode(mode)
-                                    },
-                                    label = { Text(text = label) },
-                                    shape = PillShape,
-                                )
+                                    }
+                                }
                             }
                         }
                     }

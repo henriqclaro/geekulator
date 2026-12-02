@@ -4,10 +4,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -519,7 +523,11 @@ fun RichMathEditor(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (historyEntries.isNotEmpty()) {
+                            AnimatedVisibility(
+                                visible = historyEntries.isNotEmpty(),
+                                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.86f),
+                                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.86f),
+                            ) {
                                 TextButton(onClick = onClearHistory) {
                                     Text(text = historyClear)
                                 }
@@ -530,68 +538,89 @@ fun RichMathEditor(
                         }
                     }
 
-                    if (historyEntries.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = historyEmpty,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        val historyListState = rememberLazyListState()
-                        LazyColumn(
-                            state = historyListState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp)),
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            itemsIndexed(
-                                items = historyEntries,
-                                key = { idx, (expr, res) -> "${idx}_${expr}_$res" },
-                            ) { idx, (expr, result) ->
-                                val formattedResult = DisplayNumberFormatter.formatForDisplay(
-                                    result,
-                                    prefs.numberFormatStyle,
+                    AnimatedContent(
+                        targetState = historyEntries.isEmpty(),
+                        transitionSpec = {
+                            (
+                                fadeIn(tween(240)) + scaleIn(
+                                    initialScale = 0.93f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
                                 )
-                                val entryText = "$expr = $formattedResult"
-                                val cardShape = ExpressiveShapeDefaults.byIndex(
-                                    index = idx,
-                                    size = historyEntries.size,
-                                    outerCorner = 20.dp,
-                                    innerCorner = 6.dp,
+                                ) togetherWith (
+                                fadeOut(tween(180)) + scaleOut(
+                                    targetScale = 0.90f,
+                                    animationSpec = tween(180),
                                 )
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    shape = cardShape,
-                                    modifier = Modifier
-                                        .verticalCarouselEdgeItem(historyListState, idx)
-                                        .fillMaxWidth()
-                                        .clip(cardShape)
-                                        .clickable {
-                                            if (prefs.hapticsEnabled) {
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.TextHandleMove,
-                                                )
-                                            }
-                                            onSelectHistoryEntry(expr)
-                                            onCloseHistory()
-                                        },
-                                ) {
-                                    Text(
-                                        text = entryText,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(14.dp),
+                                )
+                        },
+                        label = "history_clear_transition",
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                    ) { isEmpty ->
+                        if (isEmpty) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = historyEmpty,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            val historyListState = rememberLazyListState()
+                            LazyColumn(
+                                state = historyListState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(20.dp)),
+                                contentPadding = PaddingValues(vertical = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = historyEntries,
+                                    key = { idx, (expr, res) -> "${idx}_${expr}_$res" },
+                                ) { idx, (expr, result) ->
+                                    val formattedResult = DisplayNumberFormatter.formatForDisplay(
+                                        result,
+                                        prefs.numberFormatStyle,
                                     )
+                                    val entryText = "$expr = $formattedResult"
+                                    val cardShape = ExpressiveShapeDefaults.byIndex(
+                                        index = idx,
+                                        size = historyEntries.size,
+                                        outerCorner = 20.dp,
+                                        innerCorner = 6.dp,
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        shape = cardShape,
+                                        modifier = Modifier
+                                            .verticalCarouselEdgeItem(historyListState, idx)
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .clickable {
+                                                if (prefs.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                                onSelectHistoryEntry(expr)
+                                                onCloseHistory()
+                                            },
+                                    ) {
+                                        Text(
+                                            text = entryText,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(14.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

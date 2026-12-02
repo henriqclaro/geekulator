@@ -572,11 +572,14 @@ private fun CompactPortraitCalculatorLayout(
                 CalculatorFeature.EXPRESSION -> {
                     val coroutineScope = rememberCoroutineScope()
                     val morphDensity = LocalDensity.current
-                    val historyProgress = remember { Animatable(0f) }
+                    val historyProgress = remember {
+                        Animatable(initialValue = 0f, visibilityThreshold = 0.0005f)
+                    }
                     val morphSpring = remember {
                         spring<Float>(
                             dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = 380f,
+                            visibilityThreshold = 0.0005f,
                         )
                     }
 
@@ -705,7 +708,7 @@ private fun CompactPortraitCalculatorLayout(
                         }
 
                         // Dimmed scrim over keypad as the display container morphs downward into History
-                        if (historyProgress.value > 0.01f) {
+                        if (historyProgress.value > 0.001f) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()

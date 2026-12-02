@@ -179,6 +179,30 @@ fun FormulasScreen(
     }
 }
 
+// Everyday high-frequency formulas surfaced at the top when browsing "All" without a category filter
+private val EVERYDAY_FORMULA_PRIORITY: Map<String, Int> = listOf(
+    "math_geo_pythagoras",
+    "math_geo_circle_area",
+    "math_geo_triangle_area",
+    "math_alg_compound_interest",
+    "math_alg_simple_interest",
+    "math_alg_discriminant",
+    "math_alg_law_cosines",
+    "math_alg_law_sines",
+    "phys_kin_avg_speed",
+    "phys_dyn_newton2",
+    "phys_em_ohm1",
+    "phys_em_power",
+    "phys_en_kinetic",
+    "phys_en_work",
+    "phys_hyd_density",
+    "phys_hyd_pressure",
+    "phys_therm_celsius_fahrenheit",
+    "phys_therm_sensible_heat",
+    "phys_gas_clapeyron",
+    "math_stat_z_score",
+).withIndex().associate { (index, id) -> id to index }
+
 @Composable
 private fun FormulasCatalogView(
     state: FormulasUiState,
@@ -216,7 +240,7 @@ private fun FormulasCatalogView(
         localizedTitles,
     ) {
         val q = state.searchQuery.trim().lowercase()
-        state.allFormulas.filter { f ->
+        val matched = state.allFormulas.filter { f ->
             val domainOk = when (selectedDomain) {
                 FormulaDomainFilter.ALL -> true
                 FormulaDomainFilter.PHYSICS -> f.category.isPhysics
@@ -230,6 +254,19 @@ private fun FormulasCatalogView(
             title.contains(q) ||
                 f.canonicalPretty.lowercase().contains(q) ||
                 f.variables.any { it.symbol.lowercase().contains(q) || it.displaySymbol.lowercase().contains(q) }
+        }
+        // When browsing "All" categories, surface everyday essential formulas first and then group
+        // cleanly by natural category order + localized title instead of raw catalog append order.
+        if (state.selectedCategory == null && q.isEmpty()) {
+            matched.sortedWith(
+                compareBy<FormulaSummary>(
+                    { EVERYDAY_FORMULA_PRIORITY[it.id] ?: Int.MAX_VALUE },
+                    { it.category.ordinal },
+                    { localizedTitles[it.id].orEmpty().lowercase() },
+                ),
+            )
+        } else {
+            matched
         }
     }
 

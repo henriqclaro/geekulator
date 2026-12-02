@@ -245,64 +245,32 @@ object DefaultKeypadLayout {
                 ),
             ),
             // Row 2: 7, 8, 9, ÷, [Contextual Slot 1]
+            // Keep trig & log/exp shortcuts across modes so identity verification stays fast
             listOf(
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num7",
-                        primaryGlyph = "7",
-                        secondaryGlyph = "<",
-                        secondaryInsert = " < ",
-                        variants = listOf(" < ", " ≤ "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num7",
-                        primaryGlyph = "7",
-                        secondaryGlyph = "sin",
-                        secondaryInsert = "sin(",
-                        variants = listOf("sin(", "csc(", "sinh(", "asin("),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num8",
-                        primaryGlyph = "8",
-                        secondaryGlyph = ">",
-                        secondaryInsert = " > ",
-                        variants = listOf(" > ", " ≥ "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num8",
-                        primaryGlyph = "8",
-                        secondaryGlyph = "cos",
-                        secondaryInsert = "cos(",
-                        variants = listOf("cos(", "sec(", "cosh(", "acos("),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num9",
-                        primaryGlyph = "9",
-                        secondaryGlyph = "≠",
-                        secondaryInsert = " ≠ ",
-                        variants = listOf(" ≠ ", " == "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num9",
-                        primaryGlyph = "9",
-                        secondaryGlyph = "tan",
-                        secondaryInsert = "tan(",
-                        variants = listOf("tan(", "cot(", "tanh(", "atan("),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
+                KeypadKeySpec(
+                    id = "num7",
+                    primaryGlyph = "7",
+                    secondaryGlyph = "sin",
+                    secondaryInsert = "sin(",
+                    variants = listOf("sin(", "csc(", "sinh(", "asin("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num8",
+                    primaryGlyph = "8",
+                    secondaryGlyph = "cos",
+                    secondaryInsert = "cos(",
+                    variants = listOf("cos(", "sec(", "cosh(", "acos("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num9",
+                    primaryGlyph = "9",
+                    secondaryGlyph = "tan",
+                    secondaryInsert = "tan(",
+                    variants = listOf("tan(", "cot(", "tanh(", "atan("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
                 KeypadKeySpec(
                     id = "div",
                     primaryGlyph = "÷",
@@ -316,63 +284,30 @@ object DefaultKeypadLayout {
             ),
             // Row 3: 4, 5, 6, ×, [Contextual Slot 2]
             listOf(
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num4",
-                        primaryGlyph = "4",
-                        secondaryGlyph = "and",
-                        secondaryInsert = " and ",
-                        variants = listOf(" and ", " ∧ "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num4",
-                        primaryGlyph = "4",
-                        secondaryGlyph = "ln",
-                        secondaryInsert = "ln(",
-                        variants = listOf("ln(", "log("),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num5",
-                        primaryGlyph = "5",
-                        secondaryGlyph = "or",
-                        secondaryInsert = " or ",
-                        variants = listOf(" or ", " ∨ "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num5",
-                        primaryGlyph = "5",
-                        secondaryGlyph = "log",
-                        secondaryInsert = "log(",
-                        variants = listOf("log(", "10^"),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
-                if (isLogicMode) {
-                    KeypadKeySpec(
-                        id = "num6",
-                        primaryGlyph = "6",
-                        secondaryGlyph = "xor",
-                        secondaryInsert = " xor ",
-                        variants = listOf(" xor ", " ⊕ "),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                } else {
-                    KeypadKeySpec(
-                        id = "num6",
-                        primaryGlyph = "6",
-                        secondaryGlyph = "eˣ",
-                        secondaryInsert = "exp(",
-                        variants = listOf("exp("),
-                        toneRole = KeyToneRole.NUMERIC,
-                    )
-                },
+                KeypadKeySpec(
+                    id = "num4",
+                    primaryGlyph = "4",
+                    secondaryGlyph = "ln",
+                    secondaryInsert = "ln(",
+                    variants = listOf("ln(", "log("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num5",
+                    primaryGlyph = "5",
+                    secondaryGlyph = "log",
+                    secondaryInsert = "log(",
+                    variants = listOf("log(", "10^"),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
+                KeypadKeySpec(
+                    id = "num6",
+                    primaryGlyph = "6",
+                    secondaryGlyph = "eˣ",
+                    secondaryInsert = "exp(",
+                    variants = listOf("exp("),
+                    toneRole = KeyToneRole.NUMERIC,
+                ),
                 multiplyKey,
                 slotRow3Col5,
             ),
@@ -382,9 +317,9 @@ object DefaultKeypadLayout {
                     KeypadKeySpec(
                         id = "num1",
                         primaryGlyph = "1",
-                        secondaryGlyph = "not",
-                        secondaryInsert = "not ",
-                        variants = listOf("not ", "¬"),
+                        secondaryGlyph = "<",
+                        secondaryInsert = " < ",
+                        variants = listOf(" < ", " ≤ "),
                         toneRole = KeyToneRole.NUMERIC,
                     )
                 } else {
@@ -401,9 +336,9 @@ object DefaultKeypadLayout {
                     KeypadKeySpec(
                         id = "num2",
                         primaryGlyph = "2",
-                        secondaryGlyph = "T",
-                        secondaryInsert = "true",
-                        variants = listOf("true", "false"),
+                        secondaryGlyph = ">",
+                        secondaryInsert = " > ",
+                        variants = listOf(" > ", " ≥ "),
                         toneRole = KeyToneRole.NUMERIC,
                     )
                 } else {
@@ -420,9 +355,9 @@ object DefaultKeypadLayout {
                     KeypadKeySpec(
                         id = "num3",
                         primaryGlyph = "3",
-                        secondaryGlyph = "F",
-                        secondaryInsert = "false",
-                        variants = listOf("false", "true"),
+                        secondaryGlyph = "T/F",
+                        secondaryInsert = "true",
+                        variants = listOf("true", "false", " xor "),
                         toneRole = KeyToneRole.NUMERIC,
                     )
                 } else {
@@ -864,7 +799,7 @@ private fun ContextualModeCycleKey(
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
     val showBorder = prefs.showKeyBorders
     val density = LocalDensity.current
-    val modeSwipeThresholdPx = remember(density) { with(density) { 22.dp.toPx() } }
+    val modeSwipeThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
     val dragActivationSlopPx = remember(density) { with(density) { 10.dp.toPx() } }
     val hitTolerancePx = remember(density) { with(density) { 48.dp.toPx() } }
 
@@ -918,6 +853,7 @@ private fun ContextualModeCycleKey(
                     var didHorizontalSwipe = false
                     var pointerReleased = false
 
+                    var currentScrubContext = latestActiveContext
                     val beforeLongPress = withTimeoutOrNull(longPressTimeout) {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -932,47 +868,66 @@ private fun ContextualModeCycleKey(
                             horizontalAccum += dx
                             if (horizontalAccum <= -modeSwipeThresholdPx) {
                                 change.consume()
-                                horizontalAccum = 0f
+                                horizontalAccum += modeSwipeThresholdPx
                                 didHorizontalSwipe = true
+                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                latestOnSelectContext(
-                                    latestActiveContext.next(latestEnabledContexts),
-                                )
+                                latestOnSelectContext(currentScrubContext)
+                                break
                             } else if (horizontalAccum >= modeSwipeThresholdPx) {
                                 change.consume()
-                                horizontalAccum = 0f
+                                horizontalAccum -= modeSwipeThresholdPx
                                 didHorizontalSwipe = true
+                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                latestOnSelectContext(
-                                    latestActiveContext.previous(latestEnabledContexts),
-                                )
+                                latestOnSelectContext(currentScrubContext)
+                                break
                             }
                         }
+                    }
+
+                    if (didHorizontalSwipe) {
+                        // Continuous horizontal mode scrubbing for as long as the user drags
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null || !change.pressed) break
+                            val dx = change.position.x - lastPos.x
+                            lastPos = change.position
+                            horizontalAccum += dx
+                            if (horizontalAccum <= -modeSwipeThresholdPx) {
+                                change.consume()
+                                horizontalAccum += modeSwipeThresholdPx
+                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
+                                if (latestHaptics) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnSelectContext(currentScrubContext)
+                            } else if (horizontalAccum >= modeSwipeThresholdPx) {
+                                change.consume()
+                                horizontalAccum -= modeSwipeThresholdPx
+                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
+                                if (latestHaptics) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnSelectContext(currentScrubContext)
+                            }
+                        }
+                        isGesturePressed = false
+                        return@awaitEachGesture
                     }
 
                     if (pointerReleased || beforeLongPress != null) {
                         isGesturePressed = false
-                        if (!didHorizontalSwipe) {
-                            if (latestHaptics) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            latestOnCycleContext()
+                        if (latestHaptics) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        return@awaitEachGesture
-                    }
-
-                    if (didHorizontalSwipe) {
-                        // Already swiped horizontally; just wait for release
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) break
-                        }
-                        isGesturePressed = false
+                        latestOnCycleContext()
                         return@awaitEachGesture
                     }
 
