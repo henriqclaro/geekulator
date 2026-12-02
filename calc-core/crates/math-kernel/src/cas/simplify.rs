@@ -116,20 +116,43 @@ fn simplify_add(
         }
     }
 
-    // Pythagorean identity: k*sin(u)^2 + k*cos(u)^2 -> k
+    // Pythagorean & hyperbolic squared identities:
+    // k*sin(u)^2 + k*cos(u)^2 -> k
+    // k*cosh(u)^2 - k*sinh(u)^2 -> k
+    // k*sec(u)^2 - k*tan(u)^2 -> k
+    // k*csc(u)^2 - k*cot(u)^2 -> k
     let mut used = vec![false; buckets.len()];
     for i in 0..buckets.len() {
         if used[i] || buckets[i].1.is_zero() {
             continue;
         }
-        if let Some((is_sin_i, arg_i)) = match_trig_sq(&buckets[i].0) {
+        if let Some((fn_i, arg_i)) = match_named_sq(&buckets[i].0) {
             for j in (i + 1)..buckets.len() {
                 if used[j] || buckets[j].1.is_zero() {
                     continue;
                 }
-                if let Some((is_sin_j, arg_j)) = match_trig_sq(&buckets[j].0) {
-                    if is_sin_i != is_sin_j && arg_i == arg_j && buckets[i].1 == buckets[j].1 {
-                        const_sum += buckets[i].1.clone();
+                if let Some((fn_j, arg_j)) = match_named_sq(&buckets[j].0) {
+                    if arg_i != arg_j {
+                        continue;
+                    }
+                    let matched_delta = match (fn_i, fn_j) {
+                        ("sin", "cos") | ("cos", "sin") if buckets[i].1 == buckets[j].1 => {
+                            Some(buckets[i].1.clone())
+                        }
+                        ("cosh", "sinh") | ("sec", "tan") | ("csc", "cot")
+                            if buckets[i].1 == -buckets[j].1.clone() =>
+                        {
+                            Some(buckets[i].1.clone())
+                        }
+                        ("sinh", "cosh") | ("tan", "sec") | ("cot", "csc")
+                            if buckets[i].1 == -buckets[j].1.clone() =>
+                        {
+                            Some(buckets[j].1.clone())
+                        }
+                        _ => None,
+                    };
+                    if let Some(delta) = matched_delta {
+                        const_sum += delta;
                         used[i] = true;
                         used[j] = true;
                         break;
@@ -285,13 +308,34 @@ fn simplify_call(name: String, args: Vec<SymExpr>) -> SymExpr {
                 "sin" | "tan" | "sinh" | "tanh" | "asin" | "atan" if r.is_zero() => {
                     return SymExpr::zero();
                 }
-                "cos" | "cosh" | "exp" if r.is_zero() => return SymExpr::one(),
-                "ln" | "log10" if *r == RBig::ONE => return SymExpr::zero(),
+                "cos" | "cosh" | "exp" | "sec" | "sech" if r.is_zero() => return SymExpr::one(),
+                "ln" | "log" | "log10" if *r == RBig::ONE => return SymExpr::zero(),
+                "log" | "log10" if *r == RBig::from(10) => return SymExpr::one(),
                 "sqrt" | "cbrt" if r.is_zero() => return SymExpr::zero(),
                 "sqrt" | "cbrt" if *r == RBig::ONE => return SymExpr::one(),
                 "abs" => return SymExpr::Const(r.clone().abs()),
                 _ => {}
             }
+        }
+        match name.as_str() {
+            "ln" => match &args[0] {
+                SymExpr::Var(v) if v == "e" => return SymExpr::one(),
+                SymExpr::Call(inner, iargs) if inner == "exp" && iargs.len() == 1 => {
+                    return iargs[0].clone();
+                }
+                SymExpr::Pow(b, e) if matches!(b.as_ref(), SymExpr::Var(v) if v == "e") => {
+                    return (**e).clone();
+                }
+                _ => {}
+            },
+            "exp" => {
+                if let SymExpr::Call(inner, iargs) = &args[0] {
+                    if inner == "ln" && iargs.len() == 1 {
+                        return iargs[0].clone();
+                    }
+                }
+            }
+            _ => {}
         }
     }
     SymExpr::Call(name, args)
@@ -332,16 +376,17 @@ fn split_power(expr: SymExpr) -> (SymExpr, SymExpr) {
     }
 }
 
-fn match_trig_sq(expr: &SymExpr) -> Option<(bool, &SymExpr)> {
+fn match_named_sq(expr: &SymExpr) -> Option<(&str, &SymExpr)> {
     if let SymExpr::Pow(base, exp) = expr {
         if *exp.as_ref() == SymExpr::int(2) {
             if let SymExpr::Call(name, args) = base.as_ref() {
-                if args.len() == 1 {
-                    if name == "sin" {
-                        return Some((true, &args[0]));
-                    } else if name == "cos" {
-                        return Some((false, &args[0]));
-                    }
+                if args.len() == 1
+                    && matches!(
+                        name.as_str(),
+                        "sin" | "cos" | "tan" | "sec" | "csc" | "cot" | "sinh" | "cosh"
+                    )
+                {
+                    return Some((name.as_str(), &args[0]));
                 }
             }
         }

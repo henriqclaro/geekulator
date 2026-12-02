@@ -179,3 +179,55 @@ fn comparison_respects_cancellation_token() {
     let res = session.evaluate_preview("1 < 2 < 3 and 4 < 5", &cancel);
     assert_eq!(res, Err(CalcError::Cancelled));
 }
+
+#[test]
+fn trig_hyperbolic_exp_log_identities_and_alternative_function_notations() {
+    let mut session = CalcSession::new();
+    session.set_angle_mode(math_kernel::AngleMode::Radians);
+
+    // Hyperbolic identities (including Portuguese alias `senh` and `e^x`)
+    assert!(eval_bool(&session, "cosh(x) + senh(x) == e^x"));
+    assert!(eval_bool(&session, "cosh(x) - senh(x) == e^(-x)"));
+    assert!(eval_bool(&session, "cosh²(x) - senh²(x) == 1"));
+    assert!(eval_bool(&session, "cosh^2(x) - sinh^2(x) == 1"));
+    assert!(eval_bool(&session, "1 - tanh²(x) == sech²(x)"));
+    assert!(eval_bool(&session, "sinh(2*x) == 2*sinh(x)*cosh(x)"));
+    assert!(eval_bool(&session, "cosh(2*x) == cosh²(x) + senh²(x)"));
+
+    // Trigonometric identities with `cos²(x)`, `cos^2(x)`, `sen`, `tg`, `cotg`, `cossec`
+    assert!(eval_bool(&session, "cos²(x) + sin²(x) == 1"));
+    assert!(eval_bool(&session, "cos^2(x) + sen^2(x) == 1"));
+    assert!(eval_bool(&session, "1 + tg²(x) == sec²(x)"));
+    assert!(eval_bool(&session, "1 + cotg^2(x) == cossec^2(x)"));
+    assert!(eval_bool(&session, "sin(2*x) == 2*sin(x)*cos(x)"));
+    assert!(eval_bool(&session, "cos(2*x) == 2*cos²(x) - 1"));
+    assert!(eval_bool(&session, "tan(2*x) == 2*tan(x)/(1 - tan^2(x))"));
+    assert!(eval_bool(
+        &session,
+        "sin(x + y) == sin(x)*cos(y) + cos(x)*sin(y)"
+    ));
+    assert!(eval_bool(
+        &session,
+        "cos(x - y) == cos(x)*cos(y) + sin(x)*sin(y)"
+    ));
+
+    // Exponential and logarithmic identities
+    assert!(eval_bool(&session, "ln(e^x) == x"));
+    assert!(eval_bool(&session, "e^(x + y) == e^x * e^y"));
+    assert!(eval_bool(&session, "ln(x * y) == ln(x) + ln(y)"));
+
+    // False non-identities must evaluate to false
+    assert!(!eval_bool(&session, "cosh(x) + senh(x) == e^(-x)"));
+    assert!(!eval_bool(&session, "sin(x) == cos(x)"));
+    assert!(!eval_bool(&session, "cos²(x) - sin²(x) == 1"));
+    assert!(!eval_bool(&session, "cos²(x) + sin²(x) != 1"));
+
+    // Direct numeric evaluation of `cos²(x)`, `cos^2(x)`, and aliases
+    session.set_angle_mode(math_kernel::AngleMode::Degrees);
+    assert_eq!(eval_scalar(&session, "cos²(60)"), "0.25");
+    assert_eq!(eval_scalar(&session, "cos^2(60)"), "0.25");
+    assert_eq!(eval_scalar(&session, "senh(0)"), "0");
+    assert_eq!(eval_scalar(&session, "tgh(0)"), "0");
+    assert_eq!(eval_scalar(&session, "arcsen(0.5)"), "30");
+    assert_eq!(eval_scalar(&session, "arctg(1)"), "45");
+}

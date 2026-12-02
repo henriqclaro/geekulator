@@ -174,6 +174,42 @@ fn is_non_callable_constant_ident(name: &str) -> bool {
     ) || (name.len() >= 2 && name.bytes().all(|b| b == b'i'))
 }
 
+fn is_power_callable_func(name: &str) -> bool {
+    matches!(
+        crate::eval::canonical_builtin_name(name),
+        "sin"
+            | "cos"
+            | "tan"
+            | "csc"
+            | "sec"
+            | "cot"
+            | "asin"
+            | "acos"
+            | "atan"
+            | "acsc"
+            | "asec"
+            | "acot"
+            | "sinh"
+            | "cosh"
+            | "tanh"
+            | "csch"
+            | "sech"
+            | "coth"
+            | "asinh"
+            | "acosh"
+            | "atanh"
+            | "acsch"
+            | "asech"
+            | "acoth"
+            | "ln"
+            | "log"
+            | "exp"
+            | "sqrt"
+            | "cbrt"
+            | "abs"
+    )
+}
+
 fn parse_superscript_i32(raw: &str) -> Option<i32> {
     let mut neg = false;
     let mut acc: i32 = 0;
@@ -715,6 +751,10 @@ impl<'a> Parser<'a> {
                 {
                     let lparen = self.advance();
                     self.parse_call_args(tok, lparen, call_depth + 1)
+                } else if is_power_callable_func(ident_name)
+                    && matches!(self.peek().kind, TokenKind::Superscript | TokenKind::Caret)
+                {
+                    self.try_parse_powered_func_call(tok, call_depth, open_paren)
                 } else {
                     Ok(ParsedExpr {
                         expr: Expr::Ident {
@@ -881,6 +921,122 @@ impl<'a> Parser<'a> {
                 length: 0,
             }),
         }
+    }
+
+    #[inline(never)]
+    fn try_parse_powered_func_call(
+        &mut self,
+        tok: Token,
+        call_depth: usize,
+        open_paren: Option<Token>,
+    ) -> Result<ParsedExpr, CalcError> {
+        if self.peek().kind == TokenKind::Superscript
+            && self.tokens.get(self.pos + 1).map(|t| t.kind) == Some(TokenKind::LParen)
+        {
+            let sup_tok = self.advance();
+            let raw_sup = slice_token(self.src, sup_tok);
+            let exp_i32 = parse_superscript_i32(raw_sup).ok_or(CalcError::Syntax {
+                kind: SyntaxErrorKind::InvalidNumber,
+                position: sup_tok.char_start,
+                length: sup_tok.char_len,
+            })?;
+            let lparen = self.advance();
+            let call = self.parse_call_args(tok, lparen, call_depth + 1)?;
+            let height = 1usize.saturating_add(call.height);
+            self.check_depth(height)?;
+            return Ok(ParsedExpr {
+                expr: Expr::Postfix {
+                    op: PostfixOp::PowInt(exp_i32),
+                    lhs: Box::new(call.expr),
+                },
+                height,
+                ended_with_rparen: call.ended_with_rparen,
+                is_plain_number: false,
+            });
+        }
+
+        if self.peek().kind == TokenKind::Caret {
+            let saved_pos = self.pos;
+            self.advance();
+            let exp_parsed = match self.peek().kind {
+                TokenKind::Number => {
+                    let num_tok = self.advance();
+                    Some(ParsedExpr {
+                        expr: Expr::Number {
+                            byte_start: num_tok.byte_start,
+                            byte_len: num_tok.byte_len,
+                        },
+                        height: 1,
+                        ended_with_rparen: false,
+                        is_plain_number: true,
+                    })
+                }
+                TokenKind::Minus
+                    if self.tokens.get(self.pos + 1).map(|t| t.kind) == Some(TokenKind::Number) =>
+                {
+                    self.advance();
+                    let num_tok = self.advance();
+                    Some(ParsedExpr {
+                        expr: Expr::Unary {
+                            op: UnaryOp::Neg,
+                            rhs: Box::new(Expr::Number {
+                                byte_start: num_tok.byte_start,
+                                byte_len: num_tok.byte_len,
+                            }),
+                        },
+                        height: 2,
+                        ended_with_rparen: false,
+                        is_plain_number: false,
+                    })
+                }
+                TokenKind::Ident
+                    if self.tokens.get(self.pos + 1).map(|t| t.kind) == Some(TokenKind::LParen) =>
+                {
+                    let exp_id = self.advance();
+                    Some(ParsedExpr {
+                        expr: Expr::Ident {
+                            byte_start: exp_id.byte_start,
+                            byte_len: exp_id.byte_len,
+                        },
+                        height: 1,
+                        ended_with_rparen: false,
+                        is_plain_number: false,
+                    })
+                }
+                TokenKind::LParen => self.parse_nud(call_depth + 1, open_paren).ok(),
+                _ => None,
+            };
+            if let Some(exp_expr) = exp_parsed {
+                if self.peek().kind == TokenKind::LParen {
+                    let lparen = self.advance();
+                    let call = self.parse_call_args(tok, lparen, call_depth + 1)?;
+                    let height = 1usize.saturating_add(call.height.max(exp_expr.height));
+                    self.check_depth(height)?;
+                    return Ok(ParsedExpr {
+                        expr: Expr::Binary {
+                            op: BinOp::Pow,
+                            lhs: Box::new(call.expr),
+                            rhs: Box::new(exp_expr.expr),
+                            implicit: false,
+                        },
+                        height,
+                        ended_with_rparen: call.ended_with_rparen,
+                        is_plain_number: false,
+                    });
+                }
+            }
+            self.pos = saved_pos;
+        }
+
+        Ok(ParsedExpr {
+            expr: Expr::Ident {
+                byte_start: tok.byte_start,
+                byte_len: tok.byte_len,
+            },
+            height: 1,
+            ended_with_rparen: false,
+            is_plain_number: false,
+        })
     }
 
     fn parse_call_args(

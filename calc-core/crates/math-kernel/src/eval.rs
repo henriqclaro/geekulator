@@ -386,7 +386,8 @@ fn expr_has_unknown_call(expr: &Expr, src: &str, ctx: &EvalContext<'_>) -> bool 
             args,
         } => {
             let name = &src[*name_start..(*name_start + *name_len)];
-            let known = is_reserved_name(name)
+            let canonical = canonical_builtin_name(name);
+            let known = is_reserved_name(canonical)
                 || ctx.functions.contains_key(name)
                 || ctx.variables.contains_key(name);
             if !known {
@@ -1516,6 +1517,33 @@ fn extract_trig_radians(
     }
 }
 
+pub(crate) fn canonical_builtin_name(name: &str) -> &str {
+    match name {
+        "sen" => "sin",
+        "tg" => "tan",
+        "ctg" | "cotg" => "cot",
+        "cosec" | "cossec" => "csc",
+        "senh" => "sinh",
+        "tgh" => "tanh",
+        "ctgh" | "cotgh" => "coth",
+        "cosech" | "cossech" => "csch",
+        "arcsin" | "arcsen" | "asen" => "asin",
+        "arccos" => "acos",
+        "arctan" | "arctg" | "atg" => "atan",
+        "arccsc" | "arccosec" | "arccossec" | "acosec" | "acossec" => "acsc",
+        "arcsec" => "asec",
+        "arccot" | "arcctg" | "arccotg" | "actg" | "acotg" => "acot",
+        "arsinh" | "arcsinh" | "arsenh" | "arcsenh" | "asenh" => "asinh",
+        "arcosh" | "arccosh" => "acosh",
+        "artanh" | "arctanh" | "artgh" | "arctgh" | "atgh" => "atanh",
+        "arcsch" | "arccsch" | "arcosech" | "arccosech" | "arccossech" => "acsch",
+        "arsech" | "arcsech" => "asech",
+        "arcoth" | "arccoth" | "arcotgh" | "arccotgh" | "acotgh" => "acoth",
+        "log10" | "lg" => "log",
+        other => other,
+    }
+}
+
 fn try_eval_builtin(
     name: &str,
     args: &[NumericValue],
@@ -1527,25 +1555,7 @@ fn try_eval_builtin(
     let limits = ctx.limits;
     let cancel = ctx.cancel;
 
-    let canonical_name = match name {
-        "sen" => "sin",
-        "tg" => "tan",
-        "ctg" => "cot",
-        "cosec" => "csc",
-        "arcsin" => "asin",
-        "arccos" => "acos",
-        "arctan" | "arctg" => "atan",
-        "arccsc" | "arccosec" => "acsc",
-        "arcsec" => "asec",
-        "arccot" | "arcctg" => "acot",
-        "arsinh" | "arcsinh" => "asinh",
-        "arcosh" | "arccosh" => "acosh",
-        "artanh" | "arctanh" => "atanh",
-        "arcsch" | "arccsch" => "acsch",
-        "arsech" | "arcsech" => "asech",
-        "arcoth" | "arccoth" => "acoth",
-        other => other,
-    };
+    let canonical_name = canonical_builtin_name(name);
 
     let res = match canonical_name {
         "sin" => {
@@ -2860,19 +2870,233 @@ fn compare_symbolic_identity(
     let rhs_sym = SymExpr::from_ast(rhs_expr, src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
     let diff = SymExpr::Add(vec![lhs_sym, SymExpr::Neg(Box::new(rhs_sym))]);
     let simplified = cas_simplify(diff, ctx.limits, ctx.cancel, steps)?;
+
     let is_zero = if simplified.is_zero() {
         true
-    } else if let Ok(expanded) = cas_expand(simplified, ctx.limits, ctx.cancel, steps) {
-        let re_simplified = cas_simplify(expanded, ctx.limits, ctx.cancel, steps)?;
-        re_simplified.is_zero()
-    } else {
+    } else if matches!(simplified, SymExpr::Const(_)) {
         false
+    } else {
+        let mut verified_zero = false;
+        if let Ok(expanded) = cas_expand(simplified.clone(), ctx.limits, ctx.cancel, steps) {
+            let re_simplified = cas_simplify(expanded, ctx.limits, ctx.cancel, steps)?;
+            if re_simplified.is_zero() {
+                verified_zero = true;
+            }
+        }
+        if !verified_zero {
+            // Phase 2: Canonical hyperbolic/exponential rewrite (`cosh(u) -> (e^u + e^-u)/2`,
+            // `sinh(u) -> (e^u - e^-u)/2`, `exp(u) -> e^u`) to prove identities like
+            // `cosh(x) + senh(x) == e^x` symbolically.
+            let rewritten = rewrite_hyperbolic_to_exp(simplified, ctx.limits, ctx.cancel, steps)?;
+            let rw_simp = cas_simplify(rewritten, ctx.limits, ctx.cancel, steps)?;
+            if rw_simp.is_zero() {
+                verified_zero = true;
+            } else if let Ok(rw_exp) = cas_expand(rw_simp, ctx.limits, ctx.cancel, steps) {
+                let rw_final = cas_simplify(rw_exp, ctx.limits, ctx.cancel, steps)?;
+                if rw_final.is_zero() {
+                    verified_zero = true;
+                }
+            }
+        }
+        if !verified_zero {
+            // Phase 3: Deterministic multi-point high-precision identity probe across
+            // transcendental sample points for trig/hyperbolic/log/rational identities.
+            verified_zero = probe_identity_numerically(lhs_expr, rhs_expr, src, ctx, steps)?;
+        }
+        verified_zero
     };
     Ok(match op {
         CmpOp::Eq => is_zero,
         CmpOp::Ne => !is_zero,
         _ => unreachable!(),
     })
+}
+
+fn rewrite_hyperbolic_to_exp(
+    expr: SymExpr,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<SymExpr, CalcError> {
+    tick_step(steps, limits, cancel)?;
+    match expr {
+        SymExpr::Const(_) | SymExpr::Var(_) => Ok(expr),
+        SymExpr::Neg(u) => Ok(SymExpr::Neg(Box::new(rewrite_hyperbolic_to_exp(
+            *u, limits, cancel, steps,
+        )?))),
+        SymExpr::Add(terms) => {
+            let mut out = Vec::with_capacity(terms.len());
+            for t in terms {
+                out.push(rewrite_hyperbolic_to_exp(t, limits, cancel, steps)?);
+            }
+            Ok(SymExpr::Add(out))
+        }
+        SymExpr::Mul(factors) => {
+            let mut out = Vec::with_capacity(factors.len());
+            for f in factors {
+                out.push(rewrite_hyperbolic_to_exp(f, limits, cancel, steps)?);
+            }
+            Ok(SymExpr::Mul(out))
+        }
+        SymExpr::Pow(b, e) => Ok(SymExpr::Pow(
+            Box::new(rewrite_hyperbolic_to_exp(*b, limits, cancel, steps)?),
+            Box::new(rewrite_hyperbolic_to_exp(*e, limits, cancel, steps)?),
+        )),
+        SymExpr::Call(name, args) => {
+            let mut rargs = Vec::with_capacity(args.len());
+            for a in args {
+                rargs.push(rewrite_hyperbolic_to_exp(a, limits, cancel, steps)?);
+            }
+            if rargs.len() == 1 {
+                let u = rargs[0].clone();
+                let exp_pos =
+                    SymExpr::Pow(Box::new(SymExpr::Var("e".to_string())), Box::new(u.clone()));
+                let exp_neg = SymExpr::Pow(
+                    Box::new(SymExpr::Var("e".to_string())),
+                    Box::new(SymExpr::Neg(Box::new(u))),
+                );
+                let half = SymExpr::Const(RBig::from_parts(1.into(), 2u32.into()));
+                match name.as_str() {
+                    "exp" => return Ok(exp_pos),
+                    "cosh" => {
+                        return Ok(SymExpr::Mul(vec![
+                            half,
+                            SymExpr::Add(vec![exp_pos, exp_neg]),
+                        ]));
+                    }
+                    "sinh" => {
+                        return Ok(SymExpr::Mul(vec![
+                            half,
+                            SymExpr::Add(vec![exp_pos, SymExpr::Neg(Box::new(exp_neg))]),
+                        ]));
+                    }
+                    _ => {}
+                }
+            }
+            Ok(SymExpr::Call(name, rargs))
+        }
+    }
+}
+
+fn collect_free_vars(expr: &Expr, src: &str, ctx: &EvalContext<'_>, out: &mut Vec<String>) {
+    match expr {
+        Expr::Number { .. } => {}
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => {
+            let name = &src[*byte_start..(*byte_start + *byte_len)];
+            let is_builtin_or_const = matches!(
+                name,
+                "true"
+                    | "false"
+                    | "pi"
+                    | "\u{03C0}"
+                    | "tau"
+                    | "\u{03C4}"
+                    | "e"
+                    | "phi"
+                    | "\u{03C6}"
+                    | "i"
+                    | "ans"
+            ) || (name.len() >= 2 && name.bytes().all(|b| b == b'i'))
+                || ctx.variables.contains_key(name)
+                || lookup_physical_constant(name).is_some()
+                || lookup_unit(name).is_some();
+            if !is_builtin_or_const && !out.iter().any(|v| v == name) {
+                out.push(name.to_string());
+            }
+        }
+        Expr::Unary { rhs, .. } => collect_free_vars(rhs, src, ctx, out),
+        Expr::Postfix { lhs, .. } => collect_free_vars(lhs, src, ctx, out),
+        Expr::Binary { lhs, rhs, .. } | Expr::Logical { lhs, rhs, .. } => {
+            collect_free_vars(lhs, src, ctx, out);
+            collect_free_vars(rhs, src, ctx, out);
+        }
+        Expr::Convert { lhs, .. } => collect_free_vars(lhs, src, ctx, out),
+        Expr::Call { args, .. } | Expr::List(args) => {
+            for a in args {
+                collect_free_vars(a, src, ctx, out);
+            }
+        }
+        Expr::ChainedComparison { operands, .. } => {
+            for op in operands {
+                collect_free_vars(op, src, ctx, out);
+            }
+        }
+        Expr::InlineCalculus(_) => {}
+    }
+}
+
+fn probe_identity_numerically(
+    lhs_expr: &Expr,
+    rhs_expr: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    steps: &mut usize,
+) -> Result<bool, CalcError> {
+    let mut vars = Vec::new();
+    collect_free_vars(lhs_expr, src, ctx, &mut vars);
+    collect_free_vars(rhs_expr, src, ctx, &mut vars);
+    if vars.is_empty() || vars.len() > 4 {
+        return Ok(false);
+    }
+
+    // 7 deterministic non-special sample tuples (positive & negative) so identities hold
+    // across domains (including log/sqrt on positive samples) without false positives.
+    const SAMPLE_TUPLES: [[&str; 4]; 7] = [
+        ["0.371234567", "0.618273645", "1.141592653", "0.829174635"],
+        ["1.194827361", "0.437192846", "0.782341925", "1.529384716"],
+        ["2.418372915", "1.319284756", "0.519283746", "0.918273645"],
+        ["0.739182746", "1.829374615", "2.192837465", "0.419283746"],
+        ["1.837461925", "0.918273641", "1.428571429", "2.091827364"],
+        ["-0.629148273", "0.837261549", "-0.418273645", "1.293847561"],
+        [
+            "-1.482736194",
+            "-0.719283746",
+            "0.938475612",
+            "-0.518273645",
+        ],
+    ];
+
+    let wp = working_prec(ctx.limits);
+    let mut valid_matches = 0usize;
+
+    for tuple in SAMPLE_TUPLES {
+        tick_step(steps, ctx.limits, ctx.cancel)?;
+        let mut locals = BTreeMap::new();
+        for (idx, var_name) in vars.iter().enumerate() {
+            if let Ok(rb) = parse_literal(tuple[idx], ctx.limits) {
+                locals.insert(var_name.clone(), NumericValue::Exact(rb));
+            }
+        }
+        let lres = eval_expr_mode(lhs_expr, src, ctx, Some(&locals), 0, false, steps);
+        let rres = eval_expr_mode(rhs_expr, src, ctx, Some(&locals), 0, false, steps);
+        match (lres, rres) {
+            (Err(CalcError::Cancelled), _) | (_, Err(CalcError::Cancelled)) => {
+                return Err(CalcError::Cancelled);
+            }
+            (Err(CalcError::ResourceLimitExceeded { kind }), _)
+            | (_, Err(CalcError::ResourceLimitExceeded { kind })) => {
+                return Err(CalcError::ResourceLimitExceeded { kind });
+            }
+            (Ok(lv), Ok(rv)) => {
+                if let (Ok(ld), Ok(rd)) = (lv.into_dbig(wp), rv.into_dbig(wp)) {
+                    if compare_dbigs_with_tol(&ld, &rd, wp, ctx.limits)?
+                        == std::cmp::Ordering::Equal
+                    {
+                        valid_matches += 1;
+                    } else {
+                        return Ok(false);
+                    }
+                }
+            }
+            // Point outside function domain (e.g. `ln(x)` at negative `x`) -> skip sample
+            _ => {}
+        }
+    }
+
+    Ok(valid_matches >= 4)
 }
 
 fn is_zero_scalar(val: &NumericValue) -> bool {

@@ -176,7 +176,8 @@ impl SymExpr {
                 name_len,
                 args,
             } => {
-                let name = &src[*name_start..(*name_start + *name_len)];
+                let raw_name = &src[*name_start..(*name_start + *name_len)];
+                let name = crate::eval::canonical_builtin_name(raw_name);
                 let mut sym_args = Vec::with_capacity(args.len());
                 for a in args {
                     sym_args.push(Self::from_ast(a, src, variables, limits, cancel, steps)?);
