@@ -77,11 +77,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -795,6 +796,7 @@ private fun ContextualModeCycleKey(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val hostView = LocalView.current
     val prefs = LocalUserThemePreferences.current
     val bounce = prefs.motionBounceMode
     val scheme = MaterialTheme.colorScheme
@@ -804,7 +806,8 @@ private fun ContextualModeCycleKey(
     var isGesturePressed by remember { mutableStateOf(false) }
     var showModePicker by remember { mutableStateOf(false) }
     var hoveredModeIndex by remember { mutableStateOf<Int?>(null) }
-    var keyWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    var keyPosInRoot by remember { mutableStateOf(Offset.Zero) }
+    var modePopupScreenOrigin by remember { mutableStateOf<(() -> Offset)?>(null) }
     val modeBounds = remember { mutableStateMapOf<Int, Rect>() }
 
     val enabledContexts = remember(prefs.keypadModeOrder, prefs.disabledKeypadModes) {
@@ -862,8 +865,8 @@ private fun ContextualModeCycleKey(
     val showBorder = prefs.showKeyBorders
     val density = LocalDensity.current
     val modeSwipeThresholdPx = remember(density) { with(density) { 22.dp.toPx() } }
-    val dragActivationSlopPx = remember(density) { with(density) { 12.dp.toPx() } }
-    val hitTolerancePx = remember(density) { with(density) { 28.dp.toPx() } }
+    val dragActivationSlopPx = remember(density) { with(density) { 10.dp.toPx() } }
+    val hitTolerancePx = remember(density) { with(density) { 48.dp.toPx() } }
 
     val activeTitle = stringResource(activeContext.titleRes)
     val keyContentDesc = stringResource(R.string.cd_key_mode_cycle, activeTitle)
@@ -872,7 +875,7 @@ private fun ContextualModeCycleKey(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .onGloballyPositioned { coords ->
-                keyWindowOrigin = coords.positionInWindow()
+                keyPosInRoot = coords.positionInRoot()
             }
             .graphicsLayer {
                 val p = pressProgressState.value.coerceIn(0f, 1f)
@@ -1016,16 +1019,25 @@ private fun ContextualModeCycleKey(
                         }
                         if (hasDraggedAfterLongPress) {
                             change.consume()
-                            val fingerWindow = keyWindowOrigin + change.position
-                            val nextHover = findNearestHoveredIndex(
-                                fingerInWindow = fingerWindow,
-                                itemBounds = modeBounds,
-                                tolerancePx = hitTolerancePx,
-                            )
-                            if (nextHover != hoveredModeIndex) {
-                                hoveredModeIndex = nextHover
-                                if (nextHover != null && latestHaptics) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val popupOrigin = modePopupScreenOrigin?.invoke()
+                            if (popupOrigin != null) {
+                                val hostLoc = IntArray(2)
+                                hostView.getLocationOnScreen(hostLoc)
+                                val fingerScreen = Offset(
+                                    hostLoc[0] + keyPosInRoot.x + change.position.x,
+                                    hostLoc[1] + keyPosInRoot.y + change.position.y,
+                                )
+                                val fingerInPopup = fingerScreen - popupOrigin
+                                val nextHover = findNearestHoveredIndex(
+                                    fingerOnScreen = fingerInPopup,
+                                    itemBounds = modeBounds,
+                                    tolerancePx = hitTolerancePx,
+                                )
+                                if (nextHover != hoveredModeIndex) {
+                                    hoveredModeIndex = nextHover
+                                    if (nextHover != null && latestHaptics) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
                                 }
                             }
                         }
@@ -1090,10 +1102,12 @@ private fun ContextualModeCycleKey(
                 contexts = enabledContexts,
                 activeContext = activeContext,
                 hoveredIndex = hoveredModeIndex,
+                onPopupOriginReady = { provider -> modePopupScreenOrigin = provider },
                 onItemBoundsChanged = { idx, rect -> modeBounds[idx] = rect },
                 onSelectContext = { chosen ->
                     showModePicker = false
                     hoveredModeIndex = null
+                    modePopupScreenOrigin = null
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -1102,6 +1116,7 @@ private fun ContextualModeCycleKey(
                 onDismiss = {
                     showModePicker = false
                     hoveredModeIndex = null
+                    modePopupScreenOrigin = null
                 },
             )
         }
@@ -1113,6 +1128,7 @@ private fun KeypadContextSelectorPopup(
     contexts: List<KeypadContext>,
     activeContext: KeypadContext,
     hoveredIndex: Int?,
+    onPopupOriginReady: (() -> Offset) -> Unit,
     onItemBoundsChanged: (Int, Rect) -> Unit,
     onSelectContext: (KeypadContext) -> Unit,
     onDismiss: () -> Unit,
@@ -1144,6 +1160,14 @@ private fun KeypadContextSelectorPopup(
         offset = IntOffset(0, verticalOffsetPx),
         onDismissRequest = onDismiss,
     ) {
+        val popupView = LocalView.current
+        LaunchedEffect(popupView) {
+            onPopupOriginReady {
+                val loc = IntArray(2)
+                popupView.getLocationOnScreen(loc)
+                Offset(loc[0].toFloat(), loc[1].toFloat())
+            }
+        }
         Surface(
             shape = cardShape,
             color = colors.surfaceContainerHighest,
@@ -1212,7 +1236,7 @@ private fun KeypadContextSelectorPopup(
                             .fillMaxWidth()
                             .zIndex(if (isHovered) 2f else 0f)
                             .onGloballyPositioned { coords ->
-                                onItemBoundsChanged(idx, coords.boundsInWindow())
+                                onItemBoundsChanged(idx, coords.boundsInRoot())
                             }
                             .graphicsLayer {
                                 scaleX = rowScale
@@ -1293,18 +1317,20 @@ fun MorphingExpressiveKey(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val hostView = LocalView.current
     val prefs = LocalUserThemePreferences.current
     val bounce = prefs.motionBounceMode
     val density = LocalDensity.current
     val swipeThresholdPx = remember(density) { with(density) { 26.dp.toPx() } }
-    val dragActivationSlopPx = remember(density) { with(density) { 12.dp.toPx() } }
-    val hitTolerancePx = remember(density) { with(density) { 34.dp.toPx() } }
+    val dragActivationSlopPx = remember(density) { with(density) { 10.dp.toPx() } }
+    val hitTolerancePx = remember(density) { with(density) { 52.dp.toPx() } }
 
     var isGesturePressed by remember { mutableStateOf(false) }
     var isSwipingUp by remember { mutableStateOf(false) }
     var showVariantsPopup by remember { mutableStateOf(false) }
     var hoveredVariantIndex by remember { mutableStateOf<Int?>(null) }
-    var keyWindowOrigin by remember { mutableStateOf(Offset.Zero) }
+    var keyPosInRoot by remember { mutableStateOf(Offset.Zero) }
+    var variantPopupScreenOrigin by remember { mutableStateOf<(() -> Offset)?>(null) }
     val variantBounds = remember { mutableStateMapOf<Int, Rect>() }
 
     val latestSpec by rememberUpdatedState(spec)
@@ -1373,7 +1399,7 @@ fun MorphingExpressiveKey(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .onGloballyPositioned { coords ->
-                keyWindowOrigin = coords.positionInWindow()
+                keyPosInRoot = coords.positionInRoot()
             }
             .graphicsLayer {
                 val p = pressProgressState.value.coerceIn(0f, 1f)
@@ -1516,16 +1542,25 @@ fun MorphingExpressiveKey(
                             }
                             if (hasDraggedAfterLongPress) {
                                 change.consume()
-                                val fingerWindow = keyWindowOrigin + change.position
-                                val nextHover = findNearestHoveredIndex(
-                                    fingerInWindow = fingerWindow,
-                                    itemBounds = variantBounds,
-                                    tolerancePx = hitTolerancePx,
-                                )
-                                if (nextHover != hoveredVariantIndex) {
-                                    hoveredVariantIndex = nextHover
-                                    if (nextHover != null && latestHaptics) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val popupOrigin = variantPopupScreenOrigin?.invoke()
+                                if (popupOrigin != null) {
+                                    val hostLoc = IntArray(2)
+                                    hostView.getLocationOnScreen(hostLoc)
+                                    val fingerScreen = Offset(
+                                        hostLoc[0] + keyPosInRoot.x + change.position.x,
+                                        hostLoc[1] + keyPosInRoot.y + change.position.y,
+                                    )
+                                    val fingerInPopup = fingerScreen - popupOrigin
+                                    val nextHover = findNearestHoveredIndex(
+                                        fingerOnScreen = fingerInPopup,
+                                        itemBounds = variantBounds,
+                                        tolerancePx = hitTolerancePx,
+                                    )
+                                    if (nextHover != hoveredVariantIndex) {
+                                        hoveredVariantIndex = nextHover
+                                        if (nextHover != null && latestHaptics) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
                                     }
                                 }
                             }
@@ -1621,10 +1656,12 @@ fun MorphingExpressiveKey(
             GboardVariantPopup(
                 variants = spec.variants,
                 hoveredIndex = hoveredVariantIndex,
+                onPopupOriginReady = { provider -> variantPopupScreenOrigin = provider },
                 onItemBoundsChanged = { idx, rect -> variantBounds[idx] = rect },
                 onSelectVariant = { chosen ->
                     showVariantsPopup = false
                     hoveredVariantIndex = null
+                    variantPopupScreenOrigin = null
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
@@ -1633,6 +1670,7 @@ fun MorphingExpressiveKey(
                 onDismiss = {
                     showVariantsPopup = false
                     hoveredVariantIndex = null
+                    variantPopupScreenOrigin = null
                 },
             )
         }
@@ -1640,7 +1678,7 @@ fun MorphingExpressiveKey(
 }
 
 private fun findNearestHoveredIndex(
-    fingerInWindow: Offset,
+    fingerOnScreen: Offset,
     itemBounds: Map<Int, Rect>,
     tolerancePx: Float,
 ): Int? {
@@ -1648,14 +1686,14 @@ private fun findNearestHoveredIndex(
     var bestIdx: Int? = null
     var bestDist = Float.MAX_VALUE
     for ((idx, rect) in itemBounds) {
-        if (rect.contains(fingerInWindow)) {
+        if (rect.contains(fingerOnScreen)) {
             return idx
         }
-        val clampedX = fingerInWindow.x.coerceIn(rect.left, rect.right)
-        val clampedY = fingerInWindow.y.coerceIn(rect.top, rect.bottom)
+        val clampedX = fingerOnScreen.x.coerceIn(rect.left, rect.right)
+        val clampedY = fingerOnScreen.y.coerceIn(rect.top, rect.bottom)
         val dist = hypot(
-            (fingerInWindow.x - clampedX).toDouble(),
-            (fingerInWindow.y - clampedY).toDouble(),
+            (fingerOnScreen.x - clampedX).toDouble(),
+            (fingerOnScreen.y - clampedY).toDouble(),
         ).toFloat()
         if (dist <= tolerancePx && dist < bestDist) {
             bestDist = dist
@@ -1672,12 +1710,13 @@ fun GboardVariantPopup(
     onSelectVariant: (String) -> Unit,
     onDismiss: () -> Unit,
     hoveredIndex: Int? = null,
+    onPopupOriginReady: (() -> Offset) -> Unit = {},
     onItemBoundsChanged: (Int, Rect) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
     val isMultiRowGrid = variants.size >= 4
     val verticalOffsetPx = remember(density, isMultiRowGrid) {
-        with(density) { (if (isMultiRowGrid) (-114).dp else (-62).dp).roundToPx() }
+        with(density) { (if (isMultiRowGrid) (-122).dp else (-72).dp).roundToPx() }
     }
     val cardShape = if (isMultiRowGrid) RoundedCornerShape(22.dp) else PillShape
     val keyCapShape = RoundedCornerShape(14.dp)
@@ -1700,11 +1739,18 @@ fun GboardVariantPopup(
         offset = IntOffset(0, verticalOffsetPx),
         onDismissRequest = onDismiss,
     ) {
-        Surface(
-            shape = cardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            tonalElevation = 6.dp,
+        val popupView = LocalView.current
+        LaunchedEffect(popupView) {
+            onPopupOriginReady {
+                val loc = IntArray(2)
+                popupView.getLocationOnScreen(loc)
+                Offset(loc[0].toFloat(), loc[1].toFloat())
+            }
+        }
+        // Outer padding allows the hovered cap's spring jump (-7dp & 1.20x scale) to overflow cleanly without clipping
+        Box(
             modifier = Modifier
+                .padding(top = 12.dp, start = 8.dp, end = 8.dp, bottom = 6.dp)
                 .graphicsLayer {
                     val p = enterAnim.value
                     val s = 0.74f + 0.26f * p
@@ -1712,7 +1758,12 @@ fun GboardVariantPopup(
                     scaleY = s
                     alpha = p.coerceIn(0f, 1f)
                     translationY = (1f - p) * 16.dp.toPx()
+                    clip = false
                 }
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = cardShape,
+                )
                 .border(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.primary.copy(
@@ -1822,7 +1873,7 @@ private fun GboardVariantCap(
     Box(
         modifier = Modifier
             .zIndex(if (isHovered) 2f else 0f)
-            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInWindow()) }
+            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
             .graphicsLayer {
                 scaleX = capScale
                 scaleY = capScale
