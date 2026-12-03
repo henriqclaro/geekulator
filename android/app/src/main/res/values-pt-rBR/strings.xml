@@ -906,4 +906,20 @@
     <string name="settings_backup_export_success">Backup da sessão exportado</string>
     <string name="settings_backup_import_success">Backup da sessão importado</string>
     <string name="settings_backup_error">Não foi possível processar o arquivo de backup</string>
+
+    <!-- Seletor de Fonte, Seções Refatoradas e Tela de Carregamento -->
+    <string name="settings_section_appearance_typography">Aparência e Tipografia</string>
+    <string name="settings_section_calculation">Cálculo e Formatação</string>
+    <string name="settings_section_navigation">Navegação e Modos</string>
+    <string name="settings_section_system_data">Sistema e Dados</string>
+    <string name="settings_font_title">Fonte do aplicativo</string>
+    <string name="settings_font_inter">Inter</string>
+    <string name="settings_font_google_sans">Google Sans</string>
+    <string name="settings_font_google_sans_text">Google Sans Text</string>
+    <string name="settings_font_google_sans_flex">Google Sans Flex (Arredondada)</string>
+    <string name="settings_font_roboto">Roboto</string>
+    <string name="settings_font_rubik">Rubik</string>
+    <string name="settings_font_device_default">Padrão do dispositivo</string>
+    <string name="loading_applying_font">Aplicando fonte…</string>
+    <string name="loading_applying_language">Aplicando idioma…</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.DisplayPrecisionPreset
@@ -79,6 +80,8 @@ interface ThemePreferencesRepository {
     suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
+
+    suspend fun setFontFamily(fontFamily: AppFontFamily)
 
     suspend fun setFavoriteFormulaIds(ids: Set<String>)
 
@@ -168,6 +171,9 @@ class DataStoreThemePreferencesRepository(
                     ?.let { raw -> DisplayPrecisionPreset.entries.firstOrNull { it.name == raw } }
                     ?: DisplayPrecisionPreset.AUTO
                 val keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: false
+                val fontFamily = prefs[KEY_FONT_FAMILY]
+                    ?.let { raw -> AppFontFamily.entries.firstOrNull { it.name == raw } }
+                    ?: AppFontFamily.INTER
                 val favoriteFormulaIds = prefs[KEY_FAVORITE_FORMULAS]
                     ?.split(",")
                     ?.filter { it.isNotBlank() }
@@ -197,6 +203,7 @@ class DataStoreThemePreferencesRepository(
                     percentageMode = percentageMode,
                     displayPrecision = displayPrecision,
                     keepScreenOn = keepScreenOn,
+                    fontFamily = fontFamily,
                     favoriteFormulaIds = favoriteFormulaIds,
                     recentFormulaIds = recentFormulaIds,
                     tabOrder = tabOrder,
@@ -312,6 +319,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_KEEP_SCREEN_ON] = enabled }
     }
 
+    override suspend fun setFontFamily(fontFamily: AppFontFamily) {
+        dataStore.edit { prefs -> prefs[KEY_FONT_FAMILY] = fontFamily.name }
+    }
+
     override suspend fun setFavoriteFormulaIds(ids: Set<String>) {
         dataStore.edit { prefs ->
             prefs[KEY_FAVORITE_FORMULAS] = ids.filter { it.isNotBlank() }.joinToString(",")
@@ -351,6 +362,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
         val KEY_FAVORITE_FORMULAS = stringPreferencesKey("favorite_formula_ids")
         val KEY_RECENT_FORMULAS = stringPreferencesKey("recent_formula_ids")
     }
@@ -456,6 +468,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setKeepScreenOn(enabled: Boolean) {
         state.update { it.copy(keepScreenOn = enabled) }
+    }
+
+    override suspend fun setFontFamily(fontFamily: AppFontFamily) {
+        state.update { it.copy(fontFamily = fontFamily) }
     }
 
     override suspend fun setFavoriteFormulaIds(ids: Set<String>) {

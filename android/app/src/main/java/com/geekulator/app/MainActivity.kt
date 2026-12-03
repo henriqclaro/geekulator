@@ -16,7 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.os.LocaleListCompat
@@ -25,12 +28,15 @@ import com.geekulator.app.di.CalculatorViewModelFactory
 import com.geekulator.app.di.DefaultAppContainer
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import com.geekulator.app.ui.components.AppTransitionOverlayReason
+import com.geekulator.app.ui.components.FullscreenExpressiveLoadingOverlay
 import com.geekulator.app.ui.features.calculator.CalculatorScreen
 import com.geekulator.app.ui.features.calculator.CalculatorUiState
 import com.geekulator.app.ui.features.calculator.CalculatorViewModel
 import com.geekulator.app.ui.features.formulas.FormulasCallbacks
 import com.geekulator.app.ui.theme.GeekulatorTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -55,6 +61,24 @@ class MainActivity : AppCompatActivity() {
                 initial = defaultTheme,
             )
             val ioScope = rememberCoroutineScope()
+            var transitionOverlayReason by remember {
+                mutableStateOf(
+                    if (System.currentTimeMillis() < pendingLanguageOverlayUntilMs) {
+                        AppTransitionOverlayReason.LANGUAGE
+                    } else {
+                        null
+                    },
+                )
+            }
+
+            LaunchedEffect(Unit) {
+                val remaining = pendingLanguageOverlayUntilMs - System.currentTimeMillis()
+                if (remaining > 0L) {
+                    delay(remaining)
+                    pendingLanguageOverlayUntilMs = 0L
+                    transitionOverlayReason = null
+                }
+            }
 
             LaunchedEffect(themePreferences.keepScreenOn) {
                 if (themePreferences.keepScreenOn) {
@@ -149,6 +173,15 @@ class MainActivity : AppCompatActivity() {
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
                     onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
+                    onSelectFontFamily = { font ->
+                        ioScope.launch {
+                            transitionOverlayReason = AppTransitionOverlayReason.FONT
+                            delay(200L)
+                            calculatorViewModel.onSetFontFamily(font)
+                            delay(550L)
+                            transitionOverlayReason = null
+                        }
+                    },
                     onExportSessionBackup = {
                         exportBackupLauncher.launch("geekulator-session.json")
                     },
@@ -156,8 +189,18 @@ class MainActivity : AppCompatActivity() {
                         importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                     },
                     onSelectLanguageMode = { mode ->
-                        calculatorViewModel.onSetLanguageMode(mode)
-                        applyAppLanguage(mode)
+                        ioScope.launch {
+                            transitionOverlayReason = AppTransitionOverlayReason.LANGUAGE
+                            pendingLanguageOverlayUntilMs = System.currentTimeMillis() + 950L
+                            delay(280L)
+                            calculatorViewModel.onSetLanguageMode(mode)
+                            applyAppLanguage(mode)
+                            delay(550L)
+                            if (transitionOverlayReason == AppTransitionOverlayReason.LANGUAGE) {
+                                pendingLanguageOverlayUntilMs = 0L
+                                transitionOverlayReason = null
+                            }
+                        }
                     },
                     onSelectNumberFormatStyle = calculatorViewModel::onSetNumberFormatStyle,
                     onSelectMultiplicationSignStyle = calculatorViewModel::onSetMultiplicationSignStyle,
@@ -220,6 +263,8 @@ class MainActivity : AppCompatActivity() {
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,
                 )
+
+                FullscreenExpressiveLoadingOverlay(reason = transitionOverlayReason)
             }
         }
     }
@@ -231,6 +276,11 @@ class MainActivity : AppCompatActivity() {
             LocaleListCompat.forLanguageTags(mode.localeTag)
         }
         AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    companion object {
+        @Volatile
+        private var pendingLanguageOverlayUntilMs: Long = 0L
     }
 }
 

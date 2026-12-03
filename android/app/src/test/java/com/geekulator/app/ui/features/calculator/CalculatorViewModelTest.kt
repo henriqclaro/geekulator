@@ -710,6 +710,35 @@ class CalculatorViewModelTest {
         assertFalse("math_geo_pythagoras" in viewModel.themePreferences.value.favoriteFormulaIds)
     }
 
+    @Test
+    fun app_font_family_defaults_to_inter_and_updates_preference() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        assertEquals(
+            com.geekulator.app.domain.model.AppFontFamily.INTER,
+            viewModel.themePreferences.value.fontFamily,
+        )
+
+        viewModel.onSetFontFamily(com.geekulator.app.domain.model.AppFontFamily.GOOGLE_SANS_FLEX)
+        scheduler.advanceUntilIdle()
+        assertEquals(
+            com.geekulator.app.domain.model.AppFontFamily.GOOGLE_SANS_FLEX,
+            viewModel.themePreferences.value.fontFamily,
+        )
+
+        viewModel.onSetFontFamily(com.geekulator.app.domain.model.AppFontFamily.GOOGLE_SANS_TEXT)
+        scheduler.advanceUntilIdle()
+        assertEquals(
+            com.geekulator.app.domain.model.AppFontFamily.GOOGLE_SANS_TEXT,
+            viewModel.themePreferences.value.fontFamily,
+        )
+    }
+
     class MainDispatcherRule(
         private val dispatcher: TestDispatcher,
     ) : TestWatcher() {

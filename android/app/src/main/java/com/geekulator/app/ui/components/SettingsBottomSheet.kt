@@ -94,7 +94,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.AppVersion
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
@@ -122,6 +124,7 @@ import com.geekulator.app.ui.theme.expressiveContainer
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import com.geekulator.app.ui.theme.resolveAppFontFamily
 import com.geekulator.app.ui.theme.swatchColorsForPalette
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
 import kotlinx.coroutines.launch
@@ -147,6 +150,7 @@ fun SettingsBottomSheet(
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    onSelectFontFamily: (AppFontFamily) -> Unit = {},
     onExportSessionBackup: () -> Unit = {},
     onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
@@ -202,6 +206,33 @@ fun SettingsBottomSheet(
             stiffness = Spring.StiffnessMedium,
         ),
         label = "language_dropdown_chevron",
+    )
+    var isFontExpanded by remember { mutableStateOf(false) }
+    val fontChevronRotation by animateFloatAsState(
+        targetValue = if (isFontExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "font_dropdown_chevron",
+    )
+    var isKeypadModesExpanded by remember { mutableStateOf(false) }
+    val keypadModesChevronRotation by animateFloatAsState(
+        targetValue = if (isKeypadModesExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "keypad_modes_chevron",
+    )
+    var isTabsExpanded by remember { mutableStateOf(false) }
+    val tabsChevronRotation by animateFloatAsState(
+        targetValue = if (isTabsExpanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "tabs_dropdown_chevron",
     )
 
     val titleText = stringResource(R.string.settings_title)
@@ -308,13 +339,14 @@ fun SettingsBottomSheet(
             val surfaceTintTitle = stringResource(R.string.settings_surface_tint_title, tintPercent)
             val surfaceTintSubtitle = stringResource(R.string.settings_surface_tint_subtitle)
 
-            SectionHeading(title = stringResource(R.string.settings_theme_studio_heading))
+            SectionHeading(title = stringResource(R.string.settings_section_appearance_typography))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 2)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Always-visible collapsible header showing active palette swatch & summary
@@ -675,13 +707,182 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // Section 3: Keypad & Interaction Feel
+            // Card 1 of 2 in Appearance & Typography: App Font Picker Dropdown
+            val fontOptions = listOf(
+                AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
+                AppFontFamily.GOOGLE_SANS to stringResource(R.string.settings_font_google_sans),
+                AppFontFamily.GOOGLE_SANS_TEXT to stringResource(R.string.settings_font_google_sans_text),
+                AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
+                AppFontFamily.ROBOTO to stringResource(R.string.settings_font_roboto),
+                AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
+                AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
+            )
+            val activeFontLabel = fontOptions
+                .firstOrNull { it.first == themePreferences.fontFamily }
+                ?.second
+                ?: stringResource(R.string.settings_font_inter)
+
+            Surface(
+                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 2)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                isFontExpanded = !isFontExpanded
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_font_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = activeFontLabel,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = resolveAppFontFamily(themePreferences.fontFamily),
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer { rotationZ = fontChevronRotation },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isFontExpanded,
+                        enter = expandVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) + fadeIn(tween(180)),
+                        exit = shrinkVertically(
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        ) + fadeOut(tween(130)),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            fontOptions.forEachIndexed { idx, (font, label) ->
+                                val isSelected = themePreferences.fontFamily == font
+                                val optionShape = ExpressiveShapeDefaults.byIndex(
+                                    index = idx,
+                                    size = fontOptions.size,
+                                    outerCorner = 16.dp,
+                                    innerCorner = 6.dp,
+                                )
+                                val previewFamily = remember(font) { resolveAppFontFamily(font) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(optionShape)
+                                        .background(
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceContainerLow
+                                            },
+                                        )
+                                        .clickable {
+                                            if (themePreferences.hapticsEnabled) {
+                                                haptic.performHapticFeedback(
+                                                    HapticFeedbackType.TextHandleMove,
+                                                )
+                                            }
+                                            isFontExpanded = false
+                                            if (!isSelected) {
+                                                onSelectFontFamily(font)
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontFamily = previewFamily,
+                                                fontWeight = if (isSelected) {
+                                                    FontWeight.SemiBold
+                                                } else {
+                                                    FontWeight.Medium
+                                                },
+                                            ),
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                        Text(
+                                            text = "123 + 45 = 168 · sin(π/2)",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = previewFamily,
+                                            ),
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            }
+
+            // Section 2: Display & Keypad
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = geometryHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 6: Key Corner Roundness Slider
+                // Card 0 of 5: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -714,12 +915,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 6: Tonal Key Outlines toggle
+                // Card 1 of 5: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -728,12 +929,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 6: Tactile Haptic Feedback toggle
+                // Card 2 of 5: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -742,12 +943,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 6: Display Undo / Redo symbolic buttons toggle
+                // Card 3 of 5: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -756,12 +957,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 6: Display Copy / Paste symbolic buttons toggle
+                // Card 4 of 5: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -769,35 +970,414 @@ fun SettingsBottomSheet(
                         onToggleShowCopyPasteButtons(enabled)
                     },
                 )
-
-                // Card 5 of 6: Keep Screen On toggle
-                ExpressivePreferenceSwitchCard(
-                    title = stringResource(R.string.settings_keep_screen_on_title),
-                    subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
-                    checked = themePreferences.keepScreenOn,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
-                    onCheckedChange = { enabled ->
-                        if (themePreferences.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onToggleKeepScreenOn(enabled)
-                    },
-                )
             }
 
-            // Section 4: Region & Number Formatting
+            // Section 3: Calculation & Formatting
             Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = languageHeading)
+            SectionHeading(title = stringResource(R.string.settings_section_calculation))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 5: App Language Selector
+                // Card 0 of 4: Display Precision Selector (Auto / 4 / 6 / 8 / 12 digits)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Text(
+                            text = stringResource(R.string.settings_precision_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_precision_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val precisionOptions = listOf(
+                                DisplayPrecisionPreset.AUTO to stringResource(R.string.settings_precision_auto),
+                                DisplayPrecisionPreset.DIGITS_4 to "4",
+                                DisplayPrecisionPreset.DIGITS_6 to "6",
+                                DisplayPrecisionPreset.DIGITS_8 to "8",
+                                DisplayPrecisionPreset.DIGITS_12 to "12",
+                            )
+                            precisionOptions.forEach { (preset, label) ->
+                                ExpressiveSegmentPill(
+                                    label = label,
+                                    selected = themePreferences.displayPrecision == preset,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        onSelectDisplayPrecision(preset)
+                                    },
+                                    modifier = Modifier.weight(if (preset == DisplayPrecisionPreset.AUTO) 1.35f else 1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 1 of 4: Output Number Format Selector (1,234.56 vs 1.234,56)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = numFormatTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = numFormatSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = numFormatDot,
+                                selected = themePreferences.numberFormatStyle ==
+                                    NumberFormatStyle.DOT_DECIMAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectNumberFormatStyle(NumberFormatStyle.DOT_DECIMAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = numFormatComma,
+                                selected = themePreferences.numberFormatStyle ==
+                                    NumberFormatStyle.COMMA_DECIMAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectNumberFormatStyle(NumberFormatStyle.COMMA_DECIMAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 2 of 4: Multiplication Sign Selector (× vs *)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = mulSignTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = mulSignSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = mulSignCross,
+                                selected = themePreferences.multiplicationSignStyle ==
+                                    MultiplicationSignStyle.CROSS,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectMultiplicationSignStyle(MultiplicationSignStyle.CROSS)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = mulSignAsterisk,
+                                selected = themePreferences.multiplicationSignStyle ==
+                                    MultiplicationSignStyle.ASTERISK,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectMultiplicationSignStyle(
+                                        MultiplicationSignStyle.ASTERISK,
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                // Card 3 of 4: Percentage Behavior Selector (Relative vs Literal)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = pctModeTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = pctModeSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ExpressiveSegmentPill(
+                                label = pctModeRelative,
+                                selected = themePreferences.percentageMode ==
+                                    PercentageMode.RELATIVE,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectPercentageMode(PercentageMode.RELATIVE)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ExpressiveSegmentPill(
+                                label = pctModeLiteral,
+                                selected = themePreferences.percentageMode ==
+                                    PercentageMode.LITERAL,
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onSelectPercentageMode(PercentageMode.LITERAL)
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 4: Navigation & Modes (Collapsible grouped cards)
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_navigation))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 2: Keypad Modes Dropdown
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 2)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    isKeypadModesExpanded = !isKeypadModesExpanded
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_section_keypad_modes),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_keypad_modes_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = keypadModesChevronRotation },
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = isKeypadModesExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ) + fadeIn(tween(180)),
+                            exit = shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ) + fadeOut(tween(130)),
+                        ) {
+                            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                                KeypadModesReorderSection(
+                                    themePreferences = themePreferences,
+                                    onReorderModes = onReorderKeypadModes,
+                                    onToggleModeEnabled = onToggleKeypadModeEnabled,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 1 of 2: Bottom Navigation Tabs Dropdown
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 2)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    isTabsExpanded = !isTabsExpanded
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_section_tabs),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_tabs_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = tabsChevronRotation },
+                                )
+                            }
+                        }
+                        AnimatedVisibility(
+                            visible = isTabsExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ) + fadeIn(tween(180)),
+                            exit = shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ) + fadeOut(tween(130)),
+                        ) {
+                            Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                                NavigationTabsReorderSection(
+                                    themePreferences = themePreferences,
+                                    allPlugins = registeredFeatures,
+                                    onReorderTabs = onReorderTabs,
+                                    onToggleTabEnabled = onToggleTabEnabled,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 5: System & Data (Language, Keep Screen On, Session Backup)
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_system_data))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 3: App Language Dropdown
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 3)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         val languageOptions = listOf(
                             AppLanguageMode.SYSTEM to langSystem,
                             AppLanguageMode.ENGLISH to langEn,
@@ -898,8 +1478,10 @@ fun SettingsBottomSheet(
                                                         HapticFeedbackType.TextHandleMove,
                                                     )
                                                 }
-                                                onSelectLanguageMode(mode)
                                                 isLanguageExpanded = false
+                                                if (!isSelected) {
+                                                    onSelectLanguageMode(mode)
+                                                }
                                             }
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -935,336 +1517,102 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 4: Output Number Format Selector (1,234.56 vs 1.234,56)
+                // Card 1 of 3: Keep Screen On toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_keep_screen_on_title),
+                    subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
+                    checked = themePreferences.keepScreenOn,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleKeepScreenOn(enabled)
+                    },
+                )
+
+                // Card 2 of 3: Session Backup (Export / Import JSON)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = numFormatTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = numFormatSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_section_backup),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_backup_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            ExpressiveSegmentPill(
-                                label = numFormatDot,
-                                selected = themePreferences.numberFormatStyle ==
-                                    NumberFormatStyle.DOT_DECIMAL,
+                            FilledTonalButton(
                                 onClick = {
                                     if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
-                                    onSelectNumberFormatStyle(NumberFormatStyle.DOT_DECIMAL)
+                                    onExportSessionBackup()
                                 },
+                                shape = PillShape,
                                 modifier = Modifier.weight(1f),
-                            )
-                            ExpressiveSegmentPill(
-                                label = numFormatComma,
-                                selected = themePreferences.numberFormatStyle ==
-                                    NumberFormatStyle.COMMA_DECIMAL,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelectNumberFormatStyle(NumberFormatStyle.COMMA_DECIMAL)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                // Card 2 of 5: Multiplication Sign Selector (× vs *)
-                Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = mulSignTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = mulSignSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ExpressiveSegmentPill(
-                                label = mulSignCross,
-                                selected = themePreferences.multiplicationSignStyle ==
-                                    MultiplicationSignStyle.CROSS,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelectMultiplicationSignStyle(MultiplicationSignStyle.CROSS)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            ExpressiveSegmentPill(
-                                label = mulSignAsterisk,
-                                selected = themePreferences.multiplicationSignStyle ==
-                                    MultiplicationSignStyle.ASTERISK,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelectMultiplicationSignStyle(
-                                        MultiplicationSignStyle.ASTERISK,
-                                    )
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                // Card 3 of 5: Percentage Behavior Selector (Relative vs Literal)
-                Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = pctModeTitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = pctModeSubtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ExpressiveSegmentPill(
-                                label = pctModeRelative,
-                                selected = themePreferences.percentageMode ==
-                                    PercentageMode.RELATIVE,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelectPercentageMode(PercentageMode.RELATIVE)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                            ExpressiveSegmentPill(
-                                label = pctModeLiteral,
-                                selected = themePreferences.percentageMode ==
-                                    PercentageMode.LITERAL,
-                                onClick = {
-                                    if (themePreferences.hapticsEnabled) {
-                                        haptic.performHapticFeedback(
-                                            HapticFeedbackType.TextHandleMove,
-                                        )
-                                    }
-                                    onSelectPercentageMode(PercentageMode.LITERAL)
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                // Card 4 of 5: Display Precision Selector (Auto / 4 / 6 / 8 / 12 digits)
-                Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_precision_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_precision_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            val precisionOptions = listOf(
-                                DisplayPrecisionPreset.AUTO to stringResource(R.string.settings_precision_auto),
-                                DisplayPrecisionPreset.DIGITS_4 to "4",
-                                DisplayPrecisionPreset.DIGITS_6 to "6",
-                                DisplayPrecisionPreset.DIGITS_8 to "8",
-                                DisplayPrecisionPreset.DIGITS_12 to "12",
-                            )
-                            precisionOptions.forEach { (preset, label) ->
-                                ExpressiveSegmentPill(
-                                    label = label,
-                                    selected = themePreferences.displayPrecision == preset,
-                                    onClick = {
-                                        if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove,
-                                            )
-                                        }
-                                        onSelectDisplayPrecision(preset)
-                                    },
-                                    modifier = Modifier.weight(if (preset == DisplayPrecisionPreset.AUTO) 1.35f else 1f),
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ExportBackup,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
                                 )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.settings_backup_export))
+                            }
+                            FilledTonalButton(
+                                onClick = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onImportSessionBackup()
+                                },
+                                shape = PillShape,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ImportBackup,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.settings_backup_import))
                             }
                         }
                     }
                 }
             }
 
-            // Section 5: Keypad Modes (Drag-to-reorder & toggle)
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = stringResource(R.string.settings_section_keypad_modes))
-            Text(
-                text = stringResource(R.string.settings_keypad_modes_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            KeypadModesReorderSection(
-                themePreferences = themePreferences,
-                onReorderModes = onReorderKeypadModes,
-                onToggleModeEnabled = onToggleKeypadModeEnabled,
-            )
-
-            // Section 6: Bottom Navigation Tabs (Drag-to-reorder & toggle)
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = stringResource(R.string.settings_section_tabs))
-            Text(
-                text = stringResource(R.string.settings_tabs_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            NavigationTabsReorderSection(
-                themePreferences = themePreferences,
-                allPlugins = registeredFeatures,
-                onReorderTabs = onReorderTabs,
-                onToggleTabEnabled = onToggleTabEnabled,
-            )
-
-            // Section 7: Session Backup (Export / Import JSON)
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = stringResource(R.string.settings_section_backup))
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_backup_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FilledTonalButton(
-                            onClick = {
-                                if (themePreferences.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onExportSessionBackup()
-                            },
-                            shape = PillShape,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = GeekulatorIcons.ExportBackup,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = stringResource(R.string.settings_backup_export))
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                if (themePreferences.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onImportSessionBackup()
-                            },
-                            shape = PillShape,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = GeekulatorIcons.ImportBackup,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = stringResource(R.string.settings_backup_import))
-                        }
-                    }
-                }
-            }
-
-            // Reset to Defaults button
+            // Footer: App Version + Reset to Defaults button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 18.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(top = 6.dp, bottom = 18.dp, start = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = AppVersion.current.displayTag,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                )
                 FilledTonalButton(
                     onClick = {
                         if (themePreferences.hapticsEnabled) {

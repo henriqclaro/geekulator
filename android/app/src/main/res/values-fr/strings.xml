@@ -906,4 +906,20 @@
     <string name="settings_backup_export_success">Sauvegarde exportée</string>
     <string name="settings_backup_import_success">Sauvegarde importée</string>
     <string name="settings_backup_error">Impossible de traiter le fichier de sauvegarde</string>
+
+    <!-- Sélecteur de Police, Sections Refactorisées et Écran de Chargement -->
+    <string name="settings_section_appearance_typography">Apparence et Typographie</string>
+    <string name="settings_section_calculation">Calcul et Formatage</string>
+    <string name="settings_section_navigation">Navigation et Modes</string>
+    <string name="settings_section_system_data">Système et Données</string>
+    <string name="settings_font_title">Police de l\'application</string>
+    <string name="settings_font_inter">Inter</string>
+    <string name="settings_font_google_sans">Google Sans</string>
+    <string name="settings_font_google_sans_text">Google Sans Text</string>
+    <string name="settings_font_google_sans_flex">Google Sans Flex (Arrondie)</string>
+    <string name="settings_font_roboto">Roboto</string>
+    <string name="settings_font_rubik">Rubik</string>
+    <string name="settings_font_device_default">Par défaut de l\'appareil</string>
+    <string name="loading_applying_font">Application de la police…</string>
+    <string name="loading_applying_language">Application de la langue…</string>
 </resources>

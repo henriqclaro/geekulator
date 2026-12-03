@@ -906,4 +906,20 @@
     <string name="settings_backup_export_success">Sitzungs-Backup exportiert</string>
     <string name="settings_backup_import_success">Sitzungs-Backup importiert</string>
     <string name="settings_backup_error">Backup-Datei konnte nicht verarbeitet werden</string>
+
+    <!-- Schriftart-Auswahl, Überarbeitete Kategorien & Ladebildschirm -->
+    <string name="settings_section_appearance_typography">Darstellung &amp; Typografie</string>
+    <string name="settings_section_calculation">Berechnung &amp; Formatierung</string>
+    <string name="settings_section_navigation">Navigation &amp; Modi</string>
+    <string name="settings_section_system_data">System &amp; Daten</string>
+    <string name="settings_font_title">App-Schriftart</string>
+    <string name="settings_font_inter">Inter</string>
+    <string name="settings_font_google_sans">Google Sans</string>
+    <string name="settings_font_google_sans_text">Google Sans Text</string>
+    <string name="settings_font_google_sans_flex">Google Sans Flex (Abgerundet)</string>
+    <string name="settings_font_roboto">Roboto</string>
+    <string name="settings_font_rubik">Rubik</string>
+    <string name="settings_font_device_default">Gerätestandard</string>
+    <string name="loading_applying_font">Schriftart wird angewendet…</string>
+    <string name="loading_applying_language">Sprache wird angewendet…</string>
 </resources>

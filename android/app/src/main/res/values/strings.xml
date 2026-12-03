@@ -906,4 +906,20 @@
     <string name="settings_backup_export_success">Session backup exported</string>
     <string name="settings_backup_import_success">Session backup imported</string>
     <string name="settings_backup_error">Could not process backup file</string>
+
+    <!-- App Font Picker, Refactored Settings Sections & Loading Overlay -->
+    <string name="settings_section_appearance_typography">Appearance &amp; Typography</string>
+    <string name="settings_section_calculation">Calculation &amp; Formatting</string>
+    <string name="settings_section_navigation">Navigation &amp; Modes</string>
+    <string name="settings_section_system_data">System &amp; Data</string>
+    <string name="settings_font_title">App font</string>
+    <string name="settings_font_inter">Inter</string>
+    <string name="settings_font_google_sans">Google Sans</string>
+    <string name="settings_font_google_sans_text">Google Sans Text</string>
+    <string name="settings_font_google_sans_flex">Google Sans Flex (Rounded)</string>
+    <string name="settings_font_roboto">Roboto</string>
+    <string name="settings_font_rubik">Rubik</string>
+    <string name="settings_font_device_default">Device default</string>
+    <string name="loading_applying_font">Applying font…</string>
+    <string name="loading_applying_language">Applying language…</string>
 </resources>

@@ -10,6 +10,7 @@ import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
 import com.geekulator.app.data.repository.SessionBackupCodec
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
@@ -1773,6 +1774,13 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(keepScreenOn = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setKeepScreenOn(enabled)
+        }
+    }
+
+    fun onSetFontFamily(fontFamily: AppFontFamily) {
+        _themePreferences.update { it.copy(fontFamily = fontFamily) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setFontFamily(fontFamily)
         }
     }
 

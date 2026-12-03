@@ -63,6 +63,16 @@ enum class DisplayPrecisionPreset(val digits: Int) {
     DIGITS_12(12),
 }
 
+enum class AppFontFamily {
+    INTER,
+    GOOGLE_SANS,
+    GOOGLE_SANS_TEXT,
+    GOOGLE_SANS_FLEX,
+    ROBOTO,
+    RUBIK,
+    DEVICE_DEFAULT,
+}
+
 enum class MotionBounceMode(
     val pressedScale: Float,
     val dampingRatio: Float,
@@ -99,6 +109,7 @@ data class UserThemePreferences(
     val hapticsEnabled: Boolean = true,
     val showUndoRedoButtons: Boolean = true,
     val showCopyPasteButtons: Boolean = false,
+    val fontFamily: AppFontFamily = AppFontFamily.INTER,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,

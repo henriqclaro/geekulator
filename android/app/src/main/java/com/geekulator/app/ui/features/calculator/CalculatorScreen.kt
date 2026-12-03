@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
@@ -172,6 +173,7 @@ fun CalculatorScreen(
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    onSelectFontFamily: (AppFontFamily) -> Unit = {},
     onExportSessionBackup: () -> Unit = {},
     onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
@@ -405,6 +407,7 @@ fun CalculatorScreen(
             onToggleShowCopyPasteButtons = onToggleShowCopyPasteButtons,
             onSelectDisplayPrecision = onSelectDisplayPrecision,
             onToggleKeepScreenOn = onToggleKeepScreenOn,
+            onSelectFontFamily = onSelectFontFamily,
             onExportSessionBackup = onExportSessionBackup,
             onImportSessionBackup = onImportSessionBackup,
             onSelectLanguageMode = onSelectLanguageMode,
