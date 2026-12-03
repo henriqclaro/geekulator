@@ -1,6 +1,8 @@
 package com.geekulator.app
 
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -62,23 +65,9 @@ class MainActivity : AppCompatActivity() {
             )
             val ioScope = rememberCoroutineScope()
             var transitionOverlayReason by remember {
-                mutableStateOf(
-                    if (System.currentTimeMillis() < pendingLanguageOverlayUntilMs) {
-                        AppTransitionOverlayReason.LANGUAGE
-                    } else {
-                        null
-                    },
-                )
+                mutableStateOf<AppTransitionOverlayReason?>(null)
             }
-
-            LaunchedEffect(Unit) {
-                val remaining = pendingLanguageOverlayUntilMs - System.currentTimeMillis()
-                if (remaining > 0L) {
-                    delay(remaining)
-                    pendingLanguageOverlayUntilMs = 0L
-                    transitionOverlayReason = null
-                }
-            }
+            var transitionTargetLocaleTag by remember { mutableStateOf<String?>(null) }
 
             LaunchedEffect(themePreferences.keepScreenOn) {
                 if (themePreferences.keepScreenOn) {
@@ -190,16 +179,13 @@ class MainActivity : AppCompatActivity() {
                     },
                     onSelectLanguageMode = { mode ->
                         ioScope.launch {
+                            transitionTargetLocaleTag = mode.localeTag
                             transitionOverlayReason = AppTransitionOverlayReason.LANGUAGE
-                            pendingLanguageOverlayUntilMs = System.currentTimeMillis() + 950L
-                            delay(280L)
+                            delay(240L)
                             calculatorViewModel.onSetLanguageMode(mode)
                             applyAppLanguage(mode)
-                            delay(550L)
-                            if (transitionOverlayReason == AppTransitionOverlayReason.LANGUAGE) {
-                                pendingLanguageOverlayUntilMs = 0L
-                                transitionOverlayReason = null
-                            }
+                            delay(520L)
+                            transitionOverlayReason = null
                         }
                     },
                     onSelectNumberFormatStyle = calculatorViewModel::onSetNumberFormatStyle,
@@ -264,9 +250,19 @@ class MainActivity : AppCompatActivity() {
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,
                 )
 
-                FullscreenExpressiveLoadingOverlay(reason = transitionOverlayReason)
+                FullscreenExpressiveLoadingOverlay(
+                    reason = transitionOverlayReason,
+                    targetLocaleTag = transitionTargetLocaleTag,
+                )
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val contentRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content)
+        val composeView = contentRoot?.getChildAt(0) as? ComposeView
+        composeView?.dispatchConfigurationChanged(newConfig)
     }
 
     private fun applyAppLanguage(mode: AppLanguageMode) {
@@ -276,11 +272,6 @@ class MainActivity : AppCompatActivity() {
             LocaleListCompat.forLanguageTags(mode.localeTag)
         }
         AppCompatDelegate.setApplicationLocales(locales)
-    }
-
-    companion object {
-        @Volatile
-        private var pendingLanguageOverlayUntilMs: Long = 0L
     }
 }
 

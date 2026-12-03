@@ -1,11 +1,9 @@
 package com.geekulator.app.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
@@ -13,81 +11,73 @@ import com.geekulator.app.domain.model.AppFontFamily
 
 const val TABULAR_NUMERALS_FEATURE = "tnum"
 
-@OptIn(ExperimentalTextApi::class)
-private fun variableFontFamily(
-    resId: Int,
-    vararg extraSettings: FontVariation.Setting,
-): FontFamily {
-    val weights = listOf(
-        FontWeight.Normal,
-        FontWeight.Medium,
-        FontWeight.SemiBold,
-        FontWeight.Bold,
-    )
-    return FontFamily(
-        weights.map { weight ->
-            Font(
-                resId = resId,
-                weight = weight,
-                variationSettings = FontVariation.Settings(
-                    FontVariation.weight(weight.weight),
-                    *extraSettings,
-                ),
-            )
-        },
-    )
-}
+private fun staticFontFamily(
+    regular: Int,
+    medium: Int,
+    semiBold: Int,
+    bold: Int,
+): FontFamily = FontFamily(
+    Font(resId = regular, weight = FontWeight.Normal),
+    Font(resId = medium, weight = FontWeight.Medium),
+    Font(resId = semiBold, weight = FontWeight.SemiBold),
+    Font(resId = bold, weight = FontWeight.Bold),
+)
 
-@OptIn(ExperimentalTextApi::class)
 private val InterFontFamily: FontFamily by lazy {
-    variableFontFamily(R.font.inter_var)
-}
-
-@OptIn(ExperimentalTextApi::class)
-private val GoogleSansFontFamily: FontFamily by lazy {
-    // Google Sans Display/Standard master uses optical size opsz = 18
-    variableFontFamily(
-        R.font.google_sans_var,
-        FontVariation.Setting("opsz", 18f),
+    staticFontFamily(
+        regular = R.font.inter_regular,
+        medium = R.font.inter_medium,
+        semiBold = R.font.inter_semibold,
+        bold = R.font.inter_bold,
     )
 }
 
-@OptIn(ExperimentalTextApi::class)
-private val GoogleSansTextFontFamily: FontFamily by lazy {
-    // Google Sans Text is encoded in the Google Sans variable master at optical size opsz = 17
-    variableFontFamily(
-        R.font.google_sans_var,
-        FontVariation.Setting("opsz", 17f),
-    )
-}
-
-@OptIn(ExperimentalTextApi::class)
-private val GoogleSansFlexRoundedFontFamily: FontFamily by lazy {
-    // Google Sans Flex with maximum roundness axis (ROND = 100) matching Google Calculator
-    variableFontFamily(
-        R.font.google_sans_flex_var,
-        FontVariation.Setting("ROND", 100f),
-        FontVariation.Setting("opsz", 18f),
-    )
-}
-
-@OptIn(ExperimentalTextApi::class)
-private val RobotoFontFamily: FontFamily by lazy {
-    variableFontFamily(R.font.roboto_var)
-}
-
-@OptIn(ExperimentalTextApi::class)
 private val RubikFontFamily: FontFamily by lazy {
-    variableFontFamily(R.font.rubik_var)
+    // Baked at boosted weights (500 / 600 / 700 / 800) for crisp legibility on dense keys
+    staticFontFamily(
+        regular = R.font.rubik_regular,
+        medium = R.font.rubik_medium,
+        semiBold = R.font.rubik_semibold,
+        bold = R.font.rubik_bold,
+    )
+}
+
+private val GoogleSansFontFamily: FontFamily by lazy {
+    // Baked at optical size opsz = 18 (Google Sans Display/Standard)
+    staticFontFamily(
+        regular = R.font.google_sans_regular,
+        medium = R.font.google_sans_medium,
+        semiBold = R.font.google_sans_semibold,
+        bold = R.font.google_sans_bold,
+    )
+}
+
+private val GoogleSansTextFontFamily: FontFamily by lazy {
+    // Baked at optical size opsz = 17 (Google Sans Text)
+    staticFontFamily(
+        regular = R.font.google_sans_text_regular,
+        medium = R.font.google_sans_text_medium,
+        semiBold = R.font.google_sans_text_semibold,
+        bold = R.font.google_sans_text_bold,
+    )
+}
+
+private val GoogleSansFlexRoundedFontFamily: FontFamily by lazy {
+    // Baked at maximum roundness axis (ROND = 100, opsz = 18) matching Google Calculator
+    staticFontFamily(
+        regular = R.font.google_sans_flex_regular,
+        medium = R.font.google_sans_flex_medium,
+        semiBold = R.font.google_sans_flex_semibold,
+        bold = R.font.google_sans_flex_bold,
+    )
 }
 
 fun resolveAppFontFamily(appFont: AppFontFamily): FontFamily = when (appFont) {
     AppFontFamily.INTER -> InterFontFamily
+    AppFontFamily.RUBIK -> RubikFontFamily
     AppFontFamily.GOOGLE_SANS -> GoogleSansFontFamily
     AppFontFamily.GOOGLE_SANS_TEXT -> GoogleSansTextFontFamily
     AppFontFamily.GOOGLE_SANS_FLEX -> GoogleSansFlexRoundedFontFamily
-    AppFontFamily.ROBOTO -> RobotoFontFamily
-    AppFontFamily.RUBIK -> RubikFontFamily
     AppFontFamily.DEVICE_DEFAULT -> FontFamily.Default
 }
 

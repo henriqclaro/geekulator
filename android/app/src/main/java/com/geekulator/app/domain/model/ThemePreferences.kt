@@ -65,11 +65,10 @@ enum class DisplayPrecisionPreset(val digits: Int) {
 
 enum class AppFontFamily {
     INTER,
+    RUBIK,
     GOOGLE_SANS,
     GOOGLE_SANS_TEXT,
     GOOGLE_SANS_FLEX,
-    ROBOTO,
-    RUBIK,
     DEVICE_DEFAULT,
 }
 

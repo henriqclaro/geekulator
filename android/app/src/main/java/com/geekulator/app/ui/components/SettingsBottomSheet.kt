@@ -342,11 +342,11 @@ fun SettingsBottomSheet(
             SectionHeading(title = stringResource(R.string.settings_section_appearance_typography))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 2)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 4)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Always-visible collapsible header showing active palette swatch & summary
@@ -707,14 +707,13 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // Card 1 of 2 in Appearance & Typography: App Font Picker Dropdown
+            // Card 1 of 4 in Appearance & Typography: App Font Picker Dropdown
             val fontOptions = listOf(
                 AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
+                AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
                 AppFontFamily.GOOGLE_SANS to stringResource(R.string.settings_font_google_sans),
                 AppFontFamily.GOOGLE_SANS_TEXT to stringResource(R.string.settings_font_google_sans_text),
                 AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
-                AppFontFamily.ROBOTO to stringResource(R.string.settings_font_roboto),
-                AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
                 AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
             )
             val activeFontLabel = fontOptions
@@ -723,11 +722,11 @@ fun SettingsBottomSheet(
                 ?: stringResource(R.string.settings_font_inter)
 
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2),
+                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 2)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 4)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -874,15 +873,9 @@ fun SettingsBottomSheet(
                     }
                 }
             }
-            }
-
-            // Section 2: Display & Keypad
-            Spacer(modifier = Modifier.height(6.dp))
-            SectionHeading(title = geometryHeading)
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 5: Key Corner Roundness Slider
+                // Card 2 of 4 in Appearance & Typography: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -915,12 +908,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 5: Tonal Key Outlines toggle
+                // Card 3 of 4 in Appearance & Typography: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -928,13 +921,18 @@ fun SettingsBottomSheet(
                         onToggleShowKeyBorders(enabled)
                     },
                 )
+            }
 
-                // Card 2 of 5: Tactile Haptic Feedback toggle
+            // Section 2: Interaction & Display
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_interaction_display))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Card 0 of 3: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -943,12 +941,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 5: Display Undo / Redo symbolic buttons toggle
+                // Card 1 of 3: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -957,12 +955,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 5: Display Copy / Paste symbolic buttons toggle
+                // Card 2 of 3: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

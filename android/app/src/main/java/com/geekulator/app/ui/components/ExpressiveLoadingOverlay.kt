@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -26,12 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.geekulator.app.R
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 enum class AppTransitionOverlayReason {
@@ -43,18 +47,26 @@ enum class AppTransitionOverlayReason {
  * Full-screen Material 3 Expressive loading overlay using [ContainedLoadingIndicator]
  * (official expressive polygon morphing animation) displayed above all sheets and system bars
  * when switching the app font or language.
+ *
+ * When switching languages, [targetLocaleTag] pre-resolves the loading message in the target
+ * locale immediately so the text never flashes or changes mid-transition.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FullscreenExpressiveLoadingOverlay(
     reason: AppTransitionOverlayReason?,
+    targetLocaleTag: String? = null,
 ) {
+    val context = LocalContext.current
+    val baseConfig = LocalConfiguration.current
     var retainedReason by remember { mutableStateOf(reason) }
+    var retainedLocaleTag by remember { mutableStateOf(targetLocaleTag) }
     var dialogMounted by remember { mutableStateOf(reason != null) }
 
-    LaunchedEffect(reason) {
+    LaunchedEffect(reason, targetLocaleTag) {
         if (reason != null) {
             retainedReason = reason
+            retainedLocaleTag = targetLocaleTag
             dialogMounted = true
         } else if (dialogMounted) {
             delay(220L)
@@ -65,9 +77,23 @@ fun FullscreenExpressiveLoadingOverlay(
     if (!dialogMounted) return
 
     val activeReason = reason ?: retainedReason ?: return
+    val activeLocaleTag = if (reason != null) targetLocaleTag else retainedLocaleTag
     val message = when (activeReason) {
         AppTransitionOverlayReason.FONT -> stringResource(R.string.loading_applying_font)
-        AppTransitionOverlayReason.LANGUAGE -> stringResource(R.string.loading_applying_language)
+        AppTransitionOverlayReason.LANGUAGE -> {
+            remember(activeLocaleTag, baseConfig, context) {
+                val targetLocale = if (activeLocaleTag.isNullOrBlank()) {
+                    Locale.getDefault()
+                } else {
+                    Locale.forLanguageTag(activeLocaleTag)
+                }
+                val localizedConfig = Configuration(baseConfig).apply {
+                    setLocale(targetLocale)
+                }
+                context.createConfigurationContext(localizedConfig)
+                    .getString(R.string.loading_applying_language)
+            }
+        }
     }
 
     Dialog(

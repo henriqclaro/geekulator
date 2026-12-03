@@ -909,6 +909,7 @@
 
     <!-- Selector de Fuente, Secciones Refactorizadas y Pantalla de Carga -->
     <string name="settings_section_appearance_typography">Apariencia y Tipografía</string>
+    <string name="settings_section_interaction_display">Interacción y Pantalla</string>
     <string name="settings_section_calculation">Cálculo y Formato</string>
     <string name="settings_section_navigation">Navegación y Modos</string>
     <string name="settings_section_system_data">Sistema y Datos</string>
@@ -917,7 +918,6 @@
     <string name="settings_font_google_sans">Google Sans</string>
     <string name="settings_font_google_sans_text">Google Sans Text</string>
     <string name="settings_font_google_sans_flex">Google Sans Flex (Redondeada)</string>
-    <string name="settings_font_roboto">Roboto</string>
     <string name="settings_font_rubik">Rubik</string>
     <string name="settings_font_device_default">Predeterminada del dispositivo</string>
     <string name="loading_applying_font">Aplicando fuente…</string>
