@@ -1,125 +1,229 @@
-# Geekulator
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/banner-light.svg" />
+    <img src="docs/readme/banner-dark.svg" width="880" alt="Geekulator: Offline Scientific, Symbolic, Matrix & Graphing Calculator for Android" />
+  </picture>
+</p>
 
-**Geekulator** é uma calculadora científica, simbólica, matricial, estatística, gráfica, de conversão de unidades e de fórmulas de física e matemática para Android, projetada para operar **100% offline**.
+<div align="center">
 
-Todo o processamento matemático — incluindo aritmética de precisão arbitrária, parser tolerante a falhas, CAS simbólico determinístico, análise dimensional inline, álgebra linear, cálculo numérico, estatística e amostragem adaptativa de gráficos 2D — é executado em **Rust puro** (`calc-core/`) e exposto para a interface Android em **Kotlin + Jetpack Compose** (`android/`) por meio do **Mozilla UniFFI**, sem código JNI manual e sem lógica matemática duplicada na camada de UI.
+**English** &nbsp;|&nbsp; [Português (Brasil)](README_BR.md)
 
----
+<br />
 
-## Principais Funcionalidades
+![Android API 26+](https://img.shields.io/badge/Android-API%2026+-3DDC84?style=for-the-badge&logo=android&logoColor=0B1C12)
+![Rust](https://img.shields.io/badge/Rust-Math%20Kernel-DEA584?style=for-the-badge&logo=rust&logoColor=1B130E)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=FFFFFF)
+![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
+![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
+![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-1.4.1-4F378B?style=for-the-badge)
 
-### 1. Calculadora Científica, Simbólica e Lógica
-- **Aritmética de Precisão Arbitrária:** frações racionais exatas e ponto flutuante de alta precisão (`dashu`), com controle configurável de precisão de exibição (`Auto`, `4`, `6`, `8` ou `12` dígitos significativos) e alternância entre formatos padrão, fração exata, notação científica, notação de engenharia (`ENG`) e fatoração em primos.
-- **Notação Natural em Linha:** suporte a multiplicação implícita, potências e raízes (`cos²(x)`, `cos^2(x)`), derivadas simbólicas e pontuais (`d/dx(...)`), integrais definidas e indefinidas (`∫(a, b) ... dx`, `∫ ... dx` com `+ C`), somatórios (`∑`), produtórios (`∏`), resolução de equações (`solve(...)`), combinatória e teoria dos números (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
-- **Lógica, Relações e Validação de Identidades:** operadores relacionais (`==`, `!=`, `<`, `<=`, `>`, `>=`), desigualdades encadeadas (`0 < x <= 10`), conectivos booleanos (`and`, `or`, `xor`, `not`), condicional `if(...)` e verificação simbólica de identidades algébricas, trigonométricas, hiperbólicas, exponenciais e logarítmicas (como `cosh(x) + senh(x) == e^x`).
-- **Números Complexos e Unidades Inline:** aritmética complexa em forma retangular e polar (`∠`), além de análise dimensional direta em expressões (ex.: `(120 km/h) to m/s`) com constantes físicas embutidas.
-- **Teclado Contextual 5x5 com Núcleo Invariante:** 21 teclas essenciais permanecem permanentemente ancoradas para preservar a memória muscular, enquanto a tecla de modo alterna entre os contextos **Científico**, **Complexos (`Im ∠`)**, **Cálculo (`∫ dx`)**, **Unidades (`SI`)** e **Lógico** (por toque, arraste ou menu flutuante). Inclui popups de variantes estilo Gboard com seleção por arraste, compositores dedicados para integrais, derivadas e séries, catálogo pesquisável (`...`) e preenchimento automático.
-- **Qualidade de Vida no Visor e Histórico:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões rápidos opcionais de Desfazer/Refazer e Copiar/Colar no visor, colagem por clique longo e gaveta de histórico expansível com fixação no topo, remoção por deslize para a esquerda, inserção rápida do resultado por deslize para a direita e escolha entre reutilizar a expressão ou inserir o resultado.
+</div>
 
-### 2. Gráficos 2D Interativos
-- Plotagem simultânea de múltiplas funções com amostragem adaptativa em Rust, detecção de assíntotas verticais, raízes, extremos locais e interseções.
-- Navegação fluida por gestos de pan e pinça (zoom), além de envio direto de antiderivadas e expressões simbólicas para o gráfico (`Plot 2D`).
-
-### 3. Matrizes e Álgebra Linear
-- Editor tabular para matrizes com cálculo de determinante (`det`), inversa (`inv`), transposta, traço, posto (`rank`), forma escalonada reduzida (`rref`), autovalores e operações aritméticas em precisão arbitrária.
-
-### 4. Estatística, Regressão e Distribuições
-- Tabela X/Y editável com importação rápida de conjuntos de dados (listas 1D ou pares 2D separados por espaço, vírgula, ponto e vírgula ou quebra de linha) e cópia do resumo estatístico formatado.
-- Estatísticas descritivas (média, mediana, desvio padrão amostral/populacional, variância, quartis, IQR, mínimo e máximo), regressões (linear, polinomial, exponencial, logarítmica e potência com coeficiente R²) e distribuições de probabilidade.
-
-### 5. Conversor de Unidades
-- Conversão bidirecional instantânea e comparação simultânea de todas as unidades em **16 categorias** físicas e digitais (armazenamento SI/IEC, taxa de dados, comprimento, massa, tempo, frequência, área, volume, velocidade, temperatura afim, pressão, energia, potência, força, ângulo e consumo de combustível).
-- Pesquisa inteligente de categorias por nome ou unidade e envio direto do valor convertido para o visor principal.
-
-### 6. Biblioteca de Fórmulas de Física e Matemática
-- Catálogo pesquisável com dezenas de fórmulas fechadas de Física e Matemática, com **isolamento simbólico interativo de variáveis** (reorganizando automaticamente a equação para qualquer variável alvo), entrada com unidades compatíveis, **favoritos** persistidos e faixa de **fórmulas recentes**.
-
-### 7. Personalização, Idiomas e Backup
-- Localização completa em 5 idiomas: **Português (Brasil)**, **Inglês**, **Espanhol**, **Francês** e **Alemão** (com troca instantânea sem recriação brusca da janela).
-- Reordenação e ativação/desativação dos modos de teclado e das abas de navegação.
-- Opção **Manter tela ligada** (`FLAG_KEEP_SCREEN_ON`) para sessões de estudo ou laboratório.
-- **Exportação e importação da sessão em JSON** (variáveis, funções salvas, modo angular e histórico com itens fixados) via Storage Access Framework.
+<p align="center">
+  <a href="#overview">Overview</a> &middot;
+  <a href="#workspaces">Workspaces</a> &middot;
+  <a href="#features">Features</a> &middot;
+  <a href="#material-3-expressive">Material 3 Expressive</a> &middot;
+  <a href="#architecture">Architecture</a> &middot;
+  <a href="#building">Building</a> &middot;
+  <a href="#credits-and-inspirations">Credits</a>
+</p>
 
 ---
 
-## Destaque: Material 3 Expressive
+<a id="overview"></a>
+## Overview
 
-A interface do Geekulator foi construída do zero seguindo os princípios do **Material 3 Expressive** e do **Material You**, priorizando tato, clareza hierárquica e movimento contínuo:
+**Geekulator** is an **offline-first** scientific, symbolic, matrix, statistical, graphing, unit-conversion, and physics/math formula calculator for Android.
 
-- **Material You e Estúdio de Temas:** suporte nativo a cores dinâmicas extraídas do papel de parede (`dynamicLightColorScheme` / `dynamicDarkColorScheme` no Android 12+), acompanhado de 13 paletas expressivas nomeadas, modos Claro/Escuro/Sistema, modo **AMOLED Pure Black**, 3 níveis de contraste (`Standard`, `Medium`, `High`) e controle de intensidade do matiz tonal nas superfícies.
-- **Profundidade Tonal com Matiz do Acento:** hierarquia visual baseada em degraus de superfície (`surfaceContainerLowest` a `surfaceContainerHighest`) suavemente tingidos pela cor primária ativa, com contornos tonais configuráveis e sem sombras artificiais.
-- **Geometria Posicional e Morphing ao Toque:** cartões empilhados, listas de histórico e configurações utilizam cantos posicionais agrupados (bordas externas generosas e divisões internas sutis), enquanto as teclas reagem com morphing de polígonos arredondados (`RoundedPolygon`) e escala elástica executada na fase de camada gráfica (`graphicsLayer`).
-- **Física de Molas e Transições Expressivas:** uso de `MaterialExpressiveTheme` com `MotionScheme.expressive()`, transições de eixo compartilhado entre catálogo e solucionador de fórmulas, barra de navegação flutuante retrátil com gestos contínuos e tela de carregamento em tela inteira com o **`ContainedLoadingIndicator`** oficial do Material 3 Expressive ao alternar fontes ou idiomas.
-- **Tipografia Offline com Algarismos Tabulares (`tnum`):** seletor de fontes 100% offline com instâncias estáticas otimizadas do Google Fonts — **Inter** (padrão), **Rubik** (peso reforçado), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (arredondamento máximo `ROND = 100`) e **Padrão do dispositivo** — todas preservando alinhamento tabular para números.
+All mathematical computation — arbitrary-precision arithmetic, fault-tolerant parsing, deterministic symbolic CAS, inline dimensional analysis, linear algebra, numerical calculus, statistics, and adaptive 2D graph sampling — runs inside a **100% pure Rust core** (`calc-core/`). The Android interface (`android/`) is built in **Kotlin + Jetpack Compose** and communicates with Rust through **Mozilla UniFFI** with zero manual JNI code and zero math evaluation in Kotlin.
+
+> [!NOTE]
+> **AI-Assisted Development Disclaimer:** This application was conceived, directed, tested, and iteratively refined by its author with **intensive assistance from Antigravity** (Google DeepMind's agentic coding assistant), which collaborated extensively on the Rust math kernel, UniFFI bridge, Jetpack Compose interface, automated test suites, and technical documentation.
 
 ---
 
-## Arquitetura do Repositório
+<a id="workspaces"></a>
+## Six Integrated Workspaces
+
+Geekulator organizes its capabilities into six focused workspaces accessible through a retractable, gesture-driven floating bottom dock:
+
+| Workspace | Core Capabilities |
+| :--- | :--- |
+| **Expression** | Arbitrary-precision scientific, complex, symbolic CAS, calculus, unit-aware, and logical/identity evaluation with a `5×5` invariant-core keypad and interactive history drawer. |
+| **Graphing 2D** | Multi-function adaptive 2D plotting with pan/pinch zoom, vertical asymptote handling, root/extrema/intersection detection, and direct `Plot 2D` transfer from symbolic results. |
+| **Matrix** | Tabular matrix editor supporting determinant (`det`), inverse (`inv`), transpose, trace, `rank`, reduced row echelon form (`rref`), eigenvalues, and arbitrary-precision arithmetic. |
+| **Statistics** | Editable X/Y dataset table with 1D/2D paste import, formatted summary copy, descriptive statistics, multi-model regressions (linear, polynomial, exponential, log, power with R²), and probability distributions. |
+| **Unit Converter** | Bidirectional 1-to-1 conversion and simultaneous all-units comparison across **16 physical and digital categories** (SI/IEC storage, data rates, affine temperatures, reciprocal fuel economy, and more) with unit-aware search. |
+| **Formulas** | Searchable Physics & Mathematics closed-form equation library featuring **interactive symbolic variable isolation**, unit-aware inputs, persisted **favorites**, and a **recent formulas** strip. |
+
+---
+
+<a id="features"></a>
+## Key Features
+
+### Scientific, Symbolic & Logical Engine
+- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with configurable display precision (`Auto`, `4`, `6`, `8`, `12` significant digits) and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering `ENG`**, **Prime Factors**, and **Polar Form**).
+- **Natural Inline Math Syntax:** implicit multiplication, superscript/caret powers (`cos²(x)`, `cos^2(x)`), symbolic and point derivatives (`d/dx(...)`), definite and indefinite integrals (`∫(a, b) ... dx`, `∫ ... dx` with `+ C`), summations (`∑`), products (`∏`), equation solving (`solve(...)`), combinatorics and number theory (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
+- **Logic, Relations & Identity Verification:** relational operators (`==`, `!=`, `<`, `<=`, `>`, `>=`), chained inequalities (`0 < x <= 10`), boolean connectives (`and`, `or`, `xor`, `not`), `if(...)`, and symbolic verification of algebraic, trigonometric, hyperbolic, exponential, and logarithmic identities (e.g., `cosh(x) + senh(x) == e^x`).
+- **Resource Guardrails & Cooperative Cancellation:** every evaluation runs off the main thread with hard AST/bit-length/step budgets and instant cooperative cancellation (`CancellationToken`) on new keystrokes.
+
+### Ergonomic `5×5` Contextual Keypad & Display QoL
+- **Invariant-Core `5×5` Grid:** 21 core keys (`0`–`9`, `.`, `%`, `+`, `−`, `×`, `÷`, `(`, `)`, `C`, `⌫`, `=`) stay permanently anchored across all modes for muscle memory.
+- **Synchronized Contextual Modes:** cycle or drag-scrub the mode key to switch contextual slots and the top chip strip in lockstep:
+
+| Mode | Contextual Grid Keys | Leading Chip Strip |
+| :--- | :--- | :--- |
+| **`Sci` (Scientific)** | `^` (`√`), `π` (`e`), `x` (`y`) | `sin`, `cos`, `tan`, `ln`, `log`, `√` |
+| **`Im ∠` (Complex)** | `^` (`π`), `∠` (`°`), `i` (`\|z\|`) | `re`, `im`, `conj`, `arg`, `\|z\|`, `polar` |
+| **`∫ dx` (Calculus)** | `^` (`√`), `;` (`=`), `x` (`y`) | `d/dx`, `∫`, `∑`, `∏`, `solve`, `expand` |
+| **`SI` (Units)** | `^` (`e`), `to` (`π`), `Ans` (`x`) | `km`, `m/s`, `N`, `J`, `W`, `c` |
+| **`Log` (Logic)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
+
+- **Three-Way Input Parity:** tap primary glyphs, swipe up for secondary glyphs, or long-press for Gboard-style drag-to-select variant popups; dedicated visual composers for integrals, derivatives, and series; searchable `...` symbol catalog with runnable examples.
+- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons on the display, long-press paste, and a pull-down interactive History drawer supporting **pin-to-top**, **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
+
+<details>
+<summary><strong>Natural Inline Syntax Examples</strong></summary>
+
+```text
+# Calculus & Symbolic CAS
+d/dx(x^3 * sin(x))
+d/dx(x^3 * sin(x)) | x = 2
+∫(0, π) sin(x) dx
+∫ x^2 * e^x dx
+∑(k = 1, 10) k^2
+solve(x^2 - 2 = 0, x)
+
+# Identities & Logic
+cosh(x) + senh(x) == e^x
+sin²(x) + cos²(x) == 1
+0 < 50 cm <= 1 m
+if(x > 0; sqrt(x); 0)
+
+# Units, Complex & Number Theory
+(120 km/h) to m/s
+(3 + 4i) * (2 ∠ 30°)
+lcm(12; 18) + gcd(48; 18)
+nCr(10; 3)
+```
+
+</details>
+
+### Customization, Localization & Portability
+- **5 Languages:** English, Português (Brasil), Español, Français, and Deutsch — switching live without Activity recreation flicker.
+- **Session Backup (JSON):** export and import variables, saved functions, angle mode, and pinned calculation history locally via Android's Storage Access Framework.
+- **Configurable Workspace:** reorder or toggle keypad modes and navigation tabs, toggle **Keep Screen On** (`FLAG_KEEP_SCREEN_ON`) for study or lab sessions, and configure decimal separators, multiplication sign (`×` vs `*`), and percentage behavior (`Relative` vs `Literal`).
+
+---
+
+<a id="material-3-expressive"></a>
+## Material 3 Expressive Craftsmanship
+
+Geekulator is built around **Material 3 Expressive** and **Material You** tokens, treating motion, shape, and typography as functional clarity rather than decoration:
+
+| Pillar | Implementation in Geekulator |
+| :--- | :--- |
+| **Material You & Theme Studio** | Native dynamic wallpaper colors (`dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+), 13 curated expressive palettes, Light/Dark/System appearance, **AMOLED Pure Black**, 3 contrast tiers (`Standard`, `Medium`, `High`), and adjustable surface tint strength. |
+| **Accent-Tinted Tonal Depth** | Elevated hierarchy built with Material 3 surface containers (`surfaceContainerLowest` through `surfaceContainerHighest`) subtly tinted with the active accent color and optional luminance key outlines. |
+| **Positional Geometry & Morphing** | Stacked settings, history, converter, and formula cards use positional grouped corners (`20–24dp` outer, `6dp` inner seams); keys morph via aspect-correct `RoundedPolygon` paths and spring-driven `graphicsLayer` press scaling. |
+| **Expressive Spring Motion** | Powered by `MaterialExpressiveTheme` + `MotionScheme.expressive()`, shared-axis transitions, gesture-driven morphing display-to-history drawer, and a fullscreen **`ContainedLoadingIndicator`** overlay when switching fonts or languages. |
+| **Offline Tabular Typography** | 100% offline Google Fonts statically baked with `tnum` (tabular numerals) — **Inter** (default), **Rubik** (boosted weights 500–800), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (`ROND = 100` maximum roundness), plus **Device Default**. |
+
+---
+
+<a id="architecture"></a>
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Jetpack Compose UI<br/>Material 3 Expressive"] -->|Discrete UI Events| VM["CalculatorViewModel<br/>UDF + StateFlow"]
+    VM -->|Dispatchers.Default + CancelToken| FFI["calc-ffi<br/>Mozilla UniFFI Bridge"]
+    FFI -->|Thread-Safe RwLock| KERNEL["math-kernel (Pure Rust)<br/>Parser, CAS, Units, Plot, LinAlg, Stats"]
+    VM <-->|Persistence| DB["Room DB + DataStore<br/>History, Session, Theme Prefs"]
+```
+
+<details>
+<summary><strong>Repository Layout</strong></summary>
 
 ```text
 geekulator/
 ├── calc-core/
 │   └── crates/
-│       ├── math-kernel/   # Motor matemático puro em Rust (sem dependências Android/FFI)
-│       ├── calc-ffi/      # Fronteira fina com Mozilla UniFFI e cancelamento cooperativo
-│       └── calc-cli/      # REPL local em linha de comando para testes rápidos
+│       ├── math-kernel/   # Pure Rust mathematical engine (zero Android/FFI deps)
+│       ├── calc-ffi/      # Thin Mozilla UniFFI boundary + cooperative cancellation
+│       └── calc-cli/      # Local CLI REPL for rapid testing & fuzzing
 ├── android/
-│   └── app/               # Aplicativo Android (Kotlin, Jetpack Compose, Room, DataStore)
+│   └── app/               # Kotlin + Jetpack Compose + Material 3 Expressive + Room + DataStore
+├── docs/
+│   └── readme/            # Light/dark adaptive SVG banners
 ├── scripts/
-│   ├── build-rust-android.sh          # Compilação cargo-ndk + geração de bindings UniFFI
-│   ├── bump-version.sh                # Sincronização centralizada de versão SemVer
-│   └── install-release-debug-signed.sh# Build release minificado, assinatura e instalação
-├── version.properties     # Fonte única de verdade da versão (Android + Cargo)
-├── AGENTS.md              # Diretrizes de arquitetura, qualidade e fluxo de trabalho
-├── DESIGN.md              # Especificação visual, cores, tipografia e animações
-└── UI_ARCHITECTURE.md     # Arquitetura espacial, teclado contextual e abas
+│   ├── build-rust-android.sh           # cargo-ndk + uniffi-bindgen automation
+│   ├── bump-version.sh                 # Centralized SemVer bumper (Android + Cargo)
+│   └── install-release-debug-signed.sh # Minified release build, sign & ADB install
+├── version.properties     # Single Source of Truth for app version
+├── AGENTS.md              # Engineering guardrails, DoD & Git workflow
+├── DESIGN.md              # Visual system, color tokens & motion specification
+└── UI_ARCHITECTURE.md     # Spatial layout, contextual keypad & workspace specs
 ```
 
-### Comandos Principais
+</details>
 
+---
+
+<a id="building"></a>
+## Building & Verification
+
+<details>
+<summary><strong>Prerequisites & Commands (Rust, UniFFI, Android)</strong></summary>
+
+### 1. Rust Math Kernel & FFI Checks
 ```bash
-# Testes, lint e formatação do motor Rust
 cd calc-core
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all -- --check
+```
 
-# Recompilar bibliotecas nativas (.so) e bindings Kotlin via UniFFI
+### 2. Cross-Compile Native Libraries & Generate UniFFI Kotlin Bindings
+Requires `cargo-ndk` and Android NDK targets (`aarch64-linux-android`, `x86_64-linux-android`):
+```bash
 ./scripts/build-rust-android.sh
+```
 
-# Compilar, testar e verificar lint do aplicativo Android
+### 3. Android Build, Unit Tests & Lint
+```bash
 cd android
 ./gradlew assembleDebug testDebugUnitTest lintDebug
 ```
 
+### 4. Local CLI REPL (No Emulator Needed)
+```bash
+cd calc-core
+cargo run -p calc-cli
+```
+
+</details>
+
 ---
 
-## Aviso sobre Desenvolvimento Assistido por IA
+<a id="credits-and-inspirations"></a>
+## Credits & Inspirations
 
-Este aplicativo foi idealizado, direcionado, testado e refinado de forma iterativa pelo seu autor com **auxílio intenso do Antigravity** (agente de desenvolvimento da Google DeepMind), que colaborou extensivamente na implementação do motor matemático em Rust, na ponte UniFFI, na interface em Jetpack Compose, na criação de testes automatizados e na documentação técnica.
+Geekulator builds upon and draws inspiration from outstanding open-source projects, developers, type designers, and libraries:
 
----
-
-## Créditos e Inspirações
-
-O Geekulator se apoia e se inspira no trabalho notável de diversos projetos open source, desenvolvedores e iniciativas de design:
-
-### Repositórios e Snippets de Design / UI
-- **[XDanfr/Aperture](https://github.com/XDanfr/Aperture)** — Inspiração direta e base conceitual para a hierarquia visual do Material 3 Expressive, o Estúdio de Temas, as paletas expressivas, os swatches tricolores (`ApertureThemeSwatch`) e o padrão de superfícies neutras com matiz do acento (`apertureNeutrals`).
-- **[T8RIN/ImageToolbox](https://github.com/T8RIN/ImageToolbox)** — Inspiração direta e base para os padrões de geometria posicional agrupada (`ShapeDefaults.byIndex`), containers tonais de ícones (`IconShapeContainer`), micro-animações orientadas por mola (`expressivePressScale`) e morphing interativo de superfícies.
-
-### Inspirações de Experiência e Ergonomia
-- **Google Calculator** — Referência de fluidez tátil e do estilo tipográfico arredondado reproduzido via Google Sans Flex (`ROND = 100`).
-- **Gboard** — Referência para o menu flutuante de variantes por toque longo com seleção por arraste contínuo no teclado.
-- **Wolfram e GNOME Calculator** — Referência para a notação matemática natural em linha e para a ergonomia de painéis científicos e simbólicos.
-
-### Tipografias (Google Fonts — Offline)
-- **Inter** — Desenvolvida por Rasmus Andersson ([rsms/inter](https://github.com/rsms/inter)).
-- **Rubik** — Desenvolvida por Philipp Hubert, Sebastian Fischer, Meir Sadan e Cyreal ([googlefonts/rubik](https://github.com/googlefonts/rubik)).
-- **Google Sans, Google Sans Text e Google Sans Flex** — Desenvolvidas pelo Google ([google/fonts](https://github.com/google/fonts) e [googlefonts/googlesans-flex](https://github.com/googlefonts/googlesans-flex)).
-
-### Bibliotecas e Ferramentas Fundamentais
-- **[Mozilla UniFFI](https://github.com/mozilla/uniffi-rs)** — Geração segura dos bindings entre Rust e Kotlin.
-- **[dashu](https://github.com/cmpute/dashu)** — Biblioteca Rust de aritmética inteira, racional e decimal de precisão arbitrária.
-- **[AndroidX Jetpack Compose & Material 3 Expressive](https://github.com/androidx/androidx)** — Framework de UI declarativa, `MaterialExpressiveTheme`, `ContainedLoadingIndicator`, `androidx.graphics.shapes`, Room e DataStore.
-- **[fontTools](https://github.com/fonttools/fonttools)** — Utilizada para geração das instâncias estáticas e subset Unicode das fontes embutidas offline.
+| Project / Author | Role & Inspiration |
+| :--- | :--- |
+| **[XDanfr/Aperture](https://github.com/XDanfr/Aperture)** | Visual hierarchy, Material 3 Expressive Theme Studio, curated color palettes, tri-color swatches (`ApertureThemeSwatch`), and accent-tinted neutral surfaces (`apertureNeutrals`). |
+| **[T8RIN/ImageToolbox](https://github.com/T8RIN/ImageToolbox)** | Positional grouped container shapes (`ShapeDefaults.byIndex`), tonal icon badges (`IconShapeContainer`), spring-driven micro-animations (`expressivePressScale`), and interactive press morphing. |
+| **Google Calculator, Gboard, Wolfram & GNOME Calculator** | UX ergonomics inspiration: rounded numeric typography, long-press drag-to-select variant popups, natural inline math syntax, and scientific side panels. |
+| **Rasmus Andersson — [Inter](https://github.com/rsms/inter)** | Default offline UI & tabular numeral typeface. |
+| **Hubert & Fischer, Meir Sadan, Cyreal — [Rubik](https://github.com/googlefonts/rubik)** | Offline geometric rounded typeface option. |
+| **Google — [Google Sans, Text & Flex](https://github.com/google/fonts)** | Offline Google Sans (`opsz=18`), Google Sans Text (`opsz=17`), and Google Sans Flex (`ROND=100`) options ([googlesans-flex](https://github.com/googlefonts/googlesans-flex)). |
+| **[Mozilla UniFFI](https://github.com/mozilla/uniffi-rs)** | Safe, ergonomic Rust-to-Kotlin FFI bindings. |
+| **[dashu](https://github.com/cmpute/dashu)** | Arbitrary-precision integer, rational, and decimal arithmetic in Rust. |
+| **[AndroidX Jetpack Compose & Material 3 Expressive](https://github.com/androidx/androidx)** | Declarative UI framework, `MaterialExpressiveTheme`, `ContainedLoadingIndicator`, `androidx.graphics.shapes`, Room, and DataStore. |
+| **[fontTools](https://github.com/fonttools/fonttools)** | Static font instancing and Unicode subsetting for compact offline typography. |
