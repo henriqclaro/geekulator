@@ -148,6 +148,7 @@ fun SettingsBottomSheet(
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
+    onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
@@ -927,12 +928,12 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_interaction_display))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 3: Tactile Haptic Feedback toggle
+                // Card 0 of 4: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -941,12 +942,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 1 of 3: Display Undo / Redo symbolic buttons toggle
+                // Card 1 of 4: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -955,17 +956,31 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 3: Display Copy / Paste symbolic buttons toggle
+                // Card 2 of 4: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleShowCopyPasteButtons(enabled)
+                    },
+                )
+
+                // Card 3 of 4: Formula Copy LaTeX button toggle (disabled by default)
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_formula_latex_copy_title),
+                    subtitle = stringResource(R.string.settings_formula_latex_copy_subtitle),
+                    checked = themePreferences.showFormulaLatexCopyButton,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleShowFormulaLatexCopyButton(enabled)
                     },
                 )
             }

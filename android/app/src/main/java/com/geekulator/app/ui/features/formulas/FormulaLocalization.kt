@@ -428,4 +428,57 @@ object FormulaLocalization {
         "threshold_intensity" -> R.string.formula_var_threshold_intensity
         else -> R.string.formulas_known_params
     }
+
+    @StringRes
+    fun tagsResFor(formulaId: String): Int? = when (formulaId) {
+        "phys_kin_mru" -> R.string.formula_tags_phys_kin_mru
+        "phys_kin_torricelli" -> R.string.formula_tags_phys_kin_torricelli
+        "phys_kin_projectile_range" -> R.string.formula_tags_phys_kin_projectile_range
+        "phys_kin_projectile_max_height" -> R.string.formula_tags_phys_kin_projectile_max_height
+        "phys_kin_free_fall" -> R.string.formula_tags_phys_kin_free_fall
+        "phys_dyn_newton2" -> R.string.formula_tags_phys_dyn_newton2
+        "phys_dyn_weight" -> R.string.formula_tags_phys_dyn_weight
+        "phys_dyn_hooke" -> R.string.formula_tags_phys_dyn_hooke
+        "phys_dyn_friction" -> R.string.formula_tags_phys_dyn_friction
+        "phys_dyn_inclined_plane" -> R.string.formula_tags_phys_dyn_inclined_plane
+        "phys_en_work" -> R.string.formula_tags_phys_en_work
+        "phys_en_kinetic" -> R.string.formula_tags_phys_en_kinetic
+        "phys_en_grav_potential" -> R.string.formula_tags_phys_en_grav_potential
+        "phys_en_elastic_potential" -> R.string.formula_tags_phys_en_elastic_potential
+        "phys_en_efficiency" -> R.string.formula_tags_phys_en_efficiency
+        "phys_mom_rest_energy" -> R.string.formula_tags_phys_mom_rest_energy
+        "phys_circ_spring_period" -> R.string.formula_tags_phys_circ_spring_period
+        "phys_circ_pendulum" -> R.string.formula_tags_phys_circ_pendulum
+        "phys_grav_universal" -> R.string.formula_tags_phys_grav_universal
+        "phys_grav_escape" -> R.string.formula_tags_phys_grav_escape
+        "phys_stat_torque" -> R.string.formula_tags_phys_stat_torque
+        "phys_hyd_pressure" -> R.string.formula_tags_phys_hyd_pressure
+        "phys_hyd_density" -> R.string.formula_tags_phys_hyd_density
+        "phys_hyd_buoyancy" -> R.string.formula_tags_phys_hyd_buoyancy
+        "phys_hyd_pascal" -> R.string.formula_tags_phys_hyd_pascal
+        "phys_hyd_bernoulli" -> R.string.formula_tags_phys_hyd_bernoulli
+        "phys_therm_sensible_heat" -> R.string.formula_tags_phys_therm_sensible_heat
+        "phys_therm_latent_heat" -> R.string.formula_tags_phys_therm_latent_heat
+        "phys_gas_clapeyron" -> R.string.formula_tags_phys_gas_clapeyron
+        "phys_gas_general" -> R.string.formula_tags_phys_gas_general
+        "phys_thermo_carnot" -> R.string.formula_tags_phys_thermo_carnot
+        "phys_nuc_half_life" -> R.string.formula_tags_phys_nuc_half_life
+        "phys_opt_gauss" -> R.string.formula_tags_phys_opt_gauss
+        "phys_opt_snell" -> R.string.formula_tags_phys_opt_snell
+        "phys_wave_doppler" -> R.string.formula_tags_phys_wave_doppler
+        "phys_wave_sound_db" -> R.string.formula_tags_phys_wave_sound_db
+        "phys_em_coulomb" -> R.string.formula_tags_phys_em_coulomb
+        "phys_em_ohm1" -> R.string.formula_tags_phys_em_ohm1
+        "phys_em_resistors_parallel" -> R.string.formula_tags_phys_em_resistors_parallel
+        "phys_em_resistors_series" -> R.string.formula_tags_phys_em_resistors_series
+        "phys_em_power" -> R.string.formula_tags_phys_em_power
+        "phys_em_capacitor_energy" -> R.string.formula_tags_phys_em_capacitor_energy
+        "math_geo_pythagoras" -> R.string.formula_tags_math_geo_pythagoras
+        "math_geo_circle_area" -> R.string.formula_tags_math_geo_circle_area
+        "math_alg_discriminant" -> R.string.formula_tags_math_alg_discriminant
+        "math_alg_compound_interest" -> R.string.formula_tags_math_alg_compound_interest
+        "math_alg_simple_interest" -> R.string.formula_tags_math_alg_simple_interest
+        "math_stat_z_score" -> R.string.formula_tags_math_stat_z_score
+        else -> null
+    }
 }

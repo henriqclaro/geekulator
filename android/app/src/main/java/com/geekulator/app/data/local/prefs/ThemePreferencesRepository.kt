@@ -77,6 +77,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setShowCopyPasteButtons(enabled: Boolean)
 
+    suspend fun setShowFormulaLatexCopyButton(enabled: Boolean)
+
     suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -167,6 +169,7 @@ class DataStoreThemePreferencesRepository(
 
                 val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
+                val showFormulaLatexCopyButton = prefs[KEY_SHOW_FORMULA_LATEX_COPY] ?: false
                 val displayPrecision = prefs[KEY_DISPLAY_PRECISION]
                     ?.let { raw -> DisplayPrecisionPreset.entries.firstOrNull { it.name == raw } }
                     ?: DisplayPrecisionPreset.AUTO
@@ -212,6 +215,7 @@ class DataStoreThemePreferencesRepository(
                     disabledKeypadModes = disabledKeypadModes,
                     showUndoRedoButtons = showUndoRedoButtons,
                     showCopyPasteButtons = showCopyPasteButtons,
+                    showFormulaLatexCopyButton = showFormulaLatexCopyButton,
                 )
             }
 
@@ -311,6 +315,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_SHOW_COPY_PASTE] = enabled }
     }
 
+    override suspend fun setShowFormulaLatexCopyButton(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_FORMULA_LATEX_COPY] = enabled }
+    }
+
     override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {
         dataStore.edit { prefs -> prefs[KEY_DISPLAY_PRECISION] = preset.name }
     }
@@ -360,6 +368,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_DISABLED_KEYPAD_MODES = stringPreferencesKey("disabled_keypad_modes")
         val KEY_SHOW_UNDO_REDO = booleanPreferencesKey("show_undo_redo_buttons")
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
+        val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
@@ -460,6 +469,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setShowCopyPasteButtons(enabled: Boolean) {
         state.update { it.copy(showCopyPasteButtons = enabled) }
+    }
+
+    override suspend fun setShowFormulaLatexCopyButton(enabled: Boolean) {
+        state.update { it.copy(showFormulaLatexCopyButton = enabled) }
     }
 
     override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {

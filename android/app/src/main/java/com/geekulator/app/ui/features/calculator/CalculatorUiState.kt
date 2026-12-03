@@ -69,6 +69,7 @@ data class FormulasUiState(
     val searchQuery: String = "",
     val activeFormulaId: String? = null,
     val targetVar: String? = null,
+    val isStandardFormSelected: Boolean = false,
     val isolatedFormula: IsolatedFormula? = null,
     val knownValues: Map<String, String> = emptyMap(),
     val knownUnits: Map<String, String> = emptyMap(),

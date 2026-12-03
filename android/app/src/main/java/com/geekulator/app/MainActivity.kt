@@ -160,6 +160,7 @@ class MainActivity : AppCompatActivity() {
                     onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
                     onToggleShowUndoRedoButtons = calculatorViewModel::onSetShowUndoRedoButtons,
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
+                    onToggleShowFormulaLatexCopyButton = calculatorViewModel::onSetShowFormulaLatexCopyButton,
                     onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
                     onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
                     onSelectFontFamily = { font ->
@@ -228,6 +229,7 @@ class MainActivity : AppCompatActivity() {
                         onOpenFormula = calculatorViewModel::onOpenFormula,
                         onCloseFormula = calculatorViewModel::onCloseFormula,
                         onSelectTargetVar = calculatorViewModel::onFormulaSelectTargetVar,
+                        onSelectStandardForm = calculatorViewModel::onFormulaSelectStandardForm,
                         onFocusVar = calculatorViewModel::onFormulaFocusVar,
                         onCursorChanged = calculatorViewModel::onFormulaCursorChanged,
                         onKeypadToken = calculatorViewModel::onFormulaKeypadToken,

@@ -37,10 +37,39 @@ data class FormulaVarSpec(
     val solvable: Boolean = true,
 )
 
+sealed interface MathVisualNode {
+    data class Text(val value: String) : MathVisualNode
+
+    data class Identifier(val base: String, val subscript: String? = null) : MathVisualNode
+
+    data class Row(val children: List<Int>) : MathVisualNode
+
+    data class Fraction(val numerator: Int, val denominator: Int) : MathVisualNode
+
+    data class Power(val base: Int, val exponent: Int) : MathVisualNode
+
+    data class Sqrt(val radicand: Int, val index: Int? = null) : MathVisualNode
+
+    data class Paren(val inner: Int, val left: String, val right: String) : MathVisualNode
+
+    data class FunctionCall(val name: String, val arg: Int) : MathVisualNode
+}
+
+data class MathVisualTree(
+    val nodes: List<MathVisualNode> = emptyList(),
+    val root: Int = 0,
+) {
+    val isNotEmpty: Boolean get() = nodes.isNotEmpty() && root in nodes.indices
+}
+
 data class FormulaSummary(
     val id: String,
     val category: FormulaCategory,
     val canonicalPretty: String,
+    val canonicalAscii: String = "",
+    val canonicalLatex: String = "",
+    val canonicalVisual: MathVisualTree = MathVisualTree(),
+    val hasStandardForm: Boolean = false,
     val variables: List<FormulaVarSpec>,
 )
 
@@ -52,6 +81,9 @@ data class IsolatedFormula(
     val targetUnit: String? = null,
     val isolatedPlain: String = "",
     val isolatedPretty: String = "",
+    val isolatedAscii: String = "",
+    val isolatedLatex: String = "",
+    val isolatedVisual: MathVisualTree = MathVisualTree(),
     val secondaryPlain: String? = null,
     val secondaryPretty: String? = null,
     val error: CalcError? = null,

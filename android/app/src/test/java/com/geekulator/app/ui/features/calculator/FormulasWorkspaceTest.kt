@@ -12,6 +12,7 @@ import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarInput
 import com.geekulator.app.domain.model.FormulaVarSpec
 import com.geekulator.app.domain.model.IsolatedFormula
+import com.geekulator.app.domain.model.UserThemePreferences
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -148,4 +149,77 @@ class FormulasWorkspaceTest {
             assertEquals(CalculatorFeature.EXPRESSION, vm.uiState.value.activeFeature)
             assertEquals("200000", vm.uiState.value.expression)
         }
+
+    @Test
+    fun standardFormModeSelectsCanonicalAndClearsOnTargetVariableSelection() =
+        runTest(testDispatcher) {
+            val torricelliSummary = FormulaSummary(
+                id = "phys_kin_torricelli",
+                category = FormulaCategory.KINEMATICS,
+                canonicalPretty = "v² = v₀² + 2 · a · ΔS",
+                canonicalAscii = "v^2 = v_0^2 + 2*a*dS",
+                canonicalLatex = "v^{2} = v_{0}^{2} + 2 \\cdot a \\cdot \\Delta S",
+                hasStandardForm = true,
+                variables = listOf(
+                    FormulaVarSpec("v", "v", "final_velocity", "m/s", listOf("m/s")),
+                    FormulaVarSpec("v_0", "v₀", "initial_velocity", "m/s", listOf("m/s")),
+                    FormulaVarSpec("a", "a", "acceleration", "m/s^2", listOf("m/s^2")),
+                    FormulaVarSpec("dS", "ΔS", "displacement", "m", listOf("m")),
+                ),
+            )
+            val gateway = object : CalcEngineGateway {
+                override fun createCancelToken(): CancelToken = object : CancelToken {
+                    private val flag = AtomicBoolean(false)
+                    override fun cancel() = flag.set(true)
+                    override fun isCancelled(): Boolean = flag.get()
+                }
+
+                override fun evaluatePreview(input: String, cancelToken: CancelToken): EvalOutcome =
+                    EvalOutcome.Success(CalcValue.Scalar("0"))
+
+                override fun commitExpression(input: String): EvalOutcome =
+                    EvalOutcome.Success(CalcValue.Scalar("0"))
+
+                override fun listFormulas(): List<FormulaSummary> = listOf(torricelliSummary)
+
+                override fun isolateFormulaVariable(
+                    formulaId: String,
+                    targetVar: String,
+                ): IsolatedFormula = IsolatedFormula(
+                    ok = true,
+                    formulaId = formulaId,
+                    targetVar = targetVar,
+                    targetDisplaySymbol = targetVar,
+                    targetUnit = "m/s",
+                    isolatedPlain = "sqrt(v_0^2 + 2*a*dS)",
+                    isolatedPretty = "v = √(v₀² + 2·a·ΔS)",
+                )
+            }
+
+            val vm = CalculatorViewModel(engine = gateway, evalDispatcher = testDispatcher)
+            vm.onSelectFeature(CalculatorFeature.FORMULAS)
+            advanceUntilIdle()
+            vm.onOpenFormula("phys_kin_torricelli")
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.formulas.isStandardFormSelected)
+
+            // Activate Standard mode -> slides backward to canonical form
+            vm.onFormulaSelectStandardForm()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.formulas.isStandardFormSelected)
+            assertFalse(vm.uiState.value.formulas.isolationTransitionForward)
+
+            // Selecting an isolated variable exits Standard mode and slides forward
+            vm.onFormulaSelectTargetVar("a")
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.formulas.isStandardFormSelected)
+            assertTrue(vm.uiState.value.formulas.isolationTransitionForward)
+            assertEquals("a", vm.uiState.value.formulas.targetVar)
+        }
+
+    @Test
+    fun formulaLatexCopyButtonDefaultsToDisabled() {
+        assertFalse(UserThemePreferences().showFormulaLatexCopyButton)
+    }
 }

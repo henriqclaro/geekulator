@@ -108,6 +108,7 @@ data class UserThemePreferences(
     val hapticsEnabled: Boolean = true,
     val showUndoRedoButtons: Boolean = true,
     val showCopyPasteButtons: Boolean = false,
+    val showFormulaLatexCopyButton: Boolean = false,
     val fontFamily: AppFontFamily = AppFontFamily.INTER,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,

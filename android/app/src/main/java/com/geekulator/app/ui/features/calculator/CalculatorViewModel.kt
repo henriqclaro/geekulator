@@ -1017,6 +1017,7 @@ class CalculatorViewModel(
                 formulas = state.formulas.copy(
                     activeFormulaId = formulaId,
                     targetVar = initialTarget,
+                    isStandardFormSelected = false,
                     isolatedFormula = null,
                     knownValues = defaultValues,
                     knownUnits = defaultUnits,
@@ -1060,10 +1061,25 @@ class CalculatorViewModel(
                 formulas = state.formulas.copy(
                     activeFormulaId = null,
                     targetVar = null,
+                    isStandardFormSelected = false,
                     isolatedFormula = null,
                     focusedVar = null,
                     evalResult = null,
                     isEvaluating = false,
+                ),
+            )
+        }
+    }
+
+    fun onFormulaSelectStandardForm() {
+        val snap = _uiState.value.formulas
+        val summary = snap.allFormulas.find { it.id == snap.activeFormulaId } ?: return
+        if (!summary.hasStandardForm || snap.isStandardFormSelected) return
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    isStandardFormSelected = true,
+                    isolationTransitionForward = false,
                 ),
             )
         }
@@ -1074,8 +1090,12 @@ class CalculatorViewModel(
         val summary = snap.allFormulas.find { it.id == snap.activeFormulaId } ?: return
         val targetSpec = summary.variables.find { it.symbol == symbol } ?: return
         if (!targetSpec.solvable) return
-        if (snap.targetVar == symbol) return
-        val oldIdx = summary.variables.indexOfFirst { it.symbol == snap.targetVar }
+        if (snap.targetVar == symbol && !snap.isStandardFormSelected) return
+        val oldIdx = if (snap.isStandardFormSelected) {
+            -1
+        } else {
+            summary.variables.indexOfFirst { it.symbol == snap.targetVar }
+        }
         val newIdx = summary.variables.indexOfFirst { it.symbol == symbol }
         val forward = newIdx >= oldIdx
         val nextFocused = if (snap.focusedVar == symbol) {
@@ -1091,6 +1111,7 @@ class CalculatorViewModel(
             state.copy(
                 formulas = state.formulas.copy(
                     targetVar = symbol,
+                    isStandardFormSelected = false,
                     focusedVar = nextFocused,
                     focusedCursor = nextCursor,
                     isolationTransitionForward = forward,
@@ -1745,6 +1766,13 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(showCopyPasteButtons = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setShowCopyPasteButtons(enabled)
+        }
+    }
+
+    fun onSetShowFormulaLatexCopyButton(enabled: Boolean) {
+        _themePreferences.update { it.copy(showFormulaLatexCopyButton = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setShowFormulaLatexCopyButton(enabled)
         }
     }
 

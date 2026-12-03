@@ -1,19 +1,25 @@
 package com.geekulator.app.ui.features.formulas
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -61,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,12 +77,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.FormulaDomainFilter
 import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarSpec
+import com.geekulator.app.domain.model.MathVisualTree
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
@@ -96,6 +105,8 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.sharedAxisXTransform
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import java.text.Normalizer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class FormulasCallbacks(
@@ -104,6 +115,7 @@ data class FormulasCallbacks(
     val onOpenFormula: (String) -> Unit = {},
     val onCloseFormula: () -> Unit = {},
     val onSelectTargetVar: (String) -> Unit = {},
+    val onSelectStandardForm: () -> Unit = {},
     val onFocusVar: (String?) -> Unit = {},
     val onCursorChanged: (Int) -> Unit = {},
     val onKeypadToken: (String) -> Unit = {},
@@ -132,6 +144,7 @@ fun FormulasScreen(
     onUnitSelected: (String, String) -> Unit,
     onSendToExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onSelectStandardForm: () -> Unit = {},
     onToggleFavoriteFormula: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
@@ -169,6 +182,7 @@ fun FormulasScreen(
                 state = state,
                 onBack = onCloseFormula,
                 onSelectTargetVar = onSelectTargetVar,
+                onSelectStandardForm = onSelectStandardForm,
                 onFocusVar = onFocusVar,
                 onCursorChanged = onCursorChanged,
                 onKeypadToken = onKeypadToken,
@@ -236,6 +250,10 @@ private fun FormulasCatalogView(
     val localizedTitles = state.allFormulas.associate { f ->
         f.id to stringResource(FormulaLocalization.titleResFor(f.id))
     }
+    val localizedTags = state.allFormulas.associate { f ->
+        val tagRes = FormulaLocalization.tagsResFor(f.id)
+        f.id to if (tagRes != null) stringResource(tagRes) else ""
+    }
 
     val recentFormulas = remember(state.allFormulas, prefs.recentFormulaIds) {
         val byId = state.allFormulas.associateBy { it.id }
@@ -250,8 +268,9 @@ private fun FormulasCatalogView(
         state.selectedCategory,
         state.searchQuery,
         localizedTitles,
+        localizedTags,
     ) {
-        val q = state.searchQuery.trim().lowercase()
+        val q = normalizeSearchText(state.searchQuery)
         val matched = state.allFormulas.filter { f ->
             if (favoritesOnly && f.id !in prefs.favoriteFormulaIds) return@filter false
             val domainOk = when (selectedDomain) {
@@ -263,10 +282,15 @@ private fun FormulasCatalogView(
             val catOk = state.selectedCategory == null || f.category == state.selectedCategory
             if (!catOk) return@filter false
             if (q.isEmpty()) return@filter true
-            val title = localizedTitles[f.id].orEmpty().lowercase()
+            val title = normalizeSearchText(localizedTitles[f.id].orEmpty())
+            val tags = normalizeSearchText(localizedTags[f.id].orEmpty())
             title.contains(q) ||
-                f.canonicalPretty.lowercase().contains(q) ||
-                f.variables.any { it.symbol.lowercase().contains(q) || it.displaySymbol.lowercase().contains(q) }
+                tags.contains(q) ||
+                normalizeSearchText(f.canonicalPretty).contains(q) ||
+                f.variables.any {
+                    normalizeSearchText(it.symbol).contains(q) ||
+                        normalizeSearchText(it.displaySymbol).contains(q)
+                }
         }
         // When browsing "All" categories, surface everyday essential formulas first and then group
         // cleanly by natural category order + localized title instead of raw catalog append order.
@@ -703,16 +727,23 @@ private fun FormulaCatalogCard(
                 )
             }
         }
-        Text(
-            text = formula.canonicalPretty,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFeatureSettings = "tnum",
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MathFormulaView(
+                tree = formula.canonicalVisual,
+                fallbackText = formula.canonicalPretty,
+                baseFontSize = 15.sp,
+                textColor = colors.onSurfaceVariant,
+                lhsAccentColor = colors.onSurface,
+                highlightLhs = true,
                 fontWeight = FontWeight.Medium,
-            ),
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+            )
+        }
     }
 }
 
@@ -722,6 +753,7 @@ private fun FormulaSolverView(
     state: FormulasUiState,
     onBack: () -> Unit,
     onSelectTargetVar: (String) -> Unit,
+    onSelectStandardForm: () -> Unit,
     onFocusVar: (String?) -> Unit,
     onCursorChanged: (Int) -> Unit,
     onKeypadToken: (String) -> Unit,
@@ -823,19 +855,46 @@ private fun FormulaSolverView(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Highlighted Hero Formula Card (animated via sharedAxisXTransform on variable isolation change)
+            // Highlighted Hero Formula Card (native 2D math rendering + Copy ASCII / Copy LaTeX)
+            val heroSnapshot = remember(
+                formula.id,
+                state.isStandardFormSelected,
+                activeTarget,
+                state.isolatedFormula,
+            ) {
+                val iso = state.isolatedFormula
+                if (state.isStandardFormSelected || iso == null || !iso.ok || iso.targetVar != activeTarget) {
+                    HeroEquationSnapshot(
+                        key = if (state.isStandardFormSelected) "__standard__" else activeTarget,
+                        visualTree = formula.canonicalVisual,
+                        fallbackText = formula.canonicalPretty,
+                        asciiText = formula.canonicalAscii.ifBlank { formula.canonicalPretty },
+                        latexText = formula.canonicalLatex.ifBlank { formula.canonicalPretty },
+                        highlightLhs = !state.isStandardFormSelected,
+                    )
+                } else {
+                    HeroEquationSnapshot(
+                        key = iso.targetVar,
+                        visualTree = iso.isolatedVisual,
+                        fallbackText = iso.isolatedPretty,
+                        asciiText = iso.isolatedAscii.ifBlank { iso.isolatedPlain },
+                        latexText = iso.isolatedLatex.ifBlank { iso.isolatedPretty },
+                        highlightLhs = true,
+                    )
+                }
+            }
             FormulaHeroCard(
                 title = formulaTitle,
-                equationText = state.isolatedFormula?.isolatedPretty ?: formula.canonicalPretty,
-                targetVarKey = activeTarget,
+                snapshot = heroSnapshot,
                 forward = state.isolationTransitionForward,
+                showLatexCopyButton = prefs.showFormulaLatexCopyButton,
             )
 
-            // Target Variable Isolation Strip (only shows variables that can be symbolically isolated)
+            // Target Variable Isolation Strip (+ optional "Standard" mode chip for everyday equations)
             val solvableVars = remember(formula.variables) {
                 formula.variables.filter { it.solvable }
             }
-            if (solvableVars.size > 1) {
+            if (solvableVars.size > 1 || formula.hasStandardForm) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = stringResource(R.string.formulas_solve_for),
@@ -851,9 +910,24 @@ private fun FormulaSolverView(
                             .horizontalScroll(targetVarScroll),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (formula.hasStandardForm) {
+                            val stdKey = "var_standard"
+                            CategoryPillChip(
+                                label = stringResource(R.string.formulas_standard_mode),
+                                selected = state.isStandardFormSelected,
+                                onClick = {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectStandardForm()
+                                    scope.launch { targetVarCarousel.centerItem(targetVarScroll, stdKey) }
+                                },
+                                modifier = Modifier.carouselEdgeItem(targetVarScroll, targetVarCarousel, stdKey),
+                            )
+                        }
                         solvableVars.forEach { v ->
                             val itemKey = "var_${v.symbol}"
-                            val isTarget = v.symbol == activeTarget
+                            val isTarget = !state.isStandardFormSelected && v.symbol == activeTarget
                             CategoryPillChip(
                                 label = v.displaySymbol,
                                 selected = isTarget,
@@ -871,13 +945,19 @@ private fun FormulaSolverView(
                 }
             }
 
-            // Solved Target Output Card (Primary Container)
+            // Solved Target Output Card (Primary Container) — hidden smoothly in Standard mode
             val targetSpec = formula.variables.find { it.symbol == activeTarget }
-            SolvedOutputCard(
-                targetSpec = targetSpec,
-                state = state,
-                onSendToExpression = onSendToExpression,
-            )
+            AnimatedVisibility(
+                visible = !state.isStandardFormSelected,
+                enter = fadeIn(tween(180)) + expandVertically(animationSpec = M3MotionTokens.defaultSpatial()),
+                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = M3MotionTokens.fastSpatial()),
+            ) {
+                SolvedOutputCard(
+                    targetSpec = targetSpec,
+                    state = state,
+                    onSendToExpression = onSendToExpression,
+                )
+            }
 
             // Known Parameter Cards & Unit Pickers (animated in sync with isolated variable changes)
             Text(
@@ -956,18 +1036,46 @@ private fun FormulaSolverView(
     }
 }
 
+private data class HeroEquationSnapshot(
+    val key: String,
+    val visualTree: MathVisualTree,
+    val fallbackText: String,
+    val asciiText: String,
+    val latexText: String,
+    val highlightLhs: Boolean,
+)
+
+private fun normalizeSearchText(raw: String): String {
+    val decomposed = Normalizer.normalize(raw.trim().lowercase(), Normalizer.Form.NFD)
+    return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+}
+
 @Composable
 private fun FormulaHeroCard(
     title: String,
-    equationText: String,
-    targetVarKey: String,
+    snapshot: HeroEquationSnapshot,
     forward: Boolean,
+    showLatexCopyButton: Boolean,
 ) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
     val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+
+    var asciiCopied by remember { mutableStateOf(false) }
+    var latexCopied by remember { mutableStateOf(false) }
+    val copiedFeedbackLabel = stringResource(R.string.history_copied_feedback)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .animateContentSize(animationSpec = M3MotionTokens.defaultSpatial())
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
             .expressiveContainer(
                 shape = RoundedCornerShape(24.dp),
                 containerColor = colors.surfaceContainerHigh,
@@ -979,7 +1087,7 @@ private fun FormulaHeroCard(
                 shape = RoundedCornerShape(24.dp),
             )
             .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = title,
@@ -988,24 +1096,154 @@ private fun FormulaHeroCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+
         AnimatedContent(
-            targetState = targetVarKey to equationText,
-            transitionSpec = { sharedAxisXTransform(forward = forward) },
+            targetState = snapshot,
+            transitionSpec = {
+                val slide = sharedAxisXTransform(forward = forward)
+                slide
+            },
+            contentKey = { "${it.key}_${it.fallbackText}" },
             label = "formula_hero_equation_anim",
-        ) { (_, eq) ->
-            SelectionContainer {
-                Text(
-                    text = eq,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = colors.onSurface,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        ) { target ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MathFormulaView(
+                    tree = target.visualTree,
+                    fallbackText = target.fallbackText,
+                    baseFontSize = 23.sp,
+                    textColor = colors.onSurface,
+                    lhsAccentColor = colors.primary,
+                    highlightLhs = target.highlightLhs,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
+
+        // Compact Copy ASCII & optional Copy LaTeX pills inside the formula container
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FormulaCopyFormatChip(
+                label = stringResource(R.string.formula_copy_ascii),
+                copied = asciiCopied,
+                contentDesc = stringResource(R.string.cd_formula_copy_ascii),
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    mgr?.setPrimaryClip(ClipData.newPlainText(copiedFeedbackLabel, snapshot.asciiText))
+                    asciiCopied = true
+                    scope.launch {
+                        delay(1400L)
+                        asciiCopied = false
+                    }
+                },
+            )
+
+            AnimatedVisibility(
+                visible = showLatexCopyButton,
+                enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.86f) + expandHorizontally(),
+                exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.86f) + shrinkHorizontally(),
+            ) {
+                FormulaCopyFormatChip(
+                    label = stringResource(R.string.formula_copy_latex),
+                    copied = latexCopied,
+                    contentDesc = stringResource(R.string.cd_formula_copy_latex),
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        mgr?.setPrimaryClip(ClipData.newPlainText(copiedFeedbackLabel, snapshot.latexText))
+                        latexCopied = true
+                        scope.launch {
+                            delay(1400L)
+                            latexCopied = false
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormulaCopyFormatChip(
+    label: String,
+    copied: Boolean,
+    contentDesc: String,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    val bg by animateColorAsState(
+        targetValue = if (copied) colors.primaryContainer else colors.surfaceContainerHighest,
+        animationSpec = tween(160),
+        label = "formula_copy_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (copied) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        animationSpec = tween(160),
+        label = "formula_copy_fg",
+    )
+
+    Row(
+        modifier = Modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(bg)
+            .semantics {
+                role = Role.Button
+                contentDescription = contentDesc
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedContent(
+            targetState = copied,
+            transitionSpec = {
+                (fadeIn(tween(140)) + scaleIn(initialScale = 0.72f)) togetherWith
+                    (fadeOut(tween(110)) + scaleOut(targetScale = 0.72f))
+            },
+            label = "formula_copy_icon_anim",
+        ) { isCopied ->
+            Icon(
+                imageVector = if (isCopied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = fg,
+            maxLines = 1,
+        )
     }
 }
 

@@ -18,6 +18,8 @@ import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarInput
 import com.geekulator.app.domain.model.FormulaVarSpec
 import com.geekulator.app.domain.model.IsolatedFormula
+import com.geekulator.app.domain.model.MathVisualNode
+import com.geekulator.app.domain.model.MathVisualTree
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
@@ -42,6 +44,8 @@ import com.geekulator.app.ffi.FfiEvalValue
 import com.geekulator.app.ffi.FfiFeaturePointKind
 import com.geekulator.app.ffi.FfiFormulaCategory
 import com.geekulator.app.ffi.FfiFormulaVarInput
+import com.geekulator.app.ffi.FfiMathVisualNode
+import com.geekulator.app.ffi.FfiMathVisualTree
 import com.geekulator.app.ffi.FfiPercentageMode
 import com.geekulator.app.ffi.FfiPlotFeaturePoint
 import com.geekulator.app.ffi.FfiRegressionKind
@@ -485,6 +489,10 @@ class UniFFiCalcEngineGateway(
                     id = f.id,
                     category = mapFormulaCategory(f.category),
                     canonicalPretty = f.canonicalPretty,
+                    canonicalAscii = f.canonicalAscii,
+                    canonicalLatex = f.canonicalLatex,
+                    canonicalVisual = mapMathVisualTree(f.canonicalVisual),
+                    hasStandardForm = f.hasStandardForm,
                     variables = f.variables.map { v ->
                         FormulaVarSpec(
                             symbol = v.symbol,
@@ -514,6 +522,9 @@ class UniFFiCalcEngineGateway(
                 targetUnit = res.targetUnit,
                 isolatedPlain = res.isolatedPlain,
                 isolatedPretty = res.isolatedPretty,
+                isolatedAscii = res.isolatedAscii,
+                isolatedLatex = res.isolatedLatex,
+                isolatedVisual = mapMathVisualTree(res.isolatedVisual),
                 secondaryPlain = res.secondaryPlain,
                 secondaryPretty = res.secondaryPretty,
                 error = res.error?.let(::mapError),
@@ -522,6 +533,44 @@ class UniFFiCalcEngineGateway(
             IsolatedFormula(ok = false, error = CalcError.InternalError)
         }
     }
+
+    private fun mapMathVisualTree(tree: FfiMathVisualTree): MathVisualTree =
+        MathVisualTree(
+            nodes = tree.nodes.map { node ->
+                when (node) {
+                    is FfiMathVisualNode.Text -> MathVisualNode.Text(node.value)
+                    is FfiMathVisualNode.Identifier -> MathVisualNode.Identifier(
+                        base = node.base,
+                        subscript = node.subscript,
+                    )
+                    is FfiMathVisualNode.Row -> MathVisualNode.Row(
+                        children = node.children.map { it.toInt() },
+                    )
+                    is FfiMathVisualNode.Fraction -> MathVisualNode.Fraction(
+                        numerator = node.numerator.toInt(),
+                        denominator = node.denominator.toInt(),
+                    )
+                    is FfiMathVisualNode.Power -> MathVisualNode.Power(
+                        base = node.base.toInt(),
+                        exponent = node.exponent.toInt(),
+                    )
+                    is FfiMathVisualNode.Sqrt -> MathVisualNode.Sqrt(
+                        radicand = node.radicand.toInt(),
+                        index = node.index?.toInt(),
+                    )
+                    is FfiMathVisualNode.Paren -> MathVisualNode.Paren(
+                        inner = node.inner.toInt(),
+                        left = node.left,
+                        right = node.right,
+                    )
+                    is FfiMathVisualNode.FunctionCall -> MathVisualNode.FunctionCall(
+                        name = node.name,
+                        arg = node.arg.toInt(),
+                    )
+                }
+            },
+            root = tree.root.toInt(),
+        )
 
     override fun evaluateFormula(
         formulaId: String,
