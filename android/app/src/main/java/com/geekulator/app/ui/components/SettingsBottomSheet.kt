@@ -1,5 +1,7 @@
 package com.geekulator.app.ui.components
 
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -77,6 +79,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -85,6 +88,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -170,6 +174,17 @@ fun SettingsBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val hostView = LocalView.current
+    val performBoundaryRejectHaptic: () -> Unit = {
+        if (themePreferences.hapticsEnabled) {
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.REJECT
+            } else {
+                HapticFeedbackConstants.LONG_PRESS
+            }
+            hostView.performHapticFeedback(code)
+        }
+    }
     val dismissWithAnimation: () -> Unit = {
         sheetScope.launch {
             sheetState.hide()
@@ -1027,8 +1042,8 @@ fun SettingsBottomSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -1057,7 +1072,7 @@ fun SettingsBottomSheet(
                                         precisionCfg.copy(isAuto = !isAutoPrecision),
                                     )
                                 }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -1078,13 +1093,23 @@ fun SettingsBottomSheet(
                         }
 
                         // Manual stepper (- [digits] +), visually disabled when Auto is active
+                        val minusIconColor = if (canDecrement) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val plusIconColor = if (canIncrement) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer { alpha = stepperAlpha }
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -1092,7 +1117,7 @@ fun SettingsBottomSheet(
                             val minusPressed by minusInteraction.collectIsPressedAsState()
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(38.dp)
                                     .then(
                                         if (canDecrement) {
                                             Modifier.expressivePressScale(
@@ -1126,37 +1151,33 @@ fun SettingsBottomSheet(
                                         if (canDecrement) {
                                             val next = manualDigits - 1
                                             if (themePreferences.hapticsEnabled) {
-                                                haptic.performHapticFeedback(
-                                                    if (next == DisplayPrecisionConfig.MIN_DIGITS) {
-                                                        HapticFeedbackType.LongPress
-                                                    } else {
-                                                        HapticFeedbackType.TextHandleMove
-                                                    },
-                                                )
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                             onSelectDisplayPrecision(
                                                 precisionCfg.copy(isAuto = false, digits = next),
                                             )
-                                        } else if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        } else {
+                                            performBoundaryRejectHaptic()
                                         }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = "−",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (canDecrement) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
+                                Canvas(modifier = Modifier.size(14.dp)) {
+                                    val strokePx = 2.2.dp.toPx()
+                                    val cy = size.height / 2f
+                                    drawLine(
+                                        color = minusIconColor,
+                                        start = Offset(1.dp.toPx(), cy),
+                                        end = Offset(size.width - 1.dp.toPx(), cy),
+                                        strokeWidth = strokePx,
+                                        cap = StrokeCap.Round,
+                                    )
+                                }
                             }
 
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 AnimatedContent(
                                     targetState = manualDigits,
@@ -1171,7 +1192,7 @@ fun SettingsBottomSheet(
                                 ) { count ->
                                     Text(
                                         text = count.toString(),
-                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             fontFeatureSettings = "tnum",
                                             fontWeight = FontWeight.Bold,
                                         ),
@@ -1180,7 +1201,7 @@ fun SettingsBottomSheet(
                                 }
                                 Text(
                                     text = stringResource(R.string.settings_precision_digits_label),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1189,7 +1210,7 @@ fun SettingsBottomSheet(
                             val plusPressed by plusInteraction.collectIsPressedAsState()
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(38.dp)
                                     .then(
                                         if (canIncrement) {
                                             Modifier.expressivePressScale(
@@ -1223,32 +1244,36 @@ fun SettingsBottomSheet(
                                         if (canIncrement) {
                                             val next = manualDigits + 1
                                             if (themePreferences.hapticsEnabled) {
-                                                haptic.performHapticFeedback(
-                                                    if (next == DisplayPrecisionConfig.MAX_DIGITS) {
-                                                        HapticFeedbackType.LongPress
-                                                    } else {
-                                                        HapticFeedbackType.TextHandleMove
-                                                    },
-                                                )
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
                                             onSelectDisplayPrecision(
                                                 precisionCfg.copy(isAuto = false, digits = next),
                                             )
-                                        } else if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        } else {
+                                            performBoundaryRejectHaptic()
                                         }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = "+",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (canIncrement) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
+                                Canvas(modifier = Modifier.size(14.dp)) {
+                                    val strokePx = 2.2.dp.toPx()
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    drawLine(
+                                        color = plusIconColor,
+                                        start = Offset(1.dp.toPx(), cy),
+                                        end = Offset(size.width - 1.dp.toPx(), cy),
+                                        strokeWidth = strokePx,
+                                        cap = StrokeCap.Round,
+                                    )
+                                    drawLine(
+                                        color = plusIconColor,
+                                        start = Offset(cx, 1.dp.toPx()),
+                                        end = Offset(cx, size.height - 1.dp.toPx()),
+                                        strokeWidth = strokePx,
+                                        cap = StrokeCap.Round,
+                                    )
+                                }
                             }
                         }
                     }
@@ -2387,9 +2412,8 @@ private fun ExpressivePreferenceSwitchCard(
 }
 
 /**
- * Tactile toggle component inspired by XDanfr/Aperture (`ExpressiveToggle.kt`),
- * optimized to render track and thumb entirely in the Draw phase (`drawBehind`) via a single
- * shared progress spring (zero layout/recomposition frames during toggle).
+ * Expressive Material 3 toggle delegating to the native Material 3 [Switch] so every
+ * settings toggle shares the same elastic thumb stretch and spring motion.
  */
 @Composable
 fun ExpressiveToggle(
@@ -2398,60 +2422,11 @@ fun ExpressiveToggle(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val progressState = animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.74f, stiffness = 420f),
-        label = "toggle_progress",
-    )
-    val scheme = MaterialTheme.colorScheme
-
-    Box(
-        modifier = modifier
-            .width(52.dp)
-            .height(32.dp)
-            .clip(CircleShape)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .drawBehind {
-                val p = progressState.value.coerceIn(0f, 1f)
-                val trackColor = lerp(
-                    scheme.surfaceContainerHighest,
-                    scheme.primary,
-                    p,
-                )
-                val thumbColor = lerp(
-                    scheme.onSurfaceVariant,
-                    scheme.onPrimary,
-                    p,
-                )
-                val corner = CornerRadius(size.height / 2f, size.height / 2f)
-
-                drawRoundRect(
-                    color = trackColor,
-                    cornerRadius = corner,
-                )
-
-                val borderAlpha = (1f - p).coerceIn(0f, 1f)
-                if (borderAlpha > 0.01f) {
-                    drawRoundRect(
-                        color = scheme.outline.copy(alpha = 0.65f * borderAlpha),
-                        cornerRadius = corner,
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
-                }
-
-                val minThumbRadius = 8.dp.toPx()
-                val maxThumbRadius = 11.5.dp.toPx()
-                val thumbRadius = minThumbRadius + (maxThumbRadius - minThumbRadius) * p
-                val startCx = 14.dp.toPx()
-                val endCx = size.width - 14.dp.toPx()
-                val cx = startCx + (endCx - startCx) * p
-
-                drawCircle(
-                    color = thumbColor,
-                    radius = thumbRadius,
-                    center = Offset(cx, size.height / 2f),
-                )
-            },
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        modifier = modifier,
     )
 }
 

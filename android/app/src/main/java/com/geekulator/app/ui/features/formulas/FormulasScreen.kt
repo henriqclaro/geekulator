@@ -967,27 +967,45 @@ private fun FormulaSolverView(
                 }
             }
 
-            // Solved Target Output Card (Primary Container) — hidden smoothly in Standard mode
-            val targetSpec = formula.variables.find { it.symbol == activeTarget }
-            AnimatedVisibility(
-                visible = !state.isStandardFormSelected,
-                enter = fadeIn(tween(180)) + expandVertically(animationSpec = M3MotionTokens.defaultSpatial()),
-                exit = fadeOut(tween(120)) + shrinkVertically(animationSpec = M3MotionTokens.fastSpatial()),
-            ) {
-                SolvedOutputCard(
-                    targetSpec = targetSpec,
-                    state = state,
-                    onSendToExpression = onSendToExpression,
+            // Solved Target Output Card + Known Parameters header grouped without spacedBy
+            // so retracting SolvedOutputCard in Standard mode shrinks cleanly to 0px with zero final-frame jump
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val targetSpec = formula.variables.find { it.symbol == activeTarget }
+                AnimatedVisibility(
+                    visible = !state.isStandardFormSelected,
+                    enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) + expandVertically(
+                        expandFrom = Alignment.Top,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 420f,
+                        ),
+                    ),
+                    exit = fadeOut(tween(130, easing = FastOutSlowInEasing)) + shrinkVertically(
+                        shrinkTowards = Alignment.Top,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 420f,
+                        ),
+                    ),
+                ) {
+                    Column {
+                        SolvedOutputCard(
+                            targetSpec = targetSpec,
+                            state = state,
+                            onSendToExpression = onSendToExpression,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+
+                // Known Parameter Cards & Unit Pickers (animated in sync with isolated variable changes)
+                Text(
+                    text = stringResource(R.string.formulas_known_params),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 )
             }
-
-            // Known Parameter Cards & Unit Pickers (animated in sync with isolated variable changes)
-            Text(
-                text = stringResource(R.string.formulas_known_params),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            )
 
             AnimatedContent(
                 targetState = activeTarget,
@@ -1530,7 +1548,7 @@ private fun FormulaParameterCard(
                 interactionSource = cardInteraction,
                 indication = null,
             ) {
-                if (!focused && prefs.hapticsEnabled) {
+                if (prefs.hapticsEnabled) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
                 onFocus()
@@ -1573,6 +1591,9 @@ private fun FormulaParameterCard(
                     text = value,
                     cursorPosition = cursor,
                     onCursorChange = { newPos ->
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         onFocus()
                         onCursorChanged(newPos)
                     },
