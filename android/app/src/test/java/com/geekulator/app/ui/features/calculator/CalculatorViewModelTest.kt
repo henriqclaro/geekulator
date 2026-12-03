@@ -629,6 +629,87 @@ class CalculatorViewModelTest {
         assertTrue(viewModel.themePreferences.value.showCopyPasteButtons)
     }
 
+    @Test
+    fun stats_import_parses_1d_and_2d_datasets() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        assertTrue(viewModel.onImportStatsDataset("10 12 15 18"))
+        assertEquals(
+            listOf("10" to "", "12" to "", "15" to "", "18" to ""),
+            viewModel.uiState.value.statistics.rows,
+        )
+
+        assertTrue(viewModel.onImportStatsDataset("1, 2.5\n2, 4.5\n3, 6.5"))
+        assertEquals(
+            listOf("1" to "2.5", "2" to "4.5", "3" to "6.5"),
+            viewModel.uiState.value.statistics.rows,
+        )
+
+        assertFalse(viewModel.onImportStatsDataset("not numbers at all"))
+    }
+
+    @Test
+    fun session_backup_codec_roundtrips_session_and_pinned_history() {
+        val sampleSession = """{"version":1,"angle_mode":"Radians","variables":[],"functions":[]}"""
+        val records = listOf(
+            com.geekulator.app.domain.model.HistoryRecord(
+                id = 1L,
+                expression = "2+2",
+                resultDisplay = "4",
+                timestampMs = 123456L,
+                isPinned = true,
+            ),
+        )
+        val encoded = com.geekulator.app.data.repository.SessionBackupCodec.encode(
+            sessionJson = sampleSession,
+            history = records,
+        )
+        val decoded = com.geekulator.app.data.repository.SessionBackupCodec.decode(encoded)
+        assertTrue(decoded != null)
+        assertEquals(sampleSession, decoded?.sessionJson)
+        assertEquals(1, decoded?.history?.size)
+        assertEquals("2+2", decoded?.history?.first()?.expression)
+        assertEquals("4", decoded?.history?.first()?.resultDisplay)
+        assertTrue(decoded?.history?.first()?.isPinned == true)
+    }
+
+    @Test
+    fun display_precision_keep_screen_on_and_formula_favorites_update_preferences() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        assertEquals(
+            com.geekulator.app.domain.model.DisplayPrecisionPreset.AUTO,
+            viewModel.themePreferences.value.displayPrecision,
+        )
+        assertFalse(viewModel.themePreferences.value.keepScreenOn)
+
+        viewModel.onSetDisplayPrecision(com.geekulator.app.domain.model.DisplayPrecisionPreset.DIGITS_6)
+        viewModel.onSetKeepScreenOn(true)
+        viewModel.onToggleFavoriteFormula("math_geo_pythagoras")
+        scheduler.advanceUntilIdle()
+
+        assertEquals(
+            com.geekulator.app.domain.model.DisplayPrecisionPreset.DIGITS_6,
+            viewModel.themePreferences.value.displayPrecision,
+        )
+        assertTrue(viewModel.themePreferences.value.keepScreenOn)
+        assertTrue("math_geo_pythagoras" in viewModel.themePreferences.value.favoriteFormulaIds)
+
+        viewModel.onToggleFavoriteFormula("math_geo_pythagoras")
+        scheduler.advanceUntilIdle()
+        assertFalse("math_geo_pythagoras" in viewModel.themePreferences.value.favoriteFormulaIds)
+    }
+
     class MainDispatcherRule(
         private val dispatcher: TestDispatcher,
     ) : TestWatcher() {

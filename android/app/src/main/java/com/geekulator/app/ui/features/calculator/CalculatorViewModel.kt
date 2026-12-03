@@ -7,6 +7,7 @@ import com.geekulator.app.data.local.prefs.InMemoryConverterPreferencesRepositor
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
 import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
+import com.geekulator.app.data.repository.SessionBackupCodec
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.AppLanguageMode
@@ -14,6 +15,7 @@ import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
+import com.geekulator.app.domain.model.DisplayPrecisionPreset
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaCategory
@@ -111,6 +113,7 @@ class CalculatorViewModel(
                 val savedTheme = themePreferencesRepository.preferencesFlow.first()
                 _themePreferences.value = savedTheme
                 engine.setPercentageMode(savedTheme.percentageMode)
+                engine.setDisplayPrecision(savedTheme.displayPrecision.digits)
                 sessionPersistenceRepository.restoreIntoEngine(engine) to
                     converterPreferencesRepository.getSavedPreferences()
             }
@@ -1024,7 +1027,27 @@ class CalculatorViewModel(
                 ),
             )
         }
+        recordRecentFormula(formulaId)
         isolateAndEvaluateFormula()
+    }
+
+    fun onToggleFavoriteFormula(formulaId: String) {
+        val current = _themePreferences.value.favoriteFormulaIds
+        val updated = if (formulaId in current) current - formulaId else current + formulaId
+        _themePreferences.update { it.copy(favoriteFormulaIds = updated) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setFavoriteFormulaIds(updated)
+        }
+    }
+
+    private fun recordRecentFormula(formulaId: String) {
+        val updated = (listOf(formulaId) + _themePreferences.value.recentFormulaIds)
+            .distinct()
+            .take(5)
+        _themePreferences.update { it.copy(recentFormulaIds = updated) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setRecentFormulaIds(updated)
+        }
     }
 
     fun onCloseFormula() {
@@ -1724,11 +1747,152 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetDisplayPrecision(preset: DisplayPrecisionPreset) {
+        _themePreferences.update { it.copy(displayPrecision = preset) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setDisplayPrecision(preset)
+            engine.setDisplayPrecision(preset.digits)
+            val expr = _uiState.value.expression
+            if (expr.isNotBlank()) {
+                withContext(Dispatchers.Main.immediate) {
+                    updateExpressionInternal(
+                        newExpression = expr,
+                        newCursor = _uiState.value.cursorPosition,
+                        newActiveSlot = _uiState.value.activeSlotRange,
+                        recordUndo = false,
+                    )
+                }
+            }
+            if (_uiState.value.activeFeature == CalculatorFeature.CONVERTER) {
+                recomputeConverterBatch()
+            }
+        }
+    }
+
+    fun onSetKeepScreenOn(enabled: Boolean) {
+        _themePreferences.update { it.copy(keepScreenOn = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setKeepScreenOn(enabled)
+        }
+    }
+
+    suspend fun exportSessionBackupJson(): String = withContext(evalDispatcher) {
+        val sessionJson = engine.exportSessionJson()
+        SessionBackupCodec.encode(
+            sessionJson = sessionJson,
+            history = _uiState.value.historyItems,
+        )
+    }
+
+    suspend fun importSessionBackupJson(rawJson: String): Boolean {
+        val payload = SessionBackupCodec.decode(rawJson) ?: return false
+        val imported = withContext(evalDispatcher) {
+            if (payload.sessionJson != null) {
+                if (!engine.importSessionJson(payload.sessionJson)) {
+                    return@withContext null
+                }
+                sessionPersistenceRepository.persistEngineScope(engine)
+            }
+            val updatedHistory = if (payload.history != null) {
+                sessionPersistenceRepository.replaceHistory(payload.history)
+            } else {
+                _uiState.value.historyItems
+            }
+            Triple(
+                updatedHistory,
+                engine.listVariables() to engine.listFunctions(),
+                engine.getAngleMode(),
+            )
+        } ?: return false
+
+        val (history, scopePair, angleUnit) = imported
+        _uiState.update { state ->
+            state.copy(
+                angleUnit = angleUnit,
+                historyItems = history,
+                committedHistory = history.map { it.expression to it.resultDisplay },
+                savedVariables = scopePair.first,
+                savedFunctions = scopePair.second,
+            )
+        }
+        return true
+    }
+
+    fun onImportStatsDataset(rawText: String): Boolean {
+        val parsed = parseImportedStatsRows(rawText)
+        if (parsed.isEmpty()) return false
+        onUpdateStatsRows(parsed)
+        return true
+    }
+
+    private fun parseImportedStatsRows(raw: String): List<Pair<String, String>> {
+        val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) return emptyList()
+
+        // Normalize a single numeric token (allow comma decimals when unambiguous)
+        fun normalizeNumberToken(tok: String): String? {
+            val cleaned = tok.trim().replace(',', '.')
+            return if (cleaned.toDoubleOrNull() != null) cleaned else null
+        }
+
+        // Check if multi-line 2-column X/Y data (separated by tab, semicolon, whitespace, or comma)
+        if (lines.size >= 2) {
+            val multiColRows = mutableListOf<Pair<String, String>>()
+            var allTwoCol = true
+            for (line in lines) {
+                val parts = when {
+                    '\t' in line -> line.split('\t')
+                    ';' in line -> line.split(';')
+                    ',' in line && line.split(',').size == 2 &&
+                        line.split(',').all { it.trim().toDoubleOrNull() != null } -> line.split(',')
+                    else -> line.split(Regex("\\s+"))
+                }.map { it.trim() }.filter { it.isNotEmpty() }
+
+                if (parts.size == 2) {
+                    val x = normalizeNumberToken(parts[0])
+                    val y = normalizeNumberToken(parts[1])
+                    if (x != null && y != null) {
+                        multiColRows.add(x to y)
+                    } else {
+                        allTwoCol = false
+                        break
+                    }
+                } else {
+                    allTwoCol = false
+                    break
+                }
+            }
+            if (allTwoCol && multiColRows.isNotEmpty()) {
+                return multiColRows.take(100)
+            }
+        }
+
+        // Otherwise parse as 1D list of numbers (space, newline, semicolon, tab, or comma separated)
+        val hasDecimalDot = '.' in raw
+        val splitRegex = if (hasDecimalDot || ';' !in raw) {
+            Regex("[\\s,;]+")
+        } else {
+            Regex("[\\s;]+")
+        }
+        val tokens = raw.split(splitRegex)
+            .mapNotNull { tok -> normalizeNumberToken(tok) }
+            .take(100)
+        return tokens.map { x -> x to "" }
+    }
+
     fun onResetThemeDefaults() {
-        _themePreferences.value = UserThemePreferences()
+        val preservedFavorites = _themePreferences.value.favoriteFormulaIds
+        val preservedRecents = _themePreferences.value.recentFormulaIds
+        _themePreferences.value = UserThemePreferences(
+            favoriteFormulaIds = preservedFavorites,
+            recentFormulaIds = preservedRecents,
+        )
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.resetToDefaults()
+            themePreferencesRepository.setFavoriteFormulaIds(preservedFavorites)
+            themePreferencesRepository.setRecentFormulaIds(preservedRecents)
             engine.setPercentageMode(PercentageMode.RELATIVE)
+            engine.setDisplayPrecision(DisplayPrecisionPreset.AUTO.digits)
         }
     }
 

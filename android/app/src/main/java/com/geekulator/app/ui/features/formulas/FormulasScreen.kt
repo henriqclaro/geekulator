@@ -112,6 +112,7 @@ data class FormulasCallbacks(
     val onToggleSign: () -> Unit = {},
     val onUnitSelected: (String, String) -> Unit = { _, _ -> },
     val onSendToExpression: (String) -> Unit = {},
+    val onToggleFavoriteFormula: (String) -> Unit = {},
 )
 
 @Composable
@@ -131,6 +132,7 @@ fun FormulasScreen(
     onUnitSelected: (String, String) -> Unit,
     onSendToExpression: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleFavoriteFormula: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
@@ -158,6 +160,7 @@ fun FormulasScreen(
                 onSelectCategory = onSelectCategory,
                 onSearchQueryChanged = onSearchQueryChanged,
                 onOpenFormula = onOpenFormula,
+                onToggleFavoriteFormula = onToggleFavoriteFormula,
                 onOpenSettings = onOpenSettings,
             )
         } else {
@@ -209,6 +212,7 @@ private fun FormulasCatalogView(
     onSelectCategory: (FormulaCategory?) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onOpenFormula: (String) -> Unit,
+    onToggleFavoriteFormula: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -219,6 +223,7 @@ private fun FormulasCatalogView(
     val categoryCarousel = rememberCarouselViewportState()
 
     var selectedDomain by remember { mutableStateOf(FormulaDomainFilter.ALL) }
+    var favoritesOnly by remember { mutableStateOf(false) }
 
     val availableCategories = remember(selectedDomain) {
         when (selectedDomain) {
@@ -232,15 +237,23 @@ private fun FormulasCatalogView(
         f.id to stringResource(FormulaLocalization.titleResFor(f.id))
     }
 
+    val recentFormulas = remember(state.allFormulas, prefs.recentFormulaIds) {
+        val byId = state.allFormulas.associateBy { it.id }
+        prefs.recentFormulaIds.mapNotNull { byId[it] }.take(5)
+    }
+
     val filtered = remember(
         state.allFormulas,
         selectedDomain,
+        favoritesOnly,
+        prefs.favoriteFormulaIds,
         state.selectedCategory,
         state.searchQuery,
         localizedTitles,
     ) {
         val q = state.searchQuery.trim().lowercase()
         val matched = state.allFormulas.filter { f ->
+            if (favoritesOnly && f.id !in prefs.favoriteFormulaIds) return@filter false
             val domainOk = when (selectedDomain) {
                 FormulaDomainFilter.ALL -> true
                 FormulaDomainFilter.PHYSICS -> f.category.isPhysics
@@ -403,30 +416,109 @@ private fun FormulasCatalogView(
         ) {
             CategoryPillChip(
                 label = stringResource(R.string.formulas_cat_all),
-                selected = state.selectedCategory == null,
+                selected = state.selectedCategory == null && !favoritesOnly,
                 onClick = {
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
+                    favoritesOnly = false
                     onSelectCategory(null)
                     scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_all") }
                 },
                 modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_all"),
             )
+            CategoryPillChip(
+                label = stringResource(R.string.formulas_cat_favorites),
+                selected = favoritesOnly,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    favoritesOnly = true
+                    onSelectCategory(null)
+                    scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_favorites") }
+                },
+                modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_favorites"),
+            )
             availableCategories.forEach { cat ->
                 val itemKey = "cat_${cat.name}"
                 CategoryPillChip(
                     label = stringResource(cat.titleRes),
-                    selected = state.selectedCategory == cat,
+                    selected = !favoritesOnly && state.selectedCategory == cat,
                     onClick = {
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
+                        favoritesOnly = false
                         onSelectCategory(cat)
                         scope.launch { categoryCarousel.centerItem(categoryScrollState, itemKey) }
                     },
                     modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, itemKey),
                 )
+            }
+        }
+
+        // Recently Used Formulas Strip (top 5, shown in default browse view)
+        AnimatedVisibility(
+            visible = recentFormulas.isNotEmpty() &&
+                !favoritesOnly &&
+                state.selectedCategory == null &&
+                state.searchQuery.isBlank(),
+            enter = fadeIn(tween(180)) + expandVertically(),
+            exit = fadeOut(tween(130)) + shrinkVertically(),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.formulas_recents_heading),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.primary,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    recentFormulas.forEach { recent ->
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.secondaryContainer.copy(alpha = 0.72f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onOpenFormula(recent.id)
+                                },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = localizedTitles[recent.id].orEmpty(),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = colors.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = recent.canonicalPretty,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSecondaryContainer.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -448,7 +540,13 @@ private fun FormulasCatalogView(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(R.string.formulas_no_results),
+                        text = stringResource(
+                            if (favoritesOnly) {
+                                R.string.formulas_favorites_empty
+                            } else {
+                                R.string.formulas_no_results
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.onSurfaceVariant,
                     )
@@ -472,7 +570,14 @@ private fun FormulasCatalogView(
                         FormulaCatalogCard(
                             formula = formula,
                             title = localizedTitles[formula.id].orEmpty(),
+                            isFavorite = formula.id in prefs.favoriteFormulaIds,
                             shape = shape,
+                            onToggleFavorite = {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onToggleFavoriteFormula(formula.id)
+                            },
                             onClick = {
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -501,7 +606,9 @@ private fun FormulasCatalogView(
 private fun FormulaCatalogCard(
     formula: FormulaSummary,
     title: String,
+    isFavorite: Boolean,
     shape: RoundedCornerShape,
+    onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -509,6 +616,17 @@ private fun FormulaCatalogCard(
     val bounce = LocalUserThemePreferences.current.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val starScale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.12f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "formula_star_scale",
+    )
+    val starDesc = stringResource(
+        if (isFavorite) R.string.cd_unfavorite_formula else R.string.cd_favorite_formula,
+    )
 
     Column(
         modifier = modifier
@@ -545,13 +663,45 @@ private fun FormulaCatalogCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(formula.category.titleRes),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.primary,
                 maxLines = 1,
             )
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = starDesc
+                    }
+                    .clickable(onClick = onToggleFavorite),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) {
+                        GeekulatorIcons.StarFilled
+                    } else {
+                        GeekulatorIcons.StarOutline
+                    },
+                    contentDescription = null,
+                    tint = if (isFavorite) {
+                        colors.primary
+                    } else {
+                        colors.onSurfaceVariant.copy(alpha = 0.50f)
+                    },
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = starScale
+                            scaleY = starScale
+                        },
+                )
+            }
         }
         Text(
             text = formula.canonicalPretty,

@@ -758,6 +758,19 @@ impl CalcEngine {
         session.percentage_mode().into()
     }
 
+    pub fn set_display_precision(&self, precision: u32) {
+        if let Ok(mut session) = self.session.write() {
+            session.set_display_precision(precision as usize);
+        }
+    }
+
+    pub fn get_display_precision(&self) -> u32 {
+        let Ok(session) = self.session.read() else {
+            return 24;
+        };
+        session.display_precision() as u32
+    }
+
     pub fn list_variables(&self) -> Vec<FfiSessionVariable> {
         let Ok(session) = self.session.read() else {
             return Vec::new();

@@ -875,4 +875,35 @@
     <string name="action_reuse_expression">Reuse expression</string>
     <string name="action_insert_result">Insert result</string>
     <string name="history_copied_feedback">Copied</string>
+
+    <!-- Formulas Favorites & Recents -->
+    <string name="formulas_cat_favorites">Favorites</string>
+    <string name="formulas_recents_heading">Recent</string>
+    <string name="formulas_favorites_empty">No favorite formulas yet</string>
+    <string name="cd_favorite_formula">Add to favorites</string>
+    <string name="cd_unfavorite_formula">Remove from favorites</string>
+
+    <!-- Statistics Import / Export -->
+    <string name="stats_import_button">Import</string>
+    <string name="stats_copy_summary">Copy summary</string>
+    <string name="stats_import_dialog_title">Import dataset</string>
+    <string name="stats_import_dialog_hint">Paste numbers separated by spaces, commas, or newlines (1 column for X, or 2 columns per line for X and Y).</string>
+    <string name="stats_import_placeholder">10 12 15 18</string>
+    <string name="stats_import_error">No valid numbers found</string>
+    <string name="stats_import_paste_clipboard">Paste clipboard</string>
+    <string name="stats_import_confirm">Import</string>
+
+    <!-- Settings Precision, Keep Screen On & Session Backup -->
+    <string name="settings_precision_title">Display precision</string>
+    <string name="settings_precision_subtitle">Maximum significant digits shown in results</string>
+    <string name="settings_precision_auto">Auto</string>
+    <string name="settings_keep_screen_on_title">Keep screen on</string>
+    <string name="settings_keep_screen_on_subtitle">Prevent the screen from turning off while using Geekulator</string>
+    <string name="settings_section_backup">Session Backup</string>
+    <string name="settings_backup_subtitle">Export or restore variables, saved functions, and calculation history as JSON</string>
+    <string name="settings_backup_export">Export JSON</string>
+    <string name="settings_backup_import">Import JSON</string>
+    <string name="settings_backup_export_success">Session backup exported</string>
+    <string name="settings_backup_import_success">Session backup imported</string>
+    <string name="settings_backup_error">Could not process backup file</string>
 </resources>

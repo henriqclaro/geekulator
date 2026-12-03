@@ -705,6 +705,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_get_display_precision(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
@@ -724,6 +726,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots_fast(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_set_display_precision(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_percentage_mode(
     ): Int
@@ -791,6 +795,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_get_angle_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_get_display_precision(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Int
     external fun uniffi_calc_ffi_fn_method_calcengine_get_percentage_mode(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -810,6 +816,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots_fast(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    external fun uniffi_calc_ffi_fn_method_calcengine_set_display_precision(`ptr`: Long,`precision`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     external fun uniffi_calc_ffi_fn_method_calcengine_set_percentage_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -986,6 +994,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode() and 0xFFFF) != 33525) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_display_precision() and 0xFFFF) != 2375) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode() and 0xFFFF) != 56948) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1014,6 +1025,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_display_precision() and 0xFFFF) != 22547) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_percentage_mode() and 0xFFFF) != 24669) {
@@ -1443,6 +1457,8 @@ public interface CalcEngineInterface {
     
     fun `getAngleMode`(): FfiAngleMode
     
+    fun `getDisplayPrecision`(): kotlin.UInt
+    
     fun `getPercentageMode`(): FfiPercentageMode
     
     fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
@@ -1462,6 +1478,8 @@ public interface CalcEngineInterface {
     fun `samplePlotsFast`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
     
     fun `setAngleMode`(`mode`: FfiAngleMode)
+    
+    fun `setDisplayPrecision`(`precision`: kotlin.UInt)
     
     fun `setPercentageMode`(`mode`: FfiPercentageMode)
     
@@ -1789,6 +1807,19 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `getDisplayPrecision`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_get_display_precision(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
     override fun `getPercentageMode`(): FfiPercentageMode {
             return FfiConverterTypeFfiPercentageMode.lift(
     callWithHandle {
@@ -1925,6 +1956,19 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterTypeFfiAngleMode.lower(`mode`),_status)
+}
+    }
+    
+    
+
+    override fun `setDisplayPrecision`(`precision`: kotlin.UInt)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_set_display_precision(
+        it,
+        
+        FfiConverterUInt.lower(`precision`),_status)
 }
     }
     

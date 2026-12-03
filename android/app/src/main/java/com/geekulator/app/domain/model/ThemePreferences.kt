@@ -55,6 +55,14 @@ enum class PercentageMode {
     LITERAL,
 }
 
+enum class DisplayPrecisionPreset(val digits: Int) {
+    AUTO(24),
+    DIGITS_4(4),
+    DIGITS_6(6),
+    DIGITS_8(8),
+    DIGITS_12(12),
+}
+
 enum class MotionBounceMode(
     val pressedScale: Float,
     val dampingRatio: Float,
@@ -95,6 +103,10 @@ data class UserThemePreferences(
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
     val percentageMode: PercentageMode = PercentageMode.RELATIVE,
+    val displayPrecision: DisplayPrecisionPreset = DisplayPrecisionPreset.AUTO,
+    val keepScreenOn: Boolean = false,
+    val favoriteFormulaIds: Set<String> = emptySet(),
+    val recentFormulaIds: List<String> = emptyList(),
     val tabOrder: List<CalculatorFeature> = CalculatorFeature.entries,
     val disabledTabs: Set<CalculatorFeature> = emptySet(),
     val keypadModeOrder: List<KeypadContext> = KeypadContext.entries,

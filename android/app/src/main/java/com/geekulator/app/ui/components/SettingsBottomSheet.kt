@@ -98,6 +98,7 @@ import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
+import com.geekulator.app.domain.model.DisplayPrecisionPreset
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -144,6 +145,10 @@ fun SettingsBottomSheet(
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
+    onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
+    onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    onExportSessionBackup: () -> Unit = {},
+    onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
@@ -674,9 +679,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = geometryHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 5: Key Corner Roundness Slider
+                // Card 0 of 6: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -709,12 +714,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 5: Tonal Key Outlines toggle
+                // Card 1 of 6: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -723,12 +728,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 5: Tactile Haptic Feedback toggle
+                // Card 2 of 6: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -737,12 +742,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 5: Display Undo / Redo symbolic buttons toggle
+                // Card 3 of 6: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -751,17 +756,31 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 5: Display Copy / Paste symbolic buttons toggle
+                // Card 4 of 6: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleShowCopyPasteButtons(enabled)
+                    },
+                )
+
+                // Card 5 of 6: Keep Screen On toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_keep_screen_on_title),
+                    subtitle = stringResource(R.string.settings_keep_screen_on_subtitle),
+                    checked = themePreferences.keepScreenOn,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleKeepScreenOn(enabled)
                     },
                 )
             }
@@ -770,9 +789,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = languageHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 4: App Language Selector
+                // Card 0 of 5: App Language Selector
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -918,7 +937,7 @@ fun SettingsBottomSheet(
 
                 // Card 1 of 4: Output Number Format Selector (1,234.56 vs 1.234,56)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -974,9 +993,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 4: Multiplication Sign Selector (× vs *)
+                // Card 2 of 5: Multiplication Sign Selector (× vs *)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1034,9 +1053,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 3 of 4: Percentage Behavior Selector (Relative vs Literal)
+                // Card 3 of 5: Percentage Behavior Selector (Relative vs Literal)
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1091,6 +1110,58 @@ fun SettingsBottomSheet(
                         }
                     }
                 }
+
+                // Card 4 of 5: Display Precision Selector (Auto / 4 / 6 / 8 / 12 digits)
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_precision_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_precision_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val precisionOptions = listOf(
+                                DisplayPrecisionPreset.AUTO to stringResource(R.string.settings_precision_auto),
+                                DisplayPrecisionPreset.DIGITS_4 to "4",
+                                DisplayPrecisionPreset.DIGITS_6 to "6",
+                                DisplayPrecisionPreset.DIGITS_8 to "8",
+                                DisplayPrecisionPreset.DIGITS_12 to "12",
+                            )
+                            precisionOptions.forEach { (preset, label) ->
+                                ExpressiveSegmentPill(
+                                    label = label,
+                                    selected = themePreferences.displayPrecision == preset,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove,
+                                            )
+                                        }
+                                        onSelectDisplayPrecision(preset)
+                                    },
+                                    modifier = Modifier.weight(if (preset == DisplayPrecisionPreset.AUTO) 1.35f else 1f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Section 5: Keypad Modes (Drag-to-reorder & toggle)
@@ -1123,6 +1194,69 @@ fun SettingsBottomSheet(
                 onReorderTabs = onReorderTabs,
                 onToggleTabEnabled = onToggleTabEnabled,
             )
+
+            // Section 7: Session Backup (Export / Import JSON)
+            Spacer(modifier = Modifier.height(6.dp))
+            SectionHeading(title = stringResource(R.string.settings_section_backup))
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_backup_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = {
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onExportSessionBackup()
+                            },
+                            shape = PillShape,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.ExportBackup,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = stringResource(R.string.settings_backup_export))
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onImportSessionBackup()
+                            },
+                            shape = PillShape,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.ImportBackup,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = stringResource(R.string.settings_backup_import))
+                        }
+                    }
+                }
+            }
 
             // Reset to Defaults button
             Row(

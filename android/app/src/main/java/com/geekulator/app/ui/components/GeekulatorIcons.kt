@@ -696,6 +696,122 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val StarOutline: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "StarOutline",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.6f)
+                lineTo(14.6f, 8.9f)
+                lineTo(20.4f, 9.7f)
+                lineTo(16.2f, 13.8f)
+                lineTo(17.2f, 19.6f)
+                lineTo(12f, 16.9f)
+                lineTo(6.8f, 19.6f)
+                lineTo(7.8f, 13.8f)
+                lineTo(3.6f, 9.7f)
+                lineTo(9.4f, 8.9f)
+                close()
+            }
+        }.build()
+    }
+
+    val StarFilled: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "StarFilled",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.White),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.6f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.6f)
+                lineTo(14.6f, 8.9f)
+                lineTo(20.4f, 9.7f)
+                lineTo(16.2f, 13.8f)
+                lineTo(17.2f, 19.6f)
+                lineTo(12f, 16.9f)
+                lineTo(6.8f, 19.6f)
+                lineTo(7.8f, 13.8f)
+                lineTo(3.6f, 9.7f)
+                lineTo(9.4f, 8.9f)
+                close()
+            }
+        }.build()
+    }
+
+    val ExportBackup: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ExportBackup",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 15.5f)
+                lineTo(12f, 4.5f)
+                moveTo(8f, 8.5f)
+                lineTo(12f, 4.5f)
+                lineTo(16f, 8.5f)
+                moveTo(5f, 15f)
+                lineTo(5f, 19f)
+                lineTo(19f, 19f)
+                lineTo(19f, 15f)
+            }
+        }.build()
+    }
+
+    val ImportBackup: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ImportBackup",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 4.5f)
+                lineTo(12f, 15.5f)
+                moveTo(8f, 11.5f)
+                lineTo(12f, 15.5f)
+                lineTo(16f, 11.5f)
+                moveTo(5f, 15f)
+                lineTo(5f, 19f)
+                lineTo(19f, 19f)
+                lineTo(19f, 15f)
+            }
+        }.build()
+    }
 }
 
 /**

@@ -875,4 +875,35 @@
     <string name="action_reuse_expression">Ausdruck wiederverwenden</string>
     <string name="action_insert_result">Ergebnis einfügen</string>
     <string name="history_copied_feedback">Kopiert</string>
+
+    <!-- Favoriten & Zuletzt verwendete Formeln -->
+    <string name="formulas_cat_favorites">Favoriten</string>
+    <string name="formulas_recents_heading">Zuletzt verwendet</string>
+    <string name="formulas_favorites_empty">Noch keine Favoriten gespeichert</string>
+    <string name="cd_favorite_formula">Zu Favoriten hinzufügen</string>
+    <string name="cd_unfavorite_formula">Aus Favoriten entfernen</string>
+
+    <!-- Statistik Import / Export -->
+    <string name="stats_import_button">Importieren</string>
+    <string name="stats_copy_summary">Zusammenfassung kopieren</string>
+    <string name="stats_import_dialog_title">Datensatz importieren</string>
+    <string name="stats_import_dialog_hint">Zahlen getrennt durch Leerzeichen, Kommas oder Zeilenumbrüche einfügen (1 Spalte für X oder 2 Spalten pro Zeile für X und Y).</string>
+    <string name="stats_import_placeholder">10 12 15 18</string>
+    <string name="stats_import_error">Keine gültigen Zahlen gefunden</string>
+    <string name="stats_import_paste_clipboard">Aus Zwischenablage</string>
+    <string name="stats_import_confirm">Importieren</string>
+
+    <!-- Präzision, Bildschirm aktiv & Sitzungs-Backup -->
+    <string name="settings_precision_title">Anzeigegenauigkeit</string>
+    <string name="settings_precision_subtitle">Maximale Anzahl signifikanter Stellen in Ergebnissen</string>
+    <string name="settings_precision_auto">Auto</string>
+    <string name="settings_keep_screen_on_title">Bildschirm aktiv lassen</string>
+    <string name="settings_keep_screen_on_subtitle">Verhindert das Ausschalten des Bildschirms während der Nutzung</string>
+    <string name="settings_section_backup">Sitzungs-Backup</string>
+    <string name="settings_backup_subtitle">Variablen, gespeicherte Funktionen und Verlauf als JSON exportieren oder wiederherstellen</string>
+    <string name="settings_backup_export">JSON exportieren</string>
+    <string name="settings_backup_import">JSON importieren</string>
+    <string name="settings_backup_export_success">Sitzungs-Backup exportiert</string>
+    <string name="settings_backup_import_success">Sitzungs-Backup importiert</string>
+    <string name="settings_backup_error">Backup-Datei konnte nicht verarbeitet werden</string>
 </resources>

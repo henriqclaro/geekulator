@@ -1,8 +1,12 @@
 package com.geekulator.app
 
 import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
@@ -12,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.os.LocaleListCompat
@@ -25,6 +30,9 @@ import com.geekulator.app.ui.features.calculator.CalculatorUiState
 import com.geekulator.app.ui.features.calculator.CalculatorViewModel
 import com.geekulator.app.ui.features.formulas.FormulasCallbacks
 import com.geekulator.app.ui.theme.GeekulatorTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     private val appContainer by lazy { DefaultAppContainer(applicationContext) }
@@ -46,6 +54,68 @@ class MainActivity : AppCompatActivity() {
             val themePreferences by calculatorViewModel.themePreferencesFlow.collectAsState(
                 initial = defaultTheme,
             )
+            val ioScope = rememberCoroutineScope()
+
+            LaunchedEffect(themePreferences.keepScreenOn) {
+                if (themePreferences.keepScreenOn) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+
+            val exportBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/json"),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                ioScope.launch {
+                    val ok = try {
+                        val json = calculatorViewModel.exportSessionBackupJson()
+                        withContext(Dispatchers.IO) {
+                            contentResolver.openOutputStream(uri)?.use { out ->
+                                out.write(json.toByteArray(Charsets.UTF_8))
+                            } != null
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(
+                            if (ok) R.string.settings_backup_export_success else R.string.settings_backup_error,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+
+            val importBackupLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                ioScope.launch {
+                    val ok = try {
+                        val raw = withContext(Dispatchers.IO) {
+                            contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)
+                                ?.use { it.readText() }
+                        }
+                        if (raw != null) {
+                            calculatorViewModel.importSessionBackupJson(raw)
+                        } else {
+                            false
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(
+                            if (ok) R.string.settings_backup_import_success else R.string.settings_backup_error,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
 
             GeekulatorTheme(themePreferences = themePreferences) {
                 CalculatorScreen(
@@ -77,6 +147,14 @@ class MainActivity : AppCompatActivity() {
                     onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
                     onToggleShowUndoRedoButtons = calculatorViewModel::onSetShowUndoRedoButtons,
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
+                    onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
+                    onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
+                    onExportSessionBackup = {
+                        exportBackupLauncher.launch("geekulator-session.json")
+                    },
+                    onImportSessionBackup = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    },
                     onSelectLanguageMode = { mode ->
                         calculatorViewModel.onSetLanguageMode(mode)
                         applyAppLanguage(mode)
@@ -101,6 +179,7 @@ class MainActivity : AppCompatActivity() {
                     onResetPlotViewport = calculatorViewModel::onResetPlotViewport,
                     onSelectPlotFeature = calculatorViewModel::onSelectPlotFeature,
                     onUpdateStatsRows = calculatorViewModel::onUpdateStatsRows,
+                    onImportStatsDataset = calculatorViewModel::onImportStatsDataset,
                     onSelectRegressionKind = calculatorViewModel::onSelectRegressionKind,
                     onSetRegressionDegree = calculatorViewModel::onSetRegressionDegree,
                     onUpdateDistribution = calculatorViewModel::onUpdateDistribution,
@@ -128,6 +207,7 @@ class MainActivity : AppCompatActivity() {
                         onToggleSign = calculatorViewModel::onFormulaToggleSign,
                         onUnitSelected = calculatorViewModel::onFormulaVarUnitSelected,
                         onSendToExpression = calculatorViewModel::onSendFormulaToExpression,
+                        onToggleFavoriteFormula = calculatorViewModel::onToggleFavoriteFormula,
                     ),
                     registeredFeatures = appContainer.registeredFeatures,
                     onUndo = calculatorViewModel::onUndo,

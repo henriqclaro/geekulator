@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
+import com.geekulator.app.domain.model.DisplayPrecisionPreset
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -74,6 +75,14 @@ interface ThemePreferencesRepository {
     suspend fun setShowUndoRedoButtons(enabled: Boolean)
 
     suspend fun setShowCopyPasteButtons(enabled: Boolean)
+
+    suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset)
+
+    suspend fun setKeepScreenOn(enabled: Boolean)
+
+    suspend fun setFavoriteFormulaIds(ids: Set<String>)
+
+    suspend fun setRecentFormulaIds(ids: List<String>)
 
     suspend fun resetToDefaults()
 }
@@ -155,6 +164,21 @@ class DataStoreThemePreferencesRepository(
 
                 val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
+                val displayPrecision = prefs[KEY_DISPLAY_PRECISION]
+                    ?.let { raw -> DisplayPrecisionPreset.entries.firstOrNull { it.name == raw } }
+                    ?: DisplayPrecisionPreset.AUTO
+                val keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: false
+                val favoriteFormulaIds = prefs[KEY_FAVORITE_FORMULAS]
+                    ?.split(",")
+                    ?.filter { it.isNotBlank() }
+                    ?.toSet()
+                    ?: emptySet()
+                val recentFormulaIds = prefs[KEY_RECENT_FORMULAS]
+                    ?.split(",")
+                    ?.filter { it.isNotBlank() }
+                    ?.distinct()
+                    ?.take(5)
+                    ?: emptyList()
 
                 UserThemePreferences(
                     paletteMode = palette,
@@ -171,6 +195,10 @@ class DataStoreThemePreferencesRepository(
                     numberFormatStyle = numberFormat,
                     multiplicationSignStyle = multiplicationSign,
                     percentageMode = percentageMode,
+                    displayPrecision = displayPrecision,
+                    keepScreenOn = keepScreenOn,
+                    favoriteFormulaIds = favoriteFormulaIds,
+                    recentFormulaIds = recentFormulaIds,
                     tabOrder = tabOrder,
                     disabledTabs = disabledTabs,
                     keypadModeOrder = keypadModeOrder,
@@ -276,6 +304,26 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_SHOW_COPY_PASTE] = enabled }
     }
 
+    override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {
+        dataStore.edit { prefs -> prefs[KEY_DISPLAY_PRECISION] = preset.name }
+    }
+
+    override suspend fun setKeepScreenOn(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_KEEP_SCREEN_ON] = enabled }
+    }
+
+    override suspend fun setFavoriteFormulaIds(ids: Set<String>) {
+        dataStore.edit { prefs ->
+            prefs[KEY_FAVORITE_FORMULAS] = ids.filter { it.isNotBlank() }.joinToString(",")
+        }
+    }
+
+    override suspend fun setRecentFormulaIds(ids: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[KEY_RECENT_FORMULAS] = ids.filter { it.isNotBlank() }.distinct().take(5).joinToString(",")
+        }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -301,6 +349,10 @@ class DataStoreThemePreferencesRepository(
         val KEY_DISABLED_KEYPAD_MODES = stringPreferencesKey("disabled_keypad_modes")
         val KEY_SHOW_UNDO_REDO = booleanPreferencesKey("show_undo_redo_buttons")
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
+        val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
+        val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
+        val KEY_FAVORITE_FORMULAS = stringPreferencesKey("favorite_formula_ids")
+        val KEY_RECENT_FORMULAS = stringPreferencesKey("recent_formula_ids")
     }
 }
 
@@ -396,6 +448,22 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setShowCopyPasteButtons(enabled: Boolean) {
         state.update { it.copy(showCopyPasteButtons = enabled) }
+    }
+
+    override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {
+        state.update { it.copy(displayPrecision = preset) }
+    }
+
+    override suspend fun setKeepScreenOn(enabled: Boolean) {
+        state.update { it.copy(keepScreenOn = enabled) }
+    }
+
+    override suspend fun setFavoriteFormulaIds(ids: Set<String>) {
+        state.update { it.copy(favoriteFormulaIds = ids) }
+    }
+
+    override suspend fun setRecentFormulaIds(ids: List<String>) {
+        state.update { it.copy(recentFormulaIds = ids.distinct().take(5)) }
     }
 
     override suspend fun resetToDefaults() {

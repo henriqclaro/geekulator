@@ -77,6 +77,7 @@ import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
+import com.geekulator.app.domain.model.DisplayPrecisionPreset
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
@@ -169,6 +170,10 @@ fun CalculatorScreen(
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
+    onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
+    onToggleKeepScreenOn: (Boolean) -> Unit = {},
+    onExportSessionBackup: () -> Unit = {},
+    onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
@@ -187,6 +192,7 @@ fun CalculatorScreen(
     onResetPlotViewport: () -> Unit = {},
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit = {},
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit = {},
+    onImportStatsDataset: (String) -> Boolean = { false },
     onSelectRegressionKind: (RegressionKind) -> Unit = {},
     onSetRegressionDegree: (Int) -> Unit = {},
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit = { _, _, _, _ -> },
@@ -278,6 +284,7 @@ fun CalculatorScreen(
                     onResetPlotViewport = onResetPlotViewport,
                     onSelectPlotFeature = onSelectPlotFeature,
                     onUpdateStatsRows = onUpdateStatsRows,
+                    onImportStatsDataset = onImportStatsDataset,
                     onSelectRegressionKind = onSelectRegressionKind,
                     onSetRegressionDegree = onSetRegressionDegree,
                     onUpdateDistribution = onUpdateDistribution,
@@ -334,6 +341,7 @@ fun CalculatorScreen(
                     onResetPlotViewport = onResetPlotViewport,
                     onSelectPlotFeature = onSelectPlotFeature,
                     onUpdateStatsRows = onUpdateStatsRows,
+                    onImportStatsDataset = onImportStatsDataset,
                     onSelectRegressionKind = onSelectRegressionKind,
                     onSetRegressionDegree = onSetRegressionDegree,
                     onUpdateDistribution = onUpdateDistribution,
@@ -395,6 +403,10 @@ fun CalculatorScreen(
             onToggleHapticsEnabled = onToggleHapticsEnabled,
             onToggleShowUndoRedoButtons = onToggleShowUndoRedoButtons,
             onToggleShowCopyPasteButtons = onToggleShowCopyPasteButtons,
+            onSelectDisplayPrecision = onSelectDisplayPrecision,
+            onToggleKeepScreenOn = onToggleKeepScreenOn,
+            onExportSessionBackup = onExportSessionBackup,
+            onImportSessionBackup = onImportSessionBackup,
             onSelectLanguageMode = onSelectLanguageMode,
             onSelectNumberFormatStyle = onSelectNumberFormatStyle,
             onSelectMultiplicationSignStyle = onSelectMultiplicationSignStyle,
@@ -449,6 +461,7 @@ private fun CompactPortraitCalculatorLayout(
     onResetPlotViewport: () -> Unit,
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
+    onImportStatsDataset: (String) -> Boolean = { false },
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
@@ -568,6 +581,7 @@ private fun CompactPortraitCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        onImportDataset = onImportStatsDataset,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -589,6 +603,7 @@ private fun CompactPortraitCalculatorLayout(
                         onToggleSign = formulasCallbacks.onToggleSign,
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
+                        onToggleFavoriteFormula = formulasCallbacks.onToggleFavoriteFormula,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -964,6 +979,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onResetPlotViewport: () -> Unit,
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
+    onImportStatsDataset: (String) -> Boolean = { false },
     onSelectRegressionKind: (RegressionKind) -> Unit,
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
@@ -1121,6 +1137,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onSelectRegressionKind = onSelectRegressionKind,
                         onSetRegressionDegree = onSetRegressionDegree,
                         onUpdateDistribution = onUpdateDistribution,
+                        onImportDataset = onImportStatsDataset,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1142,6 +1159,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onToggleSign = formulasCallbacks.onToggleSign,
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
+                        onToggleFavoriteFormula = formulasCallbacks.onToggleFavoriteFormula,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )

@@ -875,4 +875,35 @@
     <string name="action_reuse_expression">Reutilizar expressão</string>
     <string name="action_insert_result">Inserir resultado</string>
     <string name="history_copied_feedback">Copiado</string>
+
+    <!-- Favoritos e Recentes em Fórmulas -->
+    <string name="formulas_cat_favorites">Favoritas</string>
+    <string name="formulas_recents_heading">Recentes</string>
+    <string name="formulas_favorites_empty">Nenhuma fórmula favorita ainda</string>
+    <string name="cd_favorite_formula">Adicionar aos favoritos</string>
+    <string name="cd_unfavorite_formula">Remover dos favoritos</string>
+
+    <!-- Importar / Exportar na Estatística -->
+    <string name="stats_import_button">Importar</string>
+    <string name="stats_copy_summary">Copiar resumo</string>
+    <string name="stats_import_dialog_title">Importar conjunto de dados</string>
+    <string name="stats_import_dialog_hint">Cole números separados por espaço, vírgula ou quebra de linha (1 coluna para X, ou 2 colunas por linha para X e Y).</string>
+    <string name="stats_import_placeholder">10 12 15 18</string>
+    <string name="stats_import_error">Nenhum número válido encontrado</string>
+    <string name="stats_import_paste_clipboard">Colar da área de transferência</string>
+    <string name="stats_import_confirm">Importar</string>
+
+    <!-- Precisão, Manter Tela Ligada e Backup JSON -->
+    <string name="settings_precision_title">Precisão de exibição</string>
+    <string name="settings_precision_subtitle">Limite de dígitos significativos exibidos nos resultados</string>
+    <string name="settings_precision_auto">Auto</string>
+    <string name="settings_keep_screen_on_title">Manter tela ligada</string>
+    <string name="settings_keep_screen_on_subtitle">Impede que a tela desligue durante estudos ou uso contínuo</string>
+    <string name="settings_section_backup">Backup da Sessão</string>
+    <string name="settings_backup_subtitle">Exporte ou restaure variáveis, funções salvas e histórico em arquivo JSON</string>
+    <string name="settings_backup_export">Exportar JSON</string>
+    <string name="settings_backup_import">Importar JSON</string>
+    <string name="settings_backup_export_success">Backup da sessão exportado</string>
+    <string name="settings_backup_import_success">Backup da sessão importado</string>
+    <string name="settings_backup_error">Não foi possível processar o arquivo de backup</string>
 </resources>

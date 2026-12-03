@@ -35,6 +35,10 @@ interface CalcEngineGateway {
 
     fun getPercentageMode(): PercentageMode = PercentageMode.RELATIVE
 
+    fun setDisplayPrecision(digits: Int) {}
+
+    fun getDisplayPrecision(): Int = 24
+
     fun listVariables(): List<SessionVariable> = emptyList()
 
     fun deleteVariable(name: String): Boolean = false

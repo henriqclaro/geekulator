@@ -33,6 +33,8 @@ interface SessionPersistenceRepository {
 
     suspend fun setHistoryItemPinned(id: Long, isPinned: Boolean): List<HistoryRecord> = emptyList()
 
+    suspend fun replaceHistory(records: List<HistoryRecord>): List<HistoryRecord> = emptyList()
+
     suspend fun clearHistory()
 
     suspend fun persistEngineScope(engine: CalcEngineGateway)
@@ -88,6 +90,21 @@ class RoomSessionPersistenceRepository(
 
     override suspend fun setHistoryItemPinned(id: Long, isPinned: Boolean): List<HistoryRecord> {
         historyDao.setPinned(id = id, isPinned = isPinned)
+        return historyDao.getRecent(limit = 100).map { it.toDomain() }
+    }
+
+    override suspend fun replaceHistory(records: List<HistoryRecord>): List<HistoryRecord> {
+        historyDao.clearAll()
+        records.take(100).forEach { record ->
+            historyDao.insert(
+                CalculationHistoryEntity(
+                    expression = record.expression,
+                    resultDisplay = record.resultDisplay,
+                    timestampMs = record.timestampMs,
+                    isPinned = record.isPinned,
+                ),
+            )
+        }
         return historyDao.getRecent(limit = 100).map { it.toDomain() }
     }
 
@@ -214,6 +231,17 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
             history[idx] = history[idx].copy(isPinned = isPinned)
             sortInPlace()
         }
+        return history.toList()
+    }
+
+    override suspend fun replaceHistory(records: List<HistoryRecord>): List<HistoryRecord> {
+        history.clear()
+        records.take(100).forEach { rec ->
+            history.add(
+                rec.copy(id = nextId++),
+            )
+        }
+        sortInPlace()
         return history.toList()
     }
 

@@ -139,6 +139,22 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun setDisplayPrecision(digits: Int) {
+        try {
+            engineLazy.value.setDisplayPrecision(digits.coerceIn(1, 64).toUInt())
+        } catch (_: InternalException) {
+            // No-op if native engine failed to initialize
+        }
+    }
+
+    override fun getDisplayPrecision(): Int {
+        return try {
+            engineLazy.value.getDisplayPrecision().toInt()
+        } catch (_: InternalException) {
+            24
+        }
+    }
+
     override fun listVariables(): List<SessionVariable> {
         return try {
             engineLazy.value.listVariables().map {

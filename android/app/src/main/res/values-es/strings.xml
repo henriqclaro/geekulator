@@ -875,4 +875,35 @@
     <string name="action_reuse_expression">Reutilizar expresión</string>
     <string name="action_insert_result">Insertar resultado</string>
     <string name="history_copied_feedback">Copiado</string>
+
+    <!-- Favoritos y Recientes en Fórmulas -->
+    <string name="formulas_cat_favorites">Favoritas</string>
+    <string name="formulas_recents_heading">Recientes</string>
+    <string name="formulas_favorites_empty">Aún no hay fórmulas favoritas</string>
+    <string name="cd_favorite_formula">Añadir a favoritos</string>
+    <string name="cd_unfavorite_formula">Quitar de favoritos</string>
+
+    <!-- Importar / Exportar en Estadística -->
+    <string name="stats_import_button">Importar</string>
+    <string name="stats_copy_summary">Copiar resumen</string>
+    <string name="stats_import_dialog_title">Importar conjunto de datos</string>
+    <string name="stats_import_dialog_hint">Pega números separados por espacio, coma o salto de línea (1 columna para X, o 2 columnas por línea para X e Y).</string>
+    <string name="stats_import_placeholder">10 12 15 18</string>
+    <string name="stats_import_error">No se encontraron números válidos</string>
+    <string name="stats_import_paste_clipboard">Pegar portapapeles</string>
+    <string name="stats_import_confirm">Importar</string>
+
+    <!-- Precisión, Mantener Pantalla Encendida y Copia JSON -->
+    <string name="settings_precision_title">Precisión de visualización</string>
+    <string name="settings_precision_subtitle">Límite de dígitos significativos mostrados en los resultados</string>
+    <string name="settings_precision_auto">Auto</string>
+    <string name="settings_keep_screen_on_title">Mantener pantalla encendida</string>
+    <string name="settings_keep_screen_on_subtitle">Evita que la pantalla se apague mientras usas Geekulator</string>
+    <string name="settings_section_backup">Copia de Sesión</string>
+    <string name="settings_backup_subtitle">Exporta o restaura variables, funciones guardadas e historial en formato JSON</string>
+    <string name="settings_backup_export">Exportar JSON</string>
+    <string name="settings_backup_import">Importar JSON</string>
+    <string name="settings_backup_export_success">Copia de sesión exportada</string>
+    <string name="settings_backup_import_success">Copia de sesión importada</string>
+    <string name="settings_backup_error">No se pudo procesar el archivo de copia</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.geekulator.app.ui.features.statistics
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -8,7 +11,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,14 +22,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,13 +43,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +70,7 @@ import com.geekulator.app.R
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.StatisticsUiState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -65,6 +82,7 @@ import com.geekulator.app.ui.theme.carouselViewport
 import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -76,12 +94,28 @@ fun StatisticsWorkspaceScreen(
     onSetRegressionDegree: (Int) -> Unit,
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onImportDataset: (String) -> Boolean = { false },
     onOpenSettings: () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
     val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+
+    var showImportDialog by remember { mutableStateOf(false) }
+    var importInput by remember { mutableStateOf("") }
+    var importError by remember { mutableStateOf(false) }
+    var summaryCopied by remember { mutableStateOf(false) }
 
     val bottomRoundedShape = remember { RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp) }
+    val copiedLabel = stringResource(R.string.history_copied_feedback)
+    val summaryMeanLabel = stringResource(R.string.stats_metric_mean)
+    val summaryMedianLabel = stringResource(R.string.stats_metric_median)
+    val summaryStdDevLabel = stringResource(R.string.stats_metric_stdev)
+    val summaryMinMaxLabel = stringResource(R.string.stats_metric_min_max)
+    val summaryHeading = stringResource(R.string.stats_workspace_title)
 
     Column(
         modifier = modifier
@@ -130,23 +164,116 @@ fun StatisticsWorkspaceScreen(
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.onSurfaceVariant,
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(PillShape)
-                        .background(colors.primaryContainer)
-                        .clickable {
-                            val nextIdx = state.rows.size + 1
-                            onUpdateRows(state.rows + ("$nextIdx" to "0"))
-                        }
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.stats_add_row),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = colors.onPrimaryContainer,
-                    )
+                    // Import Dataset Pill
+                    Row(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(colors.secondaryContainer)
+                            .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                importError = false
+                                showImportDialog = true
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.ImportBackup,
+                            contentDescription = null,
+                            tint = colors.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.stats_import_button),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.onSecondaryContainer,
+                        )
+                    }
+
+                    // Copy Formatted Summary Pill
+                    val hasSummary = state.statsX != null || state.statsY != null
+                    Row(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(
+                                if (summaryCopied) {
+                                    colors.primaryContainer
+                                } else {
+                                    colors.surfaceContainerHigh
+                                },
+                            )
+                            .clickable(enabled = hasSummary) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                val formattedSummary = buildFormattedStatsSummary(
+                                    heading = summaryHeading,
+                                    statsX = state.statsX,
+                                    statsY = state.statsY,
+                                    regressionEquation = state.regressionResult?.takeIf { it.ok }?.equation,
+                                    regressionR2 = state.regressionResult?.takeIf { it.ok }?.rSquared,
+                                    meanLabel = summaryMeanLabel,
+                                    medianLabel = summaryMedianLabel,
+                                    stdDevLabel = summaryStdDevLabel,
+                                    minMaxLabel = summaryMinMaxLabel,
+                                )
+                                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                manager?.setPrimaryClip(ClipData.newPlainText(copiedLabel, formattedSummary))
+                                summaryCopied = true
+                                scope.launch {
+                                    delay(1400L)
+                                    summaryCopied = false
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AnimatedContent(
+                            targetState = summaryCopied,
+                            transitionSpec = {
+                                (fadeIn(tween(140)) + scaleIn(initialScale = 0.75f)) togetherWith
+                                    (fadeOut(tween(110)) + scaleOut(targetScale = 0.75f))
+                            },
+                            label = "stats_copy_icon_swap",
+                        ) { copied ->
+                            Icon(
+                                imageVector = if (copied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
+                                contentDescription = stringResource(R.string.stats_copy_summary),
+                                tint = if (copied) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+
+                    // Add Row Pill
+                    Box(
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .background(colors.primaryContainer)
+                            .clickable {
+                                val nextIdx = state.rows.size + 1
+                                onUpdateRows(state.rows + ("$nextIdx" to "0"))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.stats_add_row),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.onPrimaryContainer,
+                        )
+                    }
                 }
             }
 
@@ -568,6 +695,84 @@ fun StatisticsWorkspaceScreen(
             }
         }
     }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text(text = stringResource(R.string.stats_import_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.stats_import_dialog_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = importInput,
+                        onValueChange = {
+                            importInput = it
+                            importError = false
+                        },
+                        placeholder = {
+                            Text(text = stringResource(R.string.stats_import_placeholder))
+                        },
+                        isError = importError,
+                        supportingText = if (importError) {
+                            { Text(text = stringResource(R.string.stats_import_error)) }
+                        } else {
+                            null
+                        },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 96.dp),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                val pasted = mgr?.primaryClip
+                                    ?.takeIf { it.itemCount > 0 }
+                                    ?.getItemAt(0)
+                                    ?.coerceToText(context)
+                                    ?.toString()
+                                if (!pasted.isNullOrBlank()) {
+                                    importInput = pasted
+                                    importError = false
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(R.string.stats_import_paste_clipboard))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (onImportDataset(importInput)) {
+                            showImportDialog = false
+                            importInput = ""
+                            importError = false
+                        } else {
+                            importError = true
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.stats_import_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) {
+                    Text(text = stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -748,3 +953,29 @@ private fun fmtStat(v: Double): String = String.format(Locale.US, "%.4f", v)
 private fun fmtStat6(v: Double): String = String.format(Locale.US, "%.6f", v)
 
 private fun fmtStat8(v: Double): String = String.format(Locale.US, "%.8f", v)
+
+private fun buildFormattedStatsSummary(
+    heading: String,
+    statsX: DescriptiveStats?,
+    statsY: DescriptiveStats?,
+    regressionEquation: String?,
+    regressionR2: Double?,
+    meanLabel: String,
+    medianLabel: String,
+    stdDevLabel: String,
+    minMaxLabel: String,
+): String = buildString {
+    appendLine(heading)
+    fun appendBlock(axis: String, s: DescriptiveStats) {
+        appendLine("[$axis] n=${s.count}")
+        appendLine("  $meanLabel: ${fmtStat(s.mean)}")
+        appendLine("  $medianLabel: ${fmtStat(s.median)}")
+        s.stdev?.let { appendLine("  $stdDevLabel: ${fmtStat(it)}") }
+        appendLine("  $minMaxLabel: ${fmtStat(s.min)} / ${fmtStat(s.max)}")
+    }
+    statsX?.let { appendBlock("X", it) }
+    statsY?.let { appendBlock("Y", it) }
+    if (!regressionEquation.isNullOrBlank() && regressionR2 != null) {
+        appendLine("$regressionEquation (R² = ${fmtStat6(regressionR2)})")
+    }
+}.trimEnd()

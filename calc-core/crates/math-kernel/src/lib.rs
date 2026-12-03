@@ -129,6 +129,14 @@ impl CalcSession {
         self.percentage_mode = mode;
     }
 
+    pub fn display_precision(&self) -> usize {
+        self.limits.display_precision
+    }
+
+    pub fn set_display_precision(&mut self, precision: usize) {
+        self.limits.display_precision = precision.clamp(1, self.limits.working_precision);
+    }
+
     pub fn last_result(&self) -> Option<&EvalValue> {
         self.last_result.as_ref()
     }
@@ -593,5 +601,42 @@ pub fn evaluate_with_limits(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod display_precision_tests {
+    use super::*;
+
+    #[test]
+    fn display_precision_limits_rational_and_transcendental_output() {
+        let mut session = CalcSession::new();
+        assert_eq!(session.display_precision(), 24);
+
+        session.set_display_precision(4);
+        assert_eq!(session.display_precision(), 4);
+
+        let third = session
+            .commit_expression("1/3")
+            .expect("1/3 should succeed");
+        match third {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "0.3333"),
+            other => panic!("expected scalar, got {other:?}"),
+        }
+
+        let pi_val = session.commit_expression("pi").expect("pi should succeed");
+        match pi_val {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "3.142"),
+            other => panic!("expected scalar, got {other:?}"),
+        }
+
+        session.set_display_precision(0);
+        assert_eq!(session.display_precision(), 1);
+
+        session.set_display_precision(999);
+        assert_eq!(
+            session.display_precision(),
+            session.limits().working_precision
+        );
     }
 }
