@@ -1,13 +1,15 @@
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    convert_unit_batch, evaluate_formula, format_engineering_str, format_scientific_str,
+    build_formula_canonical_representations, convert_unit_batch, evaluate_formula,
+    format_engineering_str, format_scientific_str, formula_has_standard_form,
     isolate_formula_variable, list_formulas, prime_factorize_str, AngleMode, CalcError,
     CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
     DistributionKind, EvalValue, FeaturePointKind, FormulaCategory, FormulaDefinition,
-    FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, PercentageMode, PlotBatch,
-    PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult,
-    ResourceLimitKind, SyntaxErrorKind, UnitCategory, Viewport2D,
+    FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, MathVisualNode,
+    MathVisualTree, PercentageMode, PlotBatch, PlotFeaturePoint, PlotPoint, PlotPolyline,
+    PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind, SyntaxErrorKind,
+    UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -1114,11 +1116,95 @@ impl FfiFormulaVarSpec {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiMathVisualNode {
+    Text {
+        value: String,
+    },
+    Identifier {
+        base: String,
+        subscript: Option<String>,
+    },
+    Row {
+        children: Vec<u32>,
+    },
+    Fraction {
+        numerator: u32,
+        denominator: u32,
+    },
+    Power {
+        base: u32,
+        exponent: u32,
+    },
+    Sqrt {
+        radicand: u32,
+        index: Option<u32>,
+    },
+    Paren {
+        inner: u32,
+        left: String,
+        right: String,
+    },
+    FunctionCall {
+        name: String,
+        arg: u32,
+    },
+}
+
+impl From<MathVisualNode> for FfiMathVisualNode {
+    fn from(node: MathVisualNode) -> Self {
+        match node {
+            MathVisualNode::Text { value } => Self::Text { value },
+            MathVisualNode::Identifier { base, subscript } => Self::Identifier { base, subscript },
+            MathVisualNode::Row { children } => Self::Row { children },
+            MathVisualNode::Fraction {
+                numerator,
+                denominator,
+            } => Self::Fraction {
+                numerator,
+                denominator,
+            },
+            MathVisualNode::Power { base, exponent } => Self::Power { base, exponent },
+            MathVisualNode::Sqrt { radicand, index } => Self::Sqrt { radicand, index },
+            MathVisualNode::Paren { inner, left, right } => Self::Paren { inner, left, right },
+            MathVisualNode::FunctionCall { name, arg } => Self::FunctionCall { name, arg },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiMathVisualTree {
+    pub nodes: Vec<FfiMathVisualNode>,
+    pub root: u32,
+}
+
+impl FfiMathVisualTree {
+    fn empty() -> Self {
+        Self {
+            nodes: Vec::new(),
+            root: 0,
+        }
+    }
+}
+
+impl From<MathVisualTree> for FfiMathVisualTree {
+    fn from(tree: MathVisualTree) -> Self {
+        Self {
+            nodes: tree.nodes.into_iter().map(Into::into).collect(),
+            root: tree.root,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiFormulaSummary {
     pub id: String,
     pub category: FfiFormulaCategory,
     pub canonical_pretty: String,
+    pub canonical_ascii: String,
+    pub canonical_latex: String,
+    pub canonical_visual: FfiMathVisualTree,
+    pub has_standard_form: bool,
     pub variables: Vec<FfiFormulaVarSpec>,
 }
 
@@ -1126,10 +1212,16 @@ impl From<&FormulaDefinition> for FfiFormulaSummary {
     fn from(f: &FormulaDefinition) -> Self {
         let limits = math_kernel::EvalLimits::default();
         let cancel = CancellationToken::new();
+        let (canonical_visual, canonical_latex, canonical_ascii) =
+            build_formula_canonical_representations(f);
         Self {
             id: f.id.to_string(),
             category: f.category.into(),
             canonical_pretty: f.canonical_pretty.to_string(),
+            canonical_ascii,
+            canonical_latex,
+            canonical_visual: canonical_visual.into(),
+            has_standard_form: formula_has_standard_form(f),
             variables: f
                 .variables
                 .iter()
@@ -1148,6 +1240,9 @@ pub struct FfiIsolatedFormula {
     pub target_unit: Option<String>,
     pub isolated_plain: String,
     pub isolated_pretty: String,
+    pub isolated_ascii: String,
+    pub isolated_latex: String,
+    pub isolated_visual: FfiMathVisualTree,
     pub secondary_plain: Option<String>,
     pub secondary_pretty: Option<String>,
     pub error: Option<FfiCalcError>,
@@ -1163,6 +1258,9 @@ impl FfiIsolatedFormula {
             target_unit: None,
             isolated_plain: String::new(),
             isolated_pretty: String::new(),
+            isolated_ascii: String::new(),
+            isolated_latex: String::new(),
+            isolated_visual: FfiMathVisualTree::empty(),
             secondary_plain: None,
             secondary_pretty: None,
             error: Some(error),
@@ -1181,6 +1279,9 @@ impl From<Result<IsolatedFormula, CalcError>> for FfiIsolatedFormula {
                 target_unit: iso.target_unit,
                 isolated_plain: iso.isolated_plain,
                 isolated_pretty: iso.isolated_pretty,
+                isolated_ascii: iso.isolated_ascii,
+                isolated_latex: iso.isolated_latex,
+                isolated_visual: iso.isolated_visual.into(),
                 secondary_plain: iso.secondary_plain,
                 secondary_pretty: iso.secondary_pretty,
                 error: None,

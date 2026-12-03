@@ -6,6 +6,7 @@ use crate::cas::{isolate_variable, SymExpr};
 use crate::error::CalcError;
 use crate::lexer;
 use crate::limits::{CancellationToken, EvalLimits};
+use crate::math_visual::{sym_equation_to_latex, sym_equation_to_visual, MathVisualTree};
 use crate::parser::{self, ParseMode, Stmt};
 use crate::value::{AngleMode, EvalValue};
 use crate::CalcSession;
@@ -25,6 +26,12 @@ pub struct IsolatedFormula {
     pub isolated_plain: String,
     /// Pretty mathematical equation string (e.g., `v = √(2·Eₖ/m)`).
     pub isolated_pretty: String,
+    /// Clean copyable ASCII equation (e.g., `v = sqrt(2*E_k/m)`).
+    pub isolated_ascii: String,
+    /// Clean copyable LaTeX equation (e.g., `v = \sqrt{\frac{2 \cdot E_{k}}{m}}`).
+    pub isolated_latex: String,
+    /// Structured 2D visual tree for native Compose rendering.
+    pub isolated_visual: MathVisualTree,
     /// Optional secondary root expression (e.g., negative quadratic branch).
     pub secondary_plain: Option<String>,
     pub secondary_pretty: Option<String>,
@@ -51,6 +58,46 @@ pub struct FormulaEvalOutput {
 /// Returns the complete static list of catalog formulas.
 pub fn list_formulas() -> &'static [FormulaDefinition] {
     FORMULA_CATALOG
+}
+
+/// Returns `true` when a formula's everyday canonical form does not isolate a single variable
+/// on the left-hand side (e.g., Torricelli `v^2 = v0^2 + 2*a*dS`, Clapeyron `P*V = n*R*T`,
+/// Gauss lens equation `1/f = 1/p + 1/p_linha`, Pythagoras `a^2 = b^2 + c^2`).
+pub fn formula_has_standard_form(def: &FormulaDefinition) -> bool {
+    let trimmed_lhs = def.lhs.trim();
+    !def.variables.iter().any(|v| v.symbol == trimmed_lhs)
+}
+
+fn build_symbol_map(def: &FormulaDefinition) -> BTreeMap<String, String> {
+    def.variables
+        .iter()
+        .map(|v| (v.symbol.to_string(), v.display_symbol.to_string()))
+        .collect()
+}
+
+/// Builds `(visual_tree, latex, ascii)` for a formula's canonical equation (`lhs = rhs`).
+pub fn build_formula_canonical_representations(
+    def: &FormulaDefinition,
+) -> (MathVisualTree, String, String) {
+    let limits = EvalLimits::default();
+    let cancel = CancellationToken::new();
+    let symbol_map = build_symbol_map(def);
+    let ascii = format!("{} = {}", def.lhs, def.rhs);
+    match (
+        parse_sym_expr(def.lhs, &limits, &cancel),
+        parse_sym_expr(def.rhs, &limits, &cancel),
+    ) {
+        (Ok(lhs_sym), Ok(rhs_sym)) => {
+            let visual = sym_equation_to_visual(&lhs_sym, &rhs_sym, &symbol_map);
+            let latex = sym_equation_to_latex(&lhs_sym, &rhs_sym, &symbol_map);
+            (visual, latex, ascii)
+        }
+        _ => (
+            MathVisualTree::empty(),
+            def.canonical_pretty.to_string(),
+            ascii,
+        ),
+    }
 }
 
 fn parse_sym_expr(
@@ -157,6 +204,11 @@ pub fn isolate_formula_variable(
         target_spec.display_symbol,
         prettify_formula_rhs(&sol.primary, def)
     );
+    let symbol_map = build_symbol_map(def);
+    let target_lhs_sym = SymExpr::Var(target_var.to_string());
+    let isolated_ascii = format!("{} = {}", target_var, primary_plain);
+    let isolated_latex = sym_equation_to_latex(&target_lhs_sym, &sol.primary, &symbol_map);
+    let isolated_visual = sym_equation_to_visual(&target_lhs_sym, &sol.primary, &symbol_map);
     let secondary_plain = sol.secondary.as_ref().map(SymExpr::format_plain);
     let secondary_pretty = sol.secondary.as_ref().map(|sec| {
         format!(
@@ -173,6 +225,9 @@ pub fn isolate_formula_variable(
         target_unit: target_spec.default_unit.map(str::to_string),
         isolated_plain: primary_plain,
         isolated_pretty: primary_pretty,
+        isolated_ascii,
+        isolated_latex,
+        isolated_visual,
         secondary_plain,
         secondary_pretty,
     })

@@ -2707,6 +2707,14 @@ data class FfiFormulaSummary (
     , 
     val `canonicalPretty`: kotlin.String
     , 
+    val `canonicalAscii`: kotlin.String
+    , 
+    val `canonicalLatex`: kotlin.String
+    , 
+    val `canonicalVisual`: FfiMathVisualTree
+    , 
+    val `hasStandardForm`: kotlin.Boolean
+    , 
     val `variables`: List<FfiFormulaVarSpec>
     
 ){
@@ -2727,6 +2735,10 @@ public object FfiConverterTypeFfiFormulaSummary: FfiConverterRustBuffer<FfiFormu
             FfiConverterString.read(buf),
             FfiConverterTypeFfiFormulaCategory.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiMathVisualTree.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterSequenceTypeFfiFormulaVarSpec.read(buf),
         )
     }
@@ -2735,6 +2747,10 @@ public object FfiConverterTypeFfiFormulaSummary: FfiConverterRustBuffer<FfiFormu
             FfiConverterString.allocationSize(value.`id`) +
             FfiConverterTypeFfiFormulaCategory.allocationSize(value.`category`) +
             FfiConverterString.allocationSize(value.`canonicalPretty`) +
+            FfiConverterString.allocationSize(value.`canonicalAscii`) +
+            FfiConverterString.allocationSize(value.`canonicalLatex`) +
+            FfiConverterTypeFfiMathVisualTree.allocationSize(value.`canonicalVisual`) +
+            FfiConverterBoolean.allocationSize(value.`hasStandardForm`) +
             FfiConverterSequenceTypeFfiFormulaVarSpec.allocationSize(value.`variables`)
     )
 
@@ -2742,6 +2758,10 @@ public object FfiConverterTypeFfiFormulaSummary: FfiConverterRustBuffer<FfiFormu
             FfiConverterString.write(value.`id`, buf)
             FfiConverterTypeFfiFormulaCategory.write(value.`category`, buf)
             FfiConverterString.write(value.`canonicalPretty`, buf)
+            FfiConverterString.write(value.`canonicalAscii`, buf)
+            FfiConverterString.write(value.`canonicalLatex`, buf)
+            FfiConverterTypeFfiMathVisualTree.write(value.`canonicalVisual`, buf)
+            FfiConverterBoolean.write(value.`hasStandardForm`, buf)
             FfiConverterSequenceTypeFfiFormulaVarSpec.write(value.`variables`, buf)
     }
 }
@@ -2869,6 +2889,12 @@ data class FfiIsolatedFormula (
     , 
     val `isolatedPretty`: kotlin.String
     , 
+    val `isolatedAscii`: kotlin.String
+    , 
+    val `isolatedLatex`: kotlin.String
+    , 
+    val `isolatedVisual`: FfiMathVisualTree
+    , 
     val `secondaryPlain`: kotlin.String?
     , 
     val `secondaryPretty`: kotlin.String?
@@ -2897,6 +2923,9 @@ public object FfiConverterTypeFfiIsolatedFormula: FfiConverterRustBuffer<FfiIsol
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiMathVisualTree.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalTypeFfiCalcError.read(buf),
@@ -2911,6 +2940,9 @@ public object FfiConverterTypeFfiIsolatedFormula: FfiConverterRustBuffer<FfiIsol
             FfiConverterOptionalString.allocationSize(value.`targetUnit`) +
             FfiConverterString.allocationSize(value.`isolatedPlain`) +
             FfiConverterString.allocationSize(value.`isolatedPretty`) +
+            FfiConverterString.allocationSize(value.`isolatedAscii`) +
+            FfiConverterString.allocationSize(value.`isolatedLatex`) +
+            FfiConverterTypeFfiMathVisualTree.allocationSize(value.`isolatedVisual`) +
             FfiConverterOptionalString.allocationSize(value.`secondaryPlain`) +
             FfiConverterOptionalString.allocationSize(value.`secondaryPretty`) +
             FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
@@ -2924,9 +2956,50 @@ public object FfiConverterTypeFfiIsolatedFormula: FfiConverterRustBuffer<FfiIsol
             FfiConverterOptionalString.write(value.`targetUnit`, buf)
             FfiConverterString.write(value.`isolatedPlain`, buf)
             FfiConverterString.write(value.`isolatedPretty`, buf)
+            FfiConverterString.write(value.`isolatedAscii`, buf)
+            FfiConverterString.write(value.`isolatedLatex`, buf)
+            FfiConverterTypeFfiMathVisualTree.write(value.`isolatedVisual`, buf)
             FfiConverterOptionalString.write(value.`secondaryPlain`, buf)
             FfiConverterOptionalString.write(value.`secondaryPretty`, buf)
             FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiMathVisualTree (
+    val `nodes`: List<FfiMathVisualNode>
+    , 
+    val `root`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMathVisualTree: FfiConverterRustBuffer<FfiMathVisualTree> {
+    override fun read(buf: ByteBuffer): FfiMathVisualTree {
+        return FfiMathVisualTree(
+            FfiConverterSequenceTypeFfiMathVisualNode.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMathVisualTree) = (
+            FfiConverterSequenceTypeFfiMathVisualNode.allocationSize(value.`nodes`) +
+            FfiConverterUInt.allocationSize(value.`root`)
+    )
+
+    override fun write(value: FfiMathVisualTree, buf: ByteBuffer) {
+            FfiConverterSequenceTypeFfiMathVisualNode.write(value.`nodes`, buf)
+            FfiConverterUInt.write(value.`root`, buf)
     }
 }
 
@@ -4121,6 +4194,261 @@ public object FfiConverterTypeFfiFormulaCategory: FfiConverterRustBuffer<FfiForm
 
 
 
+sealed class FfiMathVisualNode {
+    
+    data class Text(
+        val `value`: kotlin.String) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Identifier(
+        val `base`: kotlin.String, 
+        val `subscript`: kotlin.String?) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Row(
+        val `children`: List<kotlin.UInt>) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Fraction(
+        val `numerator`: kotlin.UInt, 
+        val `denominator`: kotlin.UInt) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Power(
+        val `base`: kotlin.UInt, 
+        val `exponent`: kotlin.UInt) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Sqrt(
+        val `radicand`: kotlin.UInt, 
+        val `index`: kotlin.UInt?) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Paren(
+        val `inner`: kotlin.UInt, 
+        val `left`: kotlin.String, 
+        val `right`: kotlin.String) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class FunctionCall(
+        val `name`: kotlin.String, 
+        val `arg`: kotlin.UInt) : FfiMathVisualNode()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMathVisualNode : FfiConverterRustBuffer<FfiMathVisualNode>{
+    override fun read(buf: ByteBuffer): FfiMathVisualNode {
+        return when(buf.getInt()) {
+            1 -> FfiMathVisualNode.Text(
+                FfiConverterString.read(buf),
+                )
+            2 -> FfiMathVisualNode.Identifier(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            3 -> FfiMathVisualNode.Row(
+                FfiConverterSequenceUInt.read(buf),
+                )
+            4 -> FfiMathVisualNode.Fraction(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            5 -> FfiMathVisualNode.Power(
+                FfiConverterUInt.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            6 -> FfiMathVisualNode.Sqrt(
+                FfiConverterUInt.read(buf),
+                FfiConverterOptionalUInt.read(buf),
+                )
+            7 -> FfiMathVisualNode.Paren(
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            8 -> FfiMathVisualNode.FunctionCall(
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: FfiMathVisualNode): ULong = when(value) {
+        is FfiMathVisualNode.Text -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`value`)
+            )
+        }
+        is FfiMathVisualNode.Identifier -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`base`)
+                + FfiConverterOptionalString.allocationSize(value.`subscript`)
+            )
+        }
+        is FfiMathVisualNode.Row -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceUInt.allocationSize(value.`children`)
+            )
+        }
+        is FfiMathVisualNode.Fraction -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`numerator`)
+                + FfiConverterUInt.allocationSize(value.`denominator`)
+            )
+        }
+        is FfiMathVisualNode.Power -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`base`)
+                + FfiConverterUInt.allocationSize(value.`exponent`)
+            )
+        }
+        is FfiMathVisualNode.Sqrt -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`radicand`)
+                + FfiConverterOptionalUInt.allocationSize(value.`index`)
+            )
+        }
+        is FfiMathVisualNode.Paren -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`inner`)
+                + FfiConverterString.allocationSize(value.`left`)
+                + FfiConverterString.allocationSize(value.`right`)
+            )
+        }
+        is FfiMathVisualNode.FunctionCall -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`name`)
+                + FfiConverterUInt.allocationSize(value.`arg`)
+            )
+        }
+    }
+
+    override fun write(value: FfiMathVisualNode, buf: ByteBuffer) {
+        when(value) {
+            is FfiMathVisualNode.Text -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`value`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Identifier -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`base`, buf)
+                FfiConverterOptionalString.write(value.`subscript`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Row -> {
+                buf.putInt(3)
+                FfiConverterSequenceUInt.write(value.`children`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Fraction -> {
+                buf.putInt(4)
+                FfiConverterUInt.write(value.`numerator`, buf)
+                FfiConverterUInt.write(value.`denominator`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Power -> {
+                buf.putInt(5)
+                FfiConverterUInt.write(value.`base`, buf)
+                FfiConverterUInt.write(value.`exponent`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Sqrt -> {
+                buf.putInt(6)
+                FfiConverterUInt.write(value.`radicand`, buf)
+                FfiConverterOptionalUInt.write(value.`index`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.Paren -> {
+                buf.putInt(7)
+                FfiConverterUInt.write(value.`inner`, buf)
+                FfiConverterString.write(value.`left`, buf)
+                FfiConverterString.write(value.`right`, buf)
+                Unit
+            }
+            is FfiMathVisualNode.FunctionCall -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`name`, buf)
+                FfiConverterUInt.write(value.`arg`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 enum class FfiPercentageMode {
     
@@ -4520,6 +4848,34 @@ public object FfiConverterOptionalTypeFfiEvalValue: FfiConverterRustBuffer<FfiEv
 /**
  * @suppress
  */
+public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>> {
+    override fun read(buf: ByteBuffer): List<kotlin.UInt> {
+        val len = buf.getInt()
+        return List<kotlin.UInt>(len) {
+            FfiConverterUInt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.UInt>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterUInt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.UInt>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterUInt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Double>> {
     override fun read(buf: ByteBuffer): List<kotlin.Double> {
         val len = buf.getInt()
@@ -4846,6 +5202,34 @@ public object FfiConverterSequenceTypeFfiSessionVariable: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiSessionVariable.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiMathVisualNode: FfiConverterRustBuffer<List<FfiMathVisualNode>> {
+    override fun read(buf: ByteBuffer): List<FfiMathVisualNode> {
+        val len = buf.getInt()
+        return List<FfiMathVisualNode>(len) {
+            FfiConverterTypeFfiMathVisualNode.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiMathVisualNode>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiMathVisualNode.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiMathVisualNode>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiMathVisualNode.write(it, buf)
         }
     }
 }

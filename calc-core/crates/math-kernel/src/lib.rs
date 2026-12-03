@@ -8,6 +8,7 @@ pub mod formulas;
 pub mod lexer;
 pub mod limits;
 pub mod linalg;
+pub mod math_visual;
 pub mod number_theory;
 pub mod parser;
 pub mod plot;
@@ -25,11 +26,13 @@ pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
 pub use formulas::{
-    evaluate_formula, find_formula, is_formula_variable_solvable, isolate_formula_variable,
+    build_formula_canonical_representations, evaluate_formula, find_formula,
+    formula_has_standard_form, is_formula_variable_solvable, isolate_formula_variable,
     list_formulas, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
     FormulaVarSpec, IsolatedFormula,
 };
 pub use limits::{CancellationToken, EvalLimits};
+pub use math_visual::{MathVisualNode, MathVisualTree};
 pub use number_theory::{format_engineering_str, format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
 pub use plot::{
