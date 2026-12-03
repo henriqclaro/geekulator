@@ -44,6 +44,8 @@
     <string name="action_exact_fraction">Exacto: %1$s</string>
     <string name="action_standard_format">Estándar</string>
     <string name="action_scientific">Científica</string>
+    <string name="action_engineering">Ingeniería (ENG)</string>
+    <string name="action_engineering_short">ENG</string>
     <string name="action_prime_factors">Factores Primos</string>
     <string name="action_polar_form">Forma Polar (r ∠ θ)</string>
     <string name="action_rectangular_form">Rectangular (a + bi)</string>

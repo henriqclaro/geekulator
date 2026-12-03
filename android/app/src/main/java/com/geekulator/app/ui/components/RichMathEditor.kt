@@ -1395,6 +1395,9 @@ private fun ProgressiveDisclosureBar(
         disclosureMode == ResultDisclosureMode.SCIENTIFIC ->
             stringResource(R.string.action_scientific)
 
+        disclosureMode == ResultDisclosureMode.ENGINEERING ->
+            stringResource(R.string.action_engineering)
+
         disclosureMode == ResultDisclosureMode.PRIME_FACTORS ->
             stringResource(R.string.action_prime_factors)
 
@@ -1421,6 +1424,26 @@ private fun ProgressiveDisclosureBar(
             )
             Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
                 ResultMetadataPill(label = exactChipText, highlighted = true)
+            }
+        }
+
+        if (!isComplex) {
+            val engActive = disclosureMode == ResultDisclosureMode.ENGINEERING
+            val engChipLabel = stringResource(R.string.action_engineering_short)
+            Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
+                ResultMetadataPill(
+                    label = engChipLabel,
+                    highlighted = engActive,
+                    onClick = {
+                        onSelectDisclosureMode(
+                            if (engActive) {
+                                ResultDisclosureMode.DEFAULT
+                            } else {
+                                ResultDisclosureMode.ENGINEERING
+                            },
+                        )
+                    },
+                )
             }
         }
 
@@ -1519,6 +1542,13 @@ private fun ProgressiveDisclosureBar(
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_engineering)) },
+                        onClick = {
+                            menuExpanded = false
+                            onSelectDisclosureMode(ResultDisclosureMode.ENGINEERING)
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_prime_factors)) },
                         onClick = {
                             menuExpanded = false
@@ -1535,6 +1565,7 @@ private fun ProgressiveDisclosureBar(
 private fun ResultMetadataPill(
     label: String,
     highlighted: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     val bg = if (highlighted) {
         MaterialTheme.colorScheme.primaryContainer
@@ -1555,11 +1586,18 @@ private fun ResultMetadataPill(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.20f),
                 shape = PillShape,
             )
-            .padding(horizontal = 10.dp, vertical = 3.dp),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 12.dp, vertical = if (onClick != null) 7.dp else 3.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = fg,
         )
     }

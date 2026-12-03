@@ -379,6 +379,26 @@ class CalculatorViewModel(
                 }
             }
 
+            ResultDisclosureMode.ENGINEERING -> {
+                if (targetValue is CalcValue.Scalar) {
+                    disclosureJob = viewModelScope.launch {
+                        val eng = withContext(evalDispatcher) {
+                            engine.formatEngineering(targetValue.formatted)
+                        }
+                        if (!isActive) return@launch
+                        _uiState.update {
+                            it.copy(
+                                committedValue = targetValue,
+                                committedDisplay = baseDisplay,
+                                committedExactRational = baseExact,
+                                committedDisclosureMode = ResultDisclosureMode.ENGINEERING,
+                                committedAlternateDisplay = eng ?: targetValue.formatted,
+                            )
+                        }
+                    }
+                }
+            }
+
             ResultDisclosureMode.PRIME_FACTORS -> {
                 if (targetValue is CalcValue.Scalar) {
                     val token = engine.createCancelToken()

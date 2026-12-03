@@ -27,6 +27,7 @@ data class HistoryRecord(
 enum class ResultDisclosureMode {
     DEFAULT,
     SCIENTIFIC,
+    ENGINEERING,
     PRIME_FACTORS,
     POLAR,
     MODULUS,

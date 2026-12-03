@@ -222,6 +222,14 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun formatEngineering(input: String): String? {
+        return try {
+            engineLazy.value.formatEngineering(input)
+        } catch (_: InternalException) {
+            null
+        }
+    }
+
     override fun samplePlots(
         functions: List<String>,
         viewport: Viewport2D,

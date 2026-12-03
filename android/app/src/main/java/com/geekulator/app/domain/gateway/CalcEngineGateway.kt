@@ -51,6 +51,8 @@ interface CalcEngineGateway {
 
     fun formatScientific(input: String): String? = null
 
+    fun formatEngineering(input: String): String? = null
+
     fun samplePlots(
         functions: List<String>,
         viewport: Viewport2D,
