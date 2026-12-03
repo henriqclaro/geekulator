@@ -980,4 +980,10 @@
     <string name="formula_tags_math_alg_compound_interest">investissement, finance, prêt</string>
     <string name="formula_tags_math_alg_simple_interest">finance, prêt, taux</string>
     <string name="formula_tags_math_stat_z_score">normale, écart-type, cloche</string>
+
+    <!-- Display Precision Stepper -->
+    <string name="settings_precision_auto_mode">Mode automatique</string>
+    <string name="settings_precision_digits_label">chiffres</string>
+    <string name="cd_precision_decrease">Diminuer la précision</string>
+    <string name="cd_precision_increase">Augmenter la précision</string>
 </resources>

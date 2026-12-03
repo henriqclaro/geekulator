@@ -980,4 +980,10 @@
     <string name="formula_tags_math_alg_compound_interest">investment, finance, loan</string>
     <string name="formula_tags_math_alg_simple_interest">finance, loan, rate</string>
     <string name="formula_tags_math_stat_z_score">normal, standard deviation, bell</string>
+
+    <!-- Display Precision Stepper -->
+    <string name="settings_precision_auto_mode">Auto mode</string>
+    <string name="settings_precision_digits_label">digits</string>
+    <string name="cd_precision_decrease">Decrease precision</string>
+    <string name="cd_precision_increase">Increase precision</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -22,6 +23,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,9 +45,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -91,6 +95,7 @@ import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.FormulasUiState
+import com.geekulator.app.ui.theme.CarouselViewportState
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.M3MotionTokens
@@ -152,6 +157,13 @@ fun FormulasScreen(
         state.allFormulas.find { it.id == state.activeFormulaId }
     }
 
+    // Hoisted catalog state so returning from a formula preserves domain, favorites, filter scroll, and list position
+    var selectedDomain by rememberSaveable { mutableStateOf(FormulaDomainFilter.ALL) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    val catalogListState = rememberLazyListState()
+    val categoryScrollState = rememberScrollState()
+    val categoryCarousel = rememberCarouselViewportState()
+
     // Intercept system Back while inside a specific formula solver to return to the catalog
     BackHandler(enabled = activeFormula != null) {
         onCloseFormula()
@@ -170,6 +182,13 @@ fun FormulasScreen(
         if (formula == null) {
             FormulasCatalogView(
                 state = state,
+                selectedDomain = selectedDomain,
+                onSelectDomain = { selectedDomain = it },
+                favoritesOnly = favoritesOnly,
+                onSetFavoritesOnly = { favoritesOnly = it },
+                catalogListState = catalogListState,
+                categoryScrollState = categoryScrollState,
+                categoryCarousel = categoryCarousel,
                 onSelectCategory = onSelectCategory,
                 onSearchQueryChanged = onSearchQueryChanged,
                 onOpenFormula = onOpenFormula,
@@ -223,6 +242,13 @@ private val EVERYDAY_FORMULA_PRIORITY: Map<String, Int> = listOf(
 @Composable
 private fun FormulasCatalogView(
     state: FormulasUiState,
+    selectedDomain: FormulaDomainFilter,
+    onSelectDomain: (FormulaDomainFilter) -> Unit,
+    favoritesOnly: Boolean,
+    onSetFavoritesOnly: (Boolean) -> Unit,
+    catalogListState: LazyListState,
+    categoryScrollState: ScrollState,
+    categoryCarousel: CarouselViewportState,
     onSelectCategory: (FormulaCategory?) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onOpenFormula: (String) -> Unit,
@@ -233,11 +259,6 @@ private fun FormulasCatalogView(
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val categoryScrollState = rememberScrollState()
-    val categoryCarousel = rememberCarouselViewportState()
-
-    var selectedDomain by remember { mutableStateOf(FormulaDomainFilter.ALL) }
-    var favoritesOnly by remember { mutableStateOf(false) }
 
     val availableCategories = remember(selectedDomain) {
         when (selectedDomain) {
@@ -411,7 +432,7 @@ private fun FormulasCatalogView(
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        selectedDomain = domain
+                        onSelectDomain(domain)
                         val currentCat = state.selectedCategory
                         val stillValid = currentCat == null || when (domain) {
                             FormulaDomainFilter.ALL -> true
@@ -445,21 +466,23 @@ private fun FormulasCatalogView(
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
-                    favoritesOnly = false
+                    onSetFavoritesOnly(false)
                     onSelectCategory(null)
                     scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_all") }
                 },
                 modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_all"),
             )
-            CategoryPillChip(
-                label = stringResource(R.string.formulas_cat_favorites),
+            FavoritesStarPillChip(
                 selected = favoritesOnly,
+                contentDescription = stringResource(R.string.formulas_cat_favorites),
                 onClick = {
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
-                    favoritesOnly = true
-                    onSelectCategory(null)
+                    onSetFavoritesOnly(!favoritesOnly)
+                    if (!favoritesOnly) {
+                        onSelectCategory(null)
+                    }
                     scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_favorites") }
                 },
                 modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_favorites"),
@@ -473,7 +496,7 @@ private fun FormulasCatalogView(
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        favoritesOnly = false
+                        onSetFavoritesOnly(false)
                         onSelectCategory(cat)
                         scope.launch { categoryCarousel.centerItem(categoryScrollState, itemKey) }
                     },
@@ -547,7 +570,6 @@ private fun FormulasCatalogView(
         }
 
         // Positional Grouped Formula Cards with vertical carousel edge transition, rounded clip, and item animation
-        val catalogListState = rememberLazyListState()
         AnimatedContent(
             targetState = filtered.isEmpty(),
             transitionSpec = {
@@ -1444,26 +1466,75 @@ private fun FormulaParameterCard(
         label = "formula_unit_chevron_rot",
     )
 
+    val cardInteraction = remember { MutableInteractionSource() }
+    val cardPressed by cardInteraction.collectIsPressedAsState()
+    val containerColor by animateColorAsState(
+        targetValue = if (focused) colors.surfaceContainerHigh else colors.surfaceContainerLow,
+        animationSpec = tween(180),
+        label = "formula_param_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (focused) colors.primary else colors.outlineVariant.copy(alpha = 0.22f),
+        animationSpec = tween(180),
+        label = "formula_param_border",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (focused) 1.75.dp else 1.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "formula_param_border_w",
+    )
+    val badgeBgColor by animateColorAsState(
+        targetValue = if (focused) colors.primaryContainer else colors.surfaceContainerHighest,
+        animationSpec = tween(180),
+        label = "formula_param_badge_bg",
+    )
+    val badgeContentColor by animateColorAsState(
+        targetValue = if (focused) colors.onPrimaryContainer else colors.onSurface,
+        animationSpec = tween(180),
+        label = "formula_param_badge_fg",
+    )
+    val badgeScale by animateFloatAsState(
+        targetValue = if (focused) 1.06f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "formula_param_badge_scale",
+    )
+
     // No Arrangement.spacedBy on outer Column — spacing lives INSIDE AnimatedVisibility
     // so retracting the unit picker shrinks smoothly with zero final-frame 6dp snap
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .expressivePressScale(
+                isPressed = cardPressed,
+                pressedScale = (1f - (1f - bounce.pressedScale) * 0.45f).coerceIn(0.95f, 0.99f),
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .expressiveContainer(
                 shape = shape,
-                containerColor = if (focused) colors.surfaceContainerHigh else colors.surfaceContainerLow,
+                containerColor = containerColor,
                 drawBorder = false,
             )
             .border(
-                width = if (focused) 1.5.dp else 1.dp,
-                color = if (focused) {
-                    colors.primary
-                } else {
-                    colors.outlineVariant.copy(alpha = 0.22f)
-                },
+                width = borderWidth,
+                color = borderColor,
                 shape = shape,
             )
-            .clickable(onClick = onFocus)
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = null,
+            ) {
+                if (!focused && prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onFocus()
+            }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
@@ -1474,17 +1545,19 @@ private fun FormulaParameterCard(
             // Symbol badge
             Box(
                 modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
                     .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (focused) colors.primaryContainer else colors.surfaceContainerHighest,
-                    )
+                    .background(badgeBgColor)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = spec.displaySymbol,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = if (focused) colors.onPrimaryContainer else colors.onSurface,
+                    color = badgeContentColor,
                 )
             }
 
@@ -1559,11 +1632,20 @@ private fun FormulaParameterCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = selectedUnit,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (hasChoices) colors.onSecondaryContainer else colors.onSurfaceVariant,
-                    )
+                    AnimatedContent(
+                        targetState = selectedUnit,
+                        transitionSpec = {
+                            (fadeIn(tween(150)) + scaleIn(initialScale = 0.86f)) togetherWith
+                                (fadeOut(tween(100)) + scaleOut(targetScale = 0.90f))
+                        },
+                        label = "formula_selected_unit_anim",
+                    ) { unitLabel ->
+                        Text(
+                            text = unitLabel,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (hasChoices) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                        )
+                    }
                     if (hasChoices) {
                         Icon(
                             imageVector = GeekulatorIcons.ChevronDown,
@@ -1899,6 +1981,72 @@ private fun CategoryPillChip(
             ),
             color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
             maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun FavoritesStarPillChip(
+    selected: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = tween(160),
+        label = "fav_chip_bg",
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
+        animationSpec = tween(160),
+        label = "fav_chip_icon",
+    )
+    val starScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fav_chip_scale",
+    )
+
+    Box(
+        modifier = modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(bgColor)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (selected) GeekulatorIcons.StarFilled else GeekulatorIcons.StarOutline,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    scaleX = starScale
+                    scaleY = starScale
+                },
         )
     }
 }

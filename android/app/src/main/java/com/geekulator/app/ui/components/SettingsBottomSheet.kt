@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,6 +88,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,7 +102,7 @@ import com.geekulator.app.domain.model.AppVersion
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
-import com.geekulator.app.domain.model.DisplayPrecisionPreset
+import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -149,7 +151,7 @@ fun SettingsBottomSheet(
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
-    onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
+    onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
     onExportSessionBackup: () -> Unit = {},
@@ -708,175 +710,9 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // Card 1 of 4 in Appearance & Typography: App Font Picker Dropdown
-            val fontOptions = listOf(
-                AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
-                AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
-                AppFontFamily.GOOGLE_SANS to stringResource(R.string.settings_font_google_sans),
-                AppFontFamily.GOOGLE_SANS_TEXT to stringResource(R.string.settings_font_google_sans_text),
-                AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
-                AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
-            )
-            val activeFontLabel = fontOptions
-                .firstOrNull { it.first == themePreferences.fontFamily }
-                ?.second
-                ?: stringResource(R.string.settings_font_inter)
-
-            Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 4)),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (themePreferences.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                isFontExpanded = !isFontExpanded
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_font_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = activeFontLabel,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = resolveAppFontFamily(themePreferences.fontFamily),
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = GeekulatorIcons.ChevronDown,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .graphicsLayer { rotationZ = fontChevronRotation },
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = isFontExpanded,
-                        enter = expandVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        ) + fadeIn(tween(180)),
-                        exit = shrinkVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
-                        ) + fadeOut(tween(130)),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            fontOptions.forEachIndexed { idx, (font, label) ->
-                                val isSelected = themePreferences.fontFamily == font
-                                val optionShape = ExpressiveShapeDefaults.byIndex(
-                                    index = idx,
-                                    size = fontOptions.size,
-                                    outerCorner = 16.dp,
-                                    innerCorner = 6.dp,
-                                )
-                                val previewFamily = remember(font) { resolveAppFontFamily(font) }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(optionShape)
-                                        .background(
-                                            if (isSelected) {
-                                                MaterialTheme.colorScheme.primaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerLow
-                                            },
-                                        )
-                                        .clickable {
-                                            if (themePreferences.hapticsEnabled) {
-                                                haptic.performHapticFeedback(
-                                                    HapticFeedbackType.TextHandleMove,
-                                                )
-                                            }
-                                            isFontExpanded = false
-                                            if (!isSelected) {
-                                                onSelectFontFamily(font)
-                                            }
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = previewFamily,
-                                                fontWeight = if (isSelected) {
-                                                    FontWeight.SemiBold
-                                                } else {
-                                                    FontWeight.Medium
-                                                },
-                                            ),
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                        )
-                                        Text(
-                                            text = "123 + 45 = 168 · sin(π/2)",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = previewFamily,
-                                            ),
-                                            color = if (isSelected) {
-                                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                        )
-                                    }
-                                    if (isSelected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-                // Card 2 of 4 in Appearance & Typography: Key Corner Roundness Slider
+                // Card 1 of 4 in Appearance & Typography: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -909,12 +745,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 3 of 4 in Appearance & Typography: Tonal Key Outlines toggle
+                // Card 2 of 4 in Appearance & Typography: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -922,6 +758,173 @@ fun SettingsBottomSheet(
                         onToggleShowKeyBorders(enabled)
                     },
                 )
+
+                // Card 3 of 4 in Appearance & Typography (Last): App Font Picker Dropdown
+                val fontOptions = listOf(
+                    AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
+                    AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
+                    AppFontFamily.GOOGLE_SANS to stringResource(R.string.settings_font_google_sans),
+                    AppFontFamily.GOOGLE_SANS_TEXT to stringResource(R.string.settings_font_google_sans_text),
+                    AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
+                    AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
+                )
+                val activeFontLabel = fontOptions
+                    .firstOrNull { it.first == themePreferences.fontFamily }
+                    ?.second
+                    ?: stringResource(R.string.settings_font_inter)
+
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 3, size = 4)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    isFontExpanded = !isFontExpanded
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_font_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = activeFontLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = resolveAppFontFamily(themePreferences.fontFamily),
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.ChevronDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .graphicsLayer { rotationZ = fontChevronRotation },
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = isFontExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ) + fadeIn(tween(180)),
+                            exit = shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                            ) + fadeOut(tween(130)),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                fontOptions.forEachIndexed { idx, (font, label) ->
+                                    val isSelected = themePreferences.fontFamily == font
+                                    val optionShape = ExpressiveShapeDefaults.byIndex(
+                                        index = idx,
+                                        size = fontOptions.size,
+                                        outerCorner = 16.dp,
+                                        innerCorner = 6.dp,
+                                    )
+                                    val previewFamily = remember(font) { resolveAppFontFamily(font) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(optionShape)
+                                            .background(
+                                                if (isSelected) {
+                                                    MaterialTheme.colorScheme.primaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                                },
+                                            )
+                                            .clickable {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(
+                                                        HapticFeedbackType.TextHandleMove,
+                                                    )
+                                                }
+                                                isFontExpanded = false
+                                                if (!isSelected) {
+                                                    onSelectFontFamily(font)
+                                                }
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontFamily = previewFamily,
+                                                    fontWeight = if (isSelected) {
+                                                        FontWeight.SemiBold
+                                                    } else {
+                                                        FontWeight.Medium
+                                                    },
+                                                ),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                            )
+                                            Text(
+                                                text = "123 + 45 = 168 · sin(π/2)",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = previewFamily,
+                                                ),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Section 2: Interaction & Display
@@ -989,7 +992,33 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_calculation))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 4: Display Precision Selector (Auto / 4 / 6 / 8 / 12 digits)
+                // Card 0 of 4: Display Precision Stepper (1..12 digits) + Auto toggle
+                val precisionCfg = themePreferences.displayPrecision
+                val isAutoPrecision = precisionCfg.isAuto
+                val manualDigits = precisionCfg.digits.coerceIn(
+                    DisplayPrecisionConfig.MIN_DIGITS,
+                    DisplayPrecisionConfig.MAX_DIGITS,
+                )
+                val canDecrement = !isAutoPrecision && manualDigits > DisplayPrecisionConfig.MIN_DIGITS
+                val canIncrement = !isAutoPrecision && manualDigits < DisplayPrecisionConfig.MAX_DIGITS
+                val stepperAlpha by animateFloatAsState(
+                    targetValue = if (isAutoPrecision) 0.45f else 1f,
+                    animationSpec = tween(180),
+                    label = "precision_stepper_alpha",
+                )
+                val minusAlpha by animateFloatAsState(
+                    targetValue = if (canDecrement) 1f else 0.36f,
+                    animationSpec = tween(160),
+                    label = "precision_minus_alpha",
+                )
+                val plusAlpha by animateFloatAsState(
+                    targetValue = if (canIncrement) 1f else 0.36f,
+                    animationSpec = tween(160),
+                    label = "precision_plus_alpha",
+                )
+                val decDesc = stringResource(R.string.cd_precision_decrease)
+                val incDesc = stringResource(R.string.cd_precision_increase)
+
                 Surface(
                     shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -999,42 +1028,226 @@ fun SettingsBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_precision_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_precision_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            val precisionOptions = listOf(
-                                DisplayPrecisionPreset.AUTO to stringResource(R.string.settings_precision_auto),
-                                DisplayPrecisionPreset.DIGITS_4 to "4",
-                                DisplayPrecisionPreset.DIGITS_6 to "6",
-                                DisplayPrecisionPreset.DIGITS_8 to "8",
-                                DisplayPrecisionPreset.DIGITS_12 to "12",
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.settings_precision_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            precisionOptions.forEach { (preset, label) ->
-                                ExpressiveSegmentPill(
-                                    label = label,
-                                    selected = themePreferences.displayPrecision == preset,
-                                    onClick = {
-                                        if (themePreferences.hapticsEnabled) {
-                                            haptic.performHapticFeedback(
-                                                HapticFeedbackType.TextHandleMove,
+                            Text(
+                                text = stringResource(R.string.settings_precision_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        // Auto mode toggle row
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .clickable {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectDisplayPrecision(
+                                        precisionCfg.copy(isAuto = !isAutoPrecision),
+                                    )
+                                }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_precision_auto_mode),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Switch(
+                                checked = isAutoPrecision,
+                                onCheckedChange = { checked ->
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectDisplayPrecision(precisionCfg.copy(isAuto = checked))
+                                },
+                            )
+                        }
+
+                        // Manual stepper (- [digits] +), visually disabled when Auto is active
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { alpha = stepperAlpha }
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            val minusInteraction = remember { MutableInteractionSource() }
+                            val minusPressed by minusInteraction.collectIsPressedAsState()
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .then(
+                                        if (canDecrement) {
+                                            Modifier.expressivePressScale(
+                                                isPressed = minusPressed,
+                                                pressedScale = themePreferences.motionBounceMode.pressedScale,
+                                                dampingRatio = themePreferences.motionBounceMode.dampingRatio,
+                                                stiffness = themePreferences.motionBounceMode.stiffness,
                                             )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .graphicsLayer { alpha = minusAlpha }
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (canDecrement) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        },
+                                    )
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = decDesc
+                                    }
+                                    .clickable(
+                                        enabled = !isAutoPrecision,
+                                        interactionSource = minusInteraction,
+                                        indication = null,
+                                    ) {
+                                        if (canDecrement) {
+                                            val next = manualDigits - 1
+                                            if (themePreferences.hapticsEnabled) {
+                                                haptic.performHapticFeedback(
+                                                    if (next == DisplayPrecisionConfig.MIN_DIGITS) {
+                                                        HapticFeedbackType.LongPress
+                                                    } else {
+                                                        HapticFeedbackType.TextHandleMove
+                                                    },
+                                                )
+                                            }
+                                            onSelectDisplayPrecision(
+                                                precisionCfg.copy(isAuto = false, digits = next),
+                                            )
+                                        } else if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         }
-                                        onSelectDisplayPrecision(preset)
                                     },
-                                    modifier = Modifier.weight(if (preset == DisplayPrecisionPreset.AUTO) 1.35f else 1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "−",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (canDecrement) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                AnimatedContent(
+                                    targetState = manualDigits,
+                                    transitionSpec = {
+                                        val dir = if (targetState >= initialState) 1 else -1
+                                        (slideInVertically(tween(150)) { it * dir / 2 } + fadeIn(tween(150)))
+                                            .togetherWith(
+                                                slideOutVertically(tween(110)) { -it * dir / 2 } + fadeOut(tween(110)),
+                                            )
+                                    },
+                                    label = "precision_digit_value",
+                                ) { count ->
+                                    Text(
+                                        text = count.toString(),
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontFeatureSettings = "tnum",
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.settings_precision_digits_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            val plusInteraction = remember { MutableInteractionSource() }
+                            val plusPressed by plusInteraction.collectIsPressedAsState()
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .then(
+                                        if (canIncrement) {
+                                            Modifier.expressivePressScale(
+                                                isPressed = plusPressed,
+                                                pressedScale = themePreferences.motionBounceMode.pressedScale,
+                                                dampingRatio = themePreferences.motionBounceMode.dampingRatio,
+                                                stiffness = themePreferences.motionBounceMode.stiffness,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .graphicsLayer { alpha = plusAlpha }
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (canIncrement) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                        },
+                                    )
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = incDesc
+                                    }
+                                    .clickable(
+                                        enabled = !isAutoPrecision,
+                                        interactionSource = plusInteraction,
+                                        indication = null,
+                                    ) {
+                                        if (canIncrement) {
+                                            val next = manualDigits + 1
+                                            if (themePreferences.hapticsEnabled) {
+                                                haptic.performHapticFeedback(
+                                                    if (next == DisplayPrecisionConfig.MAX_DIGITS) {
+                                                        HapticFeedbackType.LongPress
+                                                    } else {
+                                                        HapticFeedbackType.TextHandleMove
+                                                    },
+                                                )
+                                            }
+                                            onSelectDisplayPrecision(
+                                                precisionCfg.copy(isAuto = false, digits = next),
+                                            )
+                                        } else if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "+",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (canIncrement) {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                                 )
                             }
                         }

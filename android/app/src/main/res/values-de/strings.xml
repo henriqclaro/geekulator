@@ -980,4 +980,10 @@
     <string name="formula_tags_math_alg_compound_interest">Anlage, Finanzen, Kredit</string>
     <string name="formula_tags_math_alg_simple_interest">Finanzen, Kredit, Zinssatz</string>
     <string name="formula_tags_math_stat_z_score">Normalverteilung, Standardabweichung, Glocke</string>
+
+    <!-- Display Precision Stepper -->
+    <string name="settings_precision_auto_mode">Automatikmodus</string>
+    <string name="settings_precision_digits_label">Ziffern</string>
+    <string name="cd_precision_decrease">Genauigkeit verringern</string>
+    <string name="cd_precision_increase">Genauigkeit erhöhen</string>
 </resources>

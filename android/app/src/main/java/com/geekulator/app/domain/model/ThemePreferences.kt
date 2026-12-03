@@ -55,12 +55,47 @@ enum class PercentageMode {
     LITERAL,
 }
 
-enum class DisplayPrecisionPreset(val digits: Int) {
-    AUTO(24),
-    DIGITS_4(4),
-    DIGITS_6(6),
-    DIGITS_8(8),
-    DIGITS_12(12),
+data class DisplayPrecisionConfig(
+    val isAuto: Boolean = true,
+    val digits: Int = DEFAULT_MANUAL_DIGITS,
+) {
+    val effectiveDigits: Int
+        get() = if (isAuto) AUTO_DIGITS else digits.coerceIn(MIN_DIGITS, MAX_DIGITS)
+
+    fun toStorageString(): String =
+        if (isAuto) "AUTO:${digits.coerceIn(MIN_DIGITS, MAX_DIGITS)}"
+        else "MANUAL:${digits.coerceIn(MIN_DIGITS, MAX_DIGITS)}"
+
+    companion object {
+        const val MIN_DIGITS = 1
+        const val MAX_DIGITS = 12
+        const val DEFAULT_MANUAL_DIGITS = 6
+        const val AUTO_DIGITS = 24
+        val AUTO = DisplayPrecisionConfig(isAuto = true, digits = DEFAULT_MANUAL_DIGITS)
+
+        fun fromStorageString(raw: String?): DisplayPrecisionConfig {
+            if (raw.isNullOrBlank()) return AUTO
+            if (raw.startsWith("AUTO:")) {
+                val parsed = raw.removePrefix("AUTO:").toIntOrNull()?.coerceIn(MIN_DIGITS, MAX_DIGITS)
+                    ?: DEFAULT_MANUAL_DIGITS
+                return DisplayPrecisionConfig(isAuto = true, digits = parsed)
+            }
+            if (raw.startsWith("MANUAL:")) {
+                val parsed = raw.removePrefix("MANUAL:").toIntOrNull()?.coerceIn(MIN_DIGITS, MAX_DIGITS)
+                    ?: DEFAULT_MANUAL_DIGITS
+                return DisplayPrecisionConfig(isAuto = false, digits = parsed)
+            }
+            // Legacy preset migration
+            return when (raw) {
+                "AUTO" -> AUTO
+                "DIGITS_4" -> DisplayPrecisionConfig(isAuto = false, digits = 4)
+                "DIGITS_6" -> DisplayPrecisionConfig(isAuto = false, digits = 6)
+                "DIGITS_8" -> DisplayPrecisionConfig(isAuto = false, digits = 8)
+                "DIGITS_12" -> DisplayPrecisionConfig(isAuto = false, digits = 12)
+                else -> AUTO
+            }
+        }
+    }
 }
 
 enum class AppFontFamily {
@@ -114,7 +149,7 @@ data class UserThemePreferences(
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
     val percentageMode: PercentageMode = PercentageMode.RELATIVE,
-    val displayPrecision: DisplayPrecisionPreset = DisplayPrecisionPreset.AUTO,
+    val displayPrecision: DisplayPrecisionConfig = DisplayPrecisionConfig.AUTO,
     val keepScreenOn: Boolean = false,
     val favoriteFormulaIds: Set<String> = emptySet(),
     val recentFormulaIds: List<String> = emptyList(),

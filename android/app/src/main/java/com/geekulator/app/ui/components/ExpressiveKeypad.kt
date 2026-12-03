@@ -1377,7 +1377,7 @@ fun MorphingExpressiveKey(
     val scheme = MaterialTheme.colorScheme
     remember { DefaultKeypadLayout.canonicalPolygonMorph }
 
-    val baseContainerColor = when {
+    val targetContainerColor = when {
         spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
         isDestructiveKey -> scheme.destructiveKeyContainer(prefs.classicDestructiveColors)
         spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
@@ -1389,14 +1389,24 @@ fun MorphingExpressiveKey(
         )
         else -> scheme.surfaceContainerHigh
     }
+    val baseContainerColor by animateColorAsState(
+        targetValue = targetContainerColor,
+        animationSpec = tween(durationMillis = 180),
+        label = "key_container_color",
+    )
 
-    val primaryContentColor = when {
+    val targetContentColor = when {
         spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
         isDestructiveKey -> scheme.destructiveKeyContent(prefs.classicDestructiveColors)
         spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
         spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
         else -> scheme.onSurface
     }
+    val primaryContentColor by animateColorAsState(
+        targetValue = targetContentColor,
+        animationSpec = tween(durationMillis = 180),
+        label = "key_content_color",
+    )
 
     val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
     val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
@@ -1603,7 +1613,7 @@ fun MorphingExpressiveKey(
                 }
             },
     ) {
-        val isContextualSlot = spec.toneRole == KeyToneRole.CONTEXTUAL
+        val isContextualSlot = spec.toneRole == KeyToneRole.CONTEXTUAL || spec.id == "percent"
         if (hasSecondary) {
             Box(
                 modifier = Modifier

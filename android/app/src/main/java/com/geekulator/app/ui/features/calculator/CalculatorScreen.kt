@@ -78,7 +78,7 @@ import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
-import com.geekulator.app.domain.model.DisplayPrecisionPreset
+import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
@@ -172,7 +172,7 @@ fun CalculatorScreen(
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
-    onSelectDisplayPrecision: (DisplayPrecisionPreset) -> Unit = {},
+    onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
     onExportSessionBackup: () -> Unit = {},

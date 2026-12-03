@@ -16,7 +16,7 @@ import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
-import com.geekulator.app.domain.model.DisplayPrecisionPreset
+import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaCategory
@@ -114,7 +114,7 @@ class CalculatorViewModel(
                 val savedTheme = themePreferencesRepository.preferencesFlow.first()
                 _themePreferences.value = savedTheme
                 engine.setPercentageMode(savedTheme.percentageMode)
-                engine.setDisplayPrecision(savedTheme.displayPrecision.digits)
+                engine.setDisplayPrecision(savedTheme.displayPrecision.effectiveDigits)
                 sessionPersistenceRepository.restoreIntoEngine(engine) to
                     converterPreferencesRepository.getSavedPreferences()
             }
@@ -1776,11 +1776,17 @@ class CalculatorViewModel(
         }
     }
 
-    fun onSetDisplayPrecision(preset: DisplayPrecisionPreset) {
-        _themePreferences.update { it.copy(displayPrecision = preset) }
+    fun onSetDisplayPrecision(config: DisplayPrecisionConfig) {
+        val clamped = config.copy(
+            digits = config.digits.coerceIn(
+                DisplayPrecisionConfig.MIN_DIGITS,
+                DisplayPrecisionConfig.MAX_DIGITS,
+            ),
+        )
+        _themePreferences.update { it.copy(displayPrecision = clamped) }
         viewModelScope.launch(evalDispatcher) {
-            themePreferencesRepository.setDisplayPrecision(preset)
-            engine.setDisplayPrecision(preset.digits)
+            themePreferencesRepository.setDisplayPrecision(clamped)
+            engine.setDisplayPrecision(clamped.effectiveDigits)
             val expr = _uiState.value.expression
             if (expr.isNotBlank()) {
                 withContext(Dispatchers.Main.immediate) {
@@ -1928,7 +1934,7 @@ class CalculatorViewModel(
             themePreferencesRepository.setFavoriteFormulaIds(preservedFavorites)
             themePreferencesRepository.setRecentFormulaIds(preservedRecents)
             engine.setPercentageMode(PercentageMode.RELATIVE)
-            engine.setDisplayPrecision(DisplayPrecisionPreset.AUTO.digits)
+            engine.setDisplayPrecision(DisplayPrecisionConfig.AUTO.effectiveDigits)
         }
     }
 

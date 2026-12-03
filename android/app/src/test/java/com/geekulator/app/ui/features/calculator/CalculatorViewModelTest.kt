@@ -688,20 +688,38 @@ class CalculatorViewModelTest {
         )
 
         assertEquals(
-            com.geekulator.app.domain.model.DisplayPrecisionPreset.AUTO,
+            com.geekulator.app.domain.model.DisplayPrecisionConfig.AUTO,
             viewModel.themePreferences.value.displayPrecision,
         )
         assertFalse(viewModel.themePreferences.value.keepScreenOn)
 
-        viewModel.onSetDisplayPrecision(com.geekulator.app.domain.model.DisplayPrecisionPreset.DIGITS_6)
+        val customPrecision = com.geekulator.app.domain.model.DisplayPrecisionConfig(
+            isAuto = false,
+            digits = 9,
+        )
+        viewModel.onSetDisplayPrecision(customPrecision)
         viewModel.onSetKeepScreenOn(true)
         viewModel.onToggleFavoriteFormula("math_geo_pythagoras")
         scheduler.advanceUntilIdle()
 
         assertEquals(
-            com.geekulator.app.domain.model.DisplayPrecisionPreset.DIGITS_6,
+            customPrecision,
             viewModel.themePreferences.value.displayPrecision,
         )
+        assertEquals(9, viewModel.themePreferences.value.displayPrecision.effectiveDigits)
+
+        // Clamping test: values outside 1..12 are clamped to [1, 12]
+        viewModel.onSetDisplayPrecision(
+            com.geekulator.app.domain.model.DisplayPrecisionConfig(isAuto = false, digits = 0),
+        )
+        scheduler.advanceUntilIdle()
+        assertEquals(1, viewModel.themePreferences.value.displayPrecision.digits)
+
+        viewModel.onSetDisplayPrecision(
+            com.geekulator.app.domain.model.DisplayPrecisionConfig(isAuto = false, digits = 25),
+        )
+        scheduler.advanceUntilIdle()
+        assertEquals(12, viewModel.themePreferences.value.displayPrecision.digits)
         assertTrue(viewModel.themePreferences.value.keepScreenOn)
         assertTrue("math_geo_pythagoras" in viewModel.themePreferences.value.favoriteFormulaIds)
 

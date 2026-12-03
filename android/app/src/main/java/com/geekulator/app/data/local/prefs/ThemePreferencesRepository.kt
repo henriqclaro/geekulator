@@ -12,7 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
-import com.geekulator.app.domain.model.DisplayPrecisionPreset
+import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -79,7 +79,7 @@ interface ThemePreferencesRepository {
 
     suspend fun setShowFormulaLatexCopyButton(enabled: Boolean)
 
-    suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset)
+    suspend fun setDisplayPrecision(config: DisplayPrecisionConfig)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
 
@@ -170,9 +170,9 @@ class DataStoreThemePreferencesRepository(
                 val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
                 val showFormulaLatexCopyButton = prefs[KEY_SHOW_FORMULA_LATEX_COPY] ?: false
-                val displayPrecision = prefs[KEY_DISPLAY_PRECISION]
-                    ?.let { raw -> DisplayPrecisionPreset.entries.firstOrNull { it.name == raw } }
-                    ?: DisplayPrecisionPreset.AUTO
+                val displayPrecision = DisplayPrecisionConfig.fromStorageString(
+                    prefs[KEY_DISPLAY_PRECISION],
+                )
                 val keepScreenOn = prefs[KEY_KEEP_SCREEN_ON] ?: false
                 val fontFamily = prefs[KEY_FONT_FAMILY]
                     ?.let { raw -> AppFontFamily.entries.firstOrNull { it.name == raw } }
@@ -319,8 +319,8 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_SHOW_FORMULA_LATEX_COPY] = enabled }
     }
 
-    override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {
-        dataStore.edit { prefs -> prefs[KEY_DISPLAY_PRECISION] = preset.name }
+    override suspend fun setDisplayPrecision(config: DisplayPrecisionConfig) {
+        dataStore.edit { prefs -> prefs[KEY_DISPLAY_PRECISION] = config.toStorageString() }
     }
 
     override suspend fun setKeepScreenOn(enabled: Boolean) {
@@ -475,8 +475,8 @@ class InMemoryThemePreferencesRepository(
         state.update { it.copy(showFormulaLatexCopyButton = enabled) }
     }
 
-    override suspend fun setDisplayPrecision(preset: DisplayPrecisionPreset) {
-        state.update { it.copy(displayPrecision = preset) }
+    override suspend fun setDisplayPrecision(config: DisplayPrecisionConfig) {
+        state.update { it.copy(displayPrecision = config) }
     }
 
     override suspend fun setKeepScreenOn(enabled: Boolean) {
