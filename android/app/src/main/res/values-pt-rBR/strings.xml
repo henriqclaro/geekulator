@@ -246,6 +246,8 @@
     <string name="keypad_ctx_units_desc">Conversões de unidades, SI e constantes</string>
     <string name="keypad_ctx_logic">Lógica</string>
     <string name="keypad_ctx_logic_desc">and, or, xor, not, if, ==, ≠, &lt;, &gt;</string>
+    <string name="key_shortcut_lcm">mmc</string>
+    <string name="key_shortcut_gcd">mdc</string>
     <string name="cd_key_mode_cycle">Modo do teclado: %1$s. Toque para alternar, segure para escolher</string>
 
     <!-- Conversor de Unidades -->

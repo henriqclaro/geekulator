@@ -246,6 +246,8 @@
     <string name="keypad_ctx_units_desc">Einheitenumrechnung, SI &amp; Konstanten</string>
     <string name="keypad_ctx_logic">Logik</string>
     <string name="keypad_ctx_logic_desc">and, or, xor, not, if, ==, ≠, &lt;, &gt;</string>
+    <string name="key_shortcut_lcm">kgV</string>
+    <string name="key_shortcut_gcd">ggT</string>
     <string name="cd_key_mode_cycle">Tastaturmodus: %1$s. Tippen zum Wechseln, lang drücken zum Auswählen</string>
 
     <!-- Einheitenumrechner -->

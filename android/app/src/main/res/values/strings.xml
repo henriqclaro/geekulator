@@ -246,6 +246,8 @@
     <string name="keypad_ctx_units_desc">Unit conversions, SI &amp; constants</string>
     <string name="keypad_ctx_logic">Logic</string>
     <string name="keypad_ctx_logic_desc">and, or, xor, not, if, ==, ≠, &lt;, &gt;</string>
+    <string name="key_shortcut_lcm">lcm</string>
+    <string name="key_shortcut_gcd">gcd</string>
     <string name="cd_key_mode_cycle">Keypad mode: %1$s. Tap to cycle, long-press to choose</string>
 
     <!-- Unit Converter Workspace -->

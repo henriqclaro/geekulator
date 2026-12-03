@@ -154,29 +154,34 @@ object DefaultKeypadLayout {
         context: KeypadContext,
         numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
         multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,
+        lcmLabel: String = "lcm",
+        gcdLabel: String = "gcd",
     ): List<List<KeypadKeySpec>> {
         val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
+        val isScientificMode = context == KeypadContext.SCIENTIFIC
         val isLogicMode = context == KeypadContext.LOGIC
         val useCommaPrimary = numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
         val useAsteriskPrimary = multiplicationSignStyle == MultiplicationSignStyle.ASTERISK
-        val multiplyKey = if (useAsteriskPrimary) {
+        val mulPrimary = if (useAsteriskPrimary) "*" else "×"
+        val mulAlt = if (useAsteriskPrimary) "×" else "*"
+        val multiplyKey = if (isScientificMode) {
             KeypadKeySpec(
                 id = "mul",
-                primaryGlyph = "*",
-                primaryInsert = "*",
-                secondaryGlyph = "d/dx",
-                secondaryInsert = "d/dx(|)",
-                variants = listOf("×", "d/dx(|)"),
+                primaryGlyph = mulPrimary,
+                primaryInsert = mulPrimary,
+                secondaryGlyph = lcmLabel,
+                secondaryInsert = "lcm(|; )",
+                variants = listOf(mulAlt, "lcm(|; )", "d/dx(|)"),
                 toneRole = KeyToneRole.OPERATOR,
             )
         } else {
             KeypadKeySpec(
                 id = "mul",
-                primaryGlyph = "×",
-                primaryInsert = "×",
+                primaryGlyph = mulPrimary,
+                primaryInsert = mulPrimary,
                 secondaryGlyph = "d/dx",
                 secondaryInsert = "d/dx(|)",
-                variants = listOf("*", "d/dx(|)"),
+                variants = listOf(mulAlt, "d/dx(|)"),
                 toneRole = KeyToneRole.OPERATOR,
             )
         }
@@ -220,15 +225,27 @@ object DefaultKeypadLayout {
                     variants = listOf("[", "{", "abs("),
                     toneRole = KeyToneRole.UTILITY,
                 ),
-                KeypadKeySpec(
-                    id = "rparen",
-                    primaryGlyph = ")",
-                    primaryInsert = ")",
-                    secondaryGlyph = ";",
-                    secondaryInsert = "; ",
-                    variants = listOf("]", "}", "; "),
-                    toneRole = KeyToneRole.UTILITY,
-                ),
+                if (isScientificMode) {
+                    KeypadKeySpec(
+                        id = "rparen",
+                        primaryGlyph = ")",
+                        primaryInsert = ")",
+                        secondaryGlyph = "⌊⌉",
+                        secondaryInsert = "round(|)",
+                        variants = listOf("round(|)", "floor(|)", "ceil(|)", "; ", "]", "}"),
+                        toneRole = KeyToneRole.UTILITY,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "rparen",
+                        primaryGlyph = ")",
+                        primaryInsert = ")",
+                        secondaryGlyph = ";",
+                        secondaryInsert = "; ",
+                        variants = listOf("]", "}", "; "),
+                        toneRole = KeyToneRole.UTILITY,
+                    )
+                },
                 KeypadKeySpec(
                     id = "clear",
                     primaryGlyph = "C",
@@ -271,15 +288,27 @@ object DefaultKeypadLayout {
                     variants = listOf("tan(", "cot(", "tanh(", "atan("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
-                KeypadKeySpec(
-                    id = "div",
-                    primaryGlyph = "÷",
-                    primaryInsert = "÷",
-                    secondaryGlyph = "to",
-                    secondaryInsert = " to ",
-                    variants = listOf("/", " to "),
-                    toneRole = KeyToneRole.OPERATOR,
-                ),
+                if (isScientificMode) {
+                    KeypadKeySpec(
+                        id = "div",
+                        primaryGlyph = "÷",
+                        primaryInsert = "÷",
+                        secondaryGlyph = gcdLabel,
+                        secondaryInsert = "gcd(|; )",
+                        variants = listOf("/", "gcd(|; )", " to "),
+                        toneRole = KeyToneRole.OPERATOR,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "div",
+                        primaryGlyph = "÷",
+                        primaryInsert = "÷",
+                        secondaryGlyph = "to",
+                        secondaryInsert = " to ",
+                        variants = listOf("/", " to "),
+                        toneRole = KeyToneRole.OPERATOR,
+                    )
+                },
                 slotRow2Col5,
             ),
             // Row 3: 4, 5, 6, ×, [Contextual Slot 2]
@@ -370,15 +399,27 @@ object DefaultKeypadLayout {
                         toneRole = KeyToneRole.NUMERIC,
                     )
                 },
-                KeypadKeySpec(
-                    id = "sub",
-                    primaryGlyph = "−",
-                    primaryInsert = "−",
-                    secondaryGlyph = "∫",
-                    secondaryInsert = "∫(|, )  dx",
-                    variants = listOf("-", "∫(|, )  dx"),
-                    toneRole = KeyToneRole.OPERATOR,
-                ),
+                if (isScientificMode) {
+                    KeypadKeySpec(
+                        id = "sub",
+                        primaryGlyph = "−",
+                        primaryInsert = "−",
+                        secondaryGlyph = "mod",
+                        secondaryInsert = "mod(|; )",
+                        variants = listOf("-", "mod(|; )", "∫(|, )  dx"),
+                        toneRole = KeyToneRole.OPERATOR,
+                    )
+                } else {
+                    KeypadKeySpec(
+                        id = "sub",
+                        primaryGlyph = "−",
+                        primaryInsert = "−",
+                        secondaryGlyph = "∫",
+                        secondaryInsert = "∫(|, )  dx",
+                        variants = listOf("-", "∫(|, )  dx"),
+                        toneRole = KeyToneRole.OPERATOR,
+                    )
+                },
                 KeypadKeySpec(
                     id = "add",
                     primaryGlyph = "+",
@@ -659,8 +700,16 @@ fun ExpressiveKeypad(
     val themePrefs = LocalUserThemePreferences.current
     val numberFormatStyle = themePrefs.numberFormatStyle
     val multiplicationSignStyle = themePrefs.multiplicationSignStyle
-    val rows = remember(keypadContext, numberFormatStyle, multiplicationSignStyle) {
-        DefaultKeypadLayout.rowsFor(keypadContext, numberFormatStyle, multiplicationSignStyle)
+    val lcmLabel = stringResource(R.string.key_shortcut_lcm)
+    val gcdLabel = stringResource(R.string.key_shortcut_gcd)
+    val rows = remember(keypadContext, numberFormatStyle, multiplicationSignStyle, lcmLabel, gcdLabel) {
+        DefaultKeypadLayout.rowsFor(
+            context = keypadContext,
+            numberFormatStyle = numberFormatStyle,
+            multiplicationSignStyle = multiplicationSignStyle,
+            lcmLabel = lcmLabel,
+            gcdLabel = gcdLabel,
+        )
     }
 
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
@@ -1670,6 +1719,24 @@ private fun findNearestHoveredIndex(
     return bestIdx
 }
 
+private fun variantDisplayLabel(
+    token: String,
+    lcmLabel: String,
+    gcdLabel: String,
+): String = when (token) {
+    "round(|)" -> "⌊⌉"
+    "floor(|)" -> "⌊⌋"
+    "ceil(|)" -> "⌈⌉"
+    "lcm(|; )" -> lcmLabel
+    "gcd(|; )" -> gcdLabel
+    "mod(|; )" -> "mod"
+    "d/dx(|)" -> "d/dx"
+    "∫(|, )  dx" -> "∫"
+    "expand(|)" -> "expand"
+    "simplify(|)" -> "simplify"
+    else -> token.trim().ifEmpty { token }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GboardVariantPopup(
@@ -1681,6 +1748,8 @@ fun GboardVariantPopup(
     onItemBoundsChanged: (Int, Rect) -> Unit = { _, _ -> },
 ) {
     val density = LocalDensity.current
+    val lcmLabel = stringResource(R.string.key_shortcut_lcm)
+    val gcdLabel = stringResource(R.string.key_shortcut_gcd)
     val isMultiRowGrid = variants.size >= 4
     val verticalOffsetPx = remember(density, isMultiRowGrid) {
         with(density) { (if (isMultiRowGrid) (-122).dp else (-72).dp).roundToPx() }
@@ -1754,7 +1823,7 @@ fun GboardVariantPopup(
                             rowTokens.forEachIndexed { colIdx, variantToken ->
                                 val flatIndex = rowIdx * 3 + colIdx
                                 GboardVariantCap(
-                                    label = variantToken.trim().ifEmpty { variantToken },
+                                    label = variantDisplayLabel(variantToken, lcmLabel, gcdLabel),
                                     shape = keyCapShape,
                                     isHovered = hoveredIndex == flatIndex,
                                     hasAnyHover = hoveredIndex != null,
@@ -1773,7 +1842,7 @@ fun GboardVariantPopup(
                 ) {
                     variants.forEachIndexed { idx, variantToken ->
                         GboardVariantCap(
-                            label = variantToken.trim().ifEmpty { variantToken },
+                            label = variantDisplayLabel(variantToken, lcmLabel, gcdLabel),
                             shape = PillShape,
                             isHovered = hoveredIndex == idx,
                             hasAnyHover = hoveredIndex != null,
