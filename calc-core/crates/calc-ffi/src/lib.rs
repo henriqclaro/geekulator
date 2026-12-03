@@ -1,13 +1,13 @@
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    convert_unit_batch, evaluate_formula, format_scientific_str, isolate_formula_variable,
-    list_formulas, prime_factorize_str, AngleMode, CalcError, CalcSession, CancellationToken,
-    ConversionBatchResult, ConvertedUnitItem, DescriptiveStats, DistributionKind, EvalValue,
-    FeaturePointKind, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
-    FormulaVarSpec, IsolatedFormula, PercentageMode, PlotBatch, PlotFeaturePoint, PlotPoint,
-    PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
-    SyntaxErrorKind, UnitCategory, Viewport2D,
+    convert_unit_batch, evaluate_formula, format_engineering_str, format_scientific_str,
+    isolate_formula_variable, list_formulas, prime_factorize_str, AngleMode, CalcError,
+    CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
+    DistributionKind, EvalValue, FeaturePointKind, FormulaCategory, FormulaDefinition,
+    FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, PercentageMode, PlotBatch,
+    PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult,
+    ResourceLimitKind, SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -843,6 +843,13 @@ impl CalcEngine {
             return None;
         };
         format_scientific_str(&input, session.limits().display_precision)
+    }
+
+    pub fn format_engineering(&self, input: String) -> Option<String> {
+        let Ok(session) = self.session.read() else {
+            return None;
+        };
+        format_engineering_str(&input, session.limits().display_precision)
     }
 
     pub fn sample_plots(

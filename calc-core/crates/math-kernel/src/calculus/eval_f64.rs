@@ -319,12 +319,35 @@ fn eval_builtin_f64(name: &str, args: &[f64], mode: AngleMode) -> Result<f64, Ca
         "gamma" if args.len() == 1 => gamma_f64(args[0])?,
         "ln" if args.len() == 1 => args[0].ln(),
         "log10" if args.len() == 1 => args[0].log10(),
+        "log2" if args.len() == 1 => args[0].log2(),
         "log" if args.len() == 1 => args[0].log10(),
-        "log" if args.len() == 2 => args[1].ln() / args[0].ln(),
+        "log" if args.len() == 2 => args[0].ln() / args[1].ln(),
         "exp" if args.len() == 1 => args[0].exp(),
         "sqrt" if args.len() == 1 => args[0].sqrt(),
         "cbrt" if args.len() == 1 => args[0].cbrt(),
         "abs" if args.len() == 1 => args[0].abs(),
+        "floor" if args.len() == 1 => args[0].floor(),
+        "ceil" if args.len() == 1 => args[0].ceil(),
+        "round" if args.len() == 1 => args[0].round(),
+        "round" if args.len() == 2 => {
+            let factor = 10f64.powf(args[1].round());
+            (args[0] * factor).round() / factor
+        }
+        "sign" if args.len() == 1 => {
+            if args[0] > 0.0 {
+                1.0
+            } else if args[0] < 0.0 {
+                -1.0
+            } else {
+                0.0
+            }
+        }
+        "mod" if args.len() == 2 => {
+            if args[1] == 0.0 {
+                return Err(CalcError::DivisionByZero);
+            }
+            args[0] - args[1] * (args[0] / args[1]).floor()
+        }
         _ => {
             return Err(CalcError::UndefinedIdentifier {
                 name: name.to_string(),

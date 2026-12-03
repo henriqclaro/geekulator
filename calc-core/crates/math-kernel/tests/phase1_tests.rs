@@ -1,9 +1,9 @@
 use std::time::Instant;
 
 use math_kernel::{
-    evaluate_with_limits, format_scientific_str, prime_factorize_str, AngleMode, CalcError,
-    CalcSession, CancellationToken, EvalLimits, EvalValue, ParseMode, ResourceLimitKind,
-    SyntaxErrorKind,
+    evaluate_with_limits, format_engineering_str, format_scientific_str, prime_factorize_str,
+    AngleMode, CalcError, CalcSession, CancellationToken, EvalLimits, EvalValue, ParseMode,
+    ResourceLimitKind, SyntaxErrorKind,
 };
 
 fn eval_strict(input: &str) -> Result<EvalValue, CalcError> {
@@ -193,7 +193,7 @@ fn hyperbolic_log_exp_roots_and_factorial_gamma() {
     assert_scalar_close(session.commit_expression("ln(e)"), 1.0, 1e-15);
     assert_scalar_close(session.commit_expression("exp(ln(7.5))"), 7.5, 1e-14);
     assert_scalar_close(session.commit_expression("log10(1000)"), 3.0, 1e-15);
-    assert_scalar_close(session.commit_expression("log(2; 1024)"), 10.0, 1e-14);
+    assert_scalar_close(session.commit_expression("log(1024; 2)"), 10.0, 1e-14);
     assert_eq!(
         session.commit_expression("ln(0)"),
         Err(CalcError::DomainError)
@@ -703,4 +703,78 @@ fn comma_decimals_polar_complex_and_implicit_imaginary_multiplication() {
     }
     assert_eq!(session.commit_expression("iii^2"), Ok(scalar("-1")));
     assert_eq!(session.commit_expression("5 – 2"), Ok(scalar("3")));
+}
+
+#[test]
+fn combinatorics_number_theory_rounding_logs_and_engineering_notation() {
+    let mut session = CalcSession::new();
+
+    // Combinatorics (exact arbitrary-precision)
+    assert_eq!(
+        session.commit_expression("nCr(52; 5)"),
+        Ok(scalar("2598960"))
+    );
+    assert_eq!(session.commit_expression("comb(10; 3)"), Ok(scalar("120")));
+    assert_eq!(
+        session.commit_expression("nCr(100; 50) == 100891344545564193334812497256"),
+        Ok(EvalValue::Boolean(true))
+    );
+    assert_eq!(session.commit_expression("nPr(10; 3)"), Ok(scalar("720")));
+    assert_eq!(session.commit_expression("perm(5; 5)"), Ok(scalar("120")));
+    assert_eq!(session.commit_expression("nCr(5; 8)"), Ok(scalar("0")));
+    assert_eq!(session.commit_expression("nPr(5; 8)"), Ok(scalar("0")));
+
+    // Number theory: gcd / mdc, lcm / mmc, mod
+    assert_eq!(session.commit_expression("gcd(48; 18)"), Ok(scalar("6")));
+    assert_eq!(session.commit_expression("mdc(-48; 18)"), Ok(scalar("6")));
+    assert_eq!(session.commit_expression("lcm(12; 18)"), Ok(scalar("36")));
+    assert_eq!(session.commit_expression("mmc(21; 6)"), Ok(scalar("42")));
+    assert_eq!(session.commit_expression("mod(17; 5)"), Ok(scalar("2")));
+    assert_eq!(session.commit_expression("mod(-1; 5)"), Ok(scalar("4")));
+    assert_eq!(session.commit_expression("mod(5.5; 2)"), Ok(scalar("1.5")));
+    assert_eq!(
+        session.commit_expression("mod(10; 0)"),
+        Err(CalcError::DivisionByZero)
+    );
+
+    // Rounding, sign, log2, and log(x; base)
+    assert_eq!(session.commit_expression("floor(3.7)"), Ok(scalar("3")));
+    assert_eq!(session.commit_expression("floor(-3.2)"), Ok(scalar("-4")));
+    assert_eq!(session.commit_expression("ceil(3.2)"), Ok(scalar("4")));
+    assert_eq!(session.commit_expression("ceil(-3.7)"), Ok(scalar("-3")));
+    assert_eq!(session.commit_expression("round(2.5)"), Ok(scalar("3")));
+    assert_eq!(session.commit_expression("round(-2.5)"), Ok(scalar("-3")));
+    assert_eq!(
+        session.commit_expression("round(3.14159; 2)"),
+        Ok(scalar("3.14"))
+    );
+    assert_eq!(
+        session.commit_expression("round(1234.5; -2)"),
+        Ok(scalar("1200"))
+    );
+    assert_eq!(session.commit_expression("sign(-42)"), Ok(scalar("-1")));
+    assert_eq!(session.commit_expression("sgn(0)"), Ok(scalar("0")));
+    assert_eq!(session.commit_expression("sign(7.5)"), Ok(scalar("1")));
+    assert_scalar_close(session.commit_expression("log2(1024)"), 10.0, 1e-14);
+    assert_scalar_close(session.commit_expression("log(81; 3)"), 4.0, 1e-14);
+    assert_scalar_close(session.commit_expression("log(1000)"), 3.0, 1e-14);
+
+    // Engineering notation (exponents multiples of 3)
+    assert_eq!(
+        format_engineering_str("12500", 12),
+        Some("12.5e3".to_string())
+    );
+    assert_eq!(
+        format_engineering_str("0.00045", 12),
+        Some("450e-6".to_string())
+    );
+    assert_eq!(
+        format_engineering_str("1000000", 12),
+        Some("1e6".to_string())
+    );
+    assert_eq!(
+        format_engineering_str("-0.00000075", 12),
+        Some("-750e-9".to_string())
+    );
+    assert_eq!(format_engineering_str("0", 12), Some("0".to_string()));
 }

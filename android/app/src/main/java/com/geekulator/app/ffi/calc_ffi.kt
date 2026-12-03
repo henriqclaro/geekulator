@@ -699,6 +699,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_format_engineering(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_format_scientific(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_angle_mode(
@@ -782,6 +784,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_export_session_json(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_format_engineering(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_format_scientific(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -971,6 +975,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_export_session_json() and 0xFFFF) != 3226) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_engineering() and 0xFFFF) != 21904) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_scientific() and 0xFFFF) != 52477) {
@@ -1430,6 +1437,8 @@ public interface CalcEngineInterface {
     
     fun `exportSessionJson`(): kotlin.String?
     
+    fun `formatEngineering`(`input`: kotlin.String): kotlin.String?
+    
     fun `formatScientific`(`input`: kotlin.String): kotlin.String?
     
     fun `getAngleMode`(): FfiAngleMode
@@ -1733,6 +1742,20 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     UniffiLib.uniffi_calc_ffi_fn_method_calcengine_export_session_json(
         it,
         _status)
+}
+    }
+    )
+    }
+    
+
+    override fun `formatEngineering`(`input`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_format_engineering(
+        it,
+        
+        FfiConverterString.lower(`input`),_status)
 }
     }
     )

@@ -299,10 +299,20 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "ln"
             | "log"
             | "log10"
+            | "log2"
             | "exp"
             | "sqrt"
             | "cbrt"
             | "abs"
+            | "floor"
+            | "ceil"
+            | "round"
+            | "sign"
+            | "ncr"
+            | "npr"
+            | "gcd"
+            | "lcm"
+            | "mod"
             | "factorial"
             | "gamma"
             | "re"
@@ -1540,6 +1550,11 @@ pub(crate) fn canonical_builtin_name(name: &str) -> &str {
         "arsech" | "arcsech" => "asech",
         "arcoth" | "arccoth" | "arcotgh" | "arccotgh" | "acotgh" => "acoth",
         "log10" | "lg" => "log",
+        "nCr" | "ncr" | "comb" => "ncr",
+        "nPr" | "npr" | "perm" => "npr",
+        "gcd" | "mdc" => "gcd",
+        "lcm" | "mmc" => "lcm",
+        "sgn" => "sign",
         other => other,
     }
 }
@@ -2167,6 +2182,32 @@ fn try_eval_builtin(
                 }
             }
         }
+        "log2" => {
+            expect_arity(name, args, 1)?;
+            let ln2 = ln_real(&DBig::from(2), wp, limits, cancel, steps)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    let l = c_ln(c, wp, limits, cancel, steps)?;
+                    NumericValue::from_complex(c_div(&l, &ComplexBig::real(ln2), wp, limits)?, wp)
+                }
+                real => {
+                    let x = real.clone().into_dbig(wp)?;
+                    if x.repr().significand().is_zero() {
+                        return Err(CalcError::DomainError);
+                    }
+                    if x.sign() == Sign::Negative {
+                        let l = c_ln(&ComplexBig::real(x), wp, limits, cancel, steps)?;
+                        NumericValue::from_complex(
+                            c_div(&l, &ComplexBig::real(ln2), wp, limits)?,
+                            wp,
+                        )
+                    } else {
+                        let lx = ln_real(&x, wp, limits, cancel, steps)?;
+                        NumericValue::Approx(fp_div(&fctx, &lx, &ln2, limits)?)
+                    }
+                }
+            }
+        }
         "log" => {
             if args.len() == 1 {
                 let ln10 = ln_real(&DBig::from(10), wp, limits, cancel, steps)?;
@@ -2179,8 +2220,9 @@ fn try_eval_builtin(
                 )?;
                 NumericValue::from_complex(c_div(&l, &ComplexBig::real(ln10), wp, limits)?, wp)
             } else if args.len() == 2 {
-                let base_c = args[0].clone().into_complex(wp)?;
-                let val_c = args[1].clone().into_complex(wp)?;
+                // `log(x; base)` = ln(x) / ln(base)
+                let val_c = args[0].clone().into_complex(wp)?;
+                let base_c = args[1].clone().into_complex(wp)?;
                 let lb = c_ln(&base_c, wp, limits, cancel, steps)?;
                 if lb.is_zero() {
                     return Err(CalcError::DomainError);
@@ -2194,6 +2236,97 @@ fn try_eval_builtin(
                     found: args.len(),
                 });
             }
+        }
+        "floor" => {
+            expect_arity(name, args, 1)?;
+            let r = numeric_to_rbig_for_rounding(&args[0], wp, limits)?;
+            let q = floor_rbig(&r);
+            NumericValue::Exact(RBig::from(q))
+        }
+        "ceil" => {
+            expect_arity(name, args, 1)?;
+            let r = numeric_to_rbig_for_rounding(&args[0], wp, limits)?;
+            let q = ceil_rbig(&r);
+            NumericValue::Exact(RBig::from(q))
+        }
+        "round" => {
+            if args.len() != 1 && args.len() != 2 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 1,
+                    found: args.len(),
+                });
+            }
+            let r = numeric_to_rbig_for_rounding(&args[0], wp, limits)?;
+            let decimals: i32 = if args.len() == 2 {
+                let d_ibig = extract_exact_ibig(&args[1])?;
+                let d_i32 = i32::try_from(&d_ibig).map_err(|_| CalcError::DomainError)?;
+                if !(-1000..=1000).contains(&d_i32) {
+                    return Err(CalcError::ResourceLimitExceeded {
+                        kind: ResourceLimitKind::ExponentTooLarge,
+                    });
+                }
+                d_i32
+            } else {
+                0
+            };
+            let rounded = round_rbig_decimals(&r, decimals, limits)?;
+            NumericValue::Exact(rounded)
+        }
+        "sign" => {
+            expect_arity(name, args, 1)?;
+            match &args[0] {
+                NumericValue::Complex(c) => {
+                    if c.is_zero() {
+                        NumericValue::Exact(RBig::ZERO)
+                    } else {
+                        let mag = c_abs(c, wp, limits, cancel, steps)?;
+                        NumericValue::from_complex(
+                            c_div(c, &ComplexBig::real(mag), wp, limits)?,
+                            wp,
+                        )
+                    }
+                }
+                NumericValue::Exact(r) => {
+                    if r.is_zero() {
+                        NumericValue::Exact(RBig::ZERO)
+                    } else if r.sign() == Sign::Negative {
+                        NumericValue::Exact(-RBig::ONE)
+                    } else {
+                        NumericValue::Exact(RBig::ONE)
+                    }
+                }
+                other => {
+                    let d = other.clone().into_dbig(wp)?;
+                    if d.repr().significand().is_zero() {
+                        NumericValue::Exact(RBig::ZERO)
+                    } else if d.sign() == Sign::Negative {
+                        NumericValue::Exact(-RBig::ONE)
+                    } else {
+                        NumericValue::Exact(RBig::ONE)
+                    }
+                }
+            }
+        }
+        "ncr" => {
+            expect_arity(name, args, 2)?;
+            eval_ncr(&args[0], &args[1], limits, cancel, steps)?
+        }
+        "npr" => {
+            expect_arity(name, args, 2)?;
+            eval_npr(&args[0], &args[1], limits, cancel, steps)?
+        }
+        "gcd" => {
+            expect_arity(name, args, 2)?;
+            eval_gcd(&args[0], &args[1], limits, cancel, steps)?
+        }
+        "lcm" => {
+            expect_arity(name, args, 2)?;
+            eval_lcm(&args[0], &args[1], limits, cancel, steps)?
+        }
+        "mod" => {
+            expect_arity(name, args, 2)?;
+            eval_mod(&args[0], &args[1], wp, limits)?
         }
         "exp" => {
             expect_arity(name, args, 1)?;
@@ -3799,4 +3932,230 @@ fn check_rbig_bits(r: &RBig, limits: &EvalLimits) -> Result<(), CalcError> {
         });
     }
     Ok(())
+}
+
+fn extract_exact_ibig(val: &NumericValue) -> Result<IBig, CalcError> {
+    match val {
+        NumericValue::Exact(r) if r.is_int() => Ok(r.numerator().clone()),
+        NumericValue::Approx(d) => {
+            let r = RBig::try_from(d.clone()).map_err(|_| CalcError::DomainError)?;
+            if r.is_int() {
+                Ok(r.numerator().clone())
+            } else {
+                Err(CalcError::DomainError)
+            }
+        }
+        _ => Err(CalcError::DomainError),
+    }
+}
+
+fn numeric_to_rbig_for_rounding(
+    val: &NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+) -> Result<RBig, CalcError> {
+    match val {
+        NumericValue::Exact(r) => Ok(r.clone()),
+        NumericValue::Approx(d) => {
+            let r = RBig::try_from(d.clone()).map_err(|_| CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::OperandTooLarge,
+            })?;
+            check_rbig_bits(&r, limits)?;
+            Ok(r)
+        }
+        other => {
+            let d = other.clone().into_dbig(wp)?;
+            let r = RBig::try_from(d).map_err(|_| CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::OperandTooLarge,
+            })?;
+            check_rbig_bits(&r, limits)?;
+            Ok(r)
+        }
+    }
+}
+
+fn floor_rbig(r: &RBig) -> IBig {
+    let n = r.numerator();
+    let d = IBig::from(r.denominator().clone());
+    let q = n / &d;
+    let rem = n % &d;
+    if !rem.is_zero() && rem.sign() == Sign::Negative {
+        q - IBig::ONE
+    } else {
+        q
+    }
+}
+
+fn ceil_rbig(r: &RBig) -> IBig {
+    let n = r.numerator();
+    let d = IBig::from(r.denominator().clone());
+    let q = n / &d;
+    let rem = n % &d;
+    if !rem.is_zero() && rem.sign() == Sign::Positive {
+        q + IBig::ONE
+    } else {
+        q
+    }
+}
+
+fn round_rbig_decimals(r: &RBig, decimals: i32, limits: &EvalLimits) -> Result<RBig, CalcError> {
+    let pow10 = IBig::from(10u32).pow(decimals.unsigned_abs() as usize);
+    let scale = if decimals >= 0 {
+        RBig::from(pow10)
+    } else {
+        RBig::ONE / RBig::from(pow10)
+    };
+    let scaled = r * &scale;
+    // Half-away-from-zero rounding
+    let half = RBig::from_parts(1.into(), 2u32.into());
+    let rounded_int = if scaled.sign() == Sign::Negative {
+        ceil_rbig(&(scaled - half))
+    } else {
+        floor_rbig(&(scaled + half))
+    };
+    let out = RBig::from(rounded_int) / scale;
+    check_rbig_bits(&out, limits)?;
+    Ok(out)
+}
+
+fn eval_ncr(
+    n_val: &NumericValue,
+    k_val: &NumericValue,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let n_ibig = extract_exact_ibig(n_val)?;
+    let k_ibig = extract_exact_ibig(k_val)?;
+    if n_ibig.sign() == Sign::Negative || k_ibig.sign() == Sign::Negative {
+        return Err(CalcError::DomainError);
+    }
+    if k_ibig > n_ibig {
+        return Ok(NumericValue::Exact(RBig::ZERO));
+    }
+    let n_minus_k = &n_ibig - &k_ibig;
+    let k_eff_ibig = if k_ibig <= n_minus_k {
+        k_ibig
+    } else {
+        n_minus_k
+    };
+    let k_eff = u64::try_from(&k_eff_ibig).map_err(|_| CalcError::ResourceLimitExceeded {
+        kind: ResourceLimitKind::StepBudget,
+    })?;
+    if k_eff == 0 {
+        return Ok(NumericValue::Exact(RBig::ONE));
+    }
+    let mut acc = IBig::ONE;
+    for i in 1..=k_eff {
+        tick_step(steps, limits, cancel)?;
+        let factor = &n_ibig - IBig::from(k_eff - i);
+        acc = (acc * factor) / IBig::from(i);
+        if acc.bit_len() > limits.max_operand_bits {
+            return Err(CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::OperandTooLarge,
+            });
+        }
+    }
+    Ok(NumericValue::Exact(RBig::from(acc)))
+}
+
+fn eval_npr(
+    n_val: &NumericValue,
+    k_val: &NumericValue,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let n_ibig = extract_exact_ibig(n_val)?;
+    let k_ibig = extract_exact_ibig(k_val)?;
+    if n_ibig.sign() == Sign::Negative || k_ibig.sign() == Sign::Negative {
+        return Err(CalcError::DomainError);
+    }
+    if k_ibig > n_ibig {
+        return Ok(NumericValue::Exact(RBig::ZERO));
+    }
+    let k_u64 = u64::try_from(&k_ibig).map_err(|_| CalcError::ResourceLimitExceeded {
+        kind: ResourceLimitKind::StepBudget,
+    })?;
+    let mut acc = IBig::ONE;
+    for i in 0..k_u64 {
+        tick_step(steps, limits, cancel)?;
+        acc *= &n_ibig - IBig::from(i);
+        if acc.bit_len() > limits.max_operand_bits {
+            return Err(CalcError::ResourceLimitExceeded {
+                kind: ResourceLimitKind::OperandTooLarge,
+            });
+        }
+    }
+    Ok(NumericValue::Exact(RBig::from(acc)))
+}
+
+fn ibig_gcd(
+    mut a: IBig,
+    mut b: IBig,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<IBig, CalcError> {
+    a = a.abs();
+    b = b.abs();
+    while !b.is_zero() {
+        tick_step(steps, limits, cancel)?;
+        let r = &a % &b;
+        a = b;
+        b = r;
+    }
+    Ok(a)
+}
+
+fn eval_gcd(
+    a_val: &NumericValue,
+    b_val: &NumericValue,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let a = extract_exact_ibig(a_val)?;
+    let b = extract_exact_ibig(b_val)?;
+    let g = ibig_gcd(a, b, limits, cancel, steps)?;
+    Ok(NumericValue::Exact(RBig::from(g)))
+}
+
+fn eval_lcm(
+    a_val: &NumericValue,
+    b_val: &NumericValue,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let a = extract_exact_ibig(a_val)?.abs();
+    let b = extract_exact_ibig(b_val)?.abs();
+    if a.is_zero() || b.is_zero() {
+        return Ok(NumericValue::Exact(RBig::ZERO));
+    }
+    let g = ibig_gcd(a.clone(), b.clone(), limits, cancel, steps)?;
+    let res = (a / g) * b;
+    if res.bit_len() > limits.max_operand_bits {
+        return Err(CalcError::ResourceLimitExceeded {
+            kind: ResourceLimitKind::OperandTooLarge,
+        });
+    }
+    Ok(NumericValue::Exact(RBig::from(res)))
+}
+
+fn eval_mod(
+    a_val: &NumericValue,
+    b_val: &NumericValue,
+    wp: usize,
+    limits: &EvalLimits,
+) -> Result<NumericValue, CalcError> {
+    let a = numeric_to_rbig_for_rounding(a_val, wp, limits)?;
+    let b = numeric_to_rbig_for_rounding(b_val, wp, limits)?;
+    if b.is_zero() {
+        return Err(CalcError::DivisionByZero);
+    }
+    let q = floor_rbig(&(&a / &b));
+    let rem = a - b * RBig::from(q);
+    check_rbig_bits(&rem, limits)?;
+    Ok(NumericValue::Exact(rem))
 }

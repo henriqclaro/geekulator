@@ -119,6 +119,54 @@ pub(crate) fn format_scientific_dbig(dbig: DBig, display_precision: usize) -> St
     canonicalize_formatted(&raw)
 }
 
+pub(crate) fn format_engineering_dbig(dbig: DBig, display_precision: usize) -> String {
+    if dbig.repr().significand().is_zero() {
+        return "0".to_string();
+    }
+    let sci = format_scientific_dbig(dbig, display_precision);
+    if sci == "0" {
+        return sci;
+    }
+    let (neg, unsigned) = match sci.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, sci.as_str()),
+    };
+    let (mantissa, exp_str) = match unsigned.split_once('e') {
+        Some((m, e)) => (m, e),
+        None => return sci,
+    };
+    let Ok(exp) = exp_str.parse::<i64>() else {
+        return sci;
+    };
+    let eng_exp = exp.div_euclid(3) * 3;
+    let shift = exp.rem_euclid(3) as usize; // 0, 1, or 2
+
+    let digits: String = mantissa.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        return sci;
+    }
+    let int_len = shift + 1;
+    let mut formatted_mantissa = if digits.len() <= int_len {
+        let mut s = digits;
+        for _ in 0..(int_len - s.len()) {
+            s.push('0');
+        }
+        s
+    } else {
+        let (int_part, frac_part) = digits.split_at(int_len);
+        let frac_trimmed = frac_part.trim_end_matches('0');
+        if frac_trimmed.is_empty() {
+            int_part.to_string()
+        } else {
+            format!("{int_part}.{frac_trimmed}")
+        }
+    };
+    if neg {
+        formatted_mantissa.insert(0, '-');
+    }
+    format!("{formatted_mantissa}e{eng_exp}")
+}
+
 pub(crate) fn format_complex_rect(re_str: &str, im_str: &str) -> String {
     let re_zero = re_str == "0";
     let im_zero = im_str == "0";

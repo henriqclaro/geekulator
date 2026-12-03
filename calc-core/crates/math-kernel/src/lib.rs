@@ -30,7 +30,7 @@ pub use formulas::{
     FormulaVarSpec, IsolatedFormula,
 };
 pub use limits::{CancellationToken, EvalLimits};
-pub use number_theory::{format_scientific_str, prime_factorize_str};
+pub use number_theory::{format_engineering_str, format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
 pub use plot::{
     FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve,

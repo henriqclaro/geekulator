@@ -4,7 +4,7 @@ use dashu_float::DBig;
 
 use crate::error::CalcError;
 use crate::limits::{tick_step, CancellationToken, EvalLimits};
-use crate::value::format_scientific_dbig;
+use crate::value::{format_engineering_dbig, format_scientific_dbig};
 
 /// Formats a scalar decimal string into scientific notation (`a.bcde+N`).
 /// Returns `None` if the input is not a valid finite scalar.
@@ -15,6 +15,17 @@ pub fn format_scientific_str(input: &str, display_precision: usize) -> Option<St
     }
     let dbig = DBig::from_str(trimmed).ok()?;
     Some(format_scientific_dbig(dbig, display_precision))
+}
+
+/// Formats a scalar decimal string into engineering notation (`a.bcde+3k`, exponent multiple of 3).
+/// Returns `None` if the input is not a valid finite scalar.
+pub fn format_engineering_str(input: &str, display_precision: usize) -> Option<String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let dbig = DBig::from_str(trimmed).ok()?;
+    Some(format_engineering_dbig(dbig, display_precision))
 }
 
 /// Computes bounded prime factorization of an integer string (`<= 10^15` for instant UI responsiveness).
