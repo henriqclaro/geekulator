@@ -142,6 +142,8 @@ fun SettingsBottomSheet(
     onSelectMotionBounceMode: (MotionBounceMode) -> Unit = {},
     onToggleShowKeyBorders: (Boolean) -> Unit = {},
     onToggleHapticsEnabled: (Boolean) -> Unit = {},
+    onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
+    onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
     onSelectMultiplicationSignStyle: (MultiplicationSignStyle) -> Unit = {},
@@ -672,9 +674,9 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = geometryHeading)
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 3: Key Corner Roundness Slider
+                // Card 0 of 5: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -707,12 +709,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 1 of 3: Tonal Key Outlines toggle
+                // Card 1 of 5: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -721,17 +723,45 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 3: Tactile Haptic Feedback toggle
+                // Card 2 of 5: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleHapticsEnabled(enabled)
+                    },
+                )
+
+                // Card 3 of 5: Display Undo / Redo symbolic buttons toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_undo_redo_title),
+                    subtitle = stringResource(R.string.settings_undo_redo_subtitle),
+                    checked = themePreferences.showUndoRedoButtons,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleShowUndoRedoButtons(enabled)
+                    },
+                )
+
+                // Card 4 of 5: Display Copy / Paste symbolic buttons toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_copy_paste_title),
+                    subtitle = stringResource(R.string.settings_copy_paste_subtitle),
+                    checked = themePreferences.showCopyPasteButtons,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleShowCopyPasteButtons(enabled)
                     },
                 )
             }

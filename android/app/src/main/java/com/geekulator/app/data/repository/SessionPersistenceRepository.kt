@@ -29,6 +29,10 @@ interface SessionPersistenceRepository {
 
     suspend fun recordHistory(expression: String, resultDisplay: String): List<HistoryRecord>
 
+    suspend fun deleteHistoryItem(id: Long): List<HistoryRecord> = emptyList()
+
+    suspend fun setHistoryItemPinned(id: Long, isPinned: Boolean): List<HistoryRecord> = emptyList()
+
     suspend fun clearHistory()
 
     suspend fun persistEngineScope(engine: CalcEngineGateway)
@@ -49,14 +53,7 @@ class RoomSessionPersistenceRepository(
         if (snapshot != null && snapshot.jsonPayload.isNotBlank()) {
             engine.importSessionJson(snapshot.jsonPayload)
         }
-        val history = historyDao.getRecent(limit = 100).map {
-            HistoryRecord(
-                id = it.id,
-                expression = it.expression,
-                resultDisplay = it.resultDisplay,
-                timestampMs = it.timestampMs,
-            )
-        }
+        val history = historyDao.getRecent(limit = 100).map { it.toDomain() }
         val plotted = workspaceDao.getPlottedFunctions().map { it.expression }
         val statRows = workspaceDao.getStatRows().map { it.xValue to it.yValue }
         return RestoredSessionState(
@@ -81,15 +78,26 @@ class RoomSessionPersistenceRepository(
                 timestampMs = now,
             ),
         )
-        return historyDao.getRecent(limit = 100).map {
-            HistoryRecord(
-                id = it.id,
-                expression = it.expression,
-                resultDisplay = it.resultDisplay,
-                timestampMs = it.timestampMs,
-            )
-        }
+        return historyDao.getRecent(limit = 100).map { it.toDomain() }
     }
+
+    override suspend fun deleteHistoryItem(id: Long): List<HistoryRecord> {
+        historyDao.deleteById(id)
+        return historyDao.getRecent(limit = 100).map { it.toDomain() }
+    }
+
+    override suspend fun setHistoryItemPinned(id: Long, isPinned: Boolean): List<HistoryRecord> {
+        historyDao.setPinned(id = id, isPinned = isPinned)
+        return historyDao.getRecent(limit = 100).map { it.toDomain() }
+    }
+
+    private fun CalculationHistoryEntity.toDomain(): HistoryRecord = HistoryRecord(
+        id = id,
+        expression = expression,
+        resultDisplay = resultDisplay,
+        timestampMs = timestampMs,
+        isPinned = isPinned,
+    )
 
     override suspend fun clearHistory() {
         historyDao.clearAll()
@@ -188,10 +196,33 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
             timestampMs = System.currentTimeMillis(),
         )
         history.add(0, record)
+        sortInPlace()
         if (history.size > 100) {
             history.removeAt(history.lastIndex)
         }
         return history.toList()
+    }
+
+    override suspend fun deleteHistoryItem(id: Long): List<HistoryRecord> {
+        history.removeAll { it.id == id }
+        return history.toList()
+    }
+
+    override suspend fun setHistoryItemPinned(id: Long, isPinned: Boolean): List<HistoryRecord> {
+        val idx = history.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            history[idx] = history[idx].copy(isPinned = isPinned)
+            sortInPlace()
+        }
+        return history.toList()
+    }
+
+    private fun sortInPlace() {
+        history.sortWith(
+            compareByDescending<HistoryRecord> { it.isPinned }
+                .thenByDescending { it.timestampMs }
+                .thenByDescending { it.id },
+        )
     }
 
     override suspend fun clearHistory() {

@@ -158,13 +158,16 @@ object DefaultKeypadLayout {
         gcdLabel: String = "gcd",
     ): List<List<KeypadKeySpec>> {
         val (slotRow2Col5, slotRow3Col5, slotRow5Col3) = contextualSlotsFor(context)
-        val isScientificMode = context == KeypadContext.SCIENTIFIC
+        val useNumberTheoryOps = context == KeypadContext.SCIENTIFIC ||
+            context == KeypadContext.UNITS ||
+            context == KeypadContext.LOGIC
+        val useRoundingRparen = context != KeypadContext.LOGIC
         val isLogicMode = context == KeypadContext.LOGIC
         val useCommaPrimary = numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
         val useAsteriskPrimary = multiplicationSignStyle == MultiplicationSignStyle.ASTERISK
         val mulPrimary = if (useAsteriskPrimary) "*" else "×"
         val mulAlt = if (useAsteriskPrimary) "×" else "*"
-        val multiplyKey = if (isScientificMode) {
+        val multiplyKey = if (useNumberTheoryOps) {
             KeypadKeySpec(
                 id = "mul",
                 primaryGlyph = mulPrimary,
@@ -225,7 +228,7 @@ object DefaultKeypadLayout {
                     variants = listOf("[", "{", "abs("),
                     toneRole = KeyToneRole.UTILITY,
                 ),
-                if (isScientificMode) {
+                if (useRoundingRparen) {
                     KeypadKeySpec(
                         id = "rparen",
                         primaryGlyph = ")",
@@ -288,7 +291,7 @@ object DefaultKeypadLayout {
                     variants = listOf("tan(", "cot(", "tanh(", "atan("),
                     toneRole = KeyToneRole.NUMERIC,
                 ),
-                if (isScientificMode) {
+                if (useNumberTheoryOps) {
                     KeypadKeySpec(
                         id = "div",
                         primaryGlyph = "÷",
@@ -399,7 +402,7 @@ object DefaultKeypadLayout {
                         toneRole = KeyToneRole.NUMERIC,
                     )
                 },
-                if (isScientificMode) {
+                if (useNumberTheoryOps) {
                     KeypadKeySpec(
                         id = "sub",
                         primaryGlyph = "−",

@@ -22,6 +22,7 @@ data class HistoryRecord(
     val expression: String,
     val resultDisplay: String,
     val timestampMs: Long = 0L,
+    val isPinned: Boolean = false,
 )
 
 enum class ResultDisclosureMode {

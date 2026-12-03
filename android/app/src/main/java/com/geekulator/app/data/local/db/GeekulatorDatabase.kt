@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "calculation_history")
 data class CalculationHistoryEntity(
@@ -17,6 +19,7 @@ data class CalculationHistoryEntity(
     val expression: String,
     val resultDisplay: String,
     val timestampMs: Long,
+    val isPinned: Boolean = false,
 )
 
 @Entity(tableName = "saved_variables")
@@ -58,11 +61,17 @@ data class StatDatasetRowEntity(
 
 @Dao
 interface CalculationHistoryDao {
-    @Query("SELECT * FROM calculation_history ORDER BY timestampMs DESC, id DESC LIMIT :limit")
+    @Query("SELECT * FROM calculation_history ORDER BY isPinned DESC, timestampMs DESC, id DESC LIMIT :limit")
     suspend fun getRecent(limit: Int = 100): List<CalculationHistoryEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: CalculationHistoryEntity): Long
+
+    @Query("DELETE FROM calculation_history WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("UPDATE calculation_history SET isPinned = :isPinned WHERE id = :id")
+    suspend fun setPinned(id: Long, isPinned: Boolean)
 
     @Query("DELETE FROM calculation_history")
     suspend fun clearAll()
@@ -125,7 +134,7 @@ interface WorkspaceDataDao {
         PlottedFunctionEntity::class,
         StatDatasetRowEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class GeekulatorDatabase : RoomDatabase() {
@@ -134,6 +143,14 @@ abstract class GeekulatorDatabase : RoomDatabase() {
     abstract fun workspaceDataDao(): WorkspaceDataDao
 
     companion object {
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE calculation_history ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
         @Volatile
         private var instance: GeekulatorDatabase? = null
 
@@ -143,7 +160,8 @@ abstract class GeekulatorDatabase : RoomDatabase() {
                     context.applicationContext,
                     GeekulatorDatabase::class.java,
                     "geekulator.db",
-                ).fallbackToDestructiveMigration(dropAllTables = true)
+                ).addMigrations(MIGRATION_2_3)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }
             }

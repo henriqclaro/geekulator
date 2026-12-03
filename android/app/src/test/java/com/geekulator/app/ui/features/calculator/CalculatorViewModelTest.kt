@@ -508,6 +508,127 @@ class CalculatorViewModelTest {
         assertTrue(token.isCancelled())
     }
 
+    @Test
+    fun undo_and_redo_restore_edits_and_accidental_clear() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        assertFalse(viewModel.uiState.value.canUndo)
+        assertFalse(viewModel.uiState.value.canRedo)
+
+        viewModel.onInsertToken("12")
+        viewModel.onInsertToken("+34")
+        scheduler.advanceUntilIdle()
+        assertEquals("12+34", viewModel.uiState.value.expression)
+        assertTrue(viewModel.uiState.value.canUndo)
+        assertFalse(viewModel.uiState.value.canRedo)
+
+        // Accidental Clear can be undone cleanly
+        viewModel.onClear()
+        assertEquals("", viewModel.uiState.value.expression)
+        assertTrue(viewModel.uiState.value.canUndo)
+
+        viewModel.onUndo()
+        scheduler.advanceUntilIdle()
+        assertEquals("12+34", viewModel.uiState.value.expression)
+        assertTrue(viewModel.uiState.value.canRedo)
+
+        viewModel.onUndo()
+        scheduler.advanceUntilIdle()
+        assertEquals("12", viewModel.uiState.value.expression)
+
+        viewModel.onRedo()
+        scheduler.advanceUntilIdle()
+        assertEquals("12+34", viewModel.uiState.value.expression)
+
+        // New edit clears redo stack
+        viewModel.onInsertToken("+5")
+        scheduler.advanceUntilIdle()
+        assertEquals("12+34+5", viewModel.uiState.value.expression)
+        assertFalse(viewModel.uiState.value.canRedo)
+    }
+
+    @Test
+    fun paste_and_insert_history_result_insert_at_cursor() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("10+")
+        viewModel.onPasteText("  2*3\n ")
+        scheduler.advanceUntilIdle()
+        assertEquals("10+2*3", viewModel.uiState.value.expression)
+
+        viewModel.onCursorChanged(3)
+        viewModel.onInsertHistoryResult("42")
+        scheduler.advanceUntilIdle()
+        assertEquals("10+422*3", viewModel.uiState.value.expression)
+    }
+
+    @Test
+    fun pin_and_delete_history_items_keep_pinned_first() {
+        val gateway = FakeCalcEngineGateway(
+            onCommit = { expr -> EvalOutcome.Success(CalcValue.Scalar("${expr}_res")) },
+        )
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onExpressionChanged("1+1")
+        viewModel.onCommit()
+        scheduler.advanceUntilIdle()
+
+        viewModel.onExpressionChanged("2+2")
+        viewModel.onCommit()
+        scheduler.advanceUntilIdle()
+
+        val initial = viewModel.uiState.value.historyItems
+        assertEquals(2, initial.size)
+        val older = initial.first { it.expression == "1+1" }
+        val newer = initial.first { it.expression == "2+2" }
+
+        // Pin older item -> moves to top
+        viewModel.onTogglePinHistoryItem(older.id)
+        scheduler.advanceUntilIdle()
+        assertEquals(older.id, viewModel.uiState.value.historyItems.first().id)
+        assertTrue(viewModel.uiState.value.historyItems.first().isPinned)
+
+        // Delete newer item -> only pinned item remains
+        viewModel.onDeleteHistoryItem(newer.id)
+        scheduler.advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.historyItems.size)
+        assertEquals(older.id, viewModel.uiState.value.historyItems.single().id)
+    }
+
+    @Test
+    fun display_quick_action_preferences_have_expected_defaults_and_toggle() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        assertTrue(viewModel.themePreferences.value.showUndoRedoButtons)
+        assertFalse(viewModel.themePreferences.value.showCopyPasteButtons)
+
+        viewModel.onSetShowUndoRedoButtons(false)
+        viewModel.onSetShowCopyPasteButtons(true)
+        scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.themePreferences.value.showUndoRedoButtons)
+        assertTrue(viewModel.themePreferences.value.showCopyPasteButtons)
+    }
+
     class MainDispatcherRule(
         private val dispatcher: TestDispatcher,
     ) : TestWatcher() {

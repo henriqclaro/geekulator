@@ -1,16 +1,25 @@
 package com.geekulator.app.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +88,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -102,6 +113,7 @@ import androidx.compose.ui.unit.lerp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SymbolicAction
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
@@ -118,6 +130,7 @@ import com.geekulator.app.ui.theme.expressivePressScale
 import com.geekulator.app.ui.theme.expressiveSpringSpec
 import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val EQUALS_PREFIX = "= "
@@ -162,19 +175,50 @@ fun RichMathEditor(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     previewValue: CalcValue? = null,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
+    onPasteText: (String) -> Unit = {},
     historyProgress: Float = 0f,
     historyEntries: List<Pair<String, String>> = emptyList(),
+    historyItems: List<HistoryRecord> = emptyList(),
     onSelectHistoryEntry: (String) -> Unit = {},
+    onInsertHistoryResult: (String) -> Unit = {},
+    onDeleteHistoryItem: (Long) -> Unit = {},
+    onTogglePinHistoryItem: (Long) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onCloseHistory: () -> Unit = {},
     onHistoryDragDelta: ((Float) -> Unit)? = null,
     onHistoryDragEnd: ((Float) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
     val density = LocalDensity.current
     val scrubStepPx = remember(density) { with(density) { 18.dp.toPx() } }
     var dragAccumulatorPx by remember(expression) { mutableFloatStateOf(0f) }
+    val resolvedHistoryItems = remember(historyItems, historyEntries) {
+        if (historyItems.isNotEmpty()) {
+            historyItems
+        } else {
+            historyEntries.mapIndexed { idx, (expr, res) ->
+                HistoryRecord(
+                    id = -(idx + 1L),
+                    expression = expr,
+                    resultDisplay = res,
+                    timestampMs = 0L,
+                    isPinned = false,
+                )
+            }
+        }
+    }
+    var expandedHistoryId by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(historyProgress < 0.05f) {
+        if (historyProgress < 0.05f) {
+            expandedHistoryId = null
+        }
+    }
 
     val formulaEditorDescription = stringResource(R.string.cd_formula_editor)
     val placeholderText = stringResource(R.string.expression_placeholder)
@@ -360,6 +404,11 @@ fun RichMathEditor(
                     placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                     textAlign = TextAlign.End,
                     maxLines = Int.MAX_VALUE,
+                    onLongPress = {
+                        readClipboardText(context)?.let { pasted ->
+                            onPasteText(pasted)
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp),
@@ -482,6 +531,7 @@ fun RichMathEditor(
 
             // Bottom Readout Area with mandatory AnimatedContent transitions
             ReadoutFooter(
+                expression = expression,
                 previewValue = previewValue,
                 previewDisplay = previewDisplay,
                 previewExactRational = previewExactRational,
@@ -491,6 +541,11 @@ fun RichMathEditor(
                 committedAlternateDisplay = committedAlternateDisplay,
                 committedDisclosureMode = committedDisclosureMode,
                 error = error,
+                canUndo = canUndo,
+                canRedo = canRedo,
+                onUndo = onUndo,
+                onRedo = onRedo,
+                onPasteText = onPasteText,
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
@@ -526,7 +581,7 @@ fun RichMathEditor(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AnimatedVisibility(
-                                visible = historyEntries.isNotEmpty(),
+                                visible = resolvedHistoryItems.isNotEmpty(),
                                 enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.86f),
                                 exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.86f),
                             ) {
@@ -541,7 +596,7 @@ fun RichMathEditor(
                     }
 
                     AnimatedContent(
-                        targetState = historyEntries.isEmpty(),
+                        targetState = resolvedHistoryItems.isEmpty(),
                         transitionSpec = {
                             (
                                 fadeIn(tween(240)) + scaleIn(
@@ -585,44 +640,52 @@ fun RichMathEditor(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 itemsIndexed(
-                                    items = historyEntries,
-                                    key = { idx, (expr, res) -> "${idx}_${expr}_$res" },
-                                ) { idx, (expr, result) ->
-                                    val formattedResult = DisplayNumberFormatter.formatForDisplay(
-                                        result,
-                                        prefs.numberFormatStyle,
-                                    )
-                                    val entryText = "$expr = $formattedResult"
+                                    items = resolvedHistoryItems,
+                                    key = { _, item -> item.id },
+                                ) { idx, item ->
                                     val cardShape = ExpressiveShapeDefaults.byIndex(
                                         index = idx,
-                                        size = historyEntries.size,
+                                        size = resolvedHistoryItems.size,
                                         outerCorner = 20.dp,
                                         innerCorner = 6.dp,
                                     )
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        shape = cardShape,
+                                    SwipeableHistoryCard(
+                                        item = item,
+                                        cardShape = cardShape,
+                                        expanded = expandedHistoryId == item.id,
+                                        onToggleExpand = {
+                                            expandedHistoryId = if (expandedHistoryId == item.id) {
+                                                null
+                                            } else {
+                                                item.id
+                                            }
+                                        },
+                                        onReuseExpression = {
+                                            expandedHistoryId = null
+                                            onSelectHistoryEntry(item.expression)
+                                            onCloseHistory()
+                                        },
+                                        onInsertResult = {
+                                            expandedHistoryId = null
+                                            onInsertHistoryResult(item.resultDisplay)
+                                            onCloseHistory()
+                                        },
+                                        onTogglePin = { onTogglePinHistoryItem(item.id) },
+                                        onDelete = {
+                                            if (expandedHistoryId == item.id) {
+                                                expandedHistoryId = null
+                                            }
+                                            onDeleteHistoryItem(item.id)
+                                        },
                                         modifier = Modifier
-                                            .verticalCarouselEdgeItem(historyListState, idx)
-                                            .fillMaxWidth()
-                                            .clip(cardShape)
-                                            .clickable {
-                                                if (prefs.hapticsEnabled) {
-                                                    haptic.performHapticFeedback(
-                                                        HapticFeedbackType.TextHandleMove,
-                                                    )
-                                                }
-                                                onSelectHistoryEntry(expr)
-                                                onCloseHistory()
-                                            },
-                                    ) {
-                                        Text(
-                                            text = entryText,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(14.dp),
-                                        )
-                                    }
+                                            .animateItem(
+                                                placementSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                                    stiffness = Spring.StiffnessMediumLow,
+                                                ),
+                                            )
+                                            .verticalCarouselEdgeItem(historyListState, idx),
+                                    )
                                 }
                             }
                         }
@@ -857,6 +920,7 @@ private data class ReadoutFooterState(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReadoutFooter(
+    expression: String,
     previewValue: CalcValue?,
     previewDisplay: String?,
     previewExactRational: String?,
@@ -866,10 +930,57 @@ private fun ReadoutFooter(
     committedAlternateDisplay: String?,
     committedDisclosureMode: ResultDisclosureMode,
     error: LocalizedError?,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onPasteText: (String) -> Unit,
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
 ) {
+    val prefs = LocalUserThemePreferences.current
+    val numberStyle = prefs.numberFormatStyle
+    val trueLabel = stringResource(R.string.boolean_true)
+    val falseLabel = stringResource(R.string.boolean_false)
+
+    val copyableText = remember(
+        expression,
+        committedDisplay,
+        committedValue,
+        committedAlternateDisplay,
+        previewDisplay,
+        previewValue,
+        numberStyle,
+        trueLabel,
+        falseLabel,
+    ) {
+        when {
+            committedDisplay != null -> {
+                val boolVal = committedValue as? CalcValue.Boolean
+                when {
+                    boolVal != null -> if (boolVal.value) trueLabel else falseLabel
+                    committedValue is CalcValue.Symbolic -> committedValue.pretty
+                    committedAlternateDisplay != null -> DisplayNumberFormatter.formatForDisplay(
+                        committedAlternateDisplay,
+                        numberStyle,
+                    )
+                    else -> DisplayNumberFormatter.formatForDisplay(committedDisplay, numberStyle)
+                }
+            }
+            previewDisplay != null -> {
+                val boolVal = previewValue as? CalcValue.Boolean
+                if (boolVal != null) {
+                    if (boolVal.value) trueLabel else falseLabel
+                } else {
+                    DisplayNumberFormatter.formatForDisplay(previewDisplay, numberStyle)
+                }
+            }
+            expression.isNotBlank() -> expression
+            else -> null
+        }
+    }
+
     val footerState = remember(
         previewValue,
         previewDisplay,
@@ -894,154 +1005,684 @@ private fun ReadoutFooter(
         )
     }
 
-    AnimatedContent(
-        targetState = footerState,
-        transitionSpec = { expressiveContentTransform() },
-        label = "readout_footer_anim",
+    Column(
         modifier = Modifier.fillMaxWidth(),
-    ) { state ->
-        Column(
+        horizontalAlignment = Alignment.End,
+    ) {
+        AnimatedContent(
+            targetState = footerState,
+            transitionSpec = { expressiveContentTransform() },
+            label = "readout_footer_anim",
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.End,
-        ) {
-            when {
-                state.error != null -> {
-                    val formattedError = if (state.error.formatArgs.isEmpty()) {
-                        stringResource(state.error.messageRes)
-                    } else {
-                        stringResource(
-                            state.error.messageRes,
-                            *state.error.formatArgs.toTypedArray(),
+        ) { state ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.End,
+            ) {
+                when {
+                    state.error != null -> {
+                        val formattedError = if (state.error.formatArgs.isEmpty()) {
+                            stringResource(state.error.messageRes)
+                        } else {
+                            stringResource(
+                                state.error.messageRes,
+                                *state.error.formatArgs.toTypedArray(),
+                            )
+                        }
+                        Text(
+                            text = formattedError,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Text(
-                        text = formattedError,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
 
-                state.committedDisplay != null -> {
-                    val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
-                    val boolCommitted = state.committedValue as? CalcValue.Boolean
-                    val activeDisplay = when {
-                        boolCommitted != null -> stringResource(
-                            if (boolCommitted.value) R.string.boolean_true else R.string.boolean_false,
-                        )
+                    state.committedDisplay != null -> {
+                        val boolCommitted = state.committedValue as? CalcValue.Boolean
+                        val activeDisplay = when {
+                            boolCommitted != null -> if (boolCommitted.value) trueLabel else falseLabel
 
-                        state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                            state.committedAlternateDisplay == null ->
-                            stringResource(R.string.result_prime_unavailable)
+                            state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                                state.committedAlternateDisplay == null ->
+                                stringResource(R.string.result_prime_unavailable)
 
-                        state.committedValue is CalcValue.Symbolic ->
-                            EQUALS_PREFIX + state.committedValue.pretty
+                            state.committedValue is CalcValue.Symbolic ->
+                                EQUALS_PREFIX + state.committedValue.pretty
 
-                        state.committedAlternateDisplay != null ->
-                            EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                                state.committedAlternateDisplay,
+                            state.committedAlternateDisplay != null ->
+                                EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                    state.committedAlternateDisplay,
+                                    numberStyle,
+                                )
+
+                            else -> EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                state.committedDisplay,
                                 numberStyle,
                             )
-
-                        else -> EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                            state.committedDisplay,
-                            numberStyle,
-                        )
-                    }
-                    val committedColor = when {
-                        boolCommitted != null && !boolCommitted.value ->
-                            MaterialTheme.colorScheme.tertiary
-                        else -> MaterialTheme.colorScheme.primary
-                    }
-                    SelectionContainer(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = activeDisplay,
-                            style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                                state.committedAlternateDisplay == null
-                            ) {
-                                MaterialTheme.typography.bodyLarge
-                            } else {
-                                MaterialTheme.typography.displaySmall
-                            },
-                            color = committedColor,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (boolCommitted == null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ProgressiveDisclosureBar(
-                            committedDisplay = state.committedDisplay,
-                            committedExactRational = state.committedExactRational,
-                            committedValue = state.committedValue,
-                            disclosureMode = state.committedDisclosureMode,
-                            onSelectDisclosureMode = onSelectDisclosureMode,
-                            onConvertUnit = onConvertUnit,
-                            onSymbolicAction = onSymbolicAction,
-                        )
-                    }
-                }
-
-                state.previewDisplay != null -> {
-                    val numberStyle = LocalUserThemePreferences.current.numberFormatStyle
-                    val boolPreview = state.previewValue as? CalcValue.Boolean
-                    val previewText = if (boolPreview != null) {
-                        EQUALS_PREFIX + stringResource(
-                            if (boolPreview.value) R.string.boolean_true else R.string.boolean_false,
-                        )
-                    } else {
-                        EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                            state.previewDisplay,
-                            numberStyle,
-                        )
-                    }
-                    val previewColor = when {
-                        boolPreview != null && boolPreview.value ->
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                        boolPreview != null ->
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-                    }
-                    SelectionContainer(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = previewText,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = previewColor,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (state.previewExactRational != null &&
-                        state.previewExactRational != state.previewDisplay
-                    ) {
-                        val exactPreviewText = stringResource(
-                            R.string.action_exact_fraction,
-                            state.previewExactRational,
-                        )
-                        SelectionContainer {
+                        }
+                        val committedColor = when {
+                            boolCommitted != null && !boolCommitted.value ->
+                                MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = exactPreviewText,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                text = activeDisplay,
+                                style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                                    state.committedAlternateDisplay == null
+                                ) {
+                                    MaterialTheme.typography.bodyLarge
+                                } else {
+                                    MaterialTheme.typography.displaySmall
+                                },
+                                color = committedColor,
                                 textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
-                    LivePreviewSuggestionRow(
-                        previewValue = state.previewValue,
-                        onSelectDisclosureMode = onSelectDisclosureMode,
-                        onConvertUnit = onConvertUnit,
-                        onSymbolicAction = onSymbolicAction,
-                    )
-                }
 
-                else -> {
-                    Spacer(modifier = Modifier.height(30.dp))
+                    state.previewDisplay != null -> {
+                        val boolPreview = state.previewValue as? CalcValue.Boolean
+                        val previewText = if (boolPreview != null) {
+                            EQUALS_PREFIX + if (boolPreview.value) trueLabel else falseLabel
+                        } else {
+                            EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                state.previewDisplay,
+                                numberStyle,
+                            )
+                        }
+                        val previewColor = when {
+                            boolPreview != null && boolPreview.value ->
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            boolPreview != null ->
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                        }
+                        SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = previewText,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = previewColor,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (state.previewExactRational != null &&
+                            state.previewExactRational != state.previewDisplay
+                        ) {
+                            val exactPreviewText = stringResource(
+                                R.string.action_exact_fraction,
+                                state.previewExactRational,
+                            )
+                            SelectionContainer {
+                                Text(
+                                    text = exactPreviewText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        Spacer(modifier = Modifier.height(22.dp))
+                    }
+                }
+            }
+        }
+
+        val showLeftActions = prefs.showUndoRedoButtons || prefs.showCopyPasteButtons
+        val showCommittedDisclosure = error == null &&
+            committedDisplay != null &&
+            committedValue !is CalcValue.Boolean
+        val showPreviewDisclosure = error == null &&
+            committedDisplay == null &&
+            previewDisplay != null &&
+            previewValue != null
+
+        AnimatedVisibility(
+            visible = showLeftActions || showCommittedDisclosure || showPreviewDisclosure,
+            enter = fadeIn(tween(160)) + expandVertically(expressiveSpringSpec()),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(150)),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DisplayQuickActionsBar(
+                    showUndoRedo = prefs.showUndoRedoButtons,
+                    showCopyPaste = prefs.showCopyPasteButtons,
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    copyableText = copyableText,
+                    onUndo = onUndo,
+                    onRedo = onRedo,
+                    onPasteText = onPasteText,
+                )
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    when {
+                        showCommittedDisclosure -> {
+                            ProgressiveDisclosureBar(
+                                committedDisplay = committedDisplay!!,
+                                committedExactRational = committedExactRational,
+                                committedValue = committedValue,
+                                disclosureMode = committedDisclosureMode,
+                                onSelectDisclosureMode = onSelectDisclosureMode,
+                                onConvertUnit = onConvertUnit,
+                                onSymbolicAction = onSymbolicAction,
+                            )
+                        }
+                        showPreviewDisclosure -> {
+                            LivePreviewSuggestionRow(
+                                previewValue = previewValue,
+                                onSelectDisclosureMode = onSelectDisclosureMode,
+                                onConvertUnit = onConvertUnit,
+                                onSymbolicAction = onSymbolicAction,
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DisplayQuickActionsBar(
+    showUndoRedo: Boolean,
+    showCopyPaste: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    copyableText: String?,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onPasteText: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var justCopied by remember { mutableStateOf(false) }
+
+    val undoDesc = stringResource(R.string.cd_undo)
+    val redoDesc = stringResource(R.string.cd_redo)
+    val copyDesc = stringResource(R.string.cd_copy_result)
+    val pasteDesc = stringResource(R.string.cd_paste_expression)
+    val copiedLabel = stringResource(R.string.history_copied_feedback)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedVisibility(
+            visible = showUndoRedo,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f) + expandHorizontally(),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f) + shrinkHorizontally(),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SymbolicDisplayActionButton(
+                    icon = GeekulatorIcons.Undo,
+                    contentDesc = undoDesc,
+                    enabled = canUndo,
+                    onClick = onUndo,
+                )
+                SymbolicDisplayActionButton(
+                    icon = GeekulatorIcons.Redo,
+                    contentDesc = redoDesc,
+                    enabled = canRedo,
+                    onClick = onRedo,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showCopyPaste,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f) + expandHorizontally(),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f) + shrinkHorizontally(),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SymbolicDisplayActionButton(
+                    icon = if (justCopied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
+                    contentDesc = if (justCopied) copiedLabel else copyDesc,
+                    enabled = !copyableText.isNullOrBlank(),
+                    highlighted = justCopied,
+                    animateIconSwap = true,
+                    onClick = {
+                        val toCopy = copyableText ?: return@SymbolicDisplayActionButton
+                        copyToClipboard(context, label = copiedLabel, text = toCopy)
+                        justCopied = true
+                        scope.launch {
+                            delay(1400L)
+                            justCopied = false
+                        }
+                    },
+                )
+                SymbolicDisplayActionButton(
+                    icon = GeekulatorIcons.ContentPaste,
+                    contentDesc = pasteDesc,
+                    enabled = true,
+                    onClick = {
+                        readClipboardText(context)?.let { onPasteText(it) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SymbolicDisplayActionButton(
+    icon: ImageVector,
+    contentDesc: String,
+    enabled: Boolean,
+    highlighted: Boolean = false,
+    animateIconSwap: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val targetBg = when {
+        highlighted -> MaterialTheme.colorScheme.primaryContainer
+        enabled -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
+    }
+    val targetFg = when {
+        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
+        enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
+    }
+    val bg by animateColorAsState(targetValue = targetBg, label = "display_action_bg")
+    val fg by animateColorAsState(targetValue = targetFg, label = "display_action_fg")
+
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .expressivePressScale(
+                isPressed = isPressed && enabled,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .expressiveContainer(
+                shape = PillShape,
+                containerColor = bg,
+                drawBorder = prefs.showKeyBorders && enabled,
+                borderAlpha = if (highlighted) 0.35f else 0.20f,
+            )
+            .semantics {
+                contentDescription = contentDesc
+                role = Role.Button
+            }
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (animateIconSwap) {
+            AnimatedContent(
+                targetState = icon,
+                transitionSpec = {
+                    (fadeIn(tween(140)) + scaleIn(initialScale = 0.72f)) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.72f))
+                },
+                label = "display_action_icon_swap",
+            ) { targetIcon ->
+                Icon(
+                    imageVector = targetIcon,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwipeableHistoryCard(
+    item: HistoryRecord,
+    cardShape: androidx.compose.ui.graphics.Shape,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onReuseExpression: () -> Unit,
+    onInsertResult: () -> Unit,
+    onTogglePin: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    val formattedResult = remember(item.resultDisplay, prefs.numberFormatStyle) {
+        DisplayNumberFormatter.formatForDisplay(item.resultDisplay, prefs.numberFormatStyle)
+    }
+
+    val swipeThresholdPx = remember(density) { with(density) { 88.dp.toPx() } }
+    val maxDragPx = remember(density) { with(density) { 148.dp.toPx() } }
+    val offsetX = remember(item.id) { Animatable(0f) }
+    var crossedThreshold by remember(item.id) { mutableStateOf(false) }
+
+    val pinRotation by animateFloatAsState(
+        targetValue = if (item.isPinned) -28f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "history_pin_rot",
+    )
+    val pinTint by animateColorAsState(
+        targetValue = if (item.isPinned) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+        },
+        label = "history_pin_tint",
+    )
+    val cardBg by animateColorAsState(
+        targetValue = if (item.isPinned) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        label = "history_card_bg",
+    )
+
+    val pinDesc = stringResource(
+        if (item.isPinned) R.string.cd_unpin_history else R.string.cd_pin_history,
+    )
+    val deleteDesc = stringResource(R.string.cd_delete_history)
+    val reuseLabel = stringResource(R.string.action_reuse_expression)
+    val insertResultLabel = stringResource(R.string.action_insert_result)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(cardShape),
+    ) {
+        // Swipe Action Background Layer
+        val currentOffset = offsetX.value
+        val swipingRight = currentOffset > 4f
+        val swipingLeft = currentOffset < -4f
+        if (swipingRight || swipingLeft) {
+            val fraction = (kotlin.math.abs(currentOffset) / swipeThresholdPx).coerceIn(0f, 1f)
+            val bgColor = if (swipingLeft) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            }
+            val fgColor = if (swipingLeft) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(bgColor.copy(alpha = 0.35f + 0.65f * fraction))
+                    .padding(horizontal = 20.dp),
+                contentAlignment = if (swipingLeft) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Icon(
+                    imageVector = if (swipingLeft) {
+                        GeekulatorIcons.Delete
+                    } else {
+                        GeekulatorIcons.SendToExpression
+                    },
+                    contentDescription = if (swipingLeft) deleteDesc else insertResultLabel,
+                    tint = fgColor,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer {
+                            val s = 0.72f + 0.34f * fraction
+                            scaleX = s
+                            scaleY = s
+                        },
+                )
+            }
+        }
+
+        // Foreground Card
+        Surface(
+            color = cardBg,
+            shape = cardShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationX = offsetX.value }
+                .pointerInput(item.id, prefs.hapticsEnabled) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { crossedThreshold = false },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = (offsetX.value + dragAmount).coerceIn(-maxDragPx, maxDragPx)
+                            val nowCrossed = kotlin.math.abs(next) >= swipeThresholdPx
+                            if (nowCrossed && !crossedThreshold && prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            crossedThreshold = nowCrossed
+                            scope.launch { offsetX.snapTo(next) }
+                        },
+                        onDragEnd = {
+                            val finalX = offsetX.value
+                            scope.launch {
+                                when {
+                                    finalX <= -swipeThresholdPx -> {
+                                        offsetX.animateTo(
+                                            targetValue = -maxDragPx * 2.5f,
+                                            animationSpec = tween(170),
+                                        )
+                                        onDelete()
+                                    }
+                                    finalX >= swipeThresholdPx -> {
+                                        offsetX.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium,
+                                            ),
+                                        )
+                                        onInsertResult()
+                                    }
+                                    else -> {
+                                        offsetX.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                offsetX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+                .clickable {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onToggleExpand()
+                },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = item.expression,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "$EQUALS_PREFIX$formattedResult",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(PillShape)
+                            .semantics {
+                                contentDescription = pinDesc
+                                role = Role.Button
+                            }
+                            .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onTogglePin()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.Pin,
+                            contentDescription = null,
+                            tint = pinTint,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer { rotationZ = pinRotation },
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = expanded,
+                    enter = expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ) + fadeIn(tween(150)),
+                    exit = shrinkVertically(tween(140)) + fadeOut(tween(110)),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = PillShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(PillShape)
+                                .clickable {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onReuseExpression()
+                                },
+                        ) {
+                            Text(
+                                text = reuseLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        }
+
+                        Surface(
+                            shape = PillShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(PillShape)
+                                .clickable {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    onInsertResult()
+                                },
+                        ) {
+                            Text(
+                                text = insertResultLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    manager.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+private fun readClipboardText(context: Context): String? {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        ?: return null
+    val clip = manager.primaryClip ?: return null
+    if (clip.itemCount <= 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
 }
 
 @Composable

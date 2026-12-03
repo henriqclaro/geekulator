@@ -9,6 +9,7 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.FormulaEvalResult
 import com.geekulator.app.domain.model.FormulaSummary
+import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
@@ -97,6 +98,9 @@ data class CalculatorUiState(
     val angleUnit: AngleUnit = AngleUnit.RAD,
     val activeFeature: CalculatorFeature = CalculatorFeature.EXPRESSION,
     val committedHistory: List<Pair<String, String>> = emptyList(),
+    val historyItems: List<HistoryRecord> = emptyList(),
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
     val savedVariables: List<SessionVariable> = emptyList(),
     val savedFunctions: List<SessionFunction> = emptyList(),
     val graphing: GraphingUiState = GraphingUiState(),

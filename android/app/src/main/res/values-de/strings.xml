@@ -859,4 +859,20 @@
     <!-- Klassische Lösch-Tastenfarben -->
     <string name="settings_classic_destructive_title">Klassisches Rot für Löschtasten</string>
     <string name="settings_classic_destructive_subtitle">Verwendet festes Rot statt der aktiven Theme-Farben</string>
+
+    <!-- Schnellaktionen und Verlauf -->
+    <string name="settings_undo_redo_title">Rückgängig / Wiederholen</string>
+    <string name="settings_undo_redo_subtitle">Schnell-Symbole für Rückgängig und Wiederholen im Hauptdisplay anzeigen</string>
+    <string name="settings_copy_paste_title">Kopieren / Einfügen</string>
+    <string name="settings_copy_paste_subtitle">Schnell-Symbole für Kopieren und Einfügen im Hauptdisplay anzeigen</string>
+    <string name="cd_undo">Eingabe rückgängig machen</string>
+    <string name="cd_redo">Eingabe wiederholen</string>
+    <string name="cd_copy_result">Ergebnis kopieren</string>
+    <string name="cd_paste_expression">Ausdruck einfügen</string>
+    <string name="cd_pin_history">Berechnung anheften</string>
+    <string name="cd_unpin_history">Anheftung lösen</string>
+    <string name="cd_delete_history">Verlaufseintrag löschen</string>
+    <string name="action_reuse_expression">Ausdruck wiederverwenden</string>
+    <string name="action_insert_result">Ergebnis einfügen</string>
+    <string name="history_copied_feedback">Kopiert</string>
 </resources>

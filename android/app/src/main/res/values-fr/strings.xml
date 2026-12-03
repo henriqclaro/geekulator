@@ -859,4 +859,20 @@
     <!-- Couleurs Classiques Effacer/Supprimer -->
     <string name="settings_classic_destructive_title">Couleurs classiques Effacer/Supprimer</string>
     <string name="settings_classic_destructive_subtitle">Utilise du rouge fixe au lieu des couleurs du thème</string>
+
+    <!-- Actions Rapides et Historique -->
+    <string name="settings_undo_redo_title">Boutons Annuler / Rétablir</string>
+    <string name="settings_undo_redo_subtitle">Afficher les icônes rapides d\'annulation et de rétablissement sur l\'écran principal</string>
+    <string name="settings_copy_paste_title">Boutons Copier / Coller</string>
+    <string name="settings_copy_paste_subtitle">Afficher les icônes rapides de copie et de collage sur l\'écran principal</string>
+    <string name="cd_undo">Annuler la saisie</string>
+    <string name="cd_redo">Rétablir la saisie</string>
+    <string name="cd_copy_result">Copier le résultat</string>
+    <string name="cd_paste_expression">Coller l\'expression</string>
+    <string name="cd_pin_history">Épingler le calcul</string>
+    <string name="cd_unpin_history">Désépingler le calcul</string>
+    <string name="cd_delete_history">Supprimer de l\'historique</string>
+    <string name="action_reuse_expression">Réutiliser l\'expression</string>
+    <string name="action_insert_result">Insérer le résultat</string>
+    <string name="history_copied_feedback">Copié</string>
 </resources>

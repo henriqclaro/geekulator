@@ -18,6 +18,7 @@ import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.FormulaVarInput
+import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -87,6 +88,23 @@ class CalculatorViewModel(
     private val formulaGeneration = AtomicLong(0L)
     private var lastInteractivePlotStartMs: Long = 0L
 
+    private data class ExpressionSnapshot(
+        val expression: String,
+        val cursorPosition: Int,
+    )
+
+    private val undoStack = ArrayDeque<ExpressionSnapshot>()
+    private val redoStack = ArrayDeque<ExpressionSnapshot>()
+
+    private fun pushUndoSnapshot(expression: String, cursorPosition: Int) {
+        if (undoStack.lastOrNull()?.expression == expression) return
+        undoStack.addLast(ExpressionSnapshot(expression, cursorPosition.coerceIn(0, expression.length)))
+        while (undoStack.size > MAX_UNDO_HISTORY) {
+            undoStack.removeFirst()
+        }
+        redoStack.clear()
+    }
+
     fun syncSessionFromStorage() {
         viewModelScope.launch {
             val (restored, convPrefs) = withContext(evalDispatcher) {
@@ -107,6 +125,7 @@ class CalculatorViewModel(
                     angleUnit = restored.angleUnit,
                     keypadContext = validContext,
                     committedHistory = restored.history.map { it.expression to it.resultDisplay },
+                    historyItems = restored.history,
                     savedVariables = restored.variables,
                     savedFunctions = restored.functions,
                     graphing = if (restored.plottedFunctions.isNotEmpty()) {
@@ -527,10 +546,138 @@ class CalculatorViewModel(
         }
     }
 
+    fun onUndo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        val current = _uiState.value
+        redoStack.addLast(
+            ExpressionSnapshot(
+                expression = current.expression,
+                cursorPosition = current.cursorPosition.coerceIn(0, current.expression.length),
+            ),
+        )
+        while (redoStack.size > MAX_UNDO_HISTORY) {
+            redoStack.removeFirst()
+        }
+        updateExpressionInternal(
+            newExpression = previous.expression,
+            newCursor = previous.cursorPosition,
+            newActiveSlot = null,
+            recordUndo = false,
+        )
+    }
+
+    fun onRedo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        val current = _uiState.value
+        undoStack.addLast(
+            ExpressionSnapshot(
+                expression = current.expression,
+                cursorPosition = current.cursorPosition.coerceIn(0, current.expression.length),
+            ),
+        )
+        while (undoStack.size > MAX_UNDO_HISTORY) {
+            undoStack.removeFirst()
+        }
+        updateExpressionInternal(
+            newExpression = next.expression,
+            newCursor = next.cursorPosition,
+            newActiveSlot = null,
+            recordUndo = false,
+        )
+    }
+
+    fun onPasteText(raw: String) {
+        val sanitized = raw.replace("\r", "").replace("\n", " ").trim()
+        if (sanitized.isEmpty()) return
+        insertLiteralAtCursor(sanitized)
+    }
+
+    fun onInsertHistoryResult(resultDisplay: String) {
+        val cleaned = resultDisplay.trim()
+        if (cleaned.isEmpty()) return
+        insertLiteralAtCursor(cleaned)
+    }
+
+    private fun insertLiteralAtCursor(text: String) {
+        val current = _uiState.value
+        val expr = current.expression
+        val slotRange = current.activeSlotRange
+        val replaceStart: Int
+        val replaceEndExclusive: Int
+        if (slotRange != null &&
+            !slotRange.isEmpty() &&
+            slotRange.first >= 0 &&
+            slotRange.last + 1 <= expr.length
+        ) {
+            replaceStart = slotRange.first
+            replaceEndExclusive = slotRange.last + 1
+        } else {
+            val clamped = current.cursorPosition.coerceIn(0, expr.length)
+            replaceStart = clamped
+            replaceEndExclusive = clamped
+        }
+        val updated = expr.substring(0, replaceStart) + text + expr.substring(replaceEndExclusive)
+        updateExpressionInternal(
+            newExpression = updated,
+            newCursor = replaceStart + text.length,
+            newActiveSlot = null,
+        )
+    }
+
     fun onClearHistory() {
-        _uiState.update { it.copy(committedHistory = emptyList()) }
+        _uiState.update { it.copy(committedHistory = emptyList(), historyItems = emptyList()) }
         viewModelScope.launch(evalDispatcher) {
             sessionPersistenceRepository.clearHistory()
+        }
+    }
+
+    fun onDeleteHistoryItem(id: Long) {
+        _uiState.update { state ->
+            val filtered = state.historyItems.filterNot { it.id == id }
+            state.copy(
+                historyItems = filtered,
+                committedHistory = filtered.map { it.expression to it.resultDisplay },
+            )
+        }
+        viewModelScope.launch {
+            val updated = withContext(evalDispatcher) {
+                sessionPersistenceRepository.deleteHistoryItem(id)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    historyItems = updated,
+                    committedHistory = updated.map { it.expression to it.resultDisplay },
+                )
+            }
+        }
+    }
+
+    fun onTogglePinHistoryItem(id: Long) {
+        val target = _uiState.value.historyItems.firstOrNull { it.id == id } ?: return
+        val nextPinned = !target.isPinned
+        _uiState.update { state ->
+            val updated = state.historyItems
+                .map { if (it.id == id) it.copy(isPinned = nextPinned) else it }
+                .sortedWith(
+                    compareByDescending<HistoryRecord> { it.isPinned }
+                        .thenByDescending { it.timestampMs }
+                        .thenByDescending { it.id },
+                )
+            state.copy(
+                historyItems = updated,
+                committedHistory = updated.map { it.expression to it.resultDisplay },
+            )
+        }
+        viewModelScope.launch {
+            val persisted = withContext(evalDispatcher) {
+                sessionPersistenceRepository.setHistoryItemPinned(id, nextPinned)
+            }
+            _uiState.update { state ->
+                state.copy(
+                    historyItems = persisted,
+                    committedHistory = persisted.map { it.expression to it.resultDisplay },
+                )
+            }
         }
     }
 
@@ -1563,6 +1710,20 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetShowUndoRedoButtons(enabled: Boolean) {
+        _themePreferences.update { it.copy(showUndoRedoButtons = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setShowUndoRedoButtons(enabled)
+        }
+    }
+
+    fun onSetShowCopyPasteButtons(enabled: Boolean) {
+        _themePreferences.update { it.copy(showCopyPasteButtons = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setShowCopyPasteButtons(enabled)
+        }
+    }
+
     fun onResetThemeDefaults() {
         _themePreferences.value = UserThemePreferences()
         viewModelScope.launch(evalDispatcher) {
@@ -1575,10 +1736,17 @@ class CalculatorViewModel(
         newExpression: String,
         newCursor: Int,
         newActiveSlot: IntRange?,
+        recordUndo: Boolean = true,
     ) {
         cancelInFlightEvaluation()
         val generation = requestGeneration.incrementAndGet()
         val clampedCursor = newCursor.coerceIn(0, newExpression.length)
+        val previousState = _uiState.value
+        if (recordUndo && previousState.expression != newExpression) {
+            pushUndoSnapshot(previousState.expression, previousState.cursorPosition)
+        }
+        val canUndoNow = undoStack.isNotEmpty()
+        val canRedoNow = redoStack.isNotEmpty()
 
         if (newExpression.isBlank()) {
             _uiState.update {
@@ -1597,6 +1765,8 @@ class CalculatorViewModel(
                     error = null,
                     errorSpan = null,
                     isEvaluating = false,
+                    canUndo = canUndoNow,
+                    canRedo = canRedoNow,
                 )
             }
             return
@@ -1618,6 +1788,8 @@ class CalculatorViewModel(
                 error = null,
                 errorSpan = null,
                 isEvaluating = true,
+                canUndo = canUndoNow,
+                canRedo = canRedoNow,
             )
         }
 
@@ -1804,6 +1976,11 @@ class CalculatorViewModel(
                     }
 
                     _uiState.update { state ->
+                        val updatedItems = if (persistedHistory.isNotEmpty()) {
+                            persistedHistory
+                        } else {
+                            state.historyItems
+                        }
                         val updatedHistory = if (persistedHistory.isNotEmpty()) {
                             persistedHistory.map { it.expression to it.resultDisplay }
                         } else if (expression.isNotBlank()) {
@@ -1823,6 +2000,7 @@ class CalculatorViewModel(
                             errorSpan = null,
                             isEvaluating = false,
                             committedHistory = updatedHistory,
+                            historyItems = updatedItems,
                             savedVariables = vars,
                             savedFunctions = funcs,
                         )
@@ -1847,17 +2025,27 @@ class CalculatorViewModel(
     fun onClear() {
         cancelInFlightEvaluation()
         requestGeneration.incrementAndGet()
+        val current = _uiState.value
+        if (current.expression.isNotEmpty()) {
+            pushUndoSnapshot(current.expression, current.cursorPosition)
+        }
+        val canUndoNow = undoStack.isNotEmpty()
+        val canRedoNow = redoStack.isNotEmpty()
         _uiState.update { state ->
             CalculatorUiState(
                 keypadContext = state.keypadContext,
                 angleUnit = state.angleUnit,
                 activeFeature = state.activeFeature,
                 committedHistory = state.committedHistory,
+                historyItems = state.historyItems,
+                canUndo = canUndoNow,
+                canRedo = canRedoNow,
                 savedVariables = state.savedVariables,
                 savedFunctions = state.savedFunctions,
                 graphing = state.graphing,
                 statistics = state.statistics,
                 converter = state.converter,
+                formulas = state.formulas,
             )
         }
     }
@@ -1898,5 +2086,9 @@ class CalculatorViewModel(
         } else {
             null
         }
+    }
+
+    private companion object {
+        const val MAX_UNDO_HISTORY = 50
     }
 }

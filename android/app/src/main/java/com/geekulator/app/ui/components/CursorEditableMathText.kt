@@ -109,6 +109,7 @@ fun CursorEditableMathText(
     maxLines: Int = 1,
     overflow: TextOverflow = TextOverflow.Clip,
     onTapContainer: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -124,6 +125,7 @@ fun CursorEditableMathText(
     val latestCursor by rememberUpdatedState(clampedCursor)
     val latestOnCursorChange by rememberUpdatedState(onCursorChange)
     val latestOnTapContainer by rememberUpdatedState(onTapContainer)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
     val latestLayout by rememberUpdatedState(layoutResult)
     val latestHapticsEnabled by rememberUpdatedState(prefs.hapticsEnabled)
 
@@ -135,21 +137,33 @@ fun CursorEditableMathText(
     val displayColor = if (text.isEmpty()) placeholderColor else color
 
     val interactionAndCaretModifier = Modifier
-        .pointerInput(Unit) {
-            detectTapGestures { tapOffset ->
-                latestOnTapContainer?.invoke()
-                val curText = latestText
-                val layout = latestLayout
-                val targetOffset = if (curText.isEmpty() || layout == null) {
-                    0
+        .pointerInput(onLongPress != null) {
+            detectTapGestures(
+                onLongPress = if (onLongPress != null) {
+                    {
+                        if (latestHapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        latestOnLongPress?.invoke()
+                    }
                 } else {
-                    layout.getOffsetForPosition(tapOffset).coerceIn(0, curText.length)
-                }
-                if (latestHapticsEnabled && targetOffset != latestCursor) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                latestOnCursorChange(targetOffset)
-            }
+                    null
+                },
+                onTap = { tapOffset ->
+                    latestOnTapContainer?.invoke()
+                    val curText = latestText
+                    val layout = latestLayout
+                    val targetOffset = if (curText.isEmpty() || layout == null) {
+                        0
+                    } else {
+                        layout.getOffsetForPosition(tapOffset).coerceIn(0, curText.length)
+                    }
+                    if (latestHapticsEnabled && targetOffset != latestCursor) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    latestOnCursorChange(targetOffset)
+                },
+            )
         }
         .drawWithContent {
             drawContent()
@@ -192,7 +206,7 @@ fun CursorEditableMathText(
             }
         }
 
-    if (text.isNotEmpty()) {
+    if (text.isNotEmpty() && onLongPress == null) {
         SelectionContainer(modifier = modifier) {
             Text(
                 text = displayAnnotated,

@@ -859,4 +859,20 @@
     <!-- Cores Clássicas de Limpar/Apagar -->
     <string name="settings_classic_destructive_title">Cores clássicas em Limpar e Apagar</string>
     <string name="settings_classic_destructive_subtitle">Usa vermelho fixo em vez de acompanhar as cores do tema</string>
+
+    <!-- Ações Rápidas no Visor e Histórico -->
+    <string name="settings_undo_redo_title">Botões Desfazer / Refazer</string>
+    <string name="settings_undo_redo_subtitle">Exibir ícones rápidos de desfazer e refazer no visor principal</string>
+    <string name="settings_copy_paste_title">Botões Copiar / Colar</string>
+    <string name="settings_copy_paste_subtitle">Exibir ícones rápidos de copiar e colar no visor principal</string>
+    <string name="cd_undo">Desfazer edição</string>
+    <string name="cd_redo">Refazer edição</string>
+    <string name="cd_copy_result">Copiar resultado</string>
+    <string name="cd_paste_expression">Colar expressão</string>
+    <string name="cd_pin_history">Fixar cálculo</string>
+    <string name="cd_unpin_history">Desafixar cálculo</string>
+    <string name="cd_delete_history">Remover item do histórico</string>
+    <string name="action_reuse_expression">Reutilizar expressão</string>
+    <string name="action_insert_result">Inserir resultado</string>
+    <string name="history_copied_feedback">Copiado</string>
 </resources>

@@ -75,6 +75,8 @@ class MainActivity : AppCompatActivity() {
                     onSelectMotionBounceMode = calculatorViewModel::onSetMotionBounceMode,
                     onToggleShowKeyBorders = calculatorViewModel::onSetShowKeyBorders,
                     onToggleHapticsEnabled = calculatorViewModel::onSetHapticsEnabled,
+                    onToggleShowUndoRedoButtons = calculatorViewModel::onSetShowUndoRedoButtons,
+                    onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onSelectLanguageMode = { mode ->
                         calculatorViewModel.onSetLanguageMode(mode)
                         applyAppLanguage(mode)
@@ -128,6 +130,12 @@ class MainActivity : AppCompatActivity() {
                         onSendToExpression = calculatorViewModel::onSendFormulaToExpression,
                     ),
                     registeredFeatures = appContainer.registeredFeatures,
+                    onUndo = calculatorViewModel::onUndo,
+                    onRedo = calculatorViewModel::onRedo,
+                    onPasteText = calculatorViewModel::onPasteText,
+                    onInsertHistoryResult = calculatorViewModel::onInsertHistoryResult,
+                    onDeleteHistoryItem = calculatorViewModel::onDeleteHistoryItem,
+                    onTogglePinHistoryItem = calculatorViewModel::onTogglePinHistoryItem,
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,

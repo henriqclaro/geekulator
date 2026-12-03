@@ -89,6 +89,8 @@ data class UserThemePreferences(
     val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
     val showKeyBorders: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val showUndoRedoButtons: Boolean = true,
+    val showCopyPasteButtons: Boolean = false,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,

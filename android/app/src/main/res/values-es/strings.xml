@@ -859,4 +859,20 @@
     <!-- Colores Clásicos de Limpiar/Borrar -->
     <string name="settings_classic_destructive_title">Colores clásicos en Limpiar y Borrar</string>
     <string name="settings_classic_destructive_subtitle">Usa rojo fijo en lugar de adaptarse al tema activo</string>
+
+    <!-- Acciones Rápidas e Historial -->
+    <string name="settings_undo_redo_title">Botones Deshacer / Rehacer</string>
+    <string name="settings_undo_redo_subtitle">Mostrar iconos rápidos de deshacer y rehacer en la pantalla principal</string>
+    <string name="settings_copy_paste_title">Botones Copiar / Pegar</string>
+    <string name="settings_copy_paste_subtitle">Mostrar iconos rápidos de copiar y pegar en la pantalla principal</string>
+    <string name="cd_undo">Deshacer edición</string>
+    <string name="cd_redo">Rehacer edición</string>
+    <string name="cd_copy_result">Copiar resultado</string>
+    <string name="cd_paste_expression">Pegar expresión</string>
+    <string name="cd_pin_history">Fijar cálculo</string>
+    <string name="cd_unpin_history">Desfijar cálculo</string>
+    <string name="cd_delete_history">Eliminar elemento del historial</string>
+    <string name="action_reuse_expression">Reutilizar expresión</string>
+    <string name="action_insert_result">Insertar resultado</string>
+    <string name="history_copied_feedback">Copiado</string>
 </resources>

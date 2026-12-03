@@ -523,6 +523,179 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val Undo: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Undo",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 7f)
+                lineTo(4.5f, 11.5f)
+                lineTo(9f, 16f)
+                moveTo(5f, 11.5f)
+                lineTo(14.5f, 11.5f)
+                curveTo(17.5f, 11.5f, 19.5f, 13.5f, 19.5f, 16f)
+                curveTo(19.5f, 17.7f, 18.4f, 19f, 16.5f, 19.5f)
+            }
+        }.build()
+    }
+
+    val Redo: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Redo",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(15f, 7f)
+                lineTo(19.5f, 11.5f)
+                lineTo(15f, 16f)
+                moveTo(19f, 11.5f)
+                lineTo(9.5f, 11.5f)
+                curveTo(6.5f, 11.5f, 4.5f, 13.5f, 4.5f, 16f)
+                curveTo(4.5f, 17.7f, 5.6f, 19f, 7.5f, 19.5f)
+            }
+        }.build()
+    }
+
+    val ContentCopy: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ContentCopy",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 9f)
+                lineTo(19f, 9f)
+                lineTo(19f, 20f)
+                lineTo(9f, 20f)
+                close()
+                moveTo(15f, 9f)
+                lineTo(15f, 5f)
+                lineTo(5f, 5f)
+                lineTo(5f, 16f)
+                lineTo(9f, 16f)
+            }
+        }.build()
+    }
+
+    val ContentPaste: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ContentPaste",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 4.5f)
+                lineTo(15f, 4.5f)
+                lineTo(15f, 7.5f)
+                lineTo(9f, 7.5f)
+                close()
+                moveTo(9f, 6f)
+                lineTo(6f, 6f)
+                lineTo(6f, 20f)
+                lineTo(18f, 20f)
+                lineTo(18f, 6f)
+                lineTo(15f, 6f)
+            }
+        }.build()
+    }
+
+    val Pin: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Pin",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(14.5f, 4.5f)
+                lineTo(19.5f, 9.5f)
+                moveTo(15.5f, 5.5f)
+                lineTo(11f, 10f)
+                lineTo(7.5f, 10.5f)
+                lineTo(13.5f, 16.5f)
+                lineTo(14f, 13f)
+                lineTo(18.5f, 8.5f)
+                moveTo(10.5f, 13.5f)
+                lineTo(5f, 19f)
+            }
+        }.build()
+    }
+
+    val Delete: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Delete",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 7f)
+                lineTo(19f, 7f)
+                moveTo(9.5f, 7f)
+                lineTo(9.5f, 4.8f)
+                lineTo(14.5f, 4.8f)
+                lineTo(14.5f, 7f)
+                moveTo(7f, 7f)
+                lineTo(8f, 19.5f)
+                lineTo(16f, 19.5f)
+                lineTo(17f, 7f)
+                moveTo(10.5f, 11f)
+                lineTo(10.5f, 16f)
+                moveTo(13.5f, 11f)
+                lineTo(13.5f, 16f)
+            }
+        }.build()
+    }
 }
 
 /**

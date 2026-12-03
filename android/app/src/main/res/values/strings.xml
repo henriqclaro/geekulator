@@ -859,4 +859,20 @@
     <!-- Classic Destructive Key Colors Toggle -->
     <string name="settings_classic_destructive_title">Classic red clear/delete keys</string>
     <string name="settings_classic_destructive_subtitle">Use fixed red tones instead of theme-matched colors</string>
+
+    <!-- Display Quick Actions & History QoL -->
+    <string name="settings_undo_redo_title">Undo / Redo buttons</string>
+    <string name="settings_undo_redo_subtitle">Show quick undo and redo icons on the main display</string>
+    <string name="settings_copy_paste_title">Copy / Paste buttons</string>
+    <string name="settings_copy_paste_subtitle">Show quick copy and paste icons on the main display</string>
+    <string name="cd_undo">Undo edit</string>
+    <string name="cd_redo">Redo edit</string>
+    <string name="cd_copy_result">Copy result</string>
+    <string name="cd_paste_expression">Paste expression</string>
+    <string name="cd_pin_history">Pin calculation</string>
+    <string name="cd_unpin_history">Unpin calculation</string>
+    <string name="cd_delete_history">Delete history item</string>
+    <string name="action_reuse_expression">Reuse expression</string>
+    <string name="action_insert_result">Insert result</string>
+    <string name="history_copied_feedback">Copied</string>
 </resources>

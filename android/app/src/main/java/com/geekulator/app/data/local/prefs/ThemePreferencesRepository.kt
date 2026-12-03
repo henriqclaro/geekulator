@@ -71,6 +71,10 @@ interface ThemePreferencesRepository {
 
     suspend fun setDisabledKeypadModes(disabled: Set<KeypadContext>)
 
+    suspend fun setShowUndoRedoButtons(enabled: Boolean)
+
+    suspend fun setShowCopyPasteButtons(enabled: Boolean)
+
     suspend fun resetToDefaults()
 }
 
@@ -149,6 +153,9 @@ class DataStoreThemePreferencesRepository(
                     parsedDisabledKeypad
                 }
 
+                val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
+                val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
+
                 UserThemePreferences(
                     paletteMode = palette,
                     appearanceMode = appearance,
@@ -168,6 +175,8 @@ class DataStoreThemePreferencesRepository(
                     disabledTabs = disabledTabs,
                     keypadModeOrder = keypadModeOrder,
                     disabledKeypadModes = disabledKeypadModes,
+                    showUndoRedoButtons = showUndoRedoButtons,
+                    showCopyPasteButtons = showCopyPasteButtons,
                 )
             }
 
@@ -259,6 +268,14 @@ class DataStoreThemePreferencesRepository(
         }
     }
 
+    override suspend fun setShowUndoRedoButtons(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_UNDO_REDO] = enabled }
+    }
+
+    override suspend fun setShowCopyPasteButtons(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_COPY_PASTE] = enabled }
+    }
+
     override suspend fun resetToDefaults() {
         dataStore.edit { prefs -> prefs.clear() }
     }
@@ -282,6 +299,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_DISABLED_TABS = stringPreferencesKey("disabled_tabs")
         val KEY_KEYPAD_MODE_ORDER = stringPreferencesKey("keypad_mode_order")
         val KEY_DISABLED_KEYPAD_MODES = stringPreferencesKey("disabled_keypad_modes")
+        val KEY_SHOW_UNDO_REDO = booleanPreferencesKey("show_undo_redo_buttons")
+        val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
     }
 }
 
@@ -369,6 +388,14 @@ class InMemoryThemePreferencesRepository(
             disabled
         }
         state.update { it.copy(disabledKeypadModes = sanitized) }
+    }
+
+    override suspend fun setShowUndoRedoButtons(enabled: Boolean) {
+        state.update { it.copy(showUndoRedoButtons = enabled) }
+    }
+
+    override suspend fun setShowCopyPasteButtons(enabled: Boolean) {
+        state.update { it.copy(showCopyPasteButtons = enabled) }
     }
 
     override suspend fun resetToDefaults() {
