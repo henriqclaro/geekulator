@@ -793,6 +793,24 @@ class CalculatorViewModelTest {
         assertFalse(prefs.neighborRippleEnabled)
     }
 
+    @Test
+    fun history_skips_consecutive_identical_calculations() = kotlinx.coroutines.test.runTest(scheduler) {
+        val repo = com.geekulator.app.data.repository.InMemorySessionPersistenceRepository()
+        val first = repo.recordHistory("2+2", "4")
+        assertEquals(1, first.size)
+
+        // Identical consecutive calculation is ignored
+        val duplicate = repo.recordHistory("2+2", "4")
+        assertEquals(1, duplicate.size)
+
+        // Different calculation is recorded, and repeating the previous one later is allowed
+        val second = repo.recordHistory("3*3", "9")
+        assertEquals(2, second.size)
+
+        val repeatLater = repo.recordHistory("2+2", "4")
+        assertEquals(3, repeatLater.size)
+    }
+
     class MainDispatcherRule(
         private val dispatcher: TestDispatcher,
     ) : TestWatcher() {

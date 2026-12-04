@@ -501,8 +501,8 @@ fun SettingsBottomSheet(
                                 FlowRow(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     ThemePaletteMode.entries.forEach { palette ->
@@ -519,14 +519,14 @@ fun SettingsBottomSheet(
                                         Column(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             modifier = Modifier
-                                                .width(72.dp)
+                                                .width(84.dp)
                                                 .expressivePressScale(
                                                     isPressed = isPressed,
                                                     pressedScale = themePreferences.motionBounceMode.pressedScale,
                                                     dampingRatio = themePreferences.motionBounceMode.dampingRatio,
                                                     stiffness = themePreferences.motionBounceMode.stiffness,
                                                 )
-                                                .clip(MaterialTheme.shapes.medium)
+                                                .clip(RoundedCornerShape(14.dp))
                                                 .selectable(
                                                     selected = selected,
                                                     interactionSource = interactionSource,
@@ -541,7 +541,7 @@ fun SettingsBottomSheet(
                                                         onSelectPaletteMode(palette)
                                                     },
                                                 )
-                                                .padding(3.dp),
+                                                .padding(horizontal = 4.dp, vertical = 5.dp),
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
@@ -906,7 +906,7 @@ fun SettingsBottomSheet(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Slider(
+                                        ExpressiveHapticSlider(
                                             value = localSurfaceTint,
                                             enabled = !isDynamicActive,
                                             onValueChange = { localSurfaceTint = it },
@@ -914,6 +914,8 @@ fun SettingsBottomSheet(
                                                 onChangeSurfaceTintStrength(localSurfaceTint)
                                             },
                                             valueRange = 0f..1f,
+                                            hapticsEnabled = themePreferences.hapticsEnabled,
+                                            hapticStyle = themePreferences.hapticStyle,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
@@ -1008,57 +1010,15 @@ fun SettingsBottomSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        val roundnessSliderInteraction = remember { MutableInteractionSource() }
-                        val roundnessPressed by roundnessSliderInteraction.collectIsPressedAsState()
-                        val roundnessDragged by roundnessSliderInteraction.collectIsDraggedAsState()
-                        val roundnessThumbActive = roundnessPressed || roundnessDragged
-                        val thumbWidth by animateDpAsState(
-                            targetValue = if (roundnessThumbActive) 8.dp else 4.dp,
-                            animationSpec = spring(
-                                dampingRatio = 0.58f,
-                                stiffness = 460f,
-                            ),
-                            label = "roundness_thumb_w",
-                        )
-                        val thumbHeight by animateDpAsState(
-                            targetValue = if (roundnessThumbActive) 34.dp else 26.dp,
-                            animationSpec = spring(
-                                dampingRatio = 0.58f,
-                                stiffness = 460f,
-                            ),
-                            label = "roundness_thumb_h",
-                        )
-                        var lastHapticPercent by remember {
-                            mutableIntStateOf((localCornerRoundness * 100f + 0.5f).toInt())
-                        }
-                        Slider(
+                        ExpressiveHapticSlider(
                             value = localCornerRoundness,
-                            onValueChange = { newVal ->
-                                localCornerRoundness = newVal
-                                val pct = (newVal * 100f + 0.5f).toInt()
-                                if (kotlin.math.abs(pct - lastHapticPercent) >= 2) {
-                                    lastHapticPercent = pct
-                                    ExpressiveHaptics.perform(
-                                        hostView,
-                                        themePreferences.hapticsEnabled,
-                                        themePreferences.hapticStyle,
-                                        ExpressiveHaptics.Event.SELECTION,
-                                    )
-                                }
-                            },
+                            onValueChange = { localCornerRoundness = it },
                             onValueChangeFinished = {
                                 onChangeCornerRoundness(localCornerRoundness)
                             },
                             valueRange = 0.20f..1.00f,
-                            interactionSource = roundnessSliderInteraction,
-                            thumb = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = thumbWidth, height = thumbHeight)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary),
-                                )
-                            },
+                            hapticsEnabled = themePreferences.hapticsEnabled,
+                            hapticStyle = themePreferences.hapticStyle,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1518,8 +1478,35 @@ fun SettingsBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            val latestManualDigits by rememberUpdatedState(manualDigits)
+                            val latestPrecisionCfg by rememberUpdatedState(precisionCfg)
                             val minusInteraction = remember { MutableInteractionSource() }
                             val minusPressed by minusInteraction.collectIsPressedAsState()
+                            LaunchedEffect(minusPressed, isAutoPrecision) {
+                                if (!minusPressed || isAutoPrecision) return@LaunchedEffect
+                                delay(340L)
+                                var step = 0
+                                while (true) {
+                                    val cur = latestManualDigits
+                                    if (cur <= DisplayPrecisionConfig.MIN_DIGITS) {
+                                        performBoundaryRejectHaptic()
+                                        break
+                                    }
+                                    val next = cur - 1
+                                    ExpressiveHaptics.perform(
+                                        hostView,
+                                        themePreferences.hapticsEnabled,
+                                        themePreferences.hapticStyle,
+                                        ExpressiveHaptics.Event.SELECTION,
+                                    )
+                                    onSelectDisplayPrecision(
+                                        latestPrecisionCfg.copy(isAuto = false, digits = next),
+                                    )
+                                    step++
+                                    val delayMs = (220L - step * 26L).coerceAtLeast(85L)
+                                    delay(delayMs)
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
@@ -1613,6 +1600,31 @@ fun SettingsBottomSheet(
 
                             val plusInteraction = remember { MutableInteractionSource() }
                             val plusPressed by plusInteraction.collectIsPressedAsState()
+                            LaunchedEffect(plusPressed, isAutoPrecision) {
+                                if (!plusPressed || isAutoPrecision) return@LaunchedEffect
+                                delay(340L)
+                                var step = 0
+                                while (true) {
+                                    val cur = latestManualDigits
+                                    if (cur >= DisplayPrecisionConfig.MAX_DIGITS) {
+                                        performBoundaryRejectHaptic()
+                                        break
+                                    }
+                                    val next = cur + 1
+                                    ExpressiveHaptics.perform(
+                                        hostView,
+                                        themePreferences.hapticsEnabled,
+                                        themePreferences.hapticStyle,
+                                        ExpressiveHaptics.Event.SELECTION,
+                                    )
+                                    onSelectDisplayPrecision(
+                                        latestPrecisionCfg.copy(isAuto = false, digits = next),
+                                    )
+                                    step++
+                                    val delayMs = (220L - step * 26L).coerceAtLeast(85L)
+                                    delay(delayMs)
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
@@ -2717,6 +2729,79 @@ private fun SectionHeading(title: String) {
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpressiveHapticSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    hapticsEnabled: Boolean,
+    hapticStyle: HapticStyle,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val hostView = LocalView.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val dragged by interactionSource.collectIsDraggedAsState()
+    val thumbActive = enabled && (pressed || dragged)
+    val thumbWidth by animateDpAsState(
+        targetValue = if (thumbActive) 8.dp else 4.dp,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = 460f,
+        ),
+        label = "expressive_slider_thumb_w",
+    )
+    val thumbHeight by animateDpAsState(
+        targetValue = if (thumbActive) 34.dp else 26.dp,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = 460f,
+        ),
+        label = "expressive_slider_thumb_h",
+    )
+    var lastHapticPercent by remember {
+        mutableIntStateOf((value * 100f + 0.5f).toInt())
+    }
+    Slider(
+        value = value,
+        enabled = enabled,
+        onValueChange = { newVal ->
+            onValueChange(newVal)
+            val pct = (newVal * 100f + 0.5f).toInt()
+            if (kotlin.math.abs(pct - lastHapticPercent) >= 2) {
+                lastHapticPercent = pct
+                ExpressiveHaptics.perform(
+                    hostView,
+                    hapticsEnabled,
+                    hapticStyle,
+                    ExpressiveHaptics.Event.SELECTION,
+                )
+            }
+        },
+        onValueChangeFinished = onValueChangeFinished,
+        valueRange = valueRange,
+        interactionSource = interactionSource,
+        thumb = {
+            Box(
+                modifier = Modifier
+                    .size(width = thumbWidth, height = thumbHeight)
+                    .clip(CircleShape)
+                    .background(
+                        if (enabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        },
+                    ),
+            )
+        },
+        modifier = modifier,
     )
 }
 

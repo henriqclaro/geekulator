@@ -18,7 +18,7 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
 ![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-1.4.1-4F378B?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-1.6.5-4F378B?style=for-the-badge)
 
 </div>
 
@@ -58,7 +58,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | **Matrix** | Tabular matrix editor supporting determinant (`det`), inverse (`inv`), transpose, trace, `rank`, reduced row echelon form (`rref`), eigenvalues, and arbitrary-precision arithmetic. |
 | **Statistics** | Editable X/Y dataset table with 1D/2D paste import, formatted summary copy, descriptive statistics, multi-model regressions (linear, polynomial, exponential, log, power with R²), and probability distributions. |
 | **Unit Converter** | Bidirectional 1-to-1 conversion and simultaneous all-units comparison across **16 physical and digital categories** (SI/IEC storage, data rates, affine temperatures, reciprocal fuel economy, and more) with unit-aware search. |
-| **Formulas** | Searchable Physics & Mathematics closed-form equation library featuring **interactive symbolic variable isolation**, unit-aware inputs, persisted **favorites**, and a **recent formulas** strip. |
+| **Formulas** | Searchable Physics & Mathematics library featuring **native 2D mathematical rendering** (fractions, roots, powers, subscripts), **interactive symbolic variable isolation**, a canonical **Standard** equation mode, ASCII/LaTeX copy buttons, localized contextual search tags, persisted **favorites**, and a **recent formulas** strip. |
 
 ---
 
@@ -66,7 +66,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 ## Key Features
 
 ### Scientific, Symbolic & Logical Engine
-- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with configurable display precision (`Auto`, `4`, `6`, `8`, `12` significant digits) and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering `ENG`**, **Prime Factors**, and **Polar Form**).
+- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with fine-grained display precision (`Auto` or `1`–`12` digits via an accelerated hold-to-repeat stepper), single-line horizontally scrollable results (showing up to 11 decimals in live preview / 9 in committed results with an animated `…` indicator for extra digits), and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering**, **Prime Factors**, and **Polar Form**).
 - **Natural Inline Math Syntax:** implicit multiplication, superscript/caret powers (`cos²(x)`, `cos^2(x)`), symbolic and point derivatives (`d/dx(...)`), definite and indefinite integrals (`∫(a, b) ... dx`, `∫ ... dx` with `+ C`), summations (`∑`), products (`∏`), equation solving (`solve(...)`), combinatorics and number theory (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Logic, Relations & Identity Verification:** relational operators (`==`, `!=`, `<`, `<=`, `>`, `>=`), chained inequalities (`0 < x <= 10`), boolean connectives (`and`, `or`, `xor`, `not`), `if(...)`, and symbolic verification of algebraic, trigonometric, hyperbolic, exponential, and logarithmic identities (e.g., `cosh(x) + senh(x) == e^x`).
 - **Resource Guardrails & Cooperative Cancellation:** every evaluation runs off the main thread with hard AST/bit-length/step budgets and instant cooperative cancellation (`CancellationToken`) on new keystrokes.
@@ -84,7 +84,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | **`Log` (Logic)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Three-Way Input Parity:** tap primary glyphs, swipe up for secondary glyphs, or long-press for Gboard-style drag-to-select variant popups; dedicated visual composers for integrals, derivatives, and series; searchable `...` symbol catalog with runnable examples.
-- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons on the display, long-press paste, and a pull-down interactive History drawer supporting **pin-to-top**, **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
+- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons on the display, long-press paste, automatic consecutive-duplicate history filtering, and a pull-down interactive History drawer supporting **pin-to-top**, **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
 
 <details>
 <summary><strong>Natural Inline Syntax Examples</strong></summary>
@@ -127,11 +127,11 @@ Geekulator is built around **Material 3 Expressive** and **Material You** tokens
 
 | Pillar | Implementation in Geekulator |
 | :--- | :--- |
-| **Material You & Theme Studio** | Native dynamic wallpaper colors (`dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+), 13 curated expressive palettes, Light/Dark/System appearance, **AMOLED Pure Black**, 3 contrast tiers (`Standard`, `Medium`, `High`), and adjustable surface tint strength. |
-| **Accent-Tinted Tonal Depth** | Elevated hierarchy built with Material 3 surface containers (`surfaceContainerLowest` through `surfaceContainerHighest`) subtly tinted with the active accent color and optional luminance key outlines. |
-| **Positional Geometry & Morphing** | Stacked settings, history, converter, and formula cards use positional grouped corners (`20–24dp` outer, `6dp` inner seams); keys morph via aspect-correct `RoundedPolygon` paths and spring-driven `graphicsLayer` press scaling. |
-| **Expressive Spring Motion** | Powered by `MaterialExpressiveTheme` + `MotionScheme.expressive()`, shared-axis transitions, gesture-driven morphing display-to-history drawer, and a fullscreen **`ContainedLoadingIndicator`** overlay when switching fonts or languages. |
-| **Offline Tabular Typography** | 100% offline Google Fonts statically baked with `tnum` (tabular numerals) — **Inter** (default), **Rubik** (boosted weights 500–800), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (`ROND = 100` maximum roundness), plus **Device Default**. |
+| **Material You & Theme Studio** | Native dynamic wallpaper colors (`dynamicLightColorScheme` / `dynamicDarkColorScheme` on Android 12+), 13 curated expressive palettes plus a **Custom Seed Color** generator (Hue & Chroma sliders), **Palette Personality** (`Tonal`, `Vibrant`, `Expressive`, `Monochrome`), Light/Dark/System appearance, **AMOLED Pure Black**, 3 contrast tiers (`Standard`, `Medium`, `High`), and haptic expressive surface-tint intensity slider. |
+| **Interactive Live Preview** | Real-time preview card inside Settings with a live 2D equation (`E = m·c²`) and 4 interactive morphing keys reacting instantly to palette, personality, custom seed color, key color layout (`Minimal`, `Balanced`, `Vibrant`), roundness, outlines, neighbor ripple, bounce, haptics, and typography. |
+| **Positional Geometry & Morphing** | Stacked settings, history, converter, and formula cards use positional grouped corners (`20–24dp` outer, `6dp` inner seams); keys morph via `RoundedPolygon` paths, `MaterialShapes.Sunny` celebrates favorite formulas, and an optional **Neighbor Key Ripple** subtly pulses adjacent keys on press. |
+| **Expressive Spring Motion & Haptics** | Powered by `MaterialExpressiveTheme` + `MotionScheme.expressive()`, **Container Transform** (`SharedTransitionLayout`) when opening formulas, single-element GPU preview-to-result morphing on `=`, configurable **Haptic Styles** (`Soft`, `Crisp`, `Tactile`), and a fullscreen **`ContainedLoadingIndicator`** overlay when switching fonts or languages. |
+| **Offline Tabular & LaTeX Typography** | 100% offline fonts with `tnum` (tabular numerals) — **Inter** (default), **Rubik** (boosted weights 500–800), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (`ROND = 100`), **Computer Modern / LaTeX** (**New Computer Modern Book** with authentic math italics, available app-wide or via a dedicated toggle for 2D formulas), plus **Device Default**. |
 
 ---
 

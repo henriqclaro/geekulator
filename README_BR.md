@@ -18,7 +18,7 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
 ![UniFFI](https://img.shields.io/badge/Ponte-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Modo-100%25%20Offline-006A66?style=for-the-badge)
-![Versão](https://img.shields.io/badge/Versão-1.4.1-4F378B?style=for-the-badge)
+![Versão](https://img.shields.io/badge/Versão-1.6.5-4F378B?style=for-the-badge)
 
 </div>
 
@@ -58,7 +58,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | **Matrizes** | Editor tabular para determinante (`det`), inversa (`inv`), transposta, traço, posto (`rank`), forma escalonada reduzida (`rref`), autovalores e aritmética matricial em precisão arbitrária. |
 | **Estatística** | Tabela X/Y editável com importação rápida 1D/2D por colagem, cópia do resumo formatado, estatísticas descritivas, regressões (linear, polinomial, exponencial, logarítmica e potência com R²) e distribuições de probabilidade. |
 | **Conversor** | Conversão bidirecional 1-para-1 e comparação simultânea de todas as unidades em **16 categorias** físicas e digitais (armazenamento SI/IEC, taxas de dados, temperatura afim, consumo recíproco, etc.) com busca por unidade. |
-| **Fórmulas** | Biblioteca pesquisável de fórmulas fechadas de Física e Matemática com **isolamento simbólico interativo de variáveis**, entradas com unidades compatíveis, **favoritos** persistidos e faixa de **recentes**. |
+| **Fórmulas** | Biblioteca pesquisável de Física e Matemática com **renderização matemática 2D nativa** (frações, radicais, potências, subscritos), **isolamento simbólico interativo**, modo **Padrão** para equações canônicas, cópia em ASCII/LaTeX, busca por tags contextuais nos 5 idiomas, **favoritos** e faixa de **recentes**. |
 
 ---
 
@@ -66,7 +66,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 ## Funcionalidades Principais
 
 ### Motor Científico, Simbólico e Lógico
-- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com precisão de exibição configurável (`Auto`, `4`, `6`, `8` ou `12` dígitos significativos) e divulgação progressiva do resultado (**Padrão**, **Fração Exata**, **Científica**, **Engenharia `ENG`**, **Fatores Primos** e **Forma Polar**).
+- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com controle fino de precisão (`Auto` ou `1`–`12` dígitos com stepper acelerado ao segurar), resultados em linha única com rolagem horizontal (até 11 casas no preview e 9 no resultado final, com indicador `"…"` animado para casas extras) e divulgação progressiva (**Padrão**, **Fração Exata**, **Científica**, **Engenharia**, **Fatores Primos** e **Forma Polar**).
 - **Notação Matemática Natural em Linha:** multiplicação implícita, potências com sobrescrito ou circunflexo (`cos²(x)`, `cos^2(x)`), derivadas simbólicas e pontuais (`d/dx(...)`), integrais definidas e indefinidas (`∫(a, b) ... dx`, `∫ ... dx` com `+ C`), somatórios (`∑`), produtórios (`∏`), resolução de equações (`solve(...)`), combinatória e teoria dos números (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Lógica, Relações e Validação de Identidades:** operadores relacionais (`==`, `!=`, `<`, `<=`, `>`, `>=`), desigualdades encadeadas (`0 < x <= 10`), conectivos booleanos (`and`, `or`, `xor`, `not`), condicional `if(...)` e verificação simbólica de identidades algébricas, trigonométricas, hiperbólicas, exponenciais e logarítmicas (como `cosh(x) + senh(x) == e^x`).
 - **Segurança de Recursos e Cancelamento Cooperativo:** toda avaliação roda fora da thread principal com limites rígidos de profundidade/bits/passos e cancelamento cooperativo instantâneo (`CancellationToken`) a cada nova tecla digitada.
@@ -84,7 +84,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | **`Log` (Lógico)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Paridade de Entrada em Três Vias:** toque simples nos glifos principais, deslize para cima nos atalhos secundários ou toque longo para popups estilo Gboard com seleção por arraste; compositores visuais dedicados para integrais, derivadas e séries; catálogo pesquisável (`...`) com exemplos executáveis.
-- **Visor e Histórico Interativo:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar no visor, colagem por clique longo e gaveta de histórico com **fixação no topo**, **deslize para a esquerda para remover**, **deslize para a direita para inserir o resultado** e **toque para escolher entre reutilizar a expressão ou inserir o resultado**.
+- **Visor e Histórico Interativo:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar no visor, colagem por clique longo, prevenção automática de duplicatas consecutivas e gaveta de histórico com **fixação no topo**, **deslize para a esquerda para remover**, **deslize para a direita para inserir o resultado** e **toque para escolher entre reutilizar a expressão ou inserir o resultado**.
 
 <details>
 <summary><strong>Exemplos de Sintaxe Natural em Linha</strong></summary>
@@ -127,11 +127,11 @@ O Geekulator foi desenhado sobre os tokens do **Material 3 Expressive** e do **M
 
 | Pilar | Implementação no Geekulator |
 | :--- | :--- |
-| **Material You e Estúdio de Temas** | Cores dinâmicas nativas do papel de parede (`dynamicLightColorScheme` / `dynamicDarkColorScheme` no Android 12+), 13 paletas expressivas nomeadas, modo Claro/Escuro/Sistema, **AMOLED Pure Black**, 3 níveis de contraste (`Standard`, `Medium`, `High`) e controle de intensidade do matiz tonal. |
-| **Profundidade Tonal com Matiz do Acento** | Hierarquia construída por degraus de superfície (`surfaceContainerLowest` a `surfaceContainerHighest`) suavemente tingidos pela cor primária ativa, com contornos tonais opcionais nas teclas. |
-| **Geometria Posicional e Morphing** | Cartões agrupados de configurações, histórico, conversor e fórmulas usam cantos posicionais (`20–24dp` externos, `6dp` internos); teclas reagem com morphing de `RoundedPolygon` e escala elástica em `graphicsLayer`. |
-| **Física de Molas e Transições** | `MaterialExpressiveTheme` com `MotionScheme.expressive()`, transições de eixo compartilhado, transformação contínua do visor para o histórico e overlay em tela inteira com o **`ContainedLoadingIndicator`** oficial ao alternar fonte ou idioma. |
-| **Tipografia Offline com `tnum`** | Fontes oficiais do Google Fonts 100% offline com algarismos tabulares (`tnum`) — **Inter** (padrão), **Rubik** (pesos reforçados 500–800), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (`ROND = 100`, arredondamento máximo) e **Padrão do dispositivo**. |
+| **Material You e Estúdio de Temas** | Cores dinâmicas nativas do papel de parede (`dynamicLightColorScheme` / `dynamicDarkColorScheme` no Android 12+), 13 paletas expressivas e gerador de **Cor Semente Personalizada** (sliders de Matiz e Saturação), **Personalidade da Paleta** (`Tonal`, `Vibrante`, `Expressiva`, `Mono`), modo Claro/Escuro/Sistema, **AMOLED Pure Black**, 3 níveis de contraste (`Standard`, `Medium`, `High`) e slider háptico de intensidade tonal. |
+| **Pré-visualização ao Vivo Interativa** | Cartão interativo no topo de Aparência com equação 2D real (`E = m·c²`) e 4 teclas clicáveis que reagem instantaneamente à paleta, personalidade, cor personalizada, **Esquema de Cores das Teclas** (`Minimal`, `Equilibrado`, `Colorido`), arredondamento, contornos, efeito magnético, bounce, hápticos e tipografia. |
+| **Geometria Posicional e Morphing** | Cartões agrupados de configurações, histórico, conversor e fórmulas usam cantos posicionais (`20–24dp` externos, `6dp` internos); teclas fazem morphing com `RoundedPolygon`, `MaterialShapes.Sunny` destaca fórmulas favoritas e o **Efeito Magnético** opcional pulsa sutilmente as teclas vizinhas ao pressionar. |
+| **Física de Molas, Transições e Hápticos** | `MaterialExpressiveTheme` com `MotionScheme.expressive()`, **Container Transform** (`SharedTransitionLayout`) ao abrir fórmulas, transformação contínua em elemento único do preview para o resultado final ao apertar `=`, perfis de **Estilo Háptico** (`Suave`, `Nítido`, `Tátil`) e overlay em tela inteira com **`ContainedLoadingIndicator`** ao trocar fonte ou idioma. |
+| **Tipografia Offline e Fonte LaTeX** | Fontes 100% offline com algarismos tabulares (`tnum`) — **Inter** (padrão), **Rubik** (pesos reforçados 500–800), **Google Sans** (`opsz = 18`), **Google Sans Text** (`opsz = 17`), **Google Sans Flex** (`ROND = 100`), **Computer Modern / LaTeX** (**New Computer Modern Book** com itálico matemático autêntico, disponível para todo o app ou por toggle exclusivo para fórmulas 2D) e **Padrão do dispositivo**. |
 
 ---
 

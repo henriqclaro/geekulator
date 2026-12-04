@@ -1221,29 +1221,51 @@ private fun ReadoutFooter(
                     onPasteText = onPasteText,
                 )
 
+                val disclosureSlotKind = when {
+                    showCommittedDisclosure -> 1
+                    showPreviewDisclosure -> 2
+                    else -> 0
+                }
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    when {
-                        showCommittedDisclosure -> {
-                            ProgressiveDisclosureBar(
-                                committedDisplay = committedDisplay!!,
-                                committedExactRational = committedExactRational,
-                                committedValue = committedValue,
-                                disclosureMode = committedDisclosureMode,
-                                onSelectDisclosureMode = onSelectDisclosureMode,
-                                onConvertUnit = onConvertUnit,
-                                onSymbolicAction = onSymbolicAction,
-                            )
-                        }
-                        showPreviewDisclosure -> {
-                            LivePreviewSuggestionRow(
-                                previewValue = previewValue,
-                                onSelectDisclosureMode = onSelectDisclosureMode,
-                                onConvertUnit = onConvertUnit,
-                                onSymbolicAction = onSymbolicAction,
-                            )
+                    AnimatedContent(
+                        targetState = disclosureSlotKind,
+                        transitionSpec = {
+                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                scaleIn(
+                                    initialScale = 0.94f,
+                                    transformOrigin = TransformOrigin(1f, 0.5f),
+                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                )) togetherWith fadeOut(tween(130, easing = FastOutSlowInEasing))
+                        },
+                        label = "result_disclosure_slot_anim",
+                    ) { slotKind ->
+                        when (slotKind) {
+                            1 -> {
+                                val committed = committedDisplay
+                                if (committed != null) {
+                                    ProgressiveDisclosureBar(
+                                        committedDisplay = committed,
+                                        committedExactRational = committedExactRational,
+                                        committedValue = committedValue,
+                                        disclosureMode = committedDisclosureMode,
+                                        onSelectDisclosureMode = onSelectDisclosureMode,
+                                        onConvertUnit = onConvertUnit,
+                                        onSymbolicAction = onSymbolicAction,
+                                    )
+                                }
+                            }
+                            2 -> {
+                                LivePreviewSuggestionRow(
+                                    previewValue = previewValue,
+                                    onSelectDisclosureMode = onSelectDisclosureMode,
+                                    onConvertUnit = onConvertUnit,
+                                    onSymbolicAction = onSymbolicAction,
+                                )
+                            }
+                            else -> Unit
                         }
                     }
                 }

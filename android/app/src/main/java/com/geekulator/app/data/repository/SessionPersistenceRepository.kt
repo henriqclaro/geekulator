@@ -72,6 +72,14 @@ class RoomSessionPersistenceRepository(
         expression: String,
         resultDisplay: String,
     ): List<HistoryRecord> {
+        val current = historyDao.getRecent(limit = 100).map { it.toDomain() }
+        val latest = current.maxByOrNull { it.timestampMs }
+        if (latest != null &&
+            latest.expression.trim() == expression.trim() &&
+            latest.resultDisplay == resultDisplay
+        ) {
+            return current
+        }
         val now = System.currentTimeMillis()
         historyDao.insert(
             CalculationHistoryEntity(
@@ -206,6 +214,13 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
         expression: String,
         resultDisplay: String,
     ): List<HistoryRecord> {
+        val latest = history.maxByOrNull { it.timestampMs }
+        if (latest != null &&
+            latest.expression.trim() == expression.trim() &&
+            latest.resultDisplay == resultDisplay
+        ) {
+            return history.toList()
+        }
         val record = HistoryRecord(
             id = nextId++,
             expression = expression,
