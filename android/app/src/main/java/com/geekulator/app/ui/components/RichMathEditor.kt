@@ -21,7 +21,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1017,7 +1019,14 @@ private fun ReadoutFooter(
     ) {
         AnimatedContent(
             targetState = footerState,
-            transitionSpec = { expressiveContentTransform() },
+            transitionSpec = {
+                (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                    scaleIn(
+                        initialScale = 0.97f,
+                        transformOrigin = TransformOrigin(1f, 0.5f),
+                        animationSpec = tween(180, easing = FastOutSlowInEasing),
+                    )) togetherWith fadeOut(tween(110, easing = FastOutSlowInEasing))
+            },
             label = "readout_footer_anim",
             modifier = Modifier.fillMaxWidth(),
         ) { state ->
@@ -1079,38 +1088,25 @@ private fun ReadoutFooter(
                         } else {
                             MaterialTheme.typography.displaySmall
                         }
-                        AnimatedContent(
-                            targetState = activeDisplay,
-                            transitionSpec = {
-                                (scaleIn(
-                                    initialScale = 0.96f,
-                                    transformOrigin = TransformOrigin.Center,
-                                    animationSpec = tween(220, easing = FastOutSlowInEasing),
-                                ) + fadeIn(tween(220, easing = FastOutSlowInEasing))) togetherWith
-                                    fadeOut(tween(110))
-                            },
-                            label = "committed_result_smooth_scale",
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { displayed ->
-                            if (isPrimeFactors) {
-                                SelectionContainer(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = displayed,
-                                        style = committedStyle,
-                                        color = committedColor,
-                                        textAlign = TextAlign.End,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            } else {
-                                ScrollableSingleLineResultText(
-                                    text = displayed,
+                        if (isPrimeFactors) {
+                            SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = activeDisplay,
                                     style = committedStyle,
                                     color = committedColor,
-                                    fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    textAlign = TextAlign.End,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
+                        } else {
+                            ScrollableSingleLineResultText(
+                                text = activeDisplay,
+                                style = committedStyle,
+                                color = committedColor,
+                                fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                maxInitialDecimals = MAX_COMMITTED_VISIBLE_DECIMALS,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
 
@@ -1136,6 +1132,7 @@ private fun ReadoutFooter(
                             style = MaterialTheme.typography.headlineSmall,
                             color = previewColor,
                             fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            maxInitialDecimals = MAX_PREVIEW_VISIBLE_DECIMALS,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (state.previewExactRational != null &&
@@ -2454,28 +2451,26 @@ private fun buildFormulaAnnotatedString(
     }
 }
 
-private const val MAX_INITIAL_VISIBLE_DECIMALS = 7
+private const val MAX_PREVIEW_VISIBLE_DECIMALS = 11
+private const val MAX_COMMITTED_VISIBLE_DECIMALS = 9
 
 /**
  * Purely visual string inspection for single-line decimal presentation:
- * if [text] is a plain decimal number with more than 7 fractional digits, returns the
- * prefix up to the 7th fractional digit so extra digits sit right past the right edge
+ * if [text] is a plain decimal number with more than [maxDecimals] fractional digits, returns the
+ * prefix up to that fractional digit so extra digits sit right past the right edge
  * and reveal smoothly on horizontal drag.
  */
-private fun extractSevenDecimalPrefix(text: String): String? {
+private fun extractVisibleDecimalPrefix(text: String, maxDecimals: Int): String? {
     val body = text.trim()
-    if (body.any { it == 'e' || it == 'E' || it == '×' || it == '/' || it == 'i' || it == '∠' || it == ' ' && it != body.firstOrNull() }) {
-        // Allow leading "= " prefix only
-        val afterPrefix = body.removePrefix(EQUALS_PREFIX)
-        if (afterPrefix.any { it == 'e' || it == 'E' || it == '×' || it == '/' || it == 'i' || it == '∠' || it == ' ' }) {
-            return null
-        }
+    val afterPrefix = body.removePrefix(EQUALS_PREFIX)
+    if (afterPrefix.any { it == 'e' || it == 'E' || it == '×' || it == '/' || it == 'i' || it == '∠' || it == ' ' }) {
+        return null
     }
     val sepIdx = maxOf(body.lastIndexOf('.'), body.lastIndexOf(','))
     if (sepIdx < 0) return null
     val frac = body.substring(sepIdx + 1)
-    if (frac.length <= MAX_INITIAL_VISIBLE_DECIMALS || !frac.all { it.isDigit() }) return null
-    return body.substring(0, sepIdx + 1 + MAX_INITIAL_VISIBLE_DECIMALS)
+    if (frac.length <= maxDecimals || !frac.all { it.isDigit() }) return null
+    return body.substring(0, sepIdx + 1 + maxDecimals)
 }
 
 @Composable
@@ -2484,12 +2479,15 @@ private fun ScrollableSingleLineResultText(
     style: TextStyle,
     color: Color,
     fadeBackgroundColor: Color,
+    maxInitialDecimals: Int,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val prefix7 = remember(text) { extractSevenDecimalPrefix(text) }
+    val visiblePrefix = remember(text, maxInitialDecimals) {
+        extractVisibleDecimalPrefix(text, maxInitialDecimals)
+    }
 
     LaunchedEffect(text) {
         scrollState.scrollTo(0)
@@ -2500,12 +2498,12 @@ private fun ScrollableSingleLineResultText(
         val ellipsisReservePx = remember(style) {
             textMeasurer.measure("…", style = style, maxLines = 1, softWrap = false).size.width
         }
-        val leadingSpacerDp = remember(prefix7, style, maxWidth, density, ellipsisReservePx) {
-            if (prefix7 == null) {
+        val leadingSpacerDp = remember(visiblePrefix, style, maxWidth, density, ellipsisReservePx) {
+            if (visiblePrefix == null) {
                 0.dp
             } else {
                 val prefixWidthPx = textMeasurer.measure(
-                    text = prefix7,
+                    text = visiblePrefix,
                     style = style,
                     maxLines = 1,
                     softWrap = false,
@@ -2520,7 +2518,7 @@ private fun ScrollableSingleLineResultText(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(scrollState),
-            horizontalArrangement = if (prefix7 == null) Arrangement.End else Arrangement.Start,
+            horizontalArrangement = if (visiblePrefix == null) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingSpacerDp > 0.dp) {
@@ -2535,15 +2533,27 @@ private fun ScrollableSingleLineResultText(
                     softWrap = false,
                 )
             }
-            if (prefix7 != null) {
+            if (visiblePrefix != null) {
                 Spacer(modifier = Modifier.width(8.dp))
             }
         }
 
         AnimatedVisibility(
             visible = showEllipsis,
-            enter = fadeIn(tween(140)),
-            exit = fadeOut(tween(120)),
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 2 } +
+                scaleIn(
+                    initialScale = 0.88f,
+                    transformOrigin = TransformOrigin(1f, 0.5f),
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                ),
+            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 2 } +
+                scaleOut(
+                    targetScale = 0.88f,
+                    transformOrigin = TransformOrigin(1f, 0.5f),
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                ),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             Box(
@@ -2557,7 +2567,7 @@ private fun ScrollableSingleLineResultText(
                             ),
                         ),
                     )
-                    .padding(start = 14.dp),
+                    .padding(start = 18.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Text(
