@@ -74,16 +74,16 @@ private val GoogleSansFlexRoundedFontFamily: FontFamily by lazy {
 }
 
 val ComputerModernFontFamily: FontFamily by lazy {
-    // Authentic LaTeX Computer Modern Unicode (CMU Serif: Roman, Bold, Italic, BoldItalic)
+    // Authentic LaTeX New Computer Modern Book (heavier screen-optimized Book + Bold weights)
     FontFamily(
-        Font(resId = R.font.cmu_serif_regular, weight = FontWeight.Normal, style = FontStyle.Normal),
-        Font(resId = R.font.cmu_serif_regular, weight = FontWeight.Medium, style = FontStyle.Normal),
-        Font(resId = R.font.cmu_serif_bold, weight = FontWeight.SemiBold, style = FontStyle.Normal),
-        Font(resId = R.font.cmu_serif_bold, weight = FontWeight.Bold, style = FontStyle.Normal),
-        Font(resId = R.font.cmu_serif_italic, weight = FontWeight.Normal, style = FontStyle.Italic),
-        Font(resId = R.font.cmu_serif_italic, weight = FontWeight.Medium, style = FontStyle.Italic),
-        Font(resId = R.font.cmu_serif_bold_italic, weight = FontWeight.SemiBold, style = FontStyle.Italic),
-        Font(resId = R.font.cmu_serif_bold_italic, weight = FontWeight.Bold, style = FontStyle.Italic),
+        Font(resId = R.font.newcm_book, weight = FontWeight.Normal, style = FontStyle.Normal),
+        Font(resId = R.font.newcm_book, weight = FontWeight.Medium, style = FontStyle.Normal),
+        Font(resId = R.font.newcm_bold, weight = FontWeight.SemiBold, style = FontStyle.Normal),
+        Font(resId = R.font.newcm_bold, weight = FontWeight.Bold, style = FontStyle.Normal),
+        Font(resId = R.font.newcm_book_italic, weight = FontWeight.Normal, style = FontStyle.Italic),
+        Font(resId = R.font.newcm_book_italic, weight = FontWeight.Medium, style = FontStyle.Italic),
+        Font(resId = R.font.newcm_bold_italic, weight = FontWeight.SemiBold, style = FontStyle.Italic),
+        Font(resId = R.font.newcm_bold_italic, weight = FontWeight.Bold, style = FontStyle.Italic),
     )
 }
 
