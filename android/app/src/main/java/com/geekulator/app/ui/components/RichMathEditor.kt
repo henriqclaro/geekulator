@@ -10,6 +10,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -1013,134 +1014,162 @@ private fun ReadoutFooter(
         )
     }
 
+    val footerKind = when {
+        footerState.error != null -> 0 // ERROR
+        footerState.committedDisplay != null &&
+            footerState.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+            footerState.committedAlternateDisplay == null -> 1 // PRIME_FACTORS
+        footerState.committedDisplay != null || footerState.previewDisplay != null -> 2 // UNIFIED RESULT (preview <-> committed morph)
+        else -> 3 // EMPTY
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.End,
     ) {
         AnimatedContent(
-            targetState = footerState,
+            targetState = footerKind,
             transitionSpec = {
-                (fadeIn(tween(180, easing = FastOutSlowInEasing)) +
-                    scaleIn(
-                        initialScale = 0.97f,
-                        transformOrigin = TransformOrigin(1f, 0.5f),
-                        animationSpec = tween(180, easing = FastOutSlowInEasing),
-                    )) togetherWith fadeOut(tween(110, easing = FastOutSlowInEasing))
+                fadeIn(tween(200, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(140, easing = FastOutSlowInEasing))
             },
             label = "readout_footer_anim",
             modifier = Modifier.fillMaxWidth(),
-        ) { state ->
+        ) { kind ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.End,
             ) {
-                when {
-                    state.error != null -> {
-                        val formattedError = if (state.error.formatArgs.isEmpty()) {
-                            stringResource(state.error.messageRes)
-                        } else {
-                            stringResource(
-                                state.error.messageRes,
-                                *state.error.formatArgs.toTypedArray(),
-                            )
-                        }
-                        Text(
-                            text = formattedError,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    state.committedDisplay != null -> {
-                        val boolCommitted = state.committedValue as? CalcValue.Boolean
-                        val activeDisplay = when {
-                            boolCommitted != null -> if (boolCommitted.value) trueLabel else falseLabel
-
-                            state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                                state.committedAlternateDisplay == null ->
-                                stringResource(R.string.result_prime_unavailable)
-
-                            state.committedValue is CalcValue.Symbolic ->
-                                EQUALS_PREFIX + state.committedValue.pretty
-
-                            state.committedAlternateDisplay != null ->
-                                EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                                    state.committedAlternateDisplay,
-                                    numberStyle,
-                                )
-
-                            else -> EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                                state.committedDisplay,
-                                numberStyle,
-                            )
-                        }
-                        val committedColor = when {
-                            boolCommitted != null && !boolCommitted.value ->
-                                MaterialTheme.colorScheme.tertiary
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        val isPrimeFactors = state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                            state.committedAlternateDisplay == null
-                        val committedStyle = if (isPrimeFactors) {
-                            MaterialTheme.typography.bodyLarge
-                        } else {
-                            MaterialTheme.typography.displaySmall
-                        }
-                        if (isPrimeFactors) {
-                            SelectionContainer(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = activeDisplay,
-                                    style = committedStyle,
-                                    color = committedColor,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.fillMaxWidth(),
+                when (kind) {
+                    0 -> {
+                        val err = footerState.error
+                        if (err != null) {
+                            val formattedError = if (err.formatArgs.isEmpty()) {
+                                stringResource(err.messageRes)
+                            } else {
+                                stringResource(
+                                    err.messageRes,
+                                    *err.formatArgs.toTypedArray(),
                                 )
                             }
-                        } else {
-                            ScrollableSingleLineResultText(
-                                text = activeDisplay,
-                                style = committedStyle,
-                                color = committedColor,
-                                fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                maxInitialDecimals = MAX_COMMITTED_VISIBLE_DECIMALS,
+                            Text(
+                                text = formattedError,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.End,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
 
-                    state.previewDisplay != null -> {
-                        val boolPreview = state.previewValue as? CalcValue.Boolean
-                        val previewText = if (boolPreview != null) {
-                            EQUALS_PREFIX + if (boolPreview.value) trueLabel else falseLabel
-                        } else {
-                            EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
-                                state.previewDisplay,
-                                numberStyle,
+                    1 -> {
+                        SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.result_prime_unavailable),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        val previewColor = when {
-                            boolPreview != null && boolPreview.value ->
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                            boolPreview != null ->
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                    }
+
+                    2 -> {
+                        val isCommitted = footerState.committedDisplay != null
+                        val unifiedText = if (isCommitted) {
+                            val boolCommitted = footerState.committedValue as? CalcValue.Boolean
+                            when {
+                                boolCommitted != null -> if (boolCommitted.value) trueLabel else falseLabel
+                                footerState.committedValue is CalcValue.Symbolic ->
+                                    EQUALS_PREFIX + footerState.committedValue.pretty
+                                footerState.committedAlternateDisplay != null ->
+                                    EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                        footerState.committedAlternateDisplay,
+                                        numberStyle,
+                                    )
+                                else -> EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                    footerState.committedDisplay!!,
+                                    numberStyle,
+                                )
+                            }
+                        } else {
+                            val boolPreview = footerState.previewValue as? CalcValue.Boolean
+                            if (boolPreview != null) {
+                                EQUALS_PREFIX + if (boolPreview.value) trueLabel else falseLabel
+                            } else {
+                                EQUALS_PREFIX + DisplayNumberFormatter.formatForDisplay(
+                                    footerState.previewDisplay.orEmpty(),
+                                    numberStyle,
+                                )
+                            }
                         }
-                        ScrollableSingleLineResultText(
-                            text = previewText,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = previewColor,
-                            fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            maxInitialDecimals = MAX_PREVIEW_VISIBLE_DECIMALS,
-                            modifier = Modifier.fillMaxWidth(),
+                        val targetColor = if (isCommitted) {
+                            val boolCommitted = footerState.committedValue as? CalcValue.Boolean
+                            if (boolCommitted != null && !boolCommitted.value) {
+                                MaterialTheme.colorScheme.tertiary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        } else {
+                            val boolPreview = footerState.previewValue as? CalcValue.Boolean
+                            when {
+                                boolPreview != null && boolPreview.value ->
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                                boolPreview != null ->
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = 0.85f)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                            }
+                        }
+
+                        // Morph the exact same text element from preview (24sp -> 0.67x) to committed (36sp -> 1.0x)
+                        val animatedScale by animateFloatAsState(
+                            targetValue = if (isCommitted) 1f else (24f / 36f),
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            label = "result_morph_scale",
                         )
-                        if (state.previewExactRational != null &&
-                            state.previewExactRational != state.previewDisplay
+                        val animatedColor by animateColorAsState(
+                            targetValue = targetColor,
+                            animationSpec = tween(240, easing = FastOutSlowInEasing),
+                            label = "result_morph_color",
+                        )
+                        val animatedHeight by animateDpAsState(
+                            targetValue = if (isCommitted) 44.dp else 32.dp,
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            label = "result_morph_height",
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(animatedHeight),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            ScrollableSingleLineResultText(
+                                text = unifiedText,
+                                style = MaterialTheme.typography.displaySmall,
+                                color = animatedColor,
+                                fadeBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                maxInitialDecimals = if (isCommitted) {
+                                    MAX_COMMITTED_VISIBLE_DECIMALS
+                                } else {
+                                    MAX_PREVIEW_VISIBLE_DECIMALS
+                                },
+                                visualScale = animatedScale,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        val showPreviewExact = !isCommitted &&
+                            footerState.previewExactRational != null &&
+                            footerState.previewExactRational != footerState.previewDisplay
+                        AnimatedVisibility(
+                            visible = showPreviewExact,
+                            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                            exit = fadeOut(tween(120)) + shrinkVertically(tween(160)),
                         ) {
                             val exactPreviewText = stringResource(
                                 R.string.action_exact_fraction,
-                                state.previewExactRational,
+                                footerState.previewExactRational.orEmpty(),
                             )
                             SelectionContainer {
                                 Text(
@@ -2481,6 +2510,7 @@ private fun ScrollableSingleLineResultText(
     fadeBackgroundColor: Color,
     maxInitialDecimals: Int,
     modifier: Modifier = Modifier,
+    visualScale: Float = 1f,
 ) {
     val scrollState = rememberScrollState()
     val textMeasurer = rememberTextMeasurer()
@@ -2498,7 +2528,7 @@ private fun ScrollableSingleLineResultText(
         val ellipsisReservePx = remember(style) {
             textMeasurer.measure("…", style = style, maxLines = 1, softWrap = false).size.width
         }
-        val leadingSpacerDp = remember(visiblePrefix, style, maxWidth, density, ellipsisReservePx) {
+        val targetLeadingSpacerDp = remember(visiblePrefix, style, maxWidth, density, ellipsisReservePx) {
             if (visiblePrefix == null) {
                 0.dp
             } else {
@@ -2513,10 +2543,20 @@ private fun ScrollableSingleLineResultText(
                 with(density) { gapPx.toDp() }
             }
         }
+        val leadingSpacerDp by animateDpAsState(
+            targetValue = targetLeadingSpacerDp,
+            animationSpec = tween(220, easing = FastOutSlowInEasing),
+            label = "result_leading_spacer",
+        )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = visualScale
+                    scaleY = visualScale
+                    transformOrigin = TransformOrigin(1f, 0.5f)
+                }
                 .horizontalScroll(scrollState),
             horizontalArrangement = if (visiblePrefix == null) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
@@ -2554,7 +2594,13 @@ private fun ScrollableSingleLineResultText(
                     transformOrigin = TransformOrigin(1f, 0.5f),
                     animationSpec = tween(160, easing = FastOutSlowInEasing),
                 ),
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .graphicsLayer {
+                    scaleX = visualScale
+                    scaleY = visualScale
+                    transformOrigin = TransformOrigin(1f, 0.5f)
+                },
         ) {
             Box(
                 modifier = Modifier
