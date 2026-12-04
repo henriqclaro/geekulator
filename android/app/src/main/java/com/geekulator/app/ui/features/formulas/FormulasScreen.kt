@@ -75,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -180,7 +181,8 @@ fun FormulasScreen(
     SharedTransitionLayout(
         modifier = modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .clipToBounds(),
     ) {
         AnimatedContent(
             targetState = activeFormula,
@@ -633,10 +635,18 @@ private fun FormulasCatalogView(
                             outerCorner = 20.dp,
                             innerCorner = 6.dp,
                         )
+                        val itemLayout = catalogListState.layoutInfo.visibleItemsInfo
+                            .firstOrNull { it.key == formula.id }
+                        val listBottomSafePx = catalogListState.layoutInfo.viewportEndOffset -
+                            catalogListState.layoutInfo.afterContentPadding
+                        val isFullyVisibleInList = itemLayout != null &&
+                            itemLayout.offset >= 0 &&
+                            itemLayout.offset + itemLayout.size <= listBottomSafePx
                         val cardSharedModifier = with(sharedTransitionScope) {
                             Modifier.sharedBounds(
                                 sharedContentState = rememberSharedContentState(key = "formula_card_${formula.id}"),
                                 animatedVisibilityScope = animatedVisibilityScope,
+                                renderInOverlayDuringTransition = isFullyVisibleInList,
                                 boundsTransform = { _, _ ->
                                     spring(
                                         dampingRatio = 0.84f,

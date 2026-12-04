@@ -59,6 +59,7 @@ import com.geekulator.app.ui.features.formulas.MathFormulaView
 import com.geekulator.app.ui.theme.ExpressiveHaptics
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 private val PreviewEquationTree = MathVisualTree(
     nodes = listOf(
@@ -294,13 +295,22 @@ private fun PreviewMorphingMiniKey(
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var tapPulse by remember { mutableStateOf(false) }
+    val isActive = pressed || tapPulse
 
-    LaunchedEffect(pressed) {
-        onPressedChange(pressed)
+    LaunchedEffect(tapPulse) {
+        if (tapPulse) {
+            delay(90L)
+            tapPulse = false
+        }
+    }
+
+    LaunchedEffect(isActive) {
+        onPressedChange(isActive)
     }
 
     val pressProgressState = animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
+        targetValue = if (isActive) 1f else 0f,
         animationSpec = spring(
             dampingRatio = bounce.dampingRatio,
             stiffness = bounce.stiffness,
@@ -365,7 +375,10 @@ private fun PreviewMorphingMiniKey(
             .clickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onTap,
+                onClick = {
+                    tapPulse = true
+                    onTap()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {

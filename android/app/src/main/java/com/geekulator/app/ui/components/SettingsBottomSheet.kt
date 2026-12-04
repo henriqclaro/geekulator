@@ -139,6 +139,7 @@ import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.resolveAppFontFamily
 import com.geekulator.app.ui.theme.swatchColorsForPalette
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val EQUALS_JOINER = " = "
@@ -387,7 +388,7 @@ fun SettingsBottomSheet(
 
             SectionHeading(title = stringResource(R.string.settings_section_appearance_typography))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            // Card 0 of 7 in Appearance & Typography: Live Interactive Preview
+            // Card 0 of 8 in Appearance & Typography: Live Interactive Preview
             AppearanceLivePreviewCard(
                 themePreferences = themePreferences.copy(
                     cornerRoundness = localCornerRoundness,
@@ -395,16 +396,16 @@ fun SettingsBottomSheet(
                     customSeedHue = localCustomHue,
                     customSeedChroma = localCustomChroma,
                 ),
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 7),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 8),
             )
 
-            // Card 1 of 7 in Appearance & Typography: Retractable Theme Studio
+            // Card 1 of 8 in Appearance & Typography: Retractable Theme Studio
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 7),
+                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 8),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 7)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 8)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Always-visible collapsible header showing active palette swatch & summary
@@ -938,9 +939,9 @@ fun SettingsBottomSheet(
                 }
             }
 
-                // Card 2 of 7 in Appearance & Typography: Key Color Layout
+                // Card 2 of 8 in Appearance & Typography: Key Color Layout
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 7),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 8),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -986,9 +987,9 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 3 of 7 in Appearance & Typography: Key Corner Roundness Slider
+                // Card 3 of 8 in Appearance & Typography: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 7),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 8),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1063,17 +1064,31 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 4 of 7 in Appearance & Typography: Tonal Key Outlines toggle
+                // Card 4 of 8 in Appearance & Typography: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 7),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 8),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleShowKeyBorders(enabled)
+                    },
+                )
+
+                // Card 5 of 8 in Appearance & Typography: Neighbor Key Ripple toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_neighbor_ripple_title),
+                    subtitle = stringResource(R.string.settings_neighbor_ripple_subtitle),
+                    checked = themePreferences.neighborRippleEnabled,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 8),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleNeighborRippleEnabled(enabled)
                     },
                 )
 
@@ -1093,11 +1108,11 @@ fun SettingsBottomSheet(
                     ?: stringResource(R.string.settings_font_inter)
 
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 7),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 6, size = 8),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ExpressiveShapeDefaults.byIndex(index = 5, size = 7)),
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 6, size = 8)),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -1257,7 +1272,7 @@ fun SettingsBottomSheet(
                     ),
                     checked = isGlobalLatexFont || themePreferences.useLatexFontForFormulas,
                     enabled = !isGlobalLatexFont,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 6, size = 7),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 7, size = 8),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1271,12 +1286,12 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_interaction_display))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 6: Tactile Haptic Feedback toggle
+                // Card 0 of 5: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             ExpressiveHaptics.perform(
@@ -1290,14 +1305,14 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 1 of 6: Haptic Style (Soft / Crisp / Tactile)
+                // Card 1 of 5: Haptic Style (Soft / Crisp / Tactile)
                 val hapticStyleAlpha by animateFloatAsState(
                     targetValue = if (themePreferences.hapticsEnabled) 1f else 0.48f,
                     animationSpec = tween(180),
                     label = "haptic_style_alpha",
                 )
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1350,26 +1365,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 6: Neighbor Key Ripple toggle
-                ExpressivePreferenceSwitchCard(
-                    title = stringResource(R.string.settings_neighbor_ripple_title),
-                    subtitle = stringResource(R.string.settings_neighbor_ripple_subtitle),
-                    checked = themePreferences.neighborRippleEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
-                    onCheckedChange = { enabled ->
-                        if (themePreferences.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onToggleNeighborRippleEnabled(enabled)
-                    },
-                )
-
-                // Card 3 of 6: Display Undo / Redo symbolic buttons toggle
+                // Card 2 of 5: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1378,12 +1379,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 6: Display Copy / Paste symbolic buttons toggle
+                // Card 3 of 5: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1392,12 +1393,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 5 of 6: Formula Copy LaTeX button toggle (disabled by default)
+                // Card 4 of 5: Formula Copy LaTeX button toggle (disabled by default)
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_formula_latex_copy_title),
                     subtitle = stringResource(R.string.settings_formula_latex_copy_subtitle),
                     checked = themePreferences.showFormulaLatexCopyButton,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -2726,8 +2727,16 @@ private fun ExpressiveSegmentPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    var tapPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(tapPulse) {
+        if (tapPulse) {
+            delay(85L)
+            tapPulse = false
+        }
+    }
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
@@ -2748,13 +2757,21 @@ private fun ExpressiveSegmentPill(
     Box(
         modifier = modifier
             .height(40.dp)
-            .expressivePressScale(isPressed = isPressed)
+            .expressivePressScale(
+                isPressed = isPressed || tapPulse,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
             .clip(PillShape)
             .background(containerColor)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    tapPulse = true
+                    onClick()
+                },
             )
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
