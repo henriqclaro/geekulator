@@ -992,4 +992,27 @@
     <string name="settings_latex_font_formulas_title">Fonte LaTeX nas fórmulas</string>
     <string name="settings_latex_font_formulas_subtitle">Renderizar equações 2D com Computer Modern independentemente da fonte do app</string>
     <string name="settings_latex_font_formulas_disabled_subtitle">Já ativa pois Computer Modern está selecionada como fonte geral do app</string>
+
+    <!-- Expressive Customization Studio -->
+    <string name="settings_live_preview_title">Pré-visualização ao vivo</string>
+    <string name="settings_live_preview_hint">Toque nas teclas para testar</string>
+    <string name="settings_palette_custom">Personalizada</string>
+    <string name="settings_custom_seed_hue_title">Cor semente personalizada</string>
+    <string name="settings_custom_seed_chroma_title">Saturação da cor: %1$d%%</string>
+    <string name="settings_palette_style_title">Personalidade da paleta</string>
+    <string name="settings_palette_style_subtitle">Define como as cores secundárias e contêineres se harmonizam</string>
+    <string name="settings_palette_style_tonal">Tonal</string>
+    <string name="settings_palette_style_vibrant">Vibrante</string>
+    <string name="settings_palette_style_expressive">Expressiva</string>
+    <string name="settings_palette_style_mono">Mono</string>
+    <string name="settings_key_color_layout_title">Esquema de cores das teclas</string>
+    <string name="settings_key_color_layout_subtitle">Ajusta o nível de destaque colorido nos grupos do teclado</string>
+    <string name="settings_key_color_minimal">Minimal</string>
+    <string name="settings_key_color_balanced">Equilibrado</string>
+    <string name="settings_key_color_vibrant">Colorido</string>
+    <string name="settings_haptic_style_title">Estilo háptico</string>
+    <string name="settings_haptic_style_subtitle">Escolha a sensação tátil ao pressionar as teclas</string>
+    <string name="settings_haptic_soft">Suave</string>
+    <string name="settings_haptic_crisp">Nítido</string>
+    <string name="settings_haptic_tactile">Tátil</string>
 </resources>

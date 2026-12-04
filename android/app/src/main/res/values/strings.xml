@@ -992,4 +992,27 @@
     <string name="settings_latex_font_formulas_title">LaTeX font for formulas</string>
     <string name="settings_latex_font_formulas_subtitle">Render 2D equations using Computer Modern regardless of the app font</string>
     <string name="settings_latex_font_formulas_disabled_subtitle">Already active because Computer Modern is the app-wide font</string>
+
+    <!-- Expressive Customization Studio -->
+    <string name="settings_live_preview_title">Live preview</string>
+    <string name="settings_live_preview_hint">Tap keys to test</string>
+    <string name="settings_palette_custom">Custom</string>
+    <string name="settings_custom_seed_hue_title">Custom seed color</string>
+    <string name="settings_custom_seed_chroma_title">Color saturation: %1$d%%</string>
+    <string name="settings_palette_style_title">Palette personality</string>
+    <string name="settings_palette_style_subtitle">Choose how secondary and container colors harmonize</string>
+    <string name="settings_palette_style_tonal">Tonal</string>
+    <string name="settings_palette_style_vibrant">Vibrant</string>
+    <string name="settings_palette_style_expressive">Expressive</string>
+    <string name="settings_palette_style_mono">Mono</string>
+    <string name="settings_key_color_layout_title">Key color layout</string>
+    <string name="settings_key_color_layout_subtitle">Adjust how prominently keypad groups are colored</string>
+    <string name="settings_key_color_minimal">Minimal</string>
+    <string name="settings_key_color_balanced">Balanced</string>
+    <string name="settings_key_color_vibrant">Vibrant</string>
+    <string name="settings_haptic_style_title">Haptic style</string>
+    <string name="settings_haptic_style_subtitle">Choose the tactile feel when pressing keys</string>
+    <string name="settings_haptic_soft">Soft</string>
+    <string name="settings_haptic_crisp">Crisp</string>
+    <string name="settings_haptic_tactile">Tactile</string>
 </resources>

@@ -17,6 +17,9 @@ import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.DisplayPrecisionConfig
+import com.geekulator.app.domain.model.HapticStyle
+import com.geekulator.app.domain.model.KeyColorLayout
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaCategory
@@ -1780,6 +1783,43 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(useLatexFontForFormulas = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setUseLatexFontForFormulas(enabled)
+        }
+    }
+
+    fun onSetPaletteStyle(style: PaletteStyle) {
+        _themePreferences.update { it.copy(paletteStyle = style) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setPaletteStyle(style)
+        }
+    }
+
+    fun onSetCustomSeedColor(hue: Float, chroma: Float) {
+        val h = hue.coerceIn(0f, 360f)
+        val c = chroma.coerceIn(0.25f, 1.0f)
+        _themePreferences.update {
+            it.copy(
+                paletteMode = ThemePaletteMode.CUSTOM,
+                customSeedHue = h,
+                customSeedChroma = c,
+            )
+        }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setPaletteMode(ThemePaletteMode.CUSTOM)
+            themePreferencesRepository.setCustomSeedColor(h, c)
+        }
+    }
+
+    fun onSetKeyColorLayout(layout: KeyColorLayout) {
+        _themePreferences.update { it.copy(keyColorLayout = layout) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setKeyColorLayout(layout)
+        }
+    }
+
+    fun onSetHapticStyle(style: HapticStyle) {
+        _themePreferences.update { it.copy(hapticStyle = style) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setHapticStyle(style)
         }
     }
 

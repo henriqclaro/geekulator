@@ -992,4 +992,27 @@
     <string name="settings_latex_font_formulas_title">Police LaTeX pour les formules</string>
     <string name="settings_latex_font_formulas_subtitle">Afficher les équations 2D en Computer Modern quelle que soit la police de l\'application</string>
     <string name="settings_latex_font_formulas_disabled_subtitle">Déjà active car Computer Modern est la police générale de l\'application</string>
+
+    <!-- Expressive Customization Studio -->
+    <string name="settings_live_preview_title">Aperçu en direct</string>
+    <string name="settings_live_preview_hint">Touchez les touches pour tester</string>
+    <string name="settings_palette_custom">Personnalisée</string>
+    <string name="settings_custom_seed_hue_title">Couleur source personnalisée</string>
+    <string name="settings_custom_seed_chroma_title">Saturation de la couleur : %1$d%%</string>
+    <string name="settings_palette_style_title">Personnalité de la palette</string>
+    <string name="settings_palette_style_subtitle">Choisissez l\'harmonie des couleurs secondaires et des conteneurs</string>
+    <string name="settings_palette_style_tonal">Tonal</string>
+    <string name="settings_palette_style_vibrant">Vibrant</string>
+    <string name="settings_palette_style_expressive">Expressif</string>
+    <string name="settings_palette_style_mono">Mono</string>
+    <string name="settings_key_color_layout_title">Couleurs des touches</string>
+    <string name="settings_key_color_layout_subtitle">Ajustez le contraste coloré des groupes du clavier</string>
+    <string name="settings_key_color_minimal">Minimal</string>
+    <string name="settings_key_color_balanced">Équilibré</string>
+    <string name="settings_key_color_vibrant">Vibrant</string>
+    <string name="settings_haptic_style_title">Style haptique</string>
+    <string name="settings_haptic_style_subtitle">Choisissez le ressenti tactile à l\'appui des touches</string>
+    <string name="settings_haptic_soft">Doux</string>
+    <string name="settings_haptic_crisp">Net</string>
+    <string name="settings_haptic_tactile">Tactile</string>
 </resources>

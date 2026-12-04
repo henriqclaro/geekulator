@@ -13,9 +13,12 @@ import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.DisplayPrecisionConfig
+import com.geekulator.app.domain.model.HapticStyle
+import com.geekulator.app.domain.model.KeyColorLayout
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemeContrastLevel
@@ -38,6 +41,14 @@ interface ThemePreferencesRepository {
     val preferencesFlow: Flow<UserThemePreferences>
 
     suspend fun setPaletteMode(mode: ThemePaletteMode)
+
+    suspend fun setPaletteStyle(style: PaletteStyle)
+
+    suspend fun setCustomSeedColor(hue: Float, chroma: Float)
+
+    suspend fun setKeyColorLayout(layout: KeyColorLayout)
+
+    suspend fun setHapticStyle(style: HapticStyle)
 
     suspend fun setAppearanceMode(mode: ThemeAppearanceMode)
 
@@ -113,6 +124,17 @@ class DataStoreThemePreferencesRepository(
                 val palette = prefs[KEY_PALETTE_MODE]
                     ?.let { raw -> ThemePaletteMode.entries.firstOrNull { it.name == raw } }
                     ?: ThemePaletteMode.DYNAMIC
+                val paletteStyle = prefs[KEY_PALETTE_STYLE]
+                    ?.let { raw -> PaletteStyle.entries.firstOrNull { it.name == raw } }
+                    ?: PaletteStyle.TONAL_SPOT
+                val customSeedHue = (prefs[KEY_CUSTOM_SEED_HUE] ?: 215f).coerceIn(0f, 360f)
+                val customSeedChroma = (prefs[KEY_CUSTOM_SEED_CHROMA] ?: 0.72f).coerceIn(0.25f, 1.0f)
+                val keyColorLayout = prefs[KEY_KEY_COLOR_LAYOUT]
+                    ?.let { raw -> KeyColorLayout.entries.firstOrNull { it.name == raw } }
+                    ?: KeyColorLayout.BALANCED
+                val hapticStyle = prefs[KEY_HAPTIC_STYLE]
+                    ?.let { raw -> HapticStyle.entries.firstOrNull { it.name == raw } }
+                    ?: HapticStyle.CRISP
                 val appearance = prefs[KEY_APPEARANCE_MODE]
                     ?.let { raw -> ThemeAppearanceMode.entries.firstOrNull { it.name == raw } }
                     ?: ThemeAppearanceMode.SYSTEM
@@ -194,6 +216,10 @@ class DataStoreThemePreferencesRepository(
 
                 UserThemePreferences(
                     paletteMode = palette,
+                    paletteStyle = paletteStyle,
+                    customSeedHue = customSeedHue,
+                    customSeedChroma = customSeedChroma,
+                    keyColorLayout = keyColorLayout,
                     appearanceMode = appearance,
                     amoledBlack = amoled,
                     contrastLevel = contrast,
@@ -203,6 +229,7 @@ class DataStoreThemePreferencesRepository(
                     motionBounceMode = bounce,
                     showKeyBorders = borders,
                     hapticsEnabled = haptics,
+                    hapticStyle = hapticStyle,
                     languageMode = language,
                     numberFormatStyle = numberFormat,
                     multiplicationSignStyle = multiplicationSign,
@@ -225,6 +252,25 @@ class DataStoreThemePreferencesRepository(
 
     override suspend fun setPaletteMode(mode: ThemePaletteMode) {
         dataStore.edit { prefs -> prefs[KEY_PALETTE_MODE] = mode.name }
+    }
+
+    override suspend fun setPaletteStyle(style: PaletteStyle) {
+        dataStore.edit { prefs -> prefs[KEY_PALETTE_STYLE] = style.name }
+    }
+
+    override suspend fun setCustomSeedColor(hue: Float, chroma: Float) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CUSTOM_SEED_HUE] = hue.coerceIn(0f, 360f)
+            prefs[KEY_CUSTOM_SEED_CHROMA] = chroma.coerceIn(0.25f, 1.0f)
+        }
+    }
+
+    override suspend fun setKeyColorLayout(layout: KeyColorLayout) {
+        dataStore.edit { prefs -> prefs[KEY_KEY_COLOR_LAYOUT] = layout.name }
+    }
+
+    override suspend fun setHapticStyle(style: HapticStyle) {
+        dataStore.edit { prefs -> prefs[KEY_HAPTIC_STYLE] = style.name }
     }
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {
@@ -378,6 +424,11 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
         val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
         val KEY_USE_LATEX_FONT_FOR_FORMULAS = booleanPreferencesKey("use_latex_font_for_formulas")
+        val KEY_PALETTE_STYLE = stringPreferencesKey("palette_style")
+        val KEY_CUSTOM_SEED_HUE = floatPreferencesKey("custom_seed_hue")
+        val KEY_CUSTOM_SEED_CHROMA = floatPreferencesKey("custom_seed_chroma")
+        val KEY_KEY_COLOR_LAYOUT = stringPreferencesKey("key_color_layout")
+        val KEY_HAPTIC_STYLE = stringPreferencesKey("haptic_style")
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
@@ -394,6 +445,27 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setPaletteMode(mode: ThemePaletteMode) {
         state.update { it.copy(paletteMode = mode) }
+    }
+
+    override suspend fun setPaletteStyle(style: PaletteStyle) {
+        state.update { it.copy(paletteStyle = style) }
+    }
+
+    override suspend fun setCustomSeedColor(hue: Float, chroma: Float) {
+        state.update {
+            it.copy(
+                customSeedHue = hue.coerceIn(0f, 360f),
+                customSeedChroma = chroma.coerceIn(0.25f, 1.0f),
+            )
+        }
+    }
+
+    override suspend fun setKeyColorLayout(layout: KeyColorLayout) {
+        state.update { it.copy(keyColorLayout = layout) }
+    }
+
+    override suspend fun setHapticStyle(style: HapticStyle) {
+        state.update { it.copy(hapticStyle = style) }
     }
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {

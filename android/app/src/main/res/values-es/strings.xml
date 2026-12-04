@@ -992,4 +992,27 @@
     <string name="settings_latex_font_formulas_title">Fuente LaTeX en fórmulas</string>
     <string name="settings_latex_font_formulas_subtitle">Renderizar ecuaciones 2D con Computer Modern sin importar la fuente de la app</string>
     <string name="settings_latex_font_formulas_disabled_subtitle">Ya activa porque Computer Modern es la fuente general de la app</string>
+
+    <!-- Expressive Customization Studio -->
+    <string name="settings_live_preview_title">Vista previa en vivo</string>
+    <string name="settings_live_preview_hint">Toca las teclas para probar</string>
+    <string name="settings_palette_custom">Personalizada</string>
+    <string name="settings_custom_seed_hue_title">Color semilla personalizado</string>
+    <string name="settings_custom_seed_chroma_title">Saturación del color: %1$d%%</string>
+    <string name="settings_palette_style_title">Personalidad de la paleta</string>
+    <string name="settings_palette_style_subtitle">Elige cómo armonizan los colores secundarios y contenedores</string>
+    <string name="settings_palette_style_tonal">Tonal</string>
+    <string name="settings_palette_style_vibrant">Vibrante</string>
+    <string name="settings_palette_style_expressive">Expresiva</string>
+    <string name="settings_palette_style_mono">Mono</string>
+    <string name="settings_key_color_layout_title">Colores de las teclas</string>
+    <string name="settings_key_color_layout_subtitle">Ajusta cuánto destacan los grupos de teclas con color</string>
+    <string name="settings_key_color_minimal">Minimal</string>
+    <string name="settings_key_color_balanced">Equilibrado</string>
+    <string name="settings_key_color_vibrant">Vibrante</string>
+    <string name="settings_haptic_style_title">Estilo háptico</string>
+    <string name="settings_haptic_style_subtitle">Elige la sensación táctil al pulsar las teclas</string>
+    <string name="settings_haptic_soft">Suave</string>
+    <string name="settings_haptic_crisp">Nítido</string>
+    <string name="settings_haptic_tactile">Táctil</string>
 </resources>

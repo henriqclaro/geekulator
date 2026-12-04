@@ -101,15 +101,18 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.KeyColorLayout
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.ui.features.calculator.KeypadContext
+import com.geekulator.app.ui.theme.ExpressiveHaptics
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.destructiveKeyContainer
 import com.geekulator.app.ui.theme.destructiveKeyContent
 import com.geekulator.app.ui.theme.expressiveContentTransform
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -715,6 +718,8 @@ fun ExpressiveKeypad(
         )
     }
 
+    var pressedCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
     CompositionLocalProvider(LocalDensity provides clampedDensity) {
         Surface(
             modifier = modifier
@@ -729,14 +734,18 @@ fun ExpressiveKeypad(
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                rows.forEach { rowSpecs ->
+                rows.forEachIndexed { rowIdx, rowSpecs ->
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        rowSpecs.forEach { spec ->
+                        rowSpecs.forEachIndexed { colIdx, spec ->
+                            val isNeighborPressed = pressedCell != null &&
+                                pressedCell != (rowIdx to colIdx) &&
+                                abs(pressedCell!!.first - rowIdx) <= 1 &&
+                                abs(pressedCell!!.second - colIdx) <= 1
                             when (spec.toneRole) {
                                 KeyToneRole.MODE_CYCLE -> {
                                     ContextualModeCycleKey(
@@ -752,6 +761,15 @@ fun ExpressiveKeypad(
                                 else -> {
                                     MorphingExpressiveKey(
                                         spec = spec,
+                                        isNeighborPressed = isNeighborPressed,
+                                        onPressStateChanged = { isDown ->
+                                            val cell = rowIdx to colIdx
+                                            pressedCell = when {
+                                                isDown -> cell
+                                                pressedCell == cell -> null
+                                                else -> pressedCell
+                                            }
+                                        },
                                         onPrimaryClick = {
                                             when (spec.actionType) {
                                                 KeyActionType.CLEAR -> onClear()
@@ -1334,6 +1352,8 @@ fun MorphingExpressiveKey(
     onSecondarySwipe: () -> Unit,
     onSelectVariant: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isNeighborPressed: Boolean = false,
+    onPressStateChanged: (Boolean) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val hostView = LocalView.current
@@ -1357,6 +1377,8 @@ fun MorphingExpressiveKey(
     val latestOnSecondarySwipe by rememberUpdatedState(onSecondarySwipe)
     val latestOnSelectVariant by rememberUpdatedState(onSelectVariant)
     val latestHaptics by rememberUpdatedState(prefs.hapticsEnabled)
+    val latestHapticStyle by rememberUpdatedState(prefs.hapticStyle)
+    val latestOnPressStateChanged by rememberUpdatedState(onPressStateChanged)
 
     val activeInteraction = isGesturePressed || isSwipingUp || showVariantsPopup
 
@@ -1369,6 +1391,14 @@ fun MorphingExpressiveKey(
         ),
         label = "key_press_progress",
     )
+    val neighborProgressState = animateFloatAsState(
+        targetValue = if (isNeighborPressed) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.85f,
+            stiffness = 460f,
+        ),
+        label = "key_neighbor_progress",
+    )
 
     val isDestructiveKey = spec.actionType == KeyActionType.CLEAR ||
         spec.actionType == KeyActionType.BACKSPACE
@@ -1377,17 +1407,40 @@ fun MorphingExpressiveKey(
     val scheme = MaterialTheme.colorScheme
     remember { DefaultKeypadLayout.canonicalPolygonMorph }
 
-    val targetContainerColor = when {
-        spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
-        isDestructiveKey -> scheme.destructiveKeyContainer(prefs.classicDestructiveColors)
-        spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
-        spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
-        spec.toneRole == KeyToneRole.CONTEXTUAL -> lerp(
-            scheme.surfaceContainerHigh,
-            scheme.tertiaryContainer,
-            0.46f,
-        )
-        else -> scheme.surfaceContainerHigh
+    val colorLayout = prefs.keyColorLayout
+    val targetContainerColor = when (colorLayout) {
+        KeyColorLayout.MINIMAL -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
+            isDestructiveKey && prefs.classicDestructiveColors ->
+                scheme.destructiveKeyContainer(true)
+            spec.toneRole == KeyToneRole.OPERATOR || spec.toneRole == KeyToneRole.CONTEXTUAL ||
+                spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
+            else -> scheme.surfaceContainerHigh
+        }
+        KeyColorLayout.BALANCED -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
+            isDestructiveKey -> scheme.destructiveKeyContainer(prefs.classicDestructiveColors)
+            spec.toneRole == KeyToneRole.UTILITY -> scheme.surfaceContainerHighest
+            spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
+            spec.toneRole == KeyToneRole.CONTEXTUAL -> lerp(
+                scheme.surfaceContainerHigh,
+                scheme.tertiaryContainer,
+                0.46f,
+            )
+            else -> scheme.surfaceContainerHigh
+        }
+        KeyColorLayout.VIBRANT -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.primary
+            isDestructiveKey -> scheme.destructiveKeyContainer(prefs.classicDestructiveColors)
+            spec.toneRole == KeyToneRole.UTILITY -> lerp(
+                scheme.surfaceContainerHighest,
+                scheme.secondaryContainer,
+                0.55f,
+            )
+            spec.toneRole == KeyToneRole.OPERATOR -> scheme.secondaryContainer
+            spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.tertiaryContainer
+            else -> lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, 0.18f)
+        }
     }
     val baseContainerColor by animateColorAsState(
         targetValue = targetContainerColor,
@@ -1395,12 +1448,28 @@ fun MorphingExpressiveKey(
         label = "key_container_color",
     )
 
-    val targetContentColor = when {
-        spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
-        isDestructiveKey -> scheme.destructiveKeyContent(prefs.classicDestructiveColors)
-        spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
-        spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
-        else -> scheme.onSurface
+    val targetContentColor = when (colorLayout) {
+        KeyColorLayout.MINIMAL -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
+            isDestructiveKey && prefs.classicDestructiveColors ->
+                scheme.destructiveKeyContent(true)
+            spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
+            else -> scheme.onSurface
+        }
+        KeyColorLayout.BALANCED -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
+            isDestructiveKey -> scheme.destructiveKeyContent(prefs.classicDestructiveColors)
+            spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
+            spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.primary
+            else -> scheme.onSurface
+        }
+        KeyColorLayout.VIBRANT -> when {
+            spec.toneRole == KeyToneRole.COMMIT -> scheme.onPrimary
+            isDestructiveKey -> scheme.destructiveKeyContent(prefs.classicDestructiveColors)
+            spec.toneRole == KeyToneRole.OPERATOR -> scheme.onSecondaryContainer
+            spec.toneRole == KeyToneRole.CONTEXTUAL -> scheme.onTertiaryContainer
+            else -> scheme.onSurface
+        }
     }
     val primaryContentColor by animateColorAsState(
         targetValue = targetContentColor,
@@ -1432,7 +1501,8 @@ fun MorphingExpressiveKey(
             }
             .graphicsLayer {
                 val p = pressProgressState.value.coerceIn(0f, 1f)
-                val s = 1f - (1f - bounce.pressedScale) * p
+                val n = neighborProgressState.value.coerceIn(0f, 1f)
+                val s = (1f - (1f - bounce.pressedScale) * p) * (1f - 0.018f * n)
                 scaleX = s
                 scaleY = s
             }
@@ -1440,19 +1510,29 @@ fun MorphingExpressiveKey(
                 // Executed exclusively in the Draw phase: zero recomposition or relayout!
                 val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
                 val pressP = pressProgressState.value.coerceIn(0f, 1f)
+                val neighborP = neighborProgressState.value.coerceIn(0f, 1f)
 
-                val radFrac = restRadiusFraction + (pressedRadiusFraction - restRadiusFraction) * pressP
+                val targetPressedRad = if (spec.toneRole == KeyToneRole.COMMIT) {
+                    0.50f
+                } else {
+                    pressedRadiusFraction
+                }
+                val radFrac = restRadiusFraction + (targetPressedRad - restRadiusFraction) * pressP
                 val radiusPx = (minDim * radFrac).coerceIn(0f, minDim / 2f)
                 val corner = CornerRadius(radiusPx, radiusPx)
-                val fill = lerp(baseContainerColor, scheme.primary, 0.22f * pressP)
+                val fill = lerp(baseContainerColor, scheme.primary, 0.22f * pressP + 0.07f * neighborP)
 
                 drawRoundRect(
                     color = fill,
                     cornerRadius = corner,
                 )
 
-                if (showBorder) {
-                    val strokeColor = lerp(outlineColor, activeOutlineColor, pressP)
+                if (showBorder || neighborP > 0.01f) {
+                    val strokeColor = if (showBorder) {
+                        lerp(outlineColor, activeOutlineColor, (pressP + 0.35f * neighborP).coerceIn(0f, 1f))
+                    } else {
+                        activeOutlineColor.copy(alpha = 0.28f * neighborP)
+                    }
                     drawRoundRect(
                         color = strokeColor,
                         cornerRadius = corner,
@@ -1469,6 +1549,7 @@ fun MorphingExpressiveKey(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isGesturePressed = true
+                    latestOnPressStateChanged(true)
                     isSwipingUp = false
                     var lastPos = down.position
                     var verticalAccum = 0f
@@ -1501,13 +1582,28 @@ fun MorphingExpressiveKey(
 
                     if (pointerReleased || beforeLongPress != null) {
                         isGesturePressed = false
+                        latestOnPressStateChanged(false)
                         if (isSwipingUp) {
                             isSwipingUp = false
                             latestOnSecondarySwipe()
                         } else {
-                            if (latestHaptics) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val hapticEvent = when {
+                                latestSpec.actionType == KeyActionType.COMMIT ->
+                                    ExpressiveHaptics.Event.KEY_COMMIT
+                                latestSpec.actionType == KeyActionType.CLEAR ||
+                                    latestSpec.actionType == KeyActionType.BACKSPACE ->
+                                    ExpressiveHaptics.Event.KEY_DESTRUCTIVE
+                                latestSpec.toneRole == KeyToneRole.OPERATOR ||
+                                    latestSpec.toneRole == KeyToneRole.CONTEXTUAL ->
+                                    ExpressiveHaptics.Event.KEY_OPERATOR
+                                else -> ExpressiveHaptics.Event.KEY_NUMERIC
                             }
+                            ExpressiveHaptics.perform(
+                                view = hostView,
+                                enabled = latestHaptics,
+                                style = latestHapticStyle,
+                                event = hapticEvent,
+                            )
                             latestOnPrimaryClick()
                         }
                         return@awaitEachGesture
@@ -1521,6 +1617,7 @@ fun MorphingExpressiveKey(
                             if (change == null || !change.pressed) break
                         }
                         isGesturePressed = false
+                        latestOnPressStateChanged(false)
                         isSwipingUp = false
                         latestOnSecondarySwipe()
                         return@awaitEachGesture

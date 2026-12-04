@@ -992,4 +992,27 @@
     <string name="settings_latex_font_formulas_title">LaTeX-Schrift für Formeln</string>
     <string name="settings_latex_font_formulas_subtitle">2D-Gleichungen unabhängig von der App-Schrift in Computer Modern darstellen</string>
     <string name="settings_latex_font_formulas_disabled_subtitle">Bereits aktiv, da Computer Modern als App-Schrift ausgewählt ist</string>
+
+    <!-- Expressive Customization Studio -->
+    <string name="settings_live_preview_title">Live-Vorschau</string>
+    <string name="settings_live_preview_hint">Tasten zum Testen antippen</string>
+    <string name="settings_palette_custom">Eigene</string>
+    <string name="settings_custom_seed_hue_title">Eigene Grundfarbe</string>
+    <string name="settings_custom_seed_chroma_title">Farbsättigung: %1$d%%</string>
+    <string name="settings_palette_style_title">Paletten-Charakter</string>
+    <string name="settings_palette_style_subtitle">Wähle, wie Sekundär- und Containerfarben harmonieren</string>
+    <string name="settings_palette_style_tonal">Tonal</string>
+    <string name="settings_palette_style_vibrant">Lebhaft</string>
+    <string name="settings_palette_style_expressive">Expressiv</string>
+    <string name="settings_palette_style_mono">Mono</string>
+    <string name="settings_key_color_layout_title">Tastenfarbschema</string>
+    <string name="settings_key_color_layout_subtitle">Bestimmt, wie farbig die Tastengruppen hervorgehoben werden</string>
+    <string name="settings_key_color_minimal">Minimal</string>
+    <string name="settings_key_color_balanced">Ausgewogen</string>
+    <string name="settings_key_color_vibrant">Farbig</string>
+    <string name="settings_haptic_style_title">Haptik-Stil</string>
+    <string name="settings_haptic_style_subtitle">Wähle das Tastgefühl beim Drücken der Tasten</string>
+    <string name="settings_haptic_soft">Sanft</string>
+    <string name="settings_haptic_crisp">Präzise</string>
+    <string name="settings_haptic_tactile">Taktil</string>
 </resources>

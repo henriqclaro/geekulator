@@ -17,6 +17,26 @@ enum class ThemePaletteMode {
     FOREST_SAGE,
     MIDNIGHT_CYAN,
     GRAPHITE_MONO,
+    CUSTOM,
+}
+
+enum class PaletteStyle {
+    TONAL_SPOT,
+    VIBRANT,
+    EXPRESSIVE,
+    MONOCHROME,
+}
+
+enum class KeyColorLayout {
+    MINIMAL,
+    BALANCED,
+    VIBRANT,
+}
+
+enum class HapticStyle {
+    SOFT,
+    CRISP,
+    TACTILE,
 }
 
 enum class ThemeContrastLevel {
@@ -133,6 +153,10 @@ enum class AngleUnit {
 
 data class UserThemePreferences(
     val paletteMode: ThemePaletteMode = ThemePaletteMode.DYNAMIC,
+    val paletteStyle: PaletteStyle = PaletteStyle.TONAL_SPOT,
+    val customSeedHue: Float = 215f,
+    val customSeedChroma: Float = 0.72f,
+    val keyColorLayout: KeyColorLayout = KeyColorLayout.BALANCED,
     val appearanceMode: ThemeAppearanceMode = ThemeAppearanceMode.SYSTEM,
     val amoledBlack: Boolean = false,
     val contrastLevel: ThemeContrastLevel = ThemeContrastLevel.STANDARD,
@@ -142,6 +166,7 @@ data class UserThemePreferences(
     val motionBounceMode: MotionBounceMode = MotionBounceMode.EXPRESSIVE,
     val showKeyBorders: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val hapticStyle: HapticStyle = HapticStyle.CRISP,
     val showUndoRedoButtons: Boolean = true,
     val showCopyPasteButtons: Boolean = false,
     val showFormulaLatexCopyButton: Boolean = false,

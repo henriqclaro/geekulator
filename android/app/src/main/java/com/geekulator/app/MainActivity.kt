@@ -162,6 +162,10 @@ class MainActivity : AppCompatActivity() {
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onToggleShowFormulaLatexCopyButton = calculatorViewModel::onSetShowFormulaLatexCopyButton,
                     onToggleUseLatexFontForFormulas = calculatorViewModel::onSetUseLatexFontForFormulas,
+                    onSelectPaletteStyle = calculatorViewModel::onSetPaletteStyle,
+                    onChangeCustomSeedColor = calculatorViewModel::onSetCustomSeedColor,
+                    onSelectKeyColorLayout = calculatorViewModel::onSetKeyColorLayout,
+                    onSelectHapticStyle = calculatorViewModel::onSetHapticStyle,
                     onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
                     onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
                     onSelectFontFamily = { font ->

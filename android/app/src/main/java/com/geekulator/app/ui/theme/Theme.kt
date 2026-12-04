@@ -23,10 +23,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemeContrastLevel
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 val LocalUserThemePreferences = staticCompositionLocalOf { UserThemePreferences() }
 
@@ -129,6 +133,8 @@ private fun buildSeededScheme(seeds: ExpressiveSeedColors, isDark: Boolean): Col
 fun resolvePaletteColorScheme(
     paletteMode: ThemePaletteMode,
     isDarkTheme: Boolean,
+    customSeedHue: Float = 215f,
+    customSeedChroma: Float = 0.72f,
 ): ColorScheme = when (paletteMode) {
     ThemePaletteMode.DYNAMIC,
     ThemePaletteMode.CLASSIC_BLUE,
@@ -145,6 +151,142 @@ fun resolvePaletteColorScheme(
     ThemePaletteMode.FOREST_SAGE -> buildSeededScheme(ForestSageSeeds, isDarkTheme)
     ThemePaletteMode.MIDNIGHT_CYAN -> buildSeededScheme(MidnightCyanSeeds, isDarkTheme)
     ThemePaletteMode.GRAPHITE_MONO -> buildSeededScheme(GraphiteMonoSeeds, isDarkTheme)
+    ThemePaletteMode.CUSTOM -> buildCustomSeedColorScheme(customSeedHue, customSeedChroma, isDarkTheme)
+}
+
+fun buildCustomSeedColorScheme(
+    hue: Float,
+    chroma: Float,
+    isDark: Boolean,
+): ColorScheme {
+    val h = ((hue % 360f) + 360f) % 360f
+    val s = chroma.coerceIn(0.25f, 1.0f)
+    val secHue = (h + 24f) % 360f
+    val terHue = (h + 68f) % 360f
+    return if (isDark) {
+        ClassicBlueDarkColorScheme.copy(
+            primary = Color.hsl(h, (s * 0.92f).coerceIn(0.25f, 0.96f), 0.76f),
+            onPrimary = Color.hsl(h, (s * 0.75f).coerceIn(0.20f, 0.85f), 0.14f),
+            primaryContainer = Color.hsl(h, (s * 0.72f).coerceIn(0.22f, 0.80f), 0.28f),
+            onPrimaryContainer = Color.hsl(h, (s * 0.90f).coerceIn(0.25f, 0.96f), 0.92f),
+            secondary = Color.hsl(secHue, (s * 0.48f).coerceIn(0.14f, 0.58f), 0.78f),
+            secondaryContainer = Color.hsl(secHue, (s * 0.36f).coerceIn(0.12f, 0.48f), 0.27f),
+            onSecondaryContainer = Color.hsl(secHue, (s * 0.55f).coerceIn(0.16f, 0.70f), 0.90f),
+            tertiary = Color.hsl(terHue, (s * 0.62f).coerceIn(0.20f, 0.76f), 0.78f),
+            tertiaryContainer = Color.hsl(terHue, (s * 0.48f).coerceIn(0.16f, 0.60f), 0.28f),
+            onTertiaryContainer = Color.hsl(terHue, (s * 0.70f).coerceIn(0.22f, 0.84f), 0.92f),
+        )
+    } else {
+        ClassicBlueLightColorScheme.copy(
+            primary = Color.hsl(h, (s * 0.88f).coerceIn(0.25f, 0.92f), 0.40f),
+            onPrimary = Color.White,
+            primaryContainer = Color.hsl(h, (s * 0.86f).coerceIn(0.24f, 0.94f), 0.90f),
+            onPrimaryContainer = Color.hsl(h, (s * 0.82f).coerceIn(0.24f, 0.90f), 0.16f),
+            secondary = Color.hsl(secHue, (s * 0.44f).coerceIn(0.14f, 0.54f), 0.40f),
+            secondaryContainer = Color.hsl(secHue, (s * 0.50f).coerceIn(0.16f, 0.62f), 0.90f),
+            onSecondaryContainer = Color.hsl(secHue, (s * 0.55f).coerceIn(0.18f, 0.68f), 0.18f),
+            tertiary = Color.hsl(terHue, (s * 0.58f).coerceIn(0.18f, 0.72f), 0.42f),
+            tertiaryContainer = Color.hsl(terHue, (s * 0.64f).coerceIn(0.20f, 0.78f), 0.90f),
+            onTertiaryContainer = Color.hsl(terHue, (s * 0.68f).coerceIn(0.22f, 0.80f), 0.16f),
+        )
+    }
+}
+
+private fun Color.toHsl(): Triple<Float, Float, Float> {
+    val maxC = max(red, max(green, blue))
+    val minC = min(red, min(green, blue))
+    val delta = maxC - minC
+    val l = (maxC + minC) / 2f
+    val s = if (delta < 0.0001f) 0f else delta / (1f - abs(2f * l - 1f))
+    val h = when {
+        delta < 0.0001f -> 0f
+        maxC == red -> 60f * (((green - blue) / delta) % 6f)
+        maxC == green -> 60f * (((blue - red) / delta) + 2f)
+        else -> 60f * (((red - green) / delta) + 4f)
+    }
+    return Triple((h + 360f) % 360f, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+}
+
+private fun ColorScheme.applyPaletteStyle(
+    style: PaletteStyle,
+    isDark: Boolean,
+): ColorScheme = when (style) {
+    PaletteStyle.TONAL_SPOT -> this
+    PaletteStyle.VIBRANT -> {
+        val (ph, ps, pl) = primary.toHsl()
+        val (sh, ss, sl) = secondaryContainer.toHsl()
+        val (th, ts, tl) = tertiaryContainer.toHsl()
+        copy(
+            primary = Color.hsl(ph, (ps * 1.24f).coerceIn(0f, 0.98f), pl),
+            primaryContainer = Color.hsl(
+                ph,
+                (ps * 1.18f).coerceIn(0f, 0.95f),
+                if (isDark) 0.30f else 0.88f,
+            ),
+            secondaryContainer = Color.hsl(
+                sh,
+                (ss * 1.35f).coerceIn(0.18f, 0.72f),
+                sl,
+            ),
+            tertiaryContainer = Color.hsl(
+                th,
+                (ts * 1.35f).coerceIn(0.22f, 0.78f),
+                tl,
+            ),
+        )
+    }
+    PaletteStyle.EXPRESSIVE -> {
+        val (ph, ps, _) = primary.toHsl()
+        val expressiveChroma = ps.coerceIn(0.45f, 0.92f)
+        val secHue = (ph + 48f) % 360f
+        val terHue = (ph + 150f) % 360f
+        if (isDark) {
+            copy(
+                secondary = Color.hsl(secHue, (expressiveChroma * 0.82f).coerceIn(0.35f, 0.88f), 0.78f),
+                secondaryContainer = Color.hsl(secHue, (expressiveChroma * 0.65f).coerceIn(0.28f, 0.74f), 0.28f),
+                onSecondaryContainer = Color.hsl(secHue, 0.85f, 0.92f),
+                tertiary = Color.hsl(terHue, (expressiveChroma * 0.86f).coerceIn(0.38f, 0.90f), 0.78f),
+                tertiaryContainer = Color.hsl(terHue, (expressiveChroma * 0.68f).coerceIn(0.30f, 0.76f), 0.28f),
+                onTertiaryContainer = Color.hsl(terHue, 0.88f, 0.92f),
+            )
+        } else {
+            copy(
+                secondary = Color.hsl(secHue, (expressiveChroma * 0.80f).coerceIn(0.34f, 0.86f), 0.40f),
+                secondaryContainer = Color.hsl(secHue, (expressiveChroma * 0.82f).coerceIn(0.36f, 0.88f), 0.89f),
+                onSecondaryContainer = Color.hsl(secHue, 0.80f, 0.16f),
+                tertiary = Color.hsl(terHue, (expressiveChroma * 0.84f).coerceIn(0.36f, 0.88f), 0.40f),
+                tertiaryContainer = Color.hsl(terHue, (expressiveChroma * 0.85f).coerceIn(0.38f, 0.90f), 0.89f),
+                onTertiaryContainer = Color.hsl(terHue, 0.82f, 0.15f),
+            )
+        }
+    }
+    PaletteStyle.MONOCHROME -> if (isDark) {
+        copy(
+            primary = Color(0xFFE4E4E7),
+            onPrimary = Color(0xFF18181B),
+            primaryContainer = Color(0xFF34353A),
+            onPrimaryContainer = Color(0xFFF4F4F5),
+            secondary = Color(0xFFC4C4CC),
+            secondaryContainer = Color(0xFF2B2C30),
+            onSecondaryContainer = Color(0xFFE4E4E7),
+            tertiary = Color(0xFFA1A1AA),
+            tertiaryContainer = Color(0xFF27272A),
+            onTertiaryContainer = Color(0xFFE4E4E7),
+        )
+    } else {
+        copy(
+            primary = Color(0xFF27272A),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFE4E4E7),
+            onPrimaryContainer = Color(0xFF18181B),
+            secondary = Color(0xFF52525B),
+            secondaryContainer = Color(0xFFECECF0),
+            onSecondaryContainer = Color(0xFF27272A),
+            tertiary = Color(0xFF3F3F46),
+            tertiaryContainer = Color(0xFFE2E2E8),
+            onTertiaryContainer = Color(0xFF18181B),
+        )
+    }
 }
 
 private fun blendColor(base: Color, tint: Color, fraction: Float): Color = Color(
@@ -373,6 +515,9 @@ private fun lerpColorScheme(start: ColorScheme, end: ColorScheme, fraction: Floa
 
 private data class ThemeVisualKey(
     val paletteMode: ThemePaletteMode,
+    val paletteStyle: PaletteStyle,
+    val customSeedHue: Float,
+    val customSeedChroma: Float,
     val useDarkTheme: Boolean,
     val amoledBlack: Boolean,
     val contrastLevel: ThemeContrastLevel,
@@ -404,6 +549,9 @@ fun GeekulatorTheme(
     // the palette or appearance actually changes, never mid-animation.
     val visualKey = remember(
         themePreferences.paletteMode,
+        themePreferences.paletteStyle,
+        themePreferences.customSeedHue,
+        themePreferences.customSeedChroma,
         useDarkTheme,
         themePreferences.amoledBlack,
         themePreferences.contrastLevel,
@@ -412,6 +560,9 @@ fun GeekulatorTheme(
     ) {
         ThemeVisualKey(
             paletteMode = themePreferences.paletteMode,
+            paletteStyle = themePreferences.paletteStyle,
+            customSeedHue = themePreferences.customSeedHue,
+            customSeedChroma = themePreferences.customSeedChroma,
             useDarkTheme = useDarkTheme,
             amoledBlack = themePreferences.amoledBlack,
             contrastLevel = themePreferences.contrastLevel,
@@ -428,10 +579,19 @@ fun GeekulatorTheme(
                 dynamicLightColorScheme(context)
             }
         } else {
-            resolvePaletteColorScheme(visualKey.paletteMode, visualKey.useDarkTheme)
+            resolvePaletteColorScheme(
+                paletteMode = visualKey.paletteMode,
+                isDarkTheme = visualKey.useDarkTheme,
+                customSeedHue = visualKey.customSeedHue,
+                customSeedChroma = visualKey.customSeedChroma,
+            ).applyPaletteStyle(
+                style = visualKey.paletteStyle,
+                isDark = visualKey.useDarkTheme,
+            )
         }
         val isNeutralGrayTheme = visualKey.paletteMode == ThemePaletteMode.CARBON_ORANGE ||
-            visualKey.paletteMode == ThemePaletteMode.GRAPHITE_MONO
+            visualKey.paletteMode == ThemePaletteMode.GRAPHITE_MONO ||
+            (!visualKey.useDynamic && visualKey.paletteStyle == PaletteStyle.MONOCHROME)
         base.withAccentTintedSurfaces(
             isDark = visualKey.useDarkTheme,
             amoledPitchBlack = visualKey.amoledBlack,

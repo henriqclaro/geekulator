@@ -107,9 +107,12 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
 import com.geekulator.app.domain.model.DisplayPrecisionConfig
+import com.geekulator.app.domain.model.HapticStyle
+import com.geekulator.app.domain.model.KeyColorLayout
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
@@ -120,6 +123,7 @@ import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.KeypadContext
 import com.geekulator.app.ui.theme.DynamicSweepGradientColors
+import com.geekulator.app.ui.theme.ExpressiveHaptics
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
 import com.geekulator.app.ui.theme.ExpressionDisplayShape
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -156,6 +160,10 @@ fun SettingsBottomSheet(
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
     onToggleUseLatexFontForFormulas: (Boolean) -> Unit = {},
+    onSelectPaletteStyle: (PaletteStyle) -> Unit = {},
+    onChangeCustomSeedColor: (Float, Float) -> Unit = { _, _ -> },
+    onSelectKeyColorLayout: (KeyColorLayout) -> Unit = {},
+    onSelectHapticStyle: (HapticStyle) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
@@ -207,6 +215,18 @@ fun SettingsBottomSheet(
     }
     LaunchedEffect(themePreferences.surfaceTintStrength) {
         localSurfaceTint = themePreferences.surfaceTintStrength
+    }
+    var localCustomHue by remember {
+        mutableFloatStateOf(themePreferences.customSeedHue)
+    }
+    LaunchedEffect(themePreferences.customSeedHue) {
+        localCustomHue = themePreferences.customSeedHue
+    }
+    var localCustomChroma by remember {
+        mutableFloatStateOf(themePreferences.customSeedChroma)
+    }
+    LaunchedEffect(themePreferences.customSeedChroma) {
+        localCustomChroma = themePreferences.customSeedChroma
     }
     var isThemeStudioExpanded by remember { mutableStateOf(false) }
     val themeChevronRotation by animateFloatAsState(
@@ -344,7 +364,11 @@ fun SettingsBottomSheet(
                 ThemeAppearanceMode.LIGHT -> lightText
                 ThemeAppearanceMode.DARK -> darkText
             }
-            val (activeP, activeS, activeT) = swatchColorsForPalette(themePreferences.paletteMode)
+            val (activeP, activeS, activeT) = swatchColorsForPalette(
+                mode = themePreferences.paletteMode,
+                customHue = localCustomHue,
+                customChroma = localCustomChroma,
+            )
             val themeStudioSummary = if (themePreferences.amoledBlack) {
                 "$activePaletteLabel · $activeAppearanceLabel · AMOLED"
             } else {
@@ -360,12 +384,24 @@ fun SettingsBottomSheet(
 
             SectionHeading(title = stringResource(R.string.settings_section_appearance_typography))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // Card 0 of 7 in Appearance & Typography: Live Interactive Preview
+            AppearanceLivePreviewCard(
+                themePreferences = themePreferences.copy(
+                    cornerRoundness = localCornerRoundness,
+                    surfaceTintStrength = localSurfaceTint,
+                    customSeedHue = localCustomHue,
+                    customSeedChroma = localCustomChroma,
+                ),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 7),
+            )
+
+            // Card 1 of 7 in Appearance & Typography: Retractable Theme Studio
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 7),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 5)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 1, size = 7)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Always-visible collapsible header showing active palette swatch & summary
@@ -468,7 +504,11 @@ fun SettingsBottomSheet(
                                     ThemePaletteMode.entries.forEach { palette ->
                                         val selected = themePreferences.paletteMode == palette
                                         val label = paletteDisplayName(palette)
-                                        val (pColor, sColor, tColor) = swatchColorsForPalette(palette)
+                                        val (pColor, sColor, tColor) = swatchColorsForPalette(
+                                            mode = palette,
+                                            customHue = localCustomHue,
+                                            customChroma = localCustomChroma,
+                                        )
                                         val interactionSource = remember { MutableInteractionSource() }
                                         val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -559,6 +599,106 @@ fun SettingsBottomSheet(
                                 }
                             }
 
+                            // Custom Seed Color Sliders (visible when Custom palette is selected)
+                            AnimatedVisibility(
+                                visible = themePreferences.paletteMode == ThemePaletteMode.CUSTOM,
+                                enter = expandVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                ) + fadeIn(tween(180)),
+                                exit = shrinkVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                ) + fadeOut(tween(120)),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.settings_custom_seed_hue_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        Color.hsl(
+                                                            localCustomHue.coerceIn(0f, 360f),
+                                                            localCustomChroma.coerceIn(0.25f, 1f),
+                                                            0.52f,
+                                                        ),
+                                                    ),
+                                            )
+                                        }
+                                        // Rainbow hue reference bar
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            Color.hsl(0f, 0.85f, 0.55f),
+                                                            Color.hsl(60f, 0.85f, 0.55f),
+                                                            Color.hsl(120f, 0.85f, 0.50f),
+                                                            Color.hsl(180f, 0.85f, 0.50f),
+                                                            Color.hsl(240f, 0.85f, 0.58f),
+                                                            Color.hsl(300f, 0.85f, 0.55f),
+                                                            Color.hsl(360f, 0.85f, 0.55f),
+                                                        ),
+                                                    ),
+                                                ),
+                                        )
+                                        Slider(
+                                            value = localCustomHue,
+                                            onValueChange = { localCustomHue = it },
+                                            onValueChangeFinished = {
+                                                onChangeCustomSeedColor(localCustomHue, localCustomChroma)
+                                            },
+                                            valueRange = 0f..360f,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_custom_seed_chroma_title,
+                                                (localCustomChroma * 100f + 0.5f).toInt(),
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Slider(
+                                            value = localCustomChroma,
+                                            onValueChange = { localCustomChroma = it },
+                                            onValueChangeFinished = {
+                                                onChangeCustomSeedColor(localCustomHue, localCustomChroma)
+                                            },
+                                            valueRange = 0.25f..1.0f,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                            }
+
                             // Appearance Mode (System / Light / Dark)
                             Text(
                                 text = themeHeading,
@@ -568,7 +708,7 @@ fun SettingsBottomSheet(
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -605,7 +745,7 @@ fun SettingsBottomSheet(
                                     title = amoledTitle,
                                     subtitle = amoledSubtitle,
                                     checked = themePreferences.amoledBlack,
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                     onCheckedChange = { enabled ->
                                         if (themePreferences.hapticsEnabled) {
@@ -617,7 +757,7 @@ fun SettingsBottomSheet(
 
                                 // Contrast Level (Standard / Medium / High)
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -660,17 +800,78 @@ fun SettingsBottomSheet(
                                     }
                                 }
 
-                                // Surface Accent Tint Intensity Slider (locked when Material You Dynamic Color is active)
+                                // Palette Personality (Tonal Spot / Vibrant / Expressive / Monochrome)
                                 val isDynamicActive =
                                     themePreferences.paletteMode == ThemePaletteMode.DYNAMIC &&
                                         android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                                Surface(
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer {
+                                            alpha = if (isDynamicActive) 0.50f else 1f
+                                        },
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_palette_style_title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                if (isDynamicActive) {
+                                                    R.string.settings_surface_tint_dynamic_disabled
+                                                } else {
+                                                    R.string.settings_palette_style_subtitle
+                                                },
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        val styleOptions = listOf(
+                                            PaletteStyle.TONAL_SPOT to stringResource(R.string.settings_palette_style_tonal),
+                                            PaletteStyle.VIBRANT to stringResource(R.string.settings_palette_style_vibrant),
+                                            PaletteStyle.EXPRESSIVE to stringResource(R.string.settings_palette_style_expressive),
+                                            PaletteStyle.MONOCHROME to stringResource(R.string.settings_palette_style_mono),
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            styleOptions.forEach { (style, label) ->
+                                                ExpressiveSegmentPill(
+                                                    label = label,
+                                                    selected = themePreferences.paletteStyle == style,
+                                                    onClick = {
+                                                        if (!isDynamicActive) {
+                                                            if (themePreferences.hapticsEnabled) {
+                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            }
+                                                            onSelectPaletteStyle(style)
+                                                        }
+                                                    },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Surface Accent Tint Intensity Slider (locked when Material You Dynamic Color is active)
                                 val tintCardSubtitle = if (isDynamicActive) {
                                     stringResource(R.string.settings_surface_tint_dynamic_disabled)
                                 } else {
                                     surfaceTintSubtitle
                                 }
                                 Surface(
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -711,7 +912,7 @@ fun SettingsBottomSheet(
                                     title = stringResource(R.string.settings_classic_destructive_title),
                                     subtitle = stringResource(R.string.settings_classic_destructive_subtitle),
                                     checked = themePreferences.classicDestructiveColors,
-                                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                     onCheckedChange = { enabled ->
                                         if (themePreferences.hapticsEnabled) {
@@ -726,9 +927,57 @@ fun SettingsBottomSheet(
                 }
             }
 
-                // Card 1 of 5 in Appearance & Typography: Key Corner Roundness Slider
+                // Card 2 of 7 in Appearance & Typography: Key Color Layout
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 7),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_key_color_layout_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_key_color_layout_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val layoutOptions = listOf(
+                                KeyColorLayout.MINIMAL to stringResource(R.string.settings_key_color_minimal),
+                                KeyColorLayout.BALANCED to stringResource(R.string.settings_key_color_balanced),
+                                KeyColorLayout.VIBRANT to stringResource(R.string.settings_key_color_vibrant),
+                            )
+                            layoutOptions.forEach { (layout, label) ->
+                                ExpressiveSegmentPill(
+                                    label = label,
+                                    selected = themePreferences.keyColorLayout == layout,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onSelectKeyColorLayout(layout)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 3 of 7 in Appearance & Typography: Key Corner Roundness Slider
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 7),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -761,12 +1010,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 5 in Appearance & Typography: Tonal Key Outlines toggle
+                // Card 4 of 7 in Appearance & Typography: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 7),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -791,11 +1040,11 @@ fun SettingsBottomSheet(
                     ?: stringResource(R.string.settings_font_inter)
 
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 7),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ExpressiveShapeDefaults.byIndex(index = 3, size = 5)),
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 5, size = 7)),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -955,7 +1204,7 @@ fun SettingsBottomSheet(
                     ),
                     checked = isGlobalLatexFont || themePreferences.useLatexFontForFormulas,
                     enabled = !isGlobalLatexFont,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 6, size = 7),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -969,26 +1218,91 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_interaction_display))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 4: Tactile Haptic Feedback toggle
+                // Card 0 of 5: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                     onCheckedChange = { enabled ->
                         if (enabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            ExpressiveHaptics.perform(
+                                hostView,
+                                true,
+                                themePreferences.hapticStyle,
+                                ExpressiveHaptics.Event.SELECTION,
+                            )
                         }
                         onToggleHapticsEnabled(enabled)
                     },
                 )
 
-                // Card 1 of 4: Display Undo / Redo symbolic buttons toggle
+                // Card 1 of 5: Haptic Style (Soft / Crisp / Tactile)
+                val hapticStyleAlpha by animateFloatAsState(
+                    targetValue = if (themePreferences.hapticsEnabled) 1f else 0.48f,
+                    animationSpec = tween(180),
+                    label = "haptic_style_alpha",
+                )
+                Surface(
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = hapticStyleAlpha },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_haptic_style_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_haptic_style_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val hapticOptions = listOf(
+                                HapticStyle.SOFT to stringResource(R.string.settings_haptic_soft),
+                                HapticStyle.CRISP to stringResource(R.string.settings_haptic_crisp),
+                                HapticStyle.TACTILE to stringResource(R.string.settings_haptic_tactile),
+                            )
+                            hapticOptions.forEach { (style, label) ->
+                                ExpressiveSegmentPill(
+                                    label = label,
+                                    selected = themePreferences.hapticStyle == style,
+                                    onClick = {
+                                        if (themePreferences.hapticsEnabled) {
+                                            ExpressiveHaptics.perform(
+                                                hostView,
+                                                true,
+                                                style,
+                                                ExpressiveHaptics.Event.KEY_COMMIT,
+                                            )
+                                            onSelectHapticStyle(style)
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Card 2 of 5: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -997,12 +1311,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 4: Display Copy / Paste symbolic buttons toggle
+                // Card 3 of 5: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1011,12 +1325,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 4: Formula Copy LaTeX button toggle (disabled by default)
+                // Card 4 of 5: Formula Copy LaTeX button toggle (disabled by default)
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_formula_latex_copy_title),
                     subtitle = stringResource(R.string.settings_formula_latex_copy_subtitle),
                     checked = themePreferences.showFormulaLatexCopyButton,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -2508,6 +2822,7 @@ private fun paletteDisplayName(mode: ThemePaletteMode): String = when (mode) {
     ThemePaletteMode.FOREST_SAGE -> stringResource(R.string.settings_palette_forest_sage)
     ThemePaletteMode.MIDNIGHT_CYAN -> stringResource(R.string.settings_palette_midnight_cyan)
     ThemePaletteMode.GRAPHITE_MONO -> stringResource(R.string.settings_palette_graphite_mono)
+    ThemePaletteMode.CUSTOM -> stringResource(R.string.settings_palette_custom)
 }
 
 /**

@@ -6,6 +6,10 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -55,10 +59,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -132,6 +139,7 @@ data class FormulasCallbacks(
     val onToggleFavoriteFormula: (String) -> Unit = {},
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun FormulasScreen(
     state: FormulasUiState,
@@ -169,48 +177,57 @@ fun FormulasScreen(
         onCloseFormula()
     }
 
-    AnimatedContent(
-        targetState = activeFormula,
-        transitionSpec = {
-            sharedAxisXTransform(forward = targetState != null)
-        },
-        label = "formulas_catalog_vs_solver",
+    SharedTransitionLayout(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding(),
-    ) { formula ->
-        if (formula == null) {
-            FormulasCatalogView(
-                state = state,
-                selectedDomain = selectedDomain,
-                onSelectDomain = { selectedDomain = it },
-                favoritesOnly = favoritesOnly,
-                onSetFavoritesOnly = { favoritesOnly = it },
-                catalogListState = catalogListState,
-                categoryScrollState = categoryScrollState,
-                categoryCarousel = categoryCarousel,
-                onSelectCategory = onSelectCategory,
-                onSearchQueryChanged = onSearchQueryChanged,
-                onOpenFormula = onOpenFormula,
-                onToggleFavoriteFormula = onToggleFavoriteFormula,
-                onOpenSettings = onOpenSettings,
-            )
-        } else {
-            FormulaSolverView(
-                formula = formula,
-                state = state,
-                onBack = onCloseFormula,
-                onSelectTargetVar = onSelectTargetVar,
-                onSelectStandardForm = onSelectStandardForm,
-                onFocusVar = onFocusVar,
-                onCursorChanged = onCursorChanged,
-                onKeypadToken = onKeypadToken,
-                onKeypadBackspace = onKeypadBackspace,
-                onKeypadClear = onKeypadClear,
-                onToggleSign = onToggleSign,
-                onUnitSelected = onUnitSelected,
-                onSendToExpression = onSendToExpression,
-            )
+    ) {
+        AnimatedContent(
+            targetState = activeFormula,
+            transitionSpec = {
+                fadeIn(tween(210, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(150, easing = FastOutSlowInEasing))
+            },
+            label = "formulas_catalog_vs_solver",
+            modifier = Modifier.fillMaxSize(),
+        ) { formula ->
+            if (formula == null) {
+                FormulasCatalogView(
+                    state = state,
+                    selectedDomain = selectedDomain,
+                    onSelectDomain = { selectedDomain = it },
+                    favoritesOnly = favoritesOnly,
+                    onSetFavoritesOnly = { favoritesOnly = it },
+                    catalogListState = catalogListState,
+                    categoryScrollState = categoryScrollState,
+                    categoryCarousel = categoryCarousel,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@AnimatedContent,
+                    onSelectCategory = onSelectCategory,
+                    onSearchQueryChanged = onSearchQueryChanged,
+                    onOpenFormula = onOpenFormula,
+                    onToggleFavoriteFormula = onToggleFavoriteFormula,
+                    onOpenSettings = onOpenSettings,
+                )
+            } else {
+                FormulaSolverView(
+                    formula = formula,
+                    state = state,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@AnimatedContent,
+                    onBack = onCloseFormula,
+                    onSelectTargetVar = onSelectTargetVar,
+                    onSelectStandardForm = onSelectStandardForm,
+                    onFocusVar = onFocusVar,
+                    onCursorChanged = onCursorChanged,
+                    onKeypadToken = onKeypadToken,
+                    onKeypadBackspace = onKeypadBackspace,
+                    onKeypadClear = onKeypadClear,
+                    onToggleSign = onToggleSign,
+                    onUnitSelected = onUnitSelected,
+                    onSendToExpression = onSendToExpression,
+                )
+            }
         }
     }
 }
@@ -239,6 +256,7 @@ private val EVERYDAY_FORMULA_PRIORITY: Map<String, Int> = listOf(
     "math_stat_z_score",
 ).withIndex().associate { (index, id) -> id to index }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun FormulasCatalogView(
     state: FormulasUiState,
@@ -249,6 +267,8 @@ private fun FormulasCatalogView(
     catalogListState: LazyListState,
     categoryScrollState: ScrollState,
     categoryCarousel: CarouselViewportState,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onSelectCategory: (FormulaCategory?) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onOpenFormula: (String) -> Unit,
@@ -613,6 +633,19 @@ private fun FormulasCatalogView(
                             outerCorner = 20.dp,
                             innerCorner = 6.dp,
                         )
+                        val cardSharedModifier = with(sharedTransitionScope) {
+                            Modifier.sharedBounds(
+                                sharedContentState = rememberSharedContentState(key = "formula_card_${formula.id}"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                boundsTransform = { _, _ ->
+                                    spring(
+                                        dampingRatio = 0.84f,
+                                        stiffness = 380f,
+                                    )
+                                },
+                                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(22.dp)),
+                            )
+                        }
                         FormulaCatalogCard(
                             formula = formula,
                             title = localizedTitles[formula.id].orEmpty(),
@@ -630,7 +663,7 @@ private fun FormulasCatalogView(
                                 }
                                 onOpenFormula(formula.id)
                             },
-                            modifier = Modifier
+                            modifier = cardSharedModifier
                                 .animateItem(
                                     fadeInSpec = tween(200, easing = FastOutSlowInEasing),
                                     fadeOutSpec = tween(140),
@@ -717,10 +750,22 @@ private fun FormulaCatalogCard(
                 maxLines = 1,
             )
             Spacer(modifier = Modifier.width(6.dp))
+            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+            val favBadgeShape = if (isFavorite) MaterialShapes.Sunny.toShape() else CircleShape
+            val favBadgeBg by animateColorAsState(
+                targetValue = if (isFavorite) {
+                    colors.primaryContainer.copy(alpha = 0.85f)
+                } else {
+                    colors.surfaceContainerHigh.copy(alpha = 0f)
+                },
+                animationSpec = tween(180),
+                label = "fav_badge_bg",
+            )
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
+                    .size(30.dp)
+                    .clip(favBadgeShape)
+                    .background(favBadgeBg)
                     .semantics {
                         role = Role.Button
                         contentDescription = starDesc
@@ -769,10 +814,13 @@ private fun FormulaCatalogCard(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun FormulaSolverView(
     formula: FormulaSummary,
     state: FormulasUiState,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onBack: () -> Unit,
     onSelectTargetVar: (String) -> Unit,
     onSelectStandardForm: () -> Unit,
@@ -905,11 +953,25 @@ private fun FormulaSolverView(
                     )
                 }
             }
+            val heroSharedModifier = with(sharedTransitionScope) {
+                Modifier.sharedBounds(
+                    sharedContentState = rememberSharedContentState(key = "formula_card_${formula.id}"),
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = { _, _ ->
+                        spring(
+                            dampingRatio = 0.84f,
+                            stiffness = 380f,
+                        )
+                    },
+                    clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(24.dp)),
+                )
+            }
             FormulaHeroCard(
                 title = formulaTitle,
                 snapshot = heroSnapshot,
                 forward = state.isolationTransitionForward,
                 showLatexCopyButton = prefs.showFormulaLatexCopyButton,
+                modifier = heroSharedModifier,
             )
 
             // Target Variable Isolation Strip (+ optional "Standard" mode chip for everyday equations)
@@ -1096,6 +1158,7 @@ private fun FormulaHeroCard(
     snapshot: HeroEquationSnapshot,
     forward: Boolean,
     showLatexCopyButton: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -1108,7 +1171,7 @@ private fun FormulaHeroCard(
     val copiedFeedbackLabel = stringResource(R.string.history_copied_feedback)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
                 animationSpec = spring(

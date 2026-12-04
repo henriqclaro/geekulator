@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1066,20 +1067,47 @@ private fun ReadoutFooter(
                                 MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.primary
                         }
-                        SelectionContainer(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = activeDisplay,
-                                style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
-                                    state.committedAlternateDisplay == null
-                                ) {
-                                    MaterialTheme.typography.bodyLarge
-                                } else {
-                                    MaterialTheme.typography.displaySmall
-                                },
-                                color = committedColor,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                        AnimatedContent(
+                            targetState = activeDisplay,
+                            transitionSpec = {
+                                (slideInVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.72f,
+                                        stiffness = 420f,
+                                    ),
+                                ) { it / 2 } +
+                                    scaleIn(
+                                        initialScale = 0.88f,
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f),
+                                        animationSpec = spring(
+                                            dampingRatio = 0.74f,
+                                            stiffness = 420f,
+                                        ),
+                                    ) +
+                                    fadeIn(tween(170))) togetherWith
+                                    (fadeOut(tween(100)) + scaleOut(
+                                        targetScale = 0.94f,
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f),
+                                    ))
+                            },
+                            label = "committed_result_kinetic_rise",
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { displayed ->
+                            SelectionContainer(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = displayed,
+                                    style = if (state.committedDisclosureMode == ResultDisclosureMode.PRIME_FACTORS &&
+                                        state.committedAlternateDisplay == null
+                                    ) {
+                                        MaterialTheme.typography.bodyLarge
+                                    } else {
+                                        MaterialTheme.typography.displaySmall
+                                    },
+                                    color = committedColor,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
 

@@ -385,7 +385,11 @@ val DynamicSweepGradientColors: List<Color> = listOf(
     Color(0xFFFFB4AB),
 )
 
-fun swatchColorsForPalette(mode: ThemePaletteMode): Triple<Color, Color, Color> =
+fun swatchColorsForPalette(
+    mode: ThemePaletteMode,
+    customHue: Float = 215f,
+    customChroma: Float = 0.72f,
+): Triple<Color, Color, Color> =
     when (mode) {
         ThemePaletteMode.DYNAMIC -> Triple(
             ClassicBlueDarkPrimary,
@@ -457,4 +461,13 @@ fun swatchColorsForPalette(mode: ThemePaletteMode): Triple<Color, Color, Color> 
             Color(0xFF737882),
             Color(0xFF2B2E35),
         )
+        ThemePaletteMode.CUSTOM -> {
+            val h = ((customHue % 360f) + 360f) % 360f
+            val s = customChroma.coerceIn(0.25f, 1.0f)
+            Triple(
+                Color.hsl(h, s, 0.54f),
+                Color.hsl((h + 28f) % 360f, (s * 0.65f).coerceIn(0.20f, 0.85f), 0.64f),
+                Color.hsl((h + 72f) % 360f, (s * 0.78f).coerceIn(0.24f, 0.90f), 0.60f),
+            )
+        }
     }

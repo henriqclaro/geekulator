@@ -767,6 +767,30 @@ class CalculatorViewModelTest {
         )
     }
 
+    @Test
+    fun expressive_customization_preferences_update_and_clamp_properly() {
+        val gateway = FakeCalcEngineGateway()
+        val viewModel = CalculatorViewModel(
+            engine = gateway,
+            errorMapper = CalcErrorMapper(),
+            evalDispatcher = RecordingDispatcher(StandardTestDispatcher(scheduler)),
+        )
+
+        viewModel.onSetPaletteStyle(com.geekulator.app.domain.model.PaletteStyle.EXPRESSIVE)
+        viewModel.onSetCustomSeedColor(hue = 410f, chroma = 0.10f)
+        viewModel.onSetKeyColorLayout(com.geekulator.app.domain.model.KeyColorLayout.VIBRANT)
+        viewModel.onSetHapticStyle(com.geekulator.app.domain.model.HapticStyle.TACTILE)
+        scheduler.advanceUntilIdle()
+
+        val prefs = viewModel.themePreferences.value
+        assertEquals(com.geekulator.app.domain.model.ThemePaletteMode.CUSTOM, prefs.paletteMode)
+        assertEquals(com.geekulator.app.domain.model.PaletteStyle.EXPRESSIVE, prefs.paletteStyle)
+        assertEquals(360f, prefs.customSeedHue, 0.001f)
+        assertEquals(0.25f, prefs.customSeedChroma, 0.001f)
+        assertEquals(com.geekulator.app.domain.model.KeyColorLayout.VIBRANT, prefs.keyColorLayout)
+        assertEquals(com.geekulator.app.domain.model.HapticStyle.TACTILE, prefs.hapticStyle)
+    }
+
     class MainDispatcherRule(
         private val dispatcher: TestDispatcher,
     ) : TestWatcher() {

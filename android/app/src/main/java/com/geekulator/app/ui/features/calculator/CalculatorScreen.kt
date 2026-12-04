@@ -79,6 +79,9 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
 import com.geekulator.app.domain.model.DisplayPrecisionConfig
+import com.geekulator.app.domain.model.HapticStyle
+import com.geekulator.app.domain.model.KeyColorLayout
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
@@ -173,6 +176,10 @@ fun CalculatorScreen(
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
     onToggleUseLatexFontForFormulas: (Boolean) -> Unit = {},
+    onSelectPaletteStyle: (PaletteStyle) -> Unit = {},
+    onChangeCustomSeedColor: (Float, Float) -> Unit = { _, _ -> },
+    onSelectKeyColorLayout: (KeyColorLayout) -> Unit = {},
+    onSelectHapticStyle: (HapticStyle) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
@@ -409,6 +416,10 @@ fun CalculatorScreen(
             onToggleShowCopyPasteButtons = onToggleShowCopyPasteButtons,
             onToggleShowFormulaLatexCopyButton = onToggleShowFormulaLatexCopyButton,
             onToggleUseLatexFontForFormulas = onToggleUseLatexFontForFormulas,
+            onSelectPaletteStyle = onSelectPaletteStyle,
+            onChangeCustomSeedColor = onChangeCustomSeedColor,
+            onSelectKeyColorLayout = onSelectKeyColorLayout,
+            onSelectHapticStyle = onSelectHapticStyle,
             onSelectDisplayPrecision = onSelectDisplayPrecision,
             onToggleKeepScreenOn = onToggleKeepScreenOn,
             onSelectFontFamily = onSelectFontFamily,
