@@ -1265,7 +1265,12 @@ fn resolve_ident(
 
     // Built-in physical constants (`c`, `G`, `h`, `hbar`, `k_B`, `N_A`, `q_e`, `eps_0`, `mu_0`)
     if let Some(pc) = lookup_physical_constant(name) {
-        let mut val = NumericValue::Exact(parse_literal(pc.value_str, ctx.limits)?);
+        let parsed = NumericValue::Exact(parse_literal(pc.value_str, ctx.limits)?);
+        let mut val = if pc.is_exact {
+            parsed
+        } else {
+            NumericValue::Approx(parsed.into_dbig(wp)?)
+        };
         if pc.divide_by_two_pi {
             let pi = pi_dbig(wp, ctx.limits, ctx.cancel, steps)?;
             let fctx = fp_ctx(wp);
@@ -2784,9 +2789,17 @@ pub(crate) fn to_eval_value(
             },
             Err(_) => {
                 let dbig = r.to_float::<HalfAway, 10>(limits.display_precision).value();
+                let num_str = r.numerator().to_string();
+                let den_str = r.denominator().to_string();
+                let exact_rational =
+                    if num_str.trim_start_matches('-').len() <= 10 && den_str.len() <= 10 {
+                        Some((num_str, den_str))
+                    } else {
+                        None
+                    };
                 EvalValue::Scalar {
                     formatted: format_dbig(dbig, limits.display_precision),
-                    exact_rational: Some((r.numerator().to_string(), r.denominator().to_string())),
+                    exact_rational,
                 }
             }
         },
@@ -4158,4 +4171,63 @@ fn eval_mod(
     let rem = a - b * RBig::from(q);
     check_rbig_bits(&rem, limits)?;
     Ok(NumericValue::Exact(rem))
+}
+
+#[cfg(test)]
+mod false_exact_tests {
+    use crate::{CalcSession, CancellationToken, EvalValue};
+
+    #[test]
+    fn fine_structure_constant_does_not_emit_false_exact_rational() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+        let val = session
+            .evaluate_preview("(q_e**2)/(2*h*c*eps_0)", &cancel)
+            .expect("fine-structure constant should evaluate");
+        match val {
+            EvalValue::Scalar {
+                formatted,
+                exact_rational,
+            } => {
+                assert!(
+                    formatted.starts_with("0.007297352"),
+                    "unexpected alpha value: {formatted}"
+                );
+                assert!(
+                    exact_rational.is_none(),
+                    "measured physical constant formula must not emit false exact rational: {exact_rational:?}"
+                );
+            }
+            other => panic!("expected scalar, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn simple_fraction_still_emits_exact_rational_while_huge_ratio_is_suppressed() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+
+        let simple = session
+            .evaluate_preview("1/3", &cancel)
+            .expect("1/3 should evaluate");
+        match simple {
+            EvalValue::Scalar { exact_rational, .. } => {
+                assert_eq!(exact_rational, Some(("1".to_string(), "3".to_string())));
+            }
+            other => panic!("expected scalar, got {other:?}"),
+        }
+
+        let huge = session
+            .evaluate_preview("12345678901/98765432107", &cancel)
+            .expect("huge ratio should evaluate");
+        match huge {
+            EvalValue::Scalar { exact_rational, .. } => {
+                assert!(
+                    exact_rational.is_none(),
+                    "11+ digit ratio should not emit unreadable exact rational"
+                );
+            }
+            other => panic!("expected scalar, got {other:?}"),
+        }
+    }
 }

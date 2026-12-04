@@ -30,6 +30,10 @@ pub struct PhysicalConstant {
     pub dim: Dimension,
     /// If true, multiply value by `1 / (2*pi)` (used for `hbar`).
     pub divide_by_two_pi: bool,
+    /// True only for constants exact by SI definition (`c`, `h`, `k_B`, `N_A`, `q_e`, `g_0`, `I_0`).
+    /// Experimental / measured constants (`G`, `eps_0`, `mu_0`, `k_0`, `R_gas`, `sigma_sb`) must
+    /// stay approximate so formulas like fine-structure constant never produce "false exact" ratios.
+    pub is_exact: bool,
 }
 
 fn exact_unit(symbol: impl Into<String>, dim: Dimension, numer: i128, denom: u128) -> UnitDef {
@@ -73,6 +77,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
             value_str: "299792458",
             dim: Dimension::VELOCITY,
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "G" => Some(PhysicalConstant {
             symbol: "G",
@@ -81,6 +86,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [3, -1, -2, 0, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "h" | "h_planck" => Some(PhysicalConstant {
             symbol: "h",
@@ -89,6 +95,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [2, 1, -1, 0, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "hbar" | "\u{0127}" => Some(PhysicalConstant {
             symbol: "ħ",
@@ -97,6 +104,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [2, 1, -1, 0, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: true,
+            is_exact: false,
         }),
         "k_B" => Some(PhysicalConstant {
             symbol: "k_B",
@@ -105,6 +113,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [2, 1, -2, 0, -1, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "N_A" => Some(PhysicalConstant {
             symbol: "N_A",
@@ -113,12 +122,14 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [0, 0, 0, 0, 0, -1, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "q_e" | "e_0" => Some(PhysicalConstant {
             symbol: "q_e",
             value_str: "1.602176634e-19",
             dim: Dimension::CHARGE,
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "eps_0" => Some(PhysicalConstant {
             symbol: "eps_0",
@@ -127,6 +138,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [-3, -1, 4, 2, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "mu_0" => Some(PhysicalConstant {
             symbol: "mu_0",
@@ -135,12 +147,14 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [1, 1, -2, -2, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "g_0" => Some(PhysicalConstant {
             symbol: "g_0",
             value_str: "9.80665",
             dim: Dimension::ACCELERATION,
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         "k_0" => Some(PhysicalConstant {
             symbol: "k_0",
@@ -149,6 +163,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [3, 1, -4, -2, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "R_gas" => Some(PhysicalConstant {
             symbol: "R_gas",
@@ -157,6 +172,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [2, 1, -2, 0, -1, -1, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "sigma_sb" => Some(PhysicalConstant {
             symbol: "sigma_sb",
@@ -165,6 +181,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [0, 1, -3, 0, -4, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: false,
         }),
         "I_0" => Some(PhysicalConstant {
             symbol: "I_0",
@@ -173,6 +190,7 @@ pub fn lookup_physical_constant(name: &str) -> Option<PhysicalConstant> {
                 exps: [0, 1, -3, 0, 0, 0, 0, 0, 0],
             },
             divide_by_two_pi: false,
+            is_exact: true,
         }),
         _ => None,
     }
