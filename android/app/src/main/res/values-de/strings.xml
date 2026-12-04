@@ -318,7 +318,7 @@
     <string name="cat_fn_stdev_desc">Stichproben-Standardabweichung eines Datensatzes</string>
     <string name="cat_fn_normal_cdf_title">Normalverteilung (CDF)</string>
     <string name="cat_fn_normal_cdf_desc">Kumulierte Wahrscheinlichkeit bis x für N(μ, σ)</string>
-    <string name="action_modulus">|z| Betrag</string>
+    <string name="action_modulus">Betrag (|z|)</string>
 
     <!-- Symbolische Unbestimmte Integrale & Integral-Composer -->
     <string name="error_no_closed_form_antiderivative">Keine elementare geschlossene Stammfunktion</string>
@@ -1017,4 +1017,7 @@
     <string name="settings_haptic_tactile">Taktil</string>
     <string name="settings_neighbor_ripple_title">Magnet-Effekt auf Nachbartasten</string>
     <string name="settings_neighbor_ripple_subtitle">Benachbarte Tasten beim Drücken einer Taste dezent mitschwingen lassen</string>
+    <string name="action_round">Runden (⌊x⌉)</string>
+    <string name="action_ceil">Aufrunden (⌈x⌉)</string>
+    <string name="action_floor">Abrunden (⌊x⌋)</string>
 </resources>

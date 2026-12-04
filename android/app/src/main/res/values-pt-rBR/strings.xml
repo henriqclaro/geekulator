@@ -318,7 +318,7 @@
     <string name="cat_fn_stdev_desc">Desvio padrão amostral de um conjunto de dados</string>
     <string name="cat_fn_normal_cdf_title">CDF Normal</string>
     <string name="cat_fn_normal_cdf_desc">Probabilidade acumulada até x para N(μ, σ)</string>
-    <string name="action_modulus">|z| Módulo</string>
+    <string name="action_modulus">Módulo (|z|)</string>
 
     <!-- Integrais Indefinidas Simbólicas e Compositor de Integral -->
     <string name="error_no_closed_form_antiderivative">Sem antiderivada elementar em forma fechada</string>
@@ -1017,4 +1017,7 @@
     <string name="settings_haptic_tactile">Tátil</string>
     <string name="settings_neighbor_ripple_title">Efeito magnético nas teclas</string>
     <string name="settings_neighbor_ripple_subtitle">Pulsar sutilmente as teclas vizinhas ao pressionar uma tecla</string>
+    <string name="action_round">Arredondar (⌊x⌉)</string>
+    <string name="action_ceil">Teto (⌈x⌉)</string>
+    <string name="action_floor">Piso (⌊x⌋)</string>
 </resources>

@@ -318,7 +318,7 @@
     <string name="cat_fn_stdev_desc">Sample standard deviation of a dataset</string>
     <string name="cat_fn_normal_cdf_title">Normal CDF</string>
     <string name="cat_fn_normal_cdf_desc">Cumulative probability up to x for N(μ, σ)</string>
-    <string name="action_modulus">|z| Abs</string>
+    <string name="action_modulus">Modulus (|z|)</string>
 
     <!-- Symbolic Indefinite Integrals & Integral Composer -->
     <string name="error_no_closed_form_antiderivative">No elementary closed-form antiderivative</string>
@@ -1017,4 +1017,7 @@
     <string name="settings_haptic_tactile">Tactile</string>
     <string name="settings_neighbor_ripple_title">Neighbor key ripple</string>
     <string name="settings_neighbor_ripple_subtitle">Subtly pulse adjacent keys when pressing a key on the keypad</string>
+    <string name="action_round">Round (⌊x⌉)</string>
+    <string name="action_ceil">Ceil (⌈x⌉)</string>
+    <string name="action_floor">Floor (⌊x⌋)</string>
 </resources>

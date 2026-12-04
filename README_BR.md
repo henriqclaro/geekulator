@@ -18,7 +18,7 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
 ![UniFFI](https://img.shields.io/badge/Ponte-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Modo-100%25%20Offline-006A66?style=for-the-badge)
-![Versão](https://img.shields.io/badge/Versão-1.6.6-4F378B?style=for-the-badge)
+![Versão](https://img.shields.io/badge/Versão-1.6.7-4F378B?style=for-the-badge)
 
 </div>
 

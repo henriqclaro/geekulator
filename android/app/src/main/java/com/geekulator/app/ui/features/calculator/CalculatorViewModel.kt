@@ -445,6 +445,43 @@ class CalculatorViewModel(
                     }
                 }
             }
+
+            ResultDisclosureMode.ROUND,
+            ResultDisclosureMode.CEIL,
+            ResultDisclosureMode.FLOOR,
+            -> {
+                if (targetValue is CalcValue.Scalar) {
+                    val fnName = when (mode) {
+                        ResultDisclosureMode.ROUND -> "round"
+                        ResultDisclosureMode.CEIL -> "ceil"
+                        ResultDisclosureMode.FLOOR -> "floor"
+                        else -> "round"
+                    }
+                    val token = engine.createCancelToken()
+                    disclosureJob = viewModelScope.launch {
+                        val outcome = withContext(evalDispatcher) {
+                            engine.evaluatePreview("$fnName(${targetValue.formatted})", token)
+                        }
+                        if (!isActive) return@launch
+                        val altDisplay = when (outcome) {
+                            is EvalOutcome.Success -> when (val v = outcome.value) {
+                                is CalcValue.Scalar -> v.formatted
+                                else -> targetValue.formatted
+                            }
+                            else -> targetValue.formatted
+                        }
+                        _uiState.update {
+                            it.copy(
+                                committedValue = targetValue,
+                                committedDisplay = baseDisplay,
+                                committedExactRational = baseExact,
+                                committedDisclosureMode = mode,
+                                committedAlternateDisplay = altDisplay,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 

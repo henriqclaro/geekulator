@@ -2098,6 +2098,11 @@ private fun ProgressiveDisclosureBar(
     }
 
     val isComplex = committedValue is CalcValue.Complex
+    val isNonIntegerScalar = committedValue is CalcValue.Scalar &&
+        (committedDisplay.contains('.') ||
+            committedDisplay.contains(',') ||
+            committedDisplay.contains('e', ignoreCase = true) ||
+            committedDisplay.contains("×10"))
     val menuDesc = stringResource(R.string.cd_result_format_menu)
 
     val leadingLabel = when {
@@ -2118,6 +2123,18 @@ private fun ProgressiveDisclosureBar(
 
         disclosureMode == ResultDisclosureMode.PRIME_FACTORS ->
             stringResource(R.string.action_prime_factors)
+
+        disclosureMode == ResultDisclosureMode.ROUND ->
+            stringResource(R.string.action_round)
+
+        disclosureMode == ResultDisclosureMode.CEIL ->
+            stringResource(R.string.action_ceil)
+
+        disclosureMode == ResultDisclosureMode.FLOOR ->
+            stringResource(R.string.action_floor)
+
+        isNonIntegerScalar ->
+            stringResource(R.string.action_round)
 
         else ->
             stringResource(R.string.action_scientific)
@@ -2155,6 +2172,8 @@ private fun ProgressiveDisclosureBar(
                                     ResultDisclosureMode.DEFAULT
 
                                 isComplex -> ResultDisclosureMode.POLAR
+                                disclosureMode == ResultDisclosureMode.DEFAULT && isNonIntegerScalar ->
+                                    ResultDisclosureMode.ROUND
                                 disclosureMode == ResultDisclosureMode.DEFAULT ->
                                     ResultDisclosureMode.SCIENTIFIC
 
@@ -2232,6 +2251,35 @@ private fun ProgressiveDisclosureBar(
                             onSelectDisclosureMode(ResultDisclosureMode.DEFAULT)
                         },
                     )
+                    if (isNonIntegerScalar) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.action_round),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onSelectDisclosureMode(ResultDisclosureMode.ROUND)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_ceil)) },
+                            onClick = {
+                                menuExpanded = false
+                                onSelectDisclosureMode(ResultDisclosureMode.CEIL)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_floor)) },
+                            onClick = {
+                                menuExpanded = false
+                                onSelectDisclosureMode(ResultDisclosureMode.FLOOR)
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_scientific)) },
                         onClick = {
@@ -2524,6 +2572,34 @@ private fun extractVisibleDecimalPrefix(text: String, maxDecimals: Int): String?
     return body.substring(0, sepIdx + 1 + maxDecimals)
 }
 
+/**
+ * Splits a scientific/engineering formatted display string into `(mantissa, exponentSuffix)`
+ * so the exponent suffix (e.g. `×10⁻³` or `e-3`) stays permanently pinned on the right
+ * while a long mantissa scrolls horizontally.
+ */
+private fun splitExponentSuffix(text: String): Pair<String, String?> {
+    val trimmed = text.trim()
+    val mulIdx = trimmed.lastIndexOf("×10")
+    if (mulIdx > 0) {
+        return trimmed.substring(0, mulIdx).trimEnd() to trimmed.substring(mulIdx)
+    }
+    val spacedMulIdx = trimmed.lastIndexOf("× 10")
+    if (spacedMulIdx > 0) {
+        return trimmed.substring(0, spacedMulIdx).trimEnd() to trimmed.substring(spacedMulIdx)
+    }
+    val afterPrefix = trimmed.removePrefix(EQUALS_PREFIX)
+    val eIdx = maxOf(afterPrefix.lastIndexOf('e'), afterPrefix.lastIndexOf('E'))
+    if (eIdx > 0 && eIdx < afterPrefix.lastIndex) {
+        val tail = afterPrefix.substring(eIdx + 1)
+        val digits = tail.removePrefix("+").removePrefix("-").removePrefix("−")
+        if (digits.isNotEmpty() && digits.all { it.isDigit() }) {
+            val fullIdx = trimmed.length - afterPrefix.length + eIdx
+            return trimmed.substring(0, fullIdx) to trimmed.substring(fullIdx)
+        }
+    }
+    return trimmed to null
+}
+
 @Composable
 private fun ScrollableSingleLineResultText(
     text: String,
@@ -2537,162 +2613,172 @@ private fun ScrollableSingleLineResultText(
     val scrollState = rememberScrollState()
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val visiblePrefix = remember(text, maxInitialDecimals) {
-        extractVisibleDecimalPrefix(text, maxInitialDecimals)
+    val (mantissaText, exponentSuffix) = remember(text) { splitExponentSuffix(text) }
+    val visiblePrefix = remember(mantissaText, maxInitialDecimals) {
+        extractVisibleDecimalPrefix(mantissaText, maxInitialDecimals)
     }
 
     LaunchedEffect(text) {
         scrollState.scrollTo(0)
     }
 
-    BoxWithConstraints(modifier = modifier) {
-        val showStartEllipsis = scrollState.canScrollBackward
-        val showEndEllipsis = scrollState.canScrollForward
-        val ellipsisReservePx = remember(style) {
-            textMeasurer.measure("…", style = style, maxLines = 1, softWrap = false).size.width
-        }
-        val targetLeadingSpacerDp = remember(visiblePrefix, style, maxWidth, density, ellipsisReservePx) {
-            if (visiblePrefix == null) {
-                0.dp
-            } else {
-                val prefixWidthPx = textMeasurer.measure(
-                    text = visiblePrefix,
-                    style = style,
-                    maxLines = 1,
-                    softWrap = false,
-                ).size.width + ellipsisReservePx + with(density) { 4.dp.roundToPx() }
-                val viewportPx = with(density) { maxWidth.roundToPx() }
-                val gapPx = (viewportPx - prefixWidthPx).coerceAtLeast(0)
-                with(density) { gapPx.toDp() }
+    // Apply visualScale to the outer Row containing BOTH the scrollable mantissa + both
+    // ellipsis overlays + any pinned exponent suffix, so start/end indicators always hug
+    // the exact visual bounds of the text (including at 0.67x preview scale).
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = visualScale
+                scaleY = visualScale
+                transformOrigin = TransformOrigin(1f, 0.5f)
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val showStartEllipsis = scrollState.canScrollBackward
+            val showEndEllipsis = scrollState.canScrollForward
+            val ellipsisReservePx = remember(style) {
+                textMeasurer.measure("…", style = style, maxLines = 1, softWrap = false).size.width
             }
-        }
-        val leadingSpacerDp by animateDpAsState(
-            targetValue = targetLeadingSpacerDp,
-            animationSpec = tween(220, easing = FastOutSlowInEasing),
-            label = "result_leading_spacer",
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = visualScale
-                    scaleY = visualScale
-                    transformOrigin = TransformOrigin(1f, 0.5f)
+            val targetLeadingSpacerDp = remember(visiblePrefix, style, maxWidth, density, ellipsisReservePx) {
+                if (visiblePrefix == null) {
+                    0.dp
+                } else {
+                    val prefixWidthPx = textMeasurer.measure(
+                        text = visiblePrefix,
+                        style = style,
+                        maxLines = 1,
+                        softWrap = false,
+                    ).size.width + ellipsisReservePx + with(density) { 4.dp.roundToPx() }
+                    val viewportPx = with(density) { maxWidth.roundToPx() }
+                    val gapPx = (viewportPx - prefixWidthPx).coerceAtLeast(0)
+                    with(density) { gapPx.toDp() }
                 }
-                .horizontalScroll(scrollState),
-            horizontalArrangement = if (visiblePrefix == null) Arrangement.End else Arrangement.Start,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leadingSpacerDp > 0.dp) {
-                Spacer(modifier = Modifier.width(leadingSpacerDp))
             }
+            val leadingSpacerDp by animateDpAsState(
+                targetValue = targetLeadingSpacerDp,
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                label = "result_leading_spacer",
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState),
+                horizontalArrangement = if (visiblePrefix == null) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (leadingSpacerDp > 0.dp) {
+                    Spacer(modifier = Modifier.width(leadingSpacerDp))
+                }
+                SelectionContainer {
+                    Text(
+                        text = mantissaText,
+                        style = style,
+                        color = color,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                if (visiblePrefix != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showStartEllipsis,
+                enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 2 } +
+                    scaleIn(
+                        initialScale = 0.88f,
+                        transformOrigin = TransformOrigin(0f, 0.5f),
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    ),
+                exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 2 } +
+                    scaleOut(
+                        targetScale = 0.88f,
+                        transformOrigin = TransformOrigin(0f, 0.5f),
+                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                    ),
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    fadeBackgroundColor,
+                                    fadeBackgroundColor.copy(alpha = 0.92f),
+                                    fadeBackgroundColor.copy(alpha = 0f),
+                                ),
+                            ),
+                        )
+                        .padding(end = 18.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = "…",
+                        style = style,
+                        color = color.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showEndEllipsis,
+                enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 2 } +
+                    scaleIn(
+                        initialScale = 0.88f,
+                        transformOrigin = TransformOrigin(1f, 0.5f),
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    ),
+                exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 2 } +
+                    scaleOut(
+                        targetScale = 0.88f,
+                        transformOrigin = TransformOrigin(1f, 0.5f),
+                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                    ),
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    fadeBackgroundColor.copy(alpha = 0f),
+                                    fadeBackgroundColor.copy(alpha = 0.92f),
+                                    fadeBackgroundColor,
+                                ),
+                            ),
+                        )
+                        .padding(start = 18.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Text(
+                        text = "…",
+                        style = style,
+                        color = color.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+
+        if (exponentSuffix != null) {
             SelectionContainer {
                 Text(
-                    text = text,
+                    text = exponentSuffix,
                     style = style,
                     color = color,
                     maxLines = 1,
                     softWrap = false,
-                )
-            }
-            if (visiblePrefix != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-        }
-
-        AnimatedVisibility(
-            visible = showStartEllipsis,
-            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 2 } +
-                scaleIn(
-                    initialScale = 0.88f,
-                    transformOrigin = TransformOrigin(0f, 0.5f),
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ),
-            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
-                slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 2 } +
-                scaleOut(
-                    targetScale = 0.88f,
-                    transformOrigin = TransformOrigin(0f, 0.5f),
-                    animationSpec = tween(160, easing = FastOutSlowInEasing),
-                ),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .graphicsLayer {
-                    scaleX = visualScale
-                    scaleY = visualScale
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                },
-        ) {
-            Box(
-                modifier = Modifier
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                fadeBackgroundColor,
-                                fadeBackgroundColor.copy(alpha = 0.92f),
-                                fadeBackgroundColor.copy(alpha = 0f),
-                            ),
-                        ),
-                    )
-                    .padding(end = 18.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = "…",
-                    style = style,
-                    color = color.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = showEndEllipsis,
-            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
-                slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 2 } +
-                scaleIn(
-                    initialScale = 0.88f,
-                    transformOrigin = TransformOrigin(1f, 0.5f),
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
-                ),
-            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
-                slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { it / 2 } +
-                scaleOut(
-                    targetScale = 0.88f,
-                    transformOrigin = TransformOrigin(1f, 0.5f),
-                    animationSpec = tween(160, easing = FastOutSlowInEasing),
-                ),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .graphicsLayer {
-                    scaleX = visualScale
-                    scaleY = visualScale
-                    transformOrigin = TransformOrigin(1f, 0.5f)
-                },
-        ) {
-            Box(
-                modifier = Modifier
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                fadeBackgroundColor.copy(alpha = 0f),
-                                fadeBackgroundColor.copy(alpha = 0.92f),
-                                fadeBackgroundColor,
-                            ),
-                        ),
-                    )
-                    .padding(start = 18.dp),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Text(
-                    text = "…",
-                    style = style,
-                    color = color.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    softWrap = false,
+                    modifier = Modifier.padding(start = 2.dp),
                 )
             }
         }

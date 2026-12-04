@@ -30,6 +30,9 @@ enum class ResultDisclosureMode {
     SCIENTIFIC,
     ENGINEERING,
     PRIME_FACTORS,
+    ROUND,
+    CEIL,
+    FLOOR,
     POLAR,
     MODULUS,
 }

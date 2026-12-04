@@ -955,7 +955,7 @@ private fun ContextualModeCycleKey(
                                 change.consume()
                                 horizontalAccum += modeSwipeThresholdPx
                                 didHorizontalSwipe = true
-                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
+                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -965,7 +965,7 @@ private fun ContextualModeCycleKey(
                                 change.consume()
                                 horizontalAccum -= modeSwipeThresholdPx
                                 didHorizontalSwipe = true
-                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
+                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
