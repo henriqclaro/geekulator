@@ -1,9 +1,17 @@
 package com.geekulator.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,12 +27,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -32,13 +49,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.KeyColorLayout
 import com.geekulator.app.domain.model.MathVisualNode
 import com.geekulator.app.domain.model.MathVisualTree
+import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.formulas.MathFormulaView
 import com.geekulator.app.ui.theme.ExpressiveHaptics
-import com.geekulator.app.ui.theme.expressivePressScale
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
+import kotlin.math.abs
 
 private val PreviewEquationTree = MathVisualTree(
     nodes = listOf(
@@ -57,8 +77,8 @@ private val PreviewEquationTree = MathVisualTree(
 
 /**
  * Interactive live preview card inside Settings -> Appearance & Typography.
- * Lets users see and feel palette, palette style, custom seed color, key color layout,
- * roundness, borders, bounce physics, haptics, app font, and LaTeX formula font in real time.
+ * Reacts in real time with expressive morphing, neighbor ripple, animated LaTeX/font
+ * transitions, border fade, key color layout, bounce physics, and haptics.
  */
 @Composable
 fun AppearanceLivePreviewCard(
@@ -68,9 +88,23 @@ fun AppearanceLivePreviewCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val hostView = LocalView.current
-    val keyCornerPercent = (themePreferences.cornerRoundness * 46f).toInt().coerceIn(14, 50)
-    val keyShape = RoundedCornerShape(percent = keyCornerPercent)
     val bounce = themePreferences.motionBounceMode
+    val animatedRoundness by animateFloatAsState(
+        targetValue = themePreferences.cornerRoundness,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "preview_roundness",
+    )
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (themePreferences.showKeyBorders) 1f else 0f,
+        animationSpec = tween(180),
+        label = "preview_border_alpha",
+    )
+
+    var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    var previewReadout by remember { mutableStateOf("42.0") }
 
     Surface(
         shape = shape,
@@ -100,7 +134,9 @@ fun AppearanceLivePreviewCard(
                 )
             }
 
-            // Mini 2D equation display (reacts live to app font, LaTeX toggle, and palette)
+            // Mini 2D equation display (animates smoothly on LaTeX toggle, font change, and key taps)
+            val formulaFontKey = (themePreferences.useLatexFontForFormulas ||
+                themePreferences.fontFamily == AppFontFamily.COMPUTER_MODERN) to themePreferences.fontFamily
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -110,26 +146,57 @@ fun AppearanceLivePreviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MathFormulaView(
-                    tree = PreviewEquationTree,
-                    fallbackText = "E = m·c²",
-                    baseFontSize = 19.sp,
-                    textColor = scheme.onSurface,
-                    lhsAccentColor = scheme.primary,
-                    highlightLhs = true,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "42.0",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = scheme.primary,
-                )
+                AnimatedContent(
+                    targetState = formulaFontKey,
+                    transitionSpec = {
+                        (fadeIn(tween(200)) + scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                        )) togetherWith (fadeOut(tween(110)) + scaleOut(targetScale = 0.96f))
+                    },
+                    label = "preview_formula_font_transition",
+                ) { (useLatex, font) ->
+                    CompositionLocalProvider(
+                        LocalUserThemePreferences provides themePreferences.copy(
+                            useLatexFontForFormulas = useLatex,
+                            fontFamily = font,
+                        ),
+                    ) {
+                        MathFormulaView(
+                            tree = PreviewEquationTree,
+                            fallbackText = "E = m·c²",
+                            baseFontSize = 19.sp,
+                            textColor = scheme.onSurface,
+                            lhsAccentColor = scheme.primary,
+                            highlightLhs = true,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+
+                AnimatedContent(
+                    targetState = previewReadout,
+                    transitionSpec = {
+                        (fadeIn(tween(150)) + scaleIn(
+                            initialScale = 0.88f,
+                            transformOrigin = TransformOrigin(1f, 0.5f),
+                            animationSpec = spring(dampingRatio = 0.76f, stiffness = 460f),
+                        )) togetherWith fadeOut(tween(90))
+                    },
+                    label = "preview_readout_anim",
+                ) { readout ->
+                    Text(
+                        text = readout,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = scheme.primary,
+                    )
+                }
             }
 
-            // 4 interactive sample keys demonstrating KeyColorLayout, roundness, borders, bounce & haptics
+            // 4 interactive morphing sample keys with real neighbor ripple & KeyColorLayout
             val layout = themePreferences.keyColorLayout
             val numericBg = when (layout) {
                 KeyColorLayout.MINIMAL -> scheme.surfaceContainerHigh
@@ -152,102 +219,102 @@ fun AppearanceLivePreviewCard(
                 KeyColorLayout.VIBRANT -> scheme.tertiaryContainer
             }
             val contextualFg = when (layout) {
-                KeyColorLayout.MINIMAL -> scheme.onSurfaceVariant
+                KeyColorLayout.MINIMAL -> scheme.primary
                 KeyColorLayout.BALANCED -> scheme.primary
                 KeyColorLayout.VIBRANT -> scheme.onTertiaryContainer
             }
+
+            val keys = listOf(
+                Triple("7", numericBg to scheme.onSurface, ExpressiveHaptics.Event.KEY_NUMERIC to "7"),
+                Triple("×", operatorBg to operatorFg, ExpressiveHaptics.Event.KEY_OPERATOR to "7 ×"),
+                Triple("π", contextualBg to contextualFg, ExpressiveHaptics.Event.KEY_OPERATOR to "7 × π"),
+                Triple("=", scheme.primary to scheme.onPrimary, ExpressiveHaptics.Event.KEY_COMMIT to "21.99"),
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PreviewMiniKey(
-                    label = "7",
-                    containerColor = numericBg,
-                    contentColor = scheme.onSurface,
-                    shape = keyShape,
-                    showBorder = themePreferences.showKeyBorders,
-                    bounce = bounce,
-                    onTap = {
-                        ExpressiveHaptics.perform(
-                            hostView,
-                            themePreferences.hapticsEnabled,
-                            themePreferences.hapticStyle,
-                            ExpressiveHaptics.Event.KEY_NUMERIC,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                PreviewMiniKey(
-                    label = "×",
-                    containerColor = operatorBg,
-                    contentColor = operatorFg,
-                    shape = keyShape,
-                    showBorder = themePreferences.showKeyBorders,
-                    bounce = bounce,
-                    onTap = {
-                        ExpressiveHaptics.perform(
-                            hostView,
-                            themePreferences.hapticsEnabled,
-                            themePreferences.hapticStyle,
-                            ExpressiveHaptics.Event.KEY_OPERATOR,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                PreviewMiniKey(
-                    label = "π",
-                    containerColor = contextualBg,
-                    contentColor = contextualFg,
-                    shape = keyShape,
-                    showBorder = themePreferences.showKeyBorders,
-                    bounce = bounce,
-                    onTap = {
-                        ExpressiveHaptics.perform(
-                            hostView,
-                            themePreferences.hapticsEnabled,
-                            themePreferences.hapticStyle,
-                            ExpressiveHaptics.Event.KEY_OPERATOR,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                PreviewMiniKey(
-                    label = "=",
-                    containerColor = scheme.primary,
-                    contentColor = scheme.onPrimary,
-                    shape = keyShape,
-                    showBorder = false,
-                    bounce = bounce,
-                    onTap = {
-                        ExpressiveHaptics.perform(
-                            hostView,
-                            themePreferences.hapticsEnabled,
-                            themePreferences.hapticStyle,
-                            ExpressiveHaptics.Event.KEY_COMMIT,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                keys.forEachIndexed { idx, (label, colorsPair, eventAndReadout) ->
+                    val isNeighbor = themePreferences.neighborRippleEnabled &&
+                        pressedIndex != null &&
+                        pressedIndex != idx &&
+                        abs(pressedIndex!! - idx) == 1
+                    PreviewMorphingMiniKey(
+                        label = label,
+                        containerColor = colorsPair.first,
+                        contentColor = colorsPair.second,
+                        roundness = animatedRoundness,
+                        borderAlpha = if (idx == 3) 0f else borderAlpha,
+                        isCommit = idx == 3,
+                        isNeighborPressed = isNeighbor,
+                        bounce = bounce,
+                        onPressedChange = { isDown ->
+                            pressedIndex = when {
+                                isDown -> idx
+                                pressedIndex == idx -> null
+                                else -> pressedIndex
+                            }
+                        },
+                        onTap = {
+                            ExpressiveHaptics.perform(
+                                hostView,
+                                themePreferences.hapticsEnabled,
+                                themePreferences.hapticStyle,
+                                eventAndReadout.first,
+                            )
+                            previewReadout = if (previewReadout == eventAndReadout.second) {
+                                "42.0"
+                            } else {
+                                eventAndReadout.second
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PreviewMiniKey(
+private fun PreviewMorphingMiniKey(
     label: String,
     containerColor: Color,
     contentColor: Color,
-    shape: RoundedCornerShape,
-    showBorder: Boolean,
-    bounce: com.geekulator.app.domain.model.MotionBounceMode,
+    roundness: Float,
+    borderAlpha: Float,
+    isCommit: Boolean,
+    isNeighborPressed: Boolean,
+    bounce: MotionBounceMode,
+    onPressedChange: (Boolean) -> Unit,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+
+    LaunchedEffect(pressed) {
+        onPressedChange(pressed)
+    }
+
+    val pressProgressState = animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = bounce.dampingRatio,
+            stiffness = bounce.stiffness,
+        ),
+        label = "preview_key_press",
+    )
+    val neighborProgressState = animateFloatAsState(
+        targetValue = if (isNeighborPressed) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.85f,
+            stiffness = 460f,
+        ),
+        label = "preview_key_neighbor",
+    )
     val animatedBg by animateColorAsState(
         targetValue = containerColor,
         animationSpec = tween(180),
@@ -259,28 +326,42 @@ private fun PreviewMiniKey(
         label = "preview_key_fg",
     )
 
+    val restRadiusFraction = (roundness * 0.46f).coerceIn(0.14f, 0.46f)
+    val targetPressedRadius = if (isCommit) 0.50f else (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+    val outlineColor = scheme.outlineVariant.copy(alpha = 0.28f)
+    val activeOutlineColor = scheme.primary.copy(alpha = 0.55f)
+
     Box(
         modifier = modifier
-            .height(42.dp)
-            .expressivePressScale(
-                isPressed = pressed,
-                pressedScale = bounce.pressedScale,
-                dampingRatio = bounce.dampingRatio,
-                stiffness = bounce.stiffness,
-            )
-            .clip(shape)
-            .background(animatedBg)
-            .then(
-                if (showBorder) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = scheme.outlineVariant.copy(alpha = 0.28f),
-                        shape = shape,
+            .height(44.dp)
+            .graphicsLayer {
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val n = neighborProgressState.value.coerceIn(0f, 1f)
+                val s = (1f - (1f - bounce.pressedScale) * p) * (1f - 0.022f * n)
+                scaleX = s
+                scaleY = s
+            }
+            .drawBehind {
+                val minDim = minOf(size.width, size.height).coerceAtLeast(1f)
+                val p = pressProgressState.value.coerceIn(0f, 1f)
+                val n = neighborProgressState.value.coerceIn(0f, 1f)
+                val radFrac = restRadiusFraction + (targetPressedRadius - restRadiusFraction) * p
+                val radiusPx = (minDim * radFrac).coerceIn(0f, minDim / 2f)
+                val corner = CornerRadius(radiusPx, radiusPx)
+                val fill = lerp(animatedBg, scheme.primary, 0.24f * p + 0.08f * n)
+                drawRoundRect(color = fill, cornerRadius = corner)
+
+                val effectiveBorder = (borderAlpha + n * 0.35f).coerceIn(0f, 1f)
+                if (effectiveBorder > 0.01f) {
+                    val strokeColor = lerp(outlineColor, activeOutlineColor, (p + 0.4f * n).coerceIn(0f, 1f))
+                        .copy(alpha = outlineColor.alpha * borderAlpha + 0.32f * n)
+                    drawRoundRect(
+                        color = strokeColor,
+                        cornerRadius = corner,
+                        style = Stroke(width = 1.dp.toPx()),
                     )
-                } else {
-                    Modifier
-                },
-            )
+                }
+            }
             .clickable(
                 interactionSource = interaction,
                 indication = null,

@@ -1015,4 +1015,6 @@
     <string name="settings_haptic_soft">Sanft</string>
     <string name="settings_haptic_crisp">Präzise</string>
     <string name="settings_haptic_tactile">Taktil</string>
+    <string name="settings_neighbor_ripple_title">Magnet-Effekt auf Nachbartasten</string>
+    <string name="settings_neighbor_ripple_subtitle">Benachbarte Tasten beim Drücken einer Taste dezent mitschwingen lassen</string>
 </resources>

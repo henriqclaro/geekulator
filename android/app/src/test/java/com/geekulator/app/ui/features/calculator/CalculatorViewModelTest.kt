@@ -780,6 +780,7 @@ class CalculatorViewModelTest {
         viewModel.onSetCustomSeedColor(hue = 410f, chroma = 0.10f)
         viewModel.onSetKeyColorLayout(com.geekulator.app.domain.model.KeyColorLayout.VIBRANT)
         viewModel.onSetHapticStyle(com.geekulator.app.domain.model.HapticStyle.TACTILE)
+        viewModel.onSetNeighborRippleEnabled(false)
         scheduler.advanceUntilIdle()
 
         val prefs = viewModel.themePreferences.value
@@ -789,6 +790,7 @@ class CalculatorViewModelTest {
         assertEquals(0.25f, prefs.customSeedChroma, 0.001f)
         assertEquals(com.geekulator.app.domain.model.KeyColorLayout.VIBRANT, prefs.keyColorLayout)
         assertEquals(com.geekulator.app.domain.model.HapticStyle.TACTILE, prefs.hapticStyle)
+        assertFalse(prefs.neighborRippleEnabled)
     }
 
     class MainDispatcherRule(

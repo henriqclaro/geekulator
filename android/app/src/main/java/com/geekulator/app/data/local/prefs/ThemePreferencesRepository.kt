@@ -50,6 +50,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setHapticStyle(style: HapticStyle)
 
+    suspend fun setNeighborRippleEnabled(enabled: Boolean)
+
     suspend fun setAppearanceMode(mode: ThemeAppearanceMode)
 
     suspend fun setAmoledBlack(enabled: Boolean)
@@ -135,6 +137,7 @@ class DataStoreThemePreferencesRepository(
                 val hapticStyle = prefs[KEY_HAPTIC_STYLE]
                     ?.let { raw -> HapticStyle.entries.firstOrNull { it.name == raw } }
                     ?: HapticStyle.CRISP
+                val neighborRippleEnabled = prefs[KEY_NEIGHBOR_RIPPLE_ENABLED] ?: true
                 val appearance = prefs[KEY_APPEARANCE_MODE]
                     ?.let { raw -> ThemeAppearanceMode.entries.firstOrNull { it.name == raw } }
                     ?: ThemeAppearanceMode.SYSTEM
@@ -230,6 +233,7 @@ class DataStoreThemePreferencesRepository(
                     showKeyBorders = borders,
                     hapticsEnabled = haptics,
                     hapticStyle = hapticStyle,
+                    neighborRippleEnabled = neighborRippleEnabled,
                     languageMode = language,
                     numberFormatStyle = numberFormat,
                     multiplicationSignStyle = multiplicationSign,
@@ -271,6 +275,10 @@ class DataStoreThemePreferencesRepository(
 
     override suspend fun setHapticStyle(style: HapticStyle) {
         dataStore.edit { prefs -> prefs[KEY_HAPTIC_STYLE] = style.name }
+    }
+
+    override suspend fun setNeighborRippleEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_NEIGHBOR_RIPPLE_ENABLED] = enabled }
     }
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {
@@ -429,6 +437,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_CUSTOM_SEED_CHROMA = floatPreferencesKey("custom_seed_chroma")
         val KEY_KEY_COLOR_LAYOUT = stringPreferencesKey("key_color_layout")
         val KEY_HAPTIC_STYLE = stringPreferencesKey("haptic_style")
+        val KEY_NEIGHBOR_RIPPLE_ENABLED = booleanPreferencesKey("neighbor_ripple_enabled")
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
@@ -466,6 +475,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setHapticStyle(style: HapticStyle) {
         state.update { it.copy(hapticStyle = style) }
+    }
+
+    override suspend fun setNeighborRippleEnabled(enabled: Boolean) {
+        state.update { it.copy(neighborRippleEnabled = enabled) }
     }
 
     override suspend fun setAppearanceMode(mode: ThemeAppearanceMode) {

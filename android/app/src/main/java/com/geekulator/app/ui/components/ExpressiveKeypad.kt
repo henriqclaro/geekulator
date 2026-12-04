@@ -53,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -742,7 +743,8 @@ fun ExpressiveKeypad(
                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         rowSpecs.forEachIndexed { colIdx, spec ->
-                            val isNeighborPressed = pressedCell != null &&
+                            val isNeighborPressed = themePrefs.neighborRippleEnabled &&
+                                pressedCell != null &&
                                 pressedCell != (rowIdx to colIdx) &&
                                 abs(pressedCell!!.first - rowIdx) <= 1 &&
                                 abs(pressedCell!!.second - colIdx) <= 1
@@ -1380,6 +1382,14 @@ fun MorphingExpressiveKey(
     val latestHapticStyle by rememberUpdatedState(prefs.hapticStyle)
     val latestOnPressStateChanged by rememberUpdatedState(onPressStateChanged)
 
+    // Keep neighbor ripple strictly tied to active physical press (never stuck on popups or cancellation)
+    LaunchedEffect(isGesturePressed, showVariantsPopup) {
+        latestOnPressStateChanged(isGesturePressed && !showVariantsPopup)
+    }
+    DisposableEffect(Unit) {
+        onDispose { latestOnPressStateChanged(false) }
+    }
+
     val activeInteraction = isGesturePressed || isSwipingUp || showVariantsPopup
 
     // Kept as State<Float> and read only inside drawBehind / graphicsLayer (zero recomposition per frame)
@@ -1549,8 +1559,8 @@ fun MorphingExpressiveKey(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isGesturePressed = true
-                    latestOnPressStateChanged(true)
                     isSwipingUp = false
+                    try {
                     var lastPos = down.position
                     var verticalAccum = 0f
                     var pointerReleased = false
@@ -1582,7 +1592,6 @@ fun MorphingExpressiveKey(
 
                     if (pointerReleased || beforeLongPress != null) {
                         isGesturePressed = false
-                        latestOnPressStateChanged(false)
                         if (isSwipingUp) {
                             isSwipingUp = false
                             latestOnSecondarySwipe()
@@ -1617,7 +1626,6 @@ fun MorphingExpressiveKey(
                             if (change == null || !change.pressed) break
                         }
                         isGesturePressed = false
-                        latestOnPressStateChanged(false)
                         isSwipingUp = false
                         latestOnSecondarySwipe()
                         return@awaitEachGesture
@@ -1705,6 +1713,9 @@ fun MorphingExpressiveKey(
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change == null || !change.pressed) break
                         }
+                        isGesturePressed = false
+                    }
+                    } finally {
                         isGesturePressed = false
                     }
                 }

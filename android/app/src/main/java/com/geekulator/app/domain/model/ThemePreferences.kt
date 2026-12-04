@@ -167,6 +167,7 @@ data class UserThemePreferences(
     val showKeyBorders: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val hapticStyle: HapticStyle = HapticStyle.CRISP,
+    val neighborRippleEnabled: Boolean = true,
     val showUndoRedoButtons: Boolean = true,
     val showCopyPasteButtons: Boolean = false,
     val showFormulaLatexCopyButton: Boolean = false,

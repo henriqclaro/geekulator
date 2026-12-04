@@ -1015,4 +1015,6 @@
     <string name="settings_haptic_soft">Suave</string>
     <string name="settings_haptic_crisp">Nítido</string>
     <string name="settings_haptic_tactile">Tátil</string>
+    <string name="settings_neighbor_ripple_title">Efeito magnético nas teclas</string>
+    <string name="settings_neighbor_ripple_subtitle">Pulsar sutilmente as teclas vizinhas ao pressionar uma tecla</string>
 </resources>

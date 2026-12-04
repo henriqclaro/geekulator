@@ -1070,25 +1070,14 @@ private fun ReadoutFooter(
                         AnimatedContent(
                             targetState = activeDisplay,
                             transitionSpec = {
-                                (slideInVertically(
+                                (scaleIn(
+                                    initialScale = 0.92f,
+                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f),
                                     animationSpec = spring(
-                                        dampingRatio = 0.72f,
-                                        stiffness = 420f,
+                                        dampingRatio = 0.80f,
+                                        stiffness = 460f,
                                     ),
-                                ) { it / 2 } +
-                                    scaleIn(
-                                        initialScale = 0.88f,
-                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f),
-                                        animationSpec = spring(
-                                            dampingRatio = 0.74f,
-                                            stiffness = 420f,
-                                        ),
-                                    ) +
-                                    fadeIn(tween(170))) togetherWith
-                                    (fadeOut(tween(100)) + scaleOut(
-                                        targetScale = 0.94f,
-                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f),
-                                    ))
+                                ) + fadeIn(tween(150))) togetherWith fadeOut(tween(80))
                             },
                             label = "committed_result_kinetic_rise",
                             modifier = Modifier.fillMaxWidth(),

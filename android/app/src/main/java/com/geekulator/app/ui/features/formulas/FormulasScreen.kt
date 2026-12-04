@@ -643,7 +643,7 @@ private fun FormulasCatalogView(
                                         stiffness = 380f,
                                     )
                                 },
-                                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(22.dp)),
+                                clipInOverlayDuringTransition = OverlayClip(shape),
                             )
                         }
                         FormulaCatalogCard(

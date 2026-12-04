@@ -24,6 +24,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,6 +97,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -164,6 +166,7 @@ fun SettingsBottomSheet(
     onChangeCustomSeedColor: (Float, Float) -> Unit = { _, _ -> },
     onSelectKeyColorLayout: (KeyColorLayout) -> Unit = {},
     onSelectHapticStyle: (HapticStyle) -> Unit = {},
+    onToggleNeighborRippleEnabled: (Boolean) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
@@ -835,30 +838,38 @@ fun SettingsBottomSheet(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        val styleOptions = listOf(
-                                            PaletteStyle.TONAL_SPOT to stringResource(R.string.settings_palette_style_tonal),
-                                            PaletteStyle.VIBRANT to stringResource(R.string.settings_palette_style_vibrant),
-                                            PaletteStyle.EXPRESSIVE to stringResource(R.string.settings_palette_style_expressive),
-                                            PaletteStyle.MONOCHROME to stringResource(R.string.settings_palette_style_mono),
+                                        val styleRows = listOf(
+                                            listOf(
+                                                PaletteStyle.TONAL_SPOT to stringResource(R.string.settings_palette_style_tonal),
+                                                PaletteStyle.VIBRANT to stringResource(R.string.settings_palette_style_vibrant),
+                                            ),
+                                            listOf(
+                                                PaletteStyle.EXPRESSIVE to stringResource(R.string.settings_palette_style_expressive),
+                                                PaletteStyle.MONOCHROME to stringResource(R.string.settings_palette_style_mono),
+                                            ),
                                         )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            styleOptions.forEach { (style, label) ->
-                                                ExpressiveSegmentPill(
-                                                    label = label,
-                                                    selected = themePreferences.paletteStyle == style,
-                                                    onClick = {
-                                                        if (!isDynamicActive) {
-                                                            if (themePreferences.hapticsEnabled) {
-                                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            }
-                                                            onSelectPaletteStyle(style)
-                                                        }
-                                                    },
-                                                    modifier = Modifier.weight(1f),
-                                                )
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            styleRows.forEach { rowItems ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    rowItems.forEach { (style, label) ->
+                                                        ExpressiveSegmentPill(
+                                                            label = label,
+                                                            selected = themePreferences.paletteStyle == style,
+                                                            onClick = {
+                                                                if (!isDynamicActive) {
+                                                                    if (themePreferences.hapticsEnabled) {
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                    onSelectPaletteStyle(style)
+                                                                }
+                                                            },
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -996,15 +1007,57 @@ fun SettingsBottomSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        val roundnessSliderInteraction = remember { MutableInteractionSource() }
+                        val roundnessPressed by roundnessSliderInteraction.collectIsPressedAsState()
+                        val roundnessDragged by roundnessSliderInteraction.collectIsDraggedAsState()
+                        val roundnessThumbActive = roundnessPressed || roundnessDragged
+                        val thumbWidth by animateDpAsState(
+                            targetValue = if (roundnessThumbActive) 8.dp else 4.dp,
+                            animationSpec = spring(
+                                dampingRatio = 0.58f,
+                                stiffness = 460f,
+                            ),
+                            label = "roundness_thumb_w",
+                        )
+                        val thumbHeight by animateDpAsState(
+                            targetValue = if (roundnessThumbActive) 34.dp else 26.dp,
+                            animationSpec = spring(
+                                dampingRatio = 0.58f,
+                                stiffness = 460f,
+                            ),
+                            label = "roundness_thumb_h",
+                        )
+                        var lastHapticPercent by remember {
+                            mutableIntStateOf((localCornerRoundness * 100f + 0.5f).toInt())
+                        }
                         Slider(
                             value = localCornerRoundness,
                             onValueChange = { newVal ->
                                 localCornerRoundness = newVal
+                                val pct = (newVal * 100f + 0.5f).toInt()
+                                if (kotlin.math.abs(pct - lastHapticPercent) >= 2) {
+                                    lastHapticPercent = pct
+                                    ExpressiveHaptics.perform(
+                                        hostView,
+                                        themePreferences.hapticsEnabled,
+                                        themePreferences.hapticStyle,
+                                        ExpressiveHaptics.Event.SELECTION,
+                                    )
+                                }
                             },
                             onValueChangeFinished = {
                                 onChangeCornerRoundness(localCornerRoundness)
                             },
                             valueRange = 0.20f..1.00f,
+                            interactionSource = roundnessSliderInteraction,
+                            thumb = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = thumbWidth, height = thumbHeight)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary),
+                                )
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1218,12 +1271,12 @@ fun SettingsBottomSheet(
             Spacer(modifier = Modifier.height(6.dp))
             SectionHeading(title = stringResource(R.string.settings_section_interaction_display))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                // Card 0 of 5: Tactile Haptic Feedback toggle
+                // Card 0 of 6: Tactile Haptic Feedback toggle
                 ExpressivePreferenceSwitchCard(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             ExpressiveHaptics.perform(
@@ -1237,14 +1290,14 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 1 of 5: Haptic Style (Soft / Crisp / Tactile)
+                // Card 1 of 6: Haptic Style (Soft / Crisp / Tactile)
                 val hapticStyleAlpha by animateFloatAsState(
                     targetValue = if (themePreferences.hapticsEnabled) 1f else 0.48f,
                     animationSpec = tween(180),
                     label = "haptic_style_alpha",
                 )
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1297,12 +1350,26 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 5: Display Undo / Redo symbolic buttons toggle
+                // Card 2 of 6: Neighbor Key Ripple toggle
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_neighbor_ripple_title),
+                    subtitle = stringResource(R.string.settings_neighbor_ripple_subtitle),
+                    checked = themePreferences.neighborRippleEnabled,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleNeighborRippleEnabled(enabled)
+                    },
+                )
+
+                // Card 3 of 6: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1311,12 +1378,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 5: Display Copy / Paste symbolic buttons toggle
+                // Card 4 of 6: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1325,12 +1392,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 5: Formula Copy LaTeX button toggle (disabled by default)
+                // Card 5 of 6: Formula Copy LaTeX button toggle (disabled by default)
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_formula_latex_copy_title),
                     subtitle = stringResource(R.string.settings_formula_latex_copy_subtitle),
                     checked = themePreferences.showFormulaLatexCopyButton,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -2689,13 +2756,16 @@ private fun ExpressiveSegmentPill(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

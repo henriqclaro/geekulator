@@ -1823,6 +1823,13 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetNeighborRippleEnabled(enabled: Boolean) {
+        _themePreferences.update { it.copy(neighborRippleEnabled = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setNeighborRippleEnabled(enabled)
+        }
+    }
+
     fun onSetDisplayPrecision(config: DisplayPrecisionConfig) {
         val clamped = config.copy(
             digits = config.digits.coerceIn(

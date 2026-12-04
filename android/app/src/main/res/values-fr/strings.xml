@@ -1015,4 +1015,6 @@
     <string name="settings_haptic_soft">Doux</string>
     <string name="settings_haptic_crisp">Net</string>
     <string name="settings_haptic_tactile">Tactile</string>
+    <string name="settings_neighbor_ripple_title">Onde magnétique des touches</string>
+    <string name="settings_neighbor_ripple_subtitle">Faire légèrement réagir les touches voisines lors d\'un appui</string>
 </resources>

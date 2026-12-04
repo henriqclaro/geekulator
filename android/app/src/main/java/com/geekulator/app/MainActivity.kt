@@ -166,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                     onChangeCustomSeedColor = calculatorViewModel::onSetCustomSeedColor,
                     onSelectKeyColorLayout = calculatorViewModel::onSetKeyColorLayout,
                     onSelectHapticStyle = calculatorViewModel::onSetHapticStyle,
+                    onToggleNeighborRippleEnabled = calculatorViewModel::onSetNeighborRippleEnabled,
                     onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
                     onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
                     onSelectFontFamily = { font ->

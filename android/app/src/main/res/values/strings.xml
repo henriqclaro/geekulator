@@ -1015,4 +1015,6 @@
     <string name="settings_haptic_soft">Soft</string>
     <string name="settings_haptic_crisp">Crisp</string>
     <string name="settings_haptic_tactile">Tactile</string>
+    <string name="settings_neighbor_ripple_title">Neighbor key ripple</string>
+    <string name="settings_neighbor_ripple_subtitle">Subtly pulse adjacent keys when pressing a key on the keypad</string>
 </resources>
