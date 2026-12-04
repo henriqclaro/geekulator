@@ -632,7 +632,13 @@ class CalculatorViewModel(
     }
 
     fun onClearHistory() {
-        _uiState.update { it.copy(committedHistory = emptyList(), historyItems = emptyList()) }
+        _uiState.update { state ->
+            val keptPinned = state.historyItems.filter { it.isPinned }
+            state.copy(
+                committedHistory = keptPinned.map { it.expression to it.resultDisplay },
+                historyItems = keptPinned,
+            )
+        }
         viewModelScope.launch(evalDispatcher) {
             sessionPersistenceRepository.clearHistory()
         }

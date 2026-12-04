@@ -18,7 +18,7 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
 ![UniFFI](https://img.shields.io/badge/Ponte-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Modo-100%25%20Offline-006A66?style=for-the-badge)
-![Versão](https://img.shields.io/badge/Versão-1.6.5-4F378B?style=for-the-badge)
+![Versão](https://img.shields.io/badge/Versão-1.6.6-4F378B?style=for-the-badge)
 
 </div>
 
@@ -66,7 +66,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 ## Funcionalidades Principais
 
 ### Motor Científico, Simbólico e Lógico
-- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com controle fino de precisão (`Auto` ou `1`–`12` dígitos com stepper acelerado ao segurar), resultados em linha única com rolagem horizontal (até 11 casas no preview e 9 no resultado final, com indicador `"…"` animado para casas extras) e divulgação progressiva (**Padrão**, **Fração Exata**, **Científica**, **Engenharia**, **Fatores Primos** e **Forma Polar**).
+- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com controle fino de precisão (`Auto` ou `1`–`12` dígitos com stepper acelerado ao segurar), resultados em linha única com rolagem horizontal (até 14 casas no preview e 12 no resultado final, com indicador `"…"` animado para casas extras) e divulgação progressiva (**Padrão**, **Fração Exata**, **Científica**, **Engenharia**, **Fatores Primos** e **Forma Polar**).
 - **Notação Matemática Natural em Linha:** multiplicação implícita, potências com sobrescrito ou circunflexo (`cos²(x)`, `cos^2(x)`), derivadas simbólicas e pontuais (`d/dx(...)`), integrais definidas e indefinidas (`∫(a, b) ... dx`, `∫ ... dx` com `+ C`), somatórios (`∑`), produtórios (`∏`), resolução de equações (`solve(...)`), combinatória e teoria dos números (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Lógica, Relações e Validação de Identidades:** operadores relacionais (`==`, `!=`, `<`, `<=`, `>`, `>=`), desigualdades encadeadas (`0 < x <= 10`), conectivos booleanos (`and`, `or`, `xor`, `not`), condicional `if(...)` e verificação simbólica de identidades algébricas, trigonométricas, hiperbólicas, exponenciais e logarítmicas (como `cosh(x) + senh(x) == e^x`).
 - **Segurança de Recursos e Cancelamento Cooperativo:** toda avaliação roda fora da thread principal com limites rígidos de profundidade/bits/passos e cancelamento cooperativo instantâneo (`CancellationToken`) a cada nova tecla digitada.

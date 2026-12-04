@@ -2502,8 +2502,8 @@ private fun buildFormulaAnnotatedString(
     }
 }
 
-private const val MAX_PREVIEW_VISIBLE_DECIMALS = 11
-private const val MAX_COMMITTED_VISIBLE_DECIMALS = 9
+private const val MAX_PREVIEW_VISIBLE_DECIMALS = 14
+private const val MAX_COMMITTED_VISIBLE_DECIMALS = 12
 
 /**
  * Purely visual string inspection for single-line decimal presentation:
@@ -2546,7 +2546,8 @@ private fun ScrollableSingleLineResultText(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val showEllipsis = scrollState.canScrollForward
+        val showStartEllipsis = scrollState.canScrollBackward
+        val showEndEllipsis = scrollState.canScrollForward
         val ellipsisReservePx = remember(style) {
             textMeasurer.measure("…", style = style, maxLines = 1, softWrap = false).size.width
         }
@@ -2601,7 +2602,55 @@ private fun ScrollableSingleLineResultText(
         }
 
         AnimatedVisibility(
-            visible = showEllipsis,
+            visible = showStartEllipsis,
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { -it / 2 } +
+                scaleIn(
+                    initialScale = 0.88f,
+                    transformOrigin = TransformOrigin(0f, 0.5f),
+                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                ),
+            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                slideOutHorizontally(tween(160, easing = FastOutSlowInEasing)) { -it / 2 } +
+                scaleOut(
+                    targetScale = 0.88f,
+                    transformOrigin = TransformOrigin(0f, 0.5f),
+                    animationSpec = tween(160, easing = FastOutSlowInEasing),
+                ),
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .graphicsLayer {
+                    scaleX = visualScale
+                    scaleY = visualScale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                },
+        ) {
+            Box(
+                modifier = Modifier
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                fadeBackgroundColor,
+                                fadeBackgroundColor.copy(alpha = 0.92f),
+                                fadeBackgroundColor.copy(alpha = 0f),
+                            ),
+                        ),
+                    )
+                    .padding(end = 18.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = "…",
+                    style = style,
+                    color = color.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showEndEllipsis,
             enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
                 slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { it / 2 } +
                 scaleIn(

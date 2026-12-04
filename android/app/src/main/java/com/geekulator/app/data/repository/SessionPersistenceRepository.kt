@@ -125,7 +125,7 @@ class RoomSessionPersistenceRepository(
     )
 
     override suspend fun clearHistory() {
-        historyDao.clearAll()
+        historyDao.clearUnpinned()
     }
 
     override suspend fun persistEngineScope(engine: CalcEngineGateway) {
@@ -269,7 +269,7 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
     }
 
     override suspend fun clearHistory() {
-        history.clear()
+        history.removeAll { !it.isPinned }
     }
 
     override suspend fun persistEngineScope(engine: CalcEngineGateway) {

@@ -18,7 +18,7 @@
 ![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
 ![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
 ![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-1.6.5-4F378B?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-1.6.6-4F378B?style=for-the-badge)
 
 </div>
 
@@ -66,7 +66,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 ## Key Features
 
 ### Scientific, Symbolic & Logical Engine
-- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with fine-grained display precision (`Auto` or `1`–`12` digits via an accelerated hold-to-repeat stepper), single-line horizontally scrollable results (showing up to 11 decimals in live preview / 9 in committed results with an animated `…` indicator for extra digits), and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering**, **Prime Factors**, and **Polar Form**).
+- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with fine-grained display precision (`Auto` or `1`–`12` digits via an accelerated hold-to-repeat stepper), single-line horizontally scrollable results (showing up to 14 decimals in live preview / 12 in committed results with an animated `…` indicator for extra digits), and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering**, **Prime Factors**, and **Polar Form**).
 - **Natural Inline Math Syntax:** implicit multiplication, superscript/caret powers (`cos²(x)`, `cos^2(x)`), symbolic and point derivatives (`d/dx(...)`), definite and indefinite integrals (`∫(a, b) ... dx`, `∫ ... dx` with `+ C`), summations (`∑`), products (`∏`), equation solving (`solve(...)`), combinatorics and number theory (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Logic, Relations & Identity Verification:** relational operators (`==`, `!=`, `<`, `<=`, `>`, `>=`), chained inequalities (`0 < x <= 10`), boolean connectives (`and`, `or`, `xor`, `not`), `if(...)`, and symbolic verification of algebraic, trigonometric, hyperbolic, exponential, and logarithmic identities (e.g., `cosh(x) + senh(x) == e^x`).
 - **Resource Guardrails & Cooperative Cancellation:** every evaluation runs off the main thread with hard AST/bit-length/step budgets and instant cooperative cancellation (`CancellationToken`) on new keystrokes.

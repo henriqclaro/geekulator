@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -987,7 +988,7 @@ private fun ContextualModeCycleKey(
                             if (horizontalAccum <= -modeSwipeThresholdPx) {
                                 change.consume()
                                 horizontalAccum += modeSwipeThresholdPx
-                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
+                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -995,7 +996,7 @@ private fun ContextualModeCycleKey(
                             } else if (horizontalAccum >= modeSwipeThresholdPx) {
                                 change.consume()
                                 horizontalAccum -= modeSwipeThresholdPx
-                                currentScrubContext = currentScrubContext.previous(latestEnabledContexts)
+                                currentScrubContext = currentScrubContext.next(latestEnabledContexts)
                                 if (latestHaptics) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -1723,10 +1724,19 @@ fun MorphingExpressiveKey(
     ) {
         val isContextualSlot = spec.toneRole == KeyToneRole.CONTEXTUAL || spec.id == "percent"
         if (hasSecondary) {
+            // Smoothly slide the secondary shortcut pill from TopEnd toward TopCenter as key
+            // cornerRoundness increases, so it stays cleanly inside highly rounded/circular keys.
+            val roundNorm = ((prefs.cornerRoundness - 0.35f) / 0.55f).coerceIn(0f, 1f)
+            val secondaryAlignment = BiasAlignment(
+                horizontalBias = (1f - roundNorm).coerceIn(0f, 1f),
+                verticalBias = -1f,
+            )
+            val secondaryTopPad = (4f + 1.5f * roundNorm).dp
+            val secondaryEndPad = (6f * (1f - roundNorm)).dp
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 6.dp)
+                    .align(secondaryAlignment)
+                    .padding(top = secondaryTopPad, end = secondaryEndPad)
                     .clip(PillShape)
                     .background(scheme.surface.copy(alpha = 0.24f))
                     .padding(horizontal = 5.dp, vertical = 1.dp),

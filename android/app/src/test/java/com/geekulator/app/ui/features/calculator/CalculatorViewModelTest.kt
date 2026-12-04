@@ -809,6 +809,14 @@ class CalculatorViewModelTest {
 
         val repeatLater = repo.recordHistory("2+2", "4")
         assertEquals(3, repeatLater.size)
+
+        // Pin one item and clear history -> pinned item must remain
+        val pinnedId = repeatLater.first().id
+        repo.setHistoryItemPinned(pinnedId, true)
+        repo.clearHistory()
+        val afterClear = repo.recordHistory("5+5", "10")
+        assertEquals(2, afterClear.size)
+        assertTrue(afterClear.any { it.id == pinnedId && it.isPinned })
     }
 
     class MainDispatcherRule(

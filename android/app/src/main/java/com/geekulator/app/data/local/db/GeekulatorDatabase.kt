@@ -73,6 +73,9 @@ interface CalculationHistoryDao {
     @Query("UPDATE calculation_history SET isPinned = :isPinned WHERE id = :id")
     suspend fun setPinned(id: Long, isPinned: Boolean)
 
+    @Query("DELETE FROM calculation_history WHERE isPinned = 0")
+    suspend fun clearUnpinned()
+
     @Query("DELETE FROM calculation_history")
     suspend fun clearAll()
 }
