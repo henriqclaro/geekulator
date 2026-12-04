@@ -986,4 +986,10 @@
     <string name="settings_precision_digits_label">chiffres</string>
     <string name="cd_precision_decrease">Diminuer la précision</string>
     <string name="cd_precision_increase">Augmenter la précision</string>
+
+    <!-- Computer Modern (LaTeX) Font -->
+    <string name="settings_font_computer_modern">Computer Modern (LaTeX)</string>
+    <string name="settings_latex_font_formulas_title">Police LaTeX pour les formules</string>
+    <string name="settings_latex_font_formulas_subtitle">Afficher les équations 2D en Computer Modern quelle que soit la police de l\'application</string>
+    <string name="settings_latex_font_formulas_disabled_subtitle">Déjà active car Computer Modern est la police générale de l\'application</string>
 </resources>

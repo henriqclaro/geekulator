@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
                     onToggleShowUndoRedoButtons = calculatorViewModel::onSetShowUndoRedoButtons,
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onToggleShowFormulaLatexCopyButton = calculatorViewModel::onSetShowFormulaLatexCopyButton,
+                    onToggleUseLatexFontForFormulas = calculatorViewModel::onSetUseLatexFontForFormulas,
                     onSelectDisplayPrecision = calculatorViewModel::onSetDisplayPrecision,
                     onToggleKeepScreenOn = calculatorViewModel::onSetKeepScreenOn,
                     onSelectFontFamily = { font ->

@@ -155,6 +155,7 @@ fun SettingsBottomSheet(
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
+    onToggleUseLatexFontForFormulas: (Boolean) -> Unit = {},
     onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
@@ -360,11 +361,11 @@ fun SettingsBottomSheet(
             SectionHeading(title = stringResource(R.string.settings_section_appearance_typography))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 4),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 4)),
+                    .clip(ExpressiveShapeDefaults.byIndex(index = 0, size = 5)),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Always-visible collapsible header showing active palette swatch & summary
@@ -725,9 +726,9 @@ fun SettingsBottomSheet(
                 }
             }
 
-                // Card 1 of 4 in Appearance & Typography: Key Corner Roundness Slider
+                // Card 1 of 5 in Appearance & Typography: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -760,12 +761,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 4 in Appearance & Typography: Tonal Key Outlines toggle
+                // Card 2 of 5 in Appearance & Typography: Tonal Key Outlines toggle
                 ExpressivePreferenceSwitchCard(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -774,13 +775,14 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 4 in Appearance & Typography (Last): App Font Picker Dropdown
+                // Card 3 of 5 in Appearance & Typography: App Font Picker Dropdown
                 val fontOptions = listOf(
                     AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
                     AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
                     AppFontFamily.GOOGLE_SANS to stringResource(R.string.settings_font_google_sans),
                     AppFontFamily.GOOGLE_SANS_TEXT to stringResource(R.string.settings_font_google_sans_text),
                     AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
+                    AppFontFamily.COMPUTER_MODERN to stringResource(R.string.settings_font_computer_modern),
                     AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
                 )
                 val activeFontLabel = fontOptions
@@ -789,11 +791,11 @@ fun SettingsBottomSheet(
                     ?: stringResource(R.string.settings_font_inter)
 
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ExpressiveShapeDefaults.byIndex(index = 3, size = 4)),
+                        .clip(ExpressiveShapeDefaults.byIndex(index = 3, size = 5)),
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -940,6 +942,27 @@ fun SettingsBottomSheet(
                         }
                     }
                 }
+                // Card 4 of 5 in Appearance & Typography: Use Computer Modern (LaTeX) font for formulas
+                val isGlobalLatexFont = themePreferences.fontFamily == AppFontFamily.COMPUTER_MODERN
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_latex_font_formulas_title),
+                    subtitle = stringResource(
+                        if (isGlobalLatexFont) {
+                            R.string.settings_latex_font_formulas_disabled_subtitle
+                        } else {
+                            R.string.settings_latex_font_formulas_subtitle
+                        },
+                    ),
+                    checked = isGlobalLatexFont || themePreferences.useLatexFontForFormulas,
+                    enabled = !isGlobalLatexFont,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleUseLatexFontForFormulas(enabled)
+                    },
+                )
             }
 
             // Section 2: Interaction & Display
@@ -2371,14 +2394,21 @@ private fun ExpressivePreferenceSwitchCard(
     shape: RoundedCornerShape,
     onCheckedChange: (Boolean) -> Unit,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    enabled: Boolean = true,
 ) {
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.48f,
+        animationSpec = tween(180),
+        label = "switch_card_alpha",
+    )
     Surface(
         shape = shape,
         color = containerColor,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = contentAlpha }
             .clip(shape)
-            .clickable { onCheckedChange(!checked) },
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
     ) {
         Row(
             modifier = Modifier
@@ -2405,6 +2435,7 @@ private fun ExpressivePreferenceSwitchCard(
             }
             ExpressiveToggle(
                 checked = checked,
+                enabled = enabled,
                 onCheckedChange = onCheckedChange,
             )
         }

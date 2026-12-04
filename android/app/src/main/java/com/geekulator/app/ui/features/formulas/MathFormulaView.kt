@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -22,12 +24,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.MathVisualNode
 import com.geekulator.app.domain.model.MathVisualTree
+import com.geekulator.app.ui.theme.ComputerModernFontFamily
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
+
+private val LocalMathUseLatexFont = staticCompositionLocalOf { false }
 
 /**
  * Native Jetpack Compose 2D mathematical renderer driven by Rust's [MathVisualTree].
@@ -47,12 +55,21 @@ fun MathFormulaView(
     fontWeight: FontWeight = FontWeight.Medium,
     modifier: Modifier = Modifier,
 ) {
+    val prefs = LocalUserThemePreferences.current
+    val useLatexFont = prefs.useLatexFontForFormulas ||
+        prefs.fontFamily == AppFontFamily.COMPUTER_MODERN
+
     if (!tree.isNotEmpty) {
         Text(
             text = fallbackText,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = baseFontSize,
                 fontWeight = fontWeight,
+                fontFamily = if (useLatexFont) {
+                    ComputerModernFontFamily
+                } else {
+                    MaterialTheme.typography.titleLarge.fontFamily
+                },
             ),
             color = textColor,
             modifier = modifier,
@@ -60,18 +77,20 @@ fun MathFormulaView(
         return
     }
 
-    Box(modifier = modifier) {
-        RenderVisualNode(
-            tree = tree,
-            nodeIndex = tree.root,
-            fontSize = baseFontSize,
-            color = textColor,
-            lhsAccentColor = lhsAccentColor,
-            highlightLhs = highlightLhs,
-            fontWeight = fontWeight,
-            isRoot = true,
-            depth = 0,
-        )
+    CompositionLocalProvider(LocalMathUseLatexFont provides useLatexFont) {
+        Box(modifier = modifier) {
+            RenderVisualNode(
+                tree = tree,
+                nodeIndex = tree.root,
+                fontSize = baseFontSize,
+                color = textColor,
+                lhsAccentColor = lhsAccentColor,
+                highlightLhs = highlightLhs,
+                fontWeight = fontWeight,
+                isRoot = true,
+                depth = 0,
+            )
+        }
     }
 }
 
@@ -90,10 +109,16 @@ private fun RenderVisualNode(
     if (nodeIndex !in tree.nodes.indices || depth > 24) return
     val node = tree.nodes[nodeIndex]
     val minFontSize = 10.sp
+    val useLatexFont = LocalMathUseLatexFont.current
     val baseStyle = MaterialTheme.typography.bodyLarge.copy(
         fontSize = fontSize,
         lineHeight = (fontSize.value * 1.18f).sp,
         fontWeight = fontWeight,
+        fontFamily = if (useLatexFont) {
+            ComputerModernFontFamily
+        } else {
+            MaterialTheme.typography.bodyLarge.fontFamily
+        },
     )
 
     when (node) {
@@ -108,30 +133,41 @@ private fun RenderVisualNode(
         }
 
         is MathVisualNode.Identifier -> {
+            val identifierStyle = if (useLatexFont && node.base.any { it in 'a'..'z' || it in 'A'..'Z' }) {
+                baseStyle.copy(fontStyle = FontStyle.Italic)
+            } else {
+                baseStyle
+            }
             if (node.subscript.isNullOrEmpty()) {
                 Text(
                     text = node.base,
-                    style = baseStyle,
+                    style = identifierStyle,
                     color = color,
                     maxLines = 1,
                     softWrap = false,
                 )
             } else {
                 val subSize = (fontSize.value * 0.64f).coerceAtLeast(minFontSize.value).sp
+                val subStyle = baseStyle.copy(
+                    fontSize = subSize,
+                    lineHeight = (subSize.value * 1.05f).sp,
+                    fontStyle = if (useLatexFont && node.subscript.all { it in 'a'..'z' || it in 'A'..'Z' }) {
+                        FontStyle.Italic
+                    } else {
+                        FontStyle.Normal
+                    },
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = node.base,
-                        style = baseStyle,
+                        style = identifierStyle,
                         color = color,
                         maxLines = 1,
                         softWrap = false,
                     )
                     Text(
                         text = node.subscript,
-                        style = baseStyle.copy(
-                            fontSize = subSize,
-                            lineHeight = (subSize.value * 1.05f).sp,
-                        ),
+                        style = subStyle,
                         color = color.copy(alpha = 0.90f),
                         maxLines = 1,
                         softWrap = false,

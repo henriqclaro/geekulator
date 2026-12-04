@@ -986,4 +986,10 @@
     <string name="settings_precision_digits_label">Ziffern</string>
     <string name="cd_precision_decrease">Genauigkeit verringern</string>
     <string name="cd_precision_increase">Genauigkeit erhöhen</string>
+
+    <!-- Computer Modern (LaTeX) Font -->
+    <string name="settings_font_computer_modern">Computer Modern (LaTeX)</string>
+    <string name="settings_latex_font_formulas_title">LaTeX-Schrift für Formeln</string>
+    <string name="settings_latex_font_formulas_subtitle">2D-Gleichungen unabhängig von der App-Schrift in Computer Modern darstellen</string>
+    <string name="settings_latex_font_formulas_disabled_subtitle">Bereits aktiv, da Computer Modern als App-Schrift ausgewählt ist</string>
 </resources>

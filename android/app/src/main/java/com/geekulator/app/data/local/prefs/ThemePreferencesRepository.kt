@@ -79,6 +79,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setShowFormulaLatexCopyButton(enabled: Boolean)
 
+    suspend fun setUseLatexFontForFormulas(enabled: Boolean)
+
     suspend fun setDisplayPrecision(config: DisplayPrecisionConfig)
 
     suspend fun setKeepScreenOn(enabled: Boolean)
@@ -170,6 +172,7 @@ class DataStoreThemePreferencesRepository(
                 val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
                 val showFormulaLatexCopyButton = prefs[KEY_SHOW_FORMULA_LATEX_COPY] ?: false
+                val useLatexFontForFormulas = prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] ?: false
                 val displayPrecision = DisplayPrecisionConfig.fromStorageString(
                     prefs[KEY_DISPLAY_PRECISION],
                 )
@@ -216,6 +219,7 @@ class DataStoreThemePreferencesRepository(
                     showUndoRedoButtons = showUndoRedoButtons,
                     showCopyPasteButtons = showCopyPasteButtons,
                     showFormulaLatexCopyButton = showFormulaLatexCopyButton,
+                    useLatexFontForFormulas = useLatexFontForFormulas,
                 )
             }
 
@@ -319,6 +323,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_SHOW_FORMULA_LATEX_COPY] = enabled }
     }
 
+    override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] = enabled }
+    }
+
     override suspend fun setDisplayPrecision(config: DisplayPrecisionConfig) {
         dataStore.edit { prefs -> prefs[KEY_DISPLAY_PRECISION] = config.toStorageString() }
     }
@@ -369,6 +377,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_UNDO_REDO = booleanPreferencesKey("show_undo_redo_buttons")
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
         val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
+        val KEY_USE_LATEX_FONT_FOR_FORMULAS = booleanPreferencesKey("use_latex_font_for_formulas")
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
@@ -473,6 +482,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setShowFormulaLatexCopyButton(enabled: Boolean) {
         state.update { it.copy(showFormulaLatexCopyButton = enabled) }
+    }
+
+    override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {
+        state.update { it.copy(useLatexFontForFormulas = enabled) }
     }
 
     override suspend fun setDisplayPrecision(config: DisplayPrecisionConfig) {

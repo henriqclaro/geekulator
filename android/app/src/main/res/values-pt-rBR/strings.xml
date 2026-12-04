@@ -986,4 +986,10 @@
     <string name="settings_precision_digits_label">dígitos</string>
     <string name="cd_precision_decrease">Diminuir precisão</string>
     <string name="cd_precision_increase">Aumentar precisão</string>
+
+    <!-- Computer Modern (LaTeX) Font -->
+    <string name="settings_font_computer_modern">Computer Modern (LaTeX)</string>
+    <string name="settings_latex_font_formulas_title">Fonte LaTeX nas fórmulas</string>
+    <string name="settings_latex_font_formulas_subtitle">Renderizar equações 2D com Computer Modern independentemente da fonte do app</string>
+    <string name="settings_latex_font_formulas_disabled_subtitle">Já ativa pois Computer Modern está selecionada como fonte geral do app</string>
 </resources>

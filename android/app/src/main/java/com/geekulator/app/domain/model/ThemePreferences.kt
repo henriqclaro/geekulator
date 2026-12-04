@@ -104,6 +104,7 @@ enum class AppFontFamily {
     GOOGLE_SANS,
     GOOGLE_SANS_TEXT,
     GOOGLE_SANS_FLEX,
+    COMPUTER_MODERN,
     DEVICE_DEFAULT,
 }
 
@@ -144,6 +145,7 @@ data class UserThemePreferences(
     val showUndoRedoButtons: Boolean = true,
     val showCopyPasteButtons: Boolean = false,
     val showFormulaLatexCopyButton: Boolean = false,
+    val useLatexFontForFormulas: Boolean = false,
     val fontFamily: AppFontFamily = AppFontFamily.INTER,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,

@@ -1776,6 +1776,13 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetUseLatexFontForFormulas(enabled: Boolean) {
+        _themePreferences.update { it.copy(useLatexFontForFormulas = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setUseLatexFontForFormulas(enabled)
+        }
+    }
+
     fun onSetDisplayPrecision(config: DisplayPrecisionConfig) {
         val clamped = config.copy(
             digits = config.digits.coerceIn(

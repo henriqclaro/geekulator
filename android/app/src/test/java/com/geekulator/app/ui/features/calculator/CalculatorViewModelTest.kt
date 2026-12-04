@@ -755,6 +755,16 @@ class CalculatorViewModelTest {
             com.geekulator.app.domain.model.AppFontFamily.GOOGLE_SANS_TEXT,
             viewModel.themePreferences.value.fontFamily,
         )
+
+        assertFalse(viewModel.themePreferences.value.useLatexFontForFormulas)
+        viewModel.onSetUseLatexFontForFormulas(true)
+        viewModel.onSetFontFamily(com.geekulator.app.domain.model.AppFontFamily.COMPUTER_MODERN)
+        scheduler.advanceUntilIdle()
+        assertTrue(viewModel.themePreferences.value.useLatexFontForFormulas)
+        assertEquals(
+            com.geekulator.app.domain.model.AppFontFamily.COMPUTER_MODERN,
+            viewModel.themePreferences.value.fontFamily,
+        )
     }
 
     class MainDispatcherRule(

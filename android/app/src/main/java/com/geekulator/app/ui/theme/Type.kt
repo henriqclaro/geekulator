@@ -4,6 +4,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
@@ -72,12 +73,27 @@ private val GoogleSansFlexRoundedFontFamily: FontFamily by lazy {
     )
 }
 
+val ComputerModernFontFamily: FontFamily by lazy {
+    // Authentic LaTeX Computer Modern Unicode (CMU Serif: Roman, Bold, Italic, BoldItalic)
+    FontFamily(
+        Font(resId = R.font.cmu_serif_regular, weight = FontWeight.Normal, style = FontStyle.Normal),
+        Font(resId = R.font.cmu_serif_regular, weight = FontWeight.Medium, style = FontStyle.Normal),
+        Font(resId = R.font.cmu_serif_bold, weight = FontWeight.SemiBold, style = FontStyle.Normal),
+        Font(resId = R.font.cmu_serif_bold, weight = FontWeight.Bold, style = FontStyle.Normal),
+        Font(resId = R.font.cmu_serif_italic, weight = FontWeight.Normal, style = FontStyle.Italic),
+        Font(resId = R.font.cmu_serif_italic, weight = FontWeight.Medium, style = FontStyle.Italic),
+        Font(resId = R.font.cmu_serif_bold_italic, weight = FontWeight.SemiBold, style = FontStyle.Italic),
+        Font(resId = R.font.cmu_serif_bold_italic, weight = FontWeight.Bold, style = FontStyle.Italic),
+    )
+}
+
 fun resolveAppFontFamily(appFont: AppFontFamily): FontFamily = when (appFont) {
     AppFontFamily.INTER -> InterFontFamily
     AppFontFamily.RUBIK -> RubikFontFamily
     AppFontFamily.GOOGLE_SANS -> GoogleSansFontFamily
     AppFontFamily.GOOGLE_SANS_TEXT -> GoogleSansTextFontFamily
     AppFontFamily.GOOGLE_SANS_FLEX -> GoogleSansFlexRoundedFontFamily
+    AppFontFamily.COMPUTER_MODERN -> ComputerModernFontFamily
     AppFontFamily.DEVICE_DEFAULT -> FontFamily.Default
 }
 
