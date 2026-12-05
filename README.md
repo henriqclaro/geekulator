@@ -54,7 +54,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | Workspace | Core Capabilities |
 | :--- | :--- |
 | **Expression** | Arbitrary-precision scientific, complex, symbolic CAS, calculus, unit-aware, and logical/identity evaluation with a `5×5` invariant-core keypad and interactive history drawer. |
-| **Graphing 2D** | Multi-function adaptive 2D plotting with pan/pinch zoom, vertical asymptote handling, root/extrema/intersection detection, and direct `Plot 2D` transfer from symbolic results. |
+| **Graphing 2D** | Multi-function adaptive 2D plotting with pan/pinch & double-tap zoom, numeric & `π`-multiple axis tick labels, long-press **Trace** mode with magnetic snap, per-curve visibility/color/dash styling, interactive **Viewport & Presets** sheet (`Standard`, `Trig`, `1:1 Square`, `Auto-fit Y`), asymptote handling, root/extrema/intersection detection, and direct `Plot 2D` transfer from symbolic results. |
 | **Matrix** | Tabular matrix editor supporting determinant (`det`), inverse (`inv`), transpose, trace, `rank`, reduced row echelon form (`rref`), eigenvalues, and arbitrary-precision arithmetic. |
 | **Statistics** | Editable X/Y dataset table with 1D/2D paste import, formatted summary copy, descriptive statistics, multi-model regressions (linear, polynomial, exponential, log, power with R²), and probability distributions. |
 | **Unit Converter** | Bidirectional 1-to-1 conversion and simultaneous all-units comparison across **16 physical and digital categories** (SI/IEC storage, data rates, affine temperatures, reciprocal fuel economy, and more) with unit-aware search. |
@@ -66,7 +66,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 ## Key Features
 
 ### Scientific, Symbolic & Logical Engine
-- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with fine-grained display precision (`Auto` or `1`–`12` digits via an accelerated hold-to-repeat stepper), single-line horizontally scrollable results (showing up to 14 decimals in live preview / 12 in committed results with an animated `…` indicator for extra digits), and progressive result disclosure (**Standard**, **Exact Fraction**, **Scientific**, **Engineering**, **Prime Factors**, and **Polar Form**).
+- **Arbitrary-Precision Arithmetic:** exact rationals and high-precision decimals powered by `dashu`, with fine-grained display precision (`Auto` or `1`–`12` digits via an accelerated hold-to-repeat stepper), single-line horizontally scrollable input and results (showing up to 14 decimals in live preview / 12 in committed results with animated `…` overflow indicators on both ends), and progressive result disclosure (**Standard**, **Exact Fraction**, **Round/Ceil/Floor**, **Scientific**, **Engineering**, **Prime Factors**, and **Polar Form**).
 - **Natural Inline Math Syntax:** implicit multiplication, superscript/caret powers (`cos²(x)`, `cos^2(x)`), symbolic and point derivatives (`d/dx(...)`), definite and indefinite integrals (`∫(a, b) ... dx`, `∫ ... dx` with `+ C`), summations (`∑`), products (`∏`), equation solving (`solve(...)`), combinatorics and number theory (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Logic, Relations & Identity Verification:** relational operators (`==`, `!=`, `<`, `<=`, `>`, `>=`), chained inequalities (`0 < x <= 10`), boolean connectives (`and`, `or`, `xor`, `not`), `if(...)`, and symbolic verification of algebraic, trigonometric, hyperbolic, exponential, and logarithmic identities (e.g., `cosh(x) + senh(x) == e^x`).
 - **Resource Guardrails & Cooperative Cancellation:** every evaluation runs off the main thread with hard AST/bit-length/step budgets and instant cooperative cancellation (`CancellationToken`) on new keystrokes.
@@ -84,7 +84,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | **`Log` (Logic)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Three-Way Input Parity:** tap primary glyphs, swipe up for secondary glyphs, or long-press for Gboard-style drag-to-select variant popups; dedicated visual composers for integrals, derivatives, and series; searchable `...` symbol catalog with runnable examples.
-- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons on the display, long-press paste, automatic consecutive-duplicate history filtering, and a pull-down interactive History drawer supporting **pin-to-top**, **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
+- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons, a one-tap **Send Result to Input (`↑`)** button (preserving active dropdown transformations and symbolic outputs), long-press paste, automatic consecutive-duplicate history filtering, and a pull-down interactive History drawer supporting **pin-to-top** (preserved when clearing history), **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
 
 <details>
 <summary><strong>Natural Inline Syntax Examples</strong></summary>
@@ -117,6 +117,7 @@ nCr(10; 3)
 - **5 Languages:** English, Português (Brasil), Español, Français, and Deutsch — switching live without Activity recreation flicker.
 - **Session Backup (JSON):** export and import variables, saved functions, angle mode, and pinned calculation history locally via Android's Storage Access Framework.
 - **Configurable Workspace:** reorder or toggle keypad modes and navigation tabs, toggle **Keep Screen On** (`FLAG_KEEP_SCREEN_ON`) for study or lab sessions, and configure decimal separators, multiplication sign (`×` vs `*`), and percentage behavior (`Relative` vs `Literal`).
+- **In-App GitHub Updater & Adaptive Icon:** minimalist `2×2` adaptive launcher icon with native **Material You** monochrome theming (and Classic Cobalt Blue fallback), plus an **About & Updates** section in Settings with direct GitHub link and automatic GitHub Releases update checker (verified APK caching that resumes seamlessly after install-permission prompts, with automatic post-install APK cleanup).
 
 ---
 
@@ -162,7 +163,10 @@ geekulator/
 │   └── readme/            # Light/dark adaptive SVG banners
 ├── scripts/
 │   ├── build-rust-android.sh           # cargo-ndk + uniffi-bindgen automation
-│   ├── bump-version.sh                 # Centralized SemVer bumper (Android + Cargo)
+│   ├── bump-version.sh                 # Centralized SemVer bumper (Android + Cargo + READMEs)
+│   ├── sync-readme-version.sh          # Synchronizes/checks README version badges
+│   ├── build-release-apk.sh            # Signed production release APK + SHA-256 generator
+│   ├── publish-github-release.sh       # Semi-automated GitHub Release publisher (draft by default)
 │   └── install-release-debug-signed.sh # Minified release build, sign & ADB install
 ├── version.properties     # Single Source of Truth for app version
 ├── AGENTS.md              # Engineering guardrails, DoD & Git workflow

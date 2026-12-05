@@ -54,7 +54,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | Aba | Principais Recursos |
 | :--- | :--- |
 | **Expressões** | Avaliação científica, complexa, simbólica (CAS), cálculo, unidades inline e validação lógica/identidades em precisão arbitrária, com teclado contextual `5×5` e histórico interativo. |
-| **Gráficos 2D** | Plotagem adaptativa de múltiplas funções com pan/zoom por gestos, detecção de assíntotas verticais, raízes, extremos e interseções, além de envio direto (`Plot 2D`) de resultados simbólicos. |
+| **Gráficos 2D** | Plotagem adaptativa de múltiplas funções com pan/pinch e zoom por duplo toque, rótulos numéricos e em múltiplos de `π` nos eixos, modo **Trace** por toque longo com snap magnético, visibilidade/cor/estilo de traço por curva, painel de **Intervalo e Predefinições** (`Padrão`, `Trig`, `1:1`, `Auto-ajustar Y`), detecção de assíntotas, raízes, extremos e interseções, e envio direto (`Plot 2D`) de resultados simbólicos. |
 | **Matrizes** | Editor tabular para determinante (`det`), inversa (`inv`), transposta, traço, posto (`rank`), forma escalonada reduzida (`rref`), autovalores e aritmética matricial em precisão arbitrária. |
 | **Estatística** | Tabela X/Y editável com importação rápida 1D/2D por colagem, cópia do resumo formatado, estatísticas descritivas, regressões (linear, polinomial, exponencial, logarítmica e potência com R²) e distribuições de probabilidade. |
 | **Conversor** | Conversão bidirecional 1-para-1 e comparação simultânea de todas as unidades em **16 categorias** físicas e digitais (armazenamento SI/IEC, taxas de dados, temperatura afim, consumo recíproco, etc.) com busca por unidade. |
@@ -66,7 +66,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 ## Funcionalidades Principais
 
 ### Motor Científico, Simbólico e Lógico
-- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com controle fino de precisão (`Auto` ou `1`–`12` dígitos com stepper acelerado ao segurar), resultados em linha única com rolagem horizontal (até 14 casas no preview e 12 no resultado final, com indicador `"…"` animado para casas extras) e divulgação progressiva (**Padrão**, **Fração Exata**, **Científica**, **Engenharia**, **Fatores Primos** e **Forma Polar**).
+- **Aritmética de Precisão Arbitrária:** frações racionais exatas e decimais de alta precisão via `dashu`, com controle fino de precisão (`Auto` ou `1`–`12` dígitos com stepper acelerado ao segurar), input e resultados em linha única com rolagem horizontal (até 14 casas no preview e 12 no resultado final, com indicadores `"…"` animados nas extremidades) e divulgação progressiva (**Padrão**, **Fração Exata**, **Arredondar/Teto/Piso**, **Científica**, **Engenharia**, **Fatores Primos** e **Forma Polar**).
 - **Notação Matemática Natural em Linha:** multiplicação implícita, potências com sobrescrito ou circunflexo (`cos²(x)`, `cos^2(x)`), derivadas simbólicas e pontuais (`d/dx(...)`), integrais definidas e indefinidas (`∫(a, b) ... dx`, `∫ ... dx` com `+ C`), somatórios (`∑`), produtórios (`∏`), resolução de equações (`solve(...)`), combinatória e teoria dos números (`nCr`, `nPr`, `gcd`/`mdc`, `lcm`/`mmc`, `mod`, `floor`, `ceil`, `round`, `sign`, `log2`, `log(x; base)`).
 - **Lógica, Relações e Validação de Identidades:** operadores relacionais (`==`, `!=`, `<`, `<=`, `>`, `>=`), desigualdades encadeadas (`0 < x <= 10`), conectivos booleanos (`and`, `or`, `xor`, `not`), condicional `if(...)` e verificação simbólica de identidades algébricas, trigonométricas, hiperbólicas, exponenciais e logarítmicas (como `cosh(x) + senh(x) == e^x`).
 - **Segurança de Recursos e Cancelamento Cooperativo:** toda avaliação roda fora da thread principal com limites rígidos de profundidade/bits/passos e cancelamento cooperativo instantâneo (`CancellationToken`) a cada nova tecla digitada.
@@ -84,7 +84,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | **`Log` (Lógico)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Paridade de Entrada em Três Vias:** toque simples nos glifos principais, deslize para cima nos atalhos secundários ou toque longo para popups estilo Gboard com seleção por arraste; compositores visuais dedicados para integrais, derivadas e séries; catálogo pesquisável (`...`) com exemplos executáveis.
-- **Visor e Histórico Interativo:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar no visor, colagem por clique longo, prevenção automática de duplicatas consecutivas e gaveta de histórico com **fixação no topo**, **deslize para a esquerda para remover**, **deslize para a direita para inserir o resultado** e **toque para escolher entre reutilizar a expressão ou inserir o resultado**.
+- **Visor e Histórico Interativo:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar, botão rápido **Enviar resultado para o input (`↑`)** (respeitando transformações do dropdown e expressões simbólicas), colagem por clique longo, prevenção automática de duplicatas consecutivas e gaveta de histórico com **fixação no topo** (preservada ao limpar o histórico), **deslize para a esquerda para remover**, **deslize para a direita para inserir o resultado** e **toque para escolher entre reutilizar a expressão ou inserir o resultado**.
 
 <details>
 <summary><strong>Exemplos de Sintaxe Natural em Linha</strong></summary>
@@ -117,6 +117,7 @@ nCr(10; 3)
 - **5 Idiomas:** Português (Brasil), Inglês, Espanhol, Francês e Alemão — com troca instantânea sem recriação brusca da janela.
 - **Backup da Sessão (JSON):** exportação e importação local de variáveis, funções salvas, modo angular e histórico com itens fixados via Storage Access Framework.
 - **Espaço Configurável:** reordene ou ative/desative modos do teclado e abas de navegação, ative **Manter tela ligada** (`FLAG_KEEP_SCREEN_ON`) para estudos ou laboratório e ajuste separador decimal, sinal de multiplicação (`×` vs `*`) e comportamento da porcentagem (`Relativa` vs `Literal`).
+- **Atualizador via GitHub e Ícone Adaptativo:** ícone adaptativo minimalista `2×2` com suporte nativo ao tema monocromático **Material You** (e fallback em Azul Cobalto Clássico), além da seção **Sobre e Atualizações** nas Configurações com link direto para o GitHub e verificador/instalador automático de releases (com cache verificado que evita download duplicado ao conceder permissão e limpeza automática do APK após a instalação).
 
 ---
 
@@ -162,7 +163,10 @@ geekulator/
 │   └── readme/            # Banners vetoriais SVG adaptativos (claro/escuro)
 ├── scripts/
 │   ├── build-rust-android.sh           # Compilação cargo-ndk + geração de bindings UniFFI
-│   ├── bump-version.sh                 # Sincronização centralizada de versão SemVer
+│   ├── bump-version.sh                 # Sincronização centralizada de versão SemVer (Android + Cargo + READMEs)
+│   ├── sync-readme-version.sh          # Sincroniza/valida badges de versão nos READMEs
+│   ├── build-release-apk.sh            # Gera APK oficial assinado + checksum SHA-256
+│   ├── publish-github-release.sh       # Publicador semi-automático no GitHub (rascunho por padrão)
 │   └── install-release-debug-signed.sh # Build release minificado, assinatura e instalação
 ├── version.properties     # Fonte única de verdade da versão (Android + Cargo)
 ├── AGENTS.md              # Diretrizes de arquitetura, qualidade e fluxo de trabalho
