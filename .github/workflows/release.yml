@@ -1,9 +1,6 @@
 name: Release APK
 
 on:
-  push:
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
 
 permissions:
@@ -41,10 +38,11 @@ jobs:
         run: |
           ./scripts/build-release-apk.sh
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release (Draft)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
           generate_release_notes: true
           files: |
             android/app/build/outputs/apk/release/geekulator-v*.apk
