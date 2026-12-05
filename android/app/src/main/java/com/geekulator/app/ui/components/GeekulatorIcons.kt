@@ -812,6 +812,110 @@ object GeekulatorIcons {
             }
         }.build()
     }
+    val GitHub: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "GitHub",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = SolidColor(Color.White),
+                pathFillType = PathFillType.EvenOdd,
+            ) {
+                moveTo(12f, 2.2f)
+                curveTo(6.48f, 2.2f, 2f, 6.68f, 2f, 12.2f)
+                curveTo(2f, 16.62f, 4.87f, 20.37f, 8.84f, 21.7f)
+                curveTo(9.34f, 21.79f, 9.52f, 21.48f, 9.52f, 21.22f)
+                curveTo(9.52f, 20.98f, 9.51f, 20.19f, 9.51f, 19.35f)
+                curveTo(7f, 19.81f, 6.35f, 18.74f, 6.15f, 18.18f)
+                curveTo(6.04f, 17.89f, 5.55f, 17f, 5.13f, 16.76f)
+                curveTo(4.78f, 16.57f, 4.28f, 16.11f, 5.12f, 16.1f)
+                curveTo(5.91f, 16.09f, 6.47f, 16.82f, 6.66f, 17.13f)
+                curveTo(7.56f, 18.64f, 9f, 18.21f, 9.57f, 17.95f)
+                curveTo(9.66f, 17.3f, 9.92f, 16.86f, 10.21f, 16.61f)
+                curveTo(7.99f, 16.36f, 5.66f, 15.5f, 5.66f, 11.67f)
+                curveTo(5.66f, 10.58f, 6.05f, 9.68f, 6.69f, 8.98f)
+                curveTo(6.59f, 8.73f, 6.24f, 7.7f, 6.79f, 6.32f)
+                curveTo(6.79f, 6.32f, 7.63f, 6.05f, 9.54f, 7.34f)
+                curveTo(10.34f, 7.12f, 11.19f, 7.01f, 12.04f, 7.01f)
+                curveTo(12.89f, 7.01f, 13.74f, 7.12f, 14.54f, 7.34f)
+                curveTo(16.45f, 6.04f, 17.29f, 6.32f, 17.29f, 6.32f)
+                curveTo(17.84f, 7.7f, 17.49f, 8.73f, 17.39f, 8.98f)
+                curveTo(18.03f, 9.68f, 18.42f, 10.57f, 18.42f, 11.67f)
+                curveTo(18.42f, 15.51f, 16.08f, 16.36f, 13.85f, 16.61f)
+                curveTo(14.21f, 16.92f, 14.53f, 17.52f, 14.53f, 18.46f)
+                curveTo(14.53f, 19.8f, 14.52f, 20.88f, 14.52f, 21.22f)
+                curveTo(14.52f, 21.48f, 14.7f, 21.8f, 15.2f, 21.7f)
+                curveTo(19.15f, 20.37f, 22f, 16.61f, 22f, 12.2f)
+                curveTo(22f, 6.68f, 17.52f, 2.2f, 12f, 2.2f)
+                close()
+            }
+        }.build()
+    }
+
+    val OpenInNew: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "OpenInNew",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(14f, 4f)
+                lineTo(20f, 4f)
+                lineTo(20f, 10f)
+                moveTo(20f, 4f)
+                lineTo(10f, 14f)
+                moveTo(18f, 13f)
+                lineTo(18f, 18.5f)
+                curveTo(18f, 19.3f, 17.3f, 20f, 16.5f, 20f)
+                lineTo(5.5f, 20f)
+                curveTo(4.7f, 20f, 4f, 19.3f, 4f, 18.5f)
+                lineTo(4f, 7.5f)
+                curveTo(4f, 6.7f, 4.7f, 6f, 5.5f, 6f)
+                lineTo(11f, 6f)
+            }
+        }.build()
+    }
+
+    val SystemUpdate: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SystemUpdate",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 4f)
+                lineTo(12f, 15f)
+                moveTo(8f, 11.5f)
+                lineTo(12f, 15.5f)
+                lineTo(16f, 11.5f)
+                moveTo(4.5f, 16.5f)
+                lineTo(4.5f, 18.5f)
+                curveTo(4.5f, 19.3f, 5.2f, 20f, 6f, 20f)
+                lineTo(18f, 20f)
+                curveTo(18.8f, 20f, 19.5f, 19.3f, 19.5f, 18.5f)
+                lineTo(19.5f, 16.5f)
+            }
+        }.build()
+    }
 }
 
 /**

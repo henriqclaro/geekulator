@@ -9,7 +9,10 @@ import com.geekulator.app.data.local.prefs.DataStoreThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.InMemoryConverterPreferencesRepository
 import com.geekulator.app.data.local.prefs.InMemoryThemePreferencesRepository
 import com.geekulator.app.data.local.prefs.ThemePreferencesRepository
+import com.geekulator.app.data.repository.AppUpdateRepository
+import com.geekulator.app.data.repository.GitHubAppUpdateRepository
 import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
+import com.geekulator.app.data.repository.NoOpAppUpdateRepository
 import com.geekulator.app.data.repository.RoomSessionPersistenceRepository
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
@@ -26,6 +29,7 @@ interface AppContainer {
     val themePreferencesRepository: ThemePreferencesRepository
     val converterPreferencesRepository: ConverterPreferencesRepository
     val sessionPersistenceRepository: SessionPersistenceRepository
+    val appUpdateRepository: AppUpdateRepository
     val registeredFeatures: List<CalculatorFeaturePlugin>
 }
 
@@ -68,6 +72,14 @@ class DefaultAppContainer(
             )
         } else {
             InMemorySessionPersistenceRepository()
+        }
+    }
+
+    override val appUpdateRepository: AppUpdateRepository by lazy {
+        if (context != null) {
+            GitHubAppUpdateRepository(cacheRootDir = context.applicationContext.cacheDir)
+        } else {
+            NoOpAppUpdateRepository()
         }
     }
 

@@ -1020,4 +1020,24 @@
     <string name="action_round">Runden (⌊x⌉)</string>
     <string name="action_ceil">Aufrunden (⌈x⌉)</string>
     <string name="action_floor">Abrunden (⌊x⌋)</string>
+    <string name="settings_section_about_updates">Info &amp; Updates</string>
+    <string name="settings_github_title">GitHub-Repository</string>
+    <string name="settings_github_subtitle">Quellcode, Releases und Fehlerberichte</string>
+    <string name="settings_updates_title">App-Updates</string>
+    <string name="settings_updates_check_button">Nach Updates suchen</string>
+    <string name="settings_updates_checking">Neuestes Release wird geprüft…</string>
+    <string name="settings_updates_up_to_date">Du bist auf dem neuesten Stand (v%1$s)</string>
+    <string name="settings_updates_available_title">Update verfügbar: v%1$s</string>
+    <string name="settings_updates_download_install">Herunterladen &amp; installieren</string>
+    <string name="settings_updates_install_ready">Heruntergeladene APK installieren</string>
+    <string name="settings_updates_downloading">Update wird heruntergeladen… %1$d%%</string>
+    <string name="settings_updates_downloading_indeterminate">Update wird heruntergeladen…</string>
+    <string name="settings_updates_cancel">Abbrechen</string>
+    <string name="settings_updates_permission_required">Erlaube die Installation unbekannter Apps zum Fortfahren</string>
+    <string name="settings_updates_retry">Erneut versuchen</string>
+    <string name="settings_updates_error_network">GitHub nicht erreichbar. Prüfe deine Internetverbindung.</string>
+    <string name="settings_updates_error_no_release">Noch kein veröffentlichtes Release auf GitHub gefunden.</string>
+    <string name="settings_updates_error_no_apk">Das neueste Release enthält keine Android-APK.</string>
+    <string name="settings_updates_error_download">Download des Update-Pakets fehlgeschlagen.</string>
+    <string name="settings_updates_error_install">Android-Paketinstaller konnte nicht geöffnet werden.</string>
 </resources>

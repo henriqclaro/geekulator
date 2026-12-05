@@ -4,6 +4,7 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -50,7 +51,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +107,8 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.AppUpdateErrorKind
+import com.geekulator.app.domain.model.AppUpdateUiState
 import com.geekulator.app.domain.model.AppVersion
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
@@ -139,6 +144,7 @@ import com.geekulator.app.ui.theme.rememberCarouselViewportState
 import com.geekulator.app.ui.theme.resolveAppFontFamily
 import com.geekulator.app.ui.theme.swatchColorsForPalette
 import com.geekulator.app.ui.theme.verticalCarouselEdgeItem
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -183,6 +189,11 @@ fun SettingsBottomSheet(
     onReorderKeypadModes: (List<KeypadContext>) -> Unit = {},
     onToggleKeypadModeEnabled: (KeypadContext, Boolean) -> Unit = { _, _ -> },
     onResetDefaults: () -> Unit = {},
+    updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onOpenGitHub: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadOrInstallUpdate: () -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetScope = rememberCoroutineScope()
@@ -2262,6 +2273,355 @@ fun SettingsBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(text = stringResource(R.string.settings_backup_import))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 6: About & Updates (GitHub + Self-Updater)
+            SectionHeading(title = stringResource(R.string.settings_section_about_updates))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                // Card 1 of 2: GitHub Repository Link
+                val githubCardShape = ExpressiveShapeDefaults.byIndex(index = 0, size = 2)
+                Surface(
+                    shape = githubCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(githubCardShape)
+                        .clickable {
+                            if (themePreferences.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenGitHub()
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        ExpressiveIconBadge(
+                            icon = GeekulatorIcons.GitHub,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_github_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_github_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = GeekulatorIcons.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                // Card 2 of 2: GitHub Releases Self-Updater
+                val updatesCardShape = ExpressiveShapeDefaults.byIndex(index = 1, size = 2)
+                Surface(
+                    shape = updatesCardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ExpressiveIconBadge(
+                                icon = GeekulatorIcons.SystemUpdate,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_updates_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = AppVersion.current.displayTag,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        AnimatedContent(
+                            targetState = updateUiState,
+                            transitionSpec = {
+                                (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
+                                    .using(SizeTransform(clip = false))
+                            },
+                            label = "settings_update_state",
+                        ) { state ->
+                            when (state) {
+                                AppUpdateUiState.Idle -> {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            if (themePreferences.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            onCheckForUpdates()
+                                        },
+                                        shape = PillShape,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(text = stringResource(R.string.settings_updates_check_button))
+                                    }
+                                }
+
+                                AppUpdateUiState.Checking -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_updates_checking),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(PillShape),
+                                        )
+                                    }
+                                }
+
+                                is AppUpdateUiState.UpToDate -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_updates_up_to_date,
+                                                state.currentVersion,
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        FilledTonalButton(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onCheckForUpdates()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(text = stringResource(R.string.settings_updates_check_button))
+                                        }
+                                    }
+                                }
+
+                                is AppUpdateUiState.UpdateAvailable -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_updates_available_title,
+                                                state.release.versionName,
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        if (state.release.releaseNotes.isNotBlank()) {
+                                            Text(
+                                                text = state.release.releaseNotes,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 4,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onDownloadOrInstallUpdate()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    if (state.alreadyDownloaded) {
+                                                        R.string.settings_updates_install_ready
+                                                    } else {
+                                                        R.string.settings_updates_download_install
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                is AppUpdateUiState.Downloading -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        val progressFraction = state.progressFraction
+                                        Text(
+                                            text = if (progressFraction != null) {
+                                                stringResource(
+                                                    R.string.settings_updates_downloading,
+                                                    (progressFraction * 100f).roundToInt(),
+                                                )
+                                            } else {
+                                                stringResource(R.string.settings_updates_downloading_indeterminate)
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        if (progressFraction != null) {
+                                            LinearProgressIndicator(
+                                                progress = { progressFraction },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(PillShape),
+                                            )
+                                        } else {
+                                            LinearProgressIndicator(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(PillShape),
+                                            )
+                                        }
+                                        FilledTonalButton(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onCancelUpdateDownload()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(text = stringResource(R.string.settings_updates_cancel))
+                                        }
+                                    }
+                                }
+
+                                is AppUpdateUiState.ReadyToInstall -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                R.string.settings_updates_available_title,
+                                                state.release.versionName,
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Button(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onDownloadOrInstallUpdate()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(text = stringResource(R.string.settings_updates_install_ready))
+                                        }
+                                    }
+                                }
+
+                                is AppUpdateUiState.AwaitingInstallPermission -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.settings_updates_permission_required),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Button(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onDownloadOrInstallUpdate()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(text = stringResource(R.string.settings_updates_install_ready))
+                                        }
+                                    }
+                                }
+
+                                is AppUpdateUiState.Error -> {
+                                    val errorMessage = when (state.kind) {
+                                        AppUpdateErrorKind.NETWORK ->
+                                            stringResource(R.string.settings_updates_error_network)
+                                        AppUpdateErrorKind.NO_RELEASE_FOUND ->
+                                            stringResource(R.string.settings_updates_error_no_release)
+                                        AppUpdateErrorKind.NO_APK_ASSET ->
+                                            stringResource(R.string.settings_updates_error_no_apk)
+                                        AppUpdateErrorKind.DOWNLOAD_FAILED ->
+                                            stringResource(R.string.settings_updates_error_download)
+                                        AppUpdateErrorKind.INSTALL_FAILED ->
+                                            stringResource(R.string.settings_updates_error_install)
+                                    }
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = errorMessage,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                        FilledTonalButton(
+                                            onClick = {
+                                                if (themePreferences.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                                onCheckForUpdates()
+                                            },
+                                            shape = PillShape,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(text = stringResource(R.string.settings_updates_retry))
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

@@ -1020,4 +1020,24 @@
     <string name="action_round">Round (⌊x⌉)</string>
     <string name="action_ceil">Ceil (⌈x⌉)</string>
     <string name="action_floor">Floor (⌊x⌋)</string>
+    <string name="settings_section_about_updates">About &amp; Updates</string>
+    <string name="settings_github_title">GitHub Repository</string>
+    <string name="settings_github_subtitle">Source code, releases, and issue tracker</string>
+    <string name="settings_updates_title">App Updates</string>
+    <string name="settings_updates_check_button">Check for updates</string>
+    <string name="settings_updates_checking">Checking latest release…</string>
+    <string name="settings_updates_up_to_date">You are up to date (v%1$s)</string>
+    <string name="settings_updates_available_title">Update available: v%1$s</string>
+    <string name="settings_updates_download_install">Download &amp; Install</string>
+    <string name="settings_updates_install_ready">Install downloaded APK</string>
+    <string name="settings_updates_downloading">Downloading update… %1$d%%</string>
+    <string name="settings_updates_downloading_indeterminate">Downloading update…</string>
+    <string name="settings_updates_cancel">Cancel</string>
+    <string name="settings_updates_permission_required">Allow installing unknown apps to continue installation</string>
+    <string name="settings_updates_retry">Try again</string>
+    <string name="settings_updates_error_network">Could not reach GitHub. Check your internet connection.</string>
+    <string name="settings_updates_error_no_release">No published release found on GitHub yet.</string>
+    <string name="settings_updates_error_no_apk">Latest release has no Android APK attached.</string>
+    <string name="settings_updates_error_download">Failed to download the update package.</string>
+    <string name="settings_updates_error_install">Could not open the Android package installer.</string>
 </resources>

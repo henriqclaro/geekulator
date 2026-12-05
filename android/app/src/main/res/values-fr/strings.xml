@@ -1020,4 +1020,24 @@
     <string name="action_round">Arrondir (⌊x⌉)</string>
     <string name="action_ceil">Plafond (⌈x⌉)</string>
     <string name="action_floor">Plancher (⌊x⌋)</string>
+    <string name="settings_section_about_updates">À propos et mises à jour</string>
+    <string name="settings_github_title">Dépôt GitHub</string>
+    <string name="settings_github_subtitle">Code source, versions et suivi des problèmes</string>
+    <string name="settings_updates_title">Mises à jour de l\'app</string>
+    <string name="settings_updates_check_button">Vérifier les mises à jour</string>
+    <string name="settings_updates_checking">Vérification de la dernière version…</string>
+    <string name="settings_updates_up_to_date">Vous êtes à jour (v%1$s)</string>
+    <string name="settings_updates_available_title">Mise à jour disponible : v%1$s</string>
+    <string name="settings_updates_download_install">Télécharger et installer</string>
+    <string name="settings_updates_install_ready">Installer l\'APK téléchargé</string>
+    <string name="settings_updates_downloading">Téléchargement… %1$d%%</string>
+    <string name="settings_updates_downloading_indeterminate">Téléchargement de la mise à jour…</string>
+    <string name="settings_updates_cancel">Annuler</string>
+    <string name="settings_updates_permission_required">Autorisez l\'installation d\'apps inconnues pour continuer</string>
+    <string name="settings_updates_retry">Réessayer</string>
+    <string name="settings_updates_error_network">Impossible de joindre GitHub. Vérifiez votre connexion.</string>
+    <string name="settings_updates_error_no_release">Aucune version publiée trouvée sur GitHub.</string>
+    <string name="settings_updates_error_no_apk">La dernière version ne contient aucun APK Android.</string>
+    <string name="settings_updates_error_download">Échec du téléchargement de la mise à jour.</string>
+    <string name="settings_updates_error_install">Impossible d\'ouvrir l\'installateur Android.</string>
 </resources>

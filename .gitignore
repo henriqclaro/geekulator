@@ -6,3 +6,9 @@
 .kotlin/
 .idea/
 .DS_Store
+
+# Release Signing Secrets (NEVER commit)
+*.jks
+*.keystore
+keystore.properties
+android/signing/

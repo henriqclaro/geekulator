@@ -75,6 +75,7 @@ import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.AppUpdateUiState
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.CalculatorFeaturePlugin
 import com.geekulator.app.domain.model.DefaultFeatureRegistry
@@ -195,6 +196,11 @@ fun CalculatorScreen(
     onReorderKeypadModes: (List<KeypadContext>) -> Unit = {},
     onToggleKeypadModeEnabled: (KeypadContext, Boolean) -> Unit = { _, _ -> },
     onResetThemeDefaults: () -> Unit = {},
+    updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onOpenGitHub: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onDownloadOrInstallUpdate: () -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
@@ -437,6 +443,11 @@ fun CalculatorScreen(
             onReorderKeypadModes = onReorderKeypadModes,
             onToggleKeypadModeEnabled = onToggleKeypadModeEnabled,
             onResetDefaults = onResetThemeDefaults,
+            updateUiState = updateUiState,
+            onOpenGitHub = onOpenGitHub,
+            onCheckForUpdates = onCheckForUpdates,
+            onDownloadOrInstallUpdate = onDownloadOrInstallUpdate,
+            onCancelUpdateDownload = onCancelUpdateDownload,
             onDismiss = { showSettingsSheet = false },
         )
     }

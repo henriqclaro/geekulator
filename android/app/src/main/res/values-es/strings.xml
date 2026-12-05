@@ -1020,4 +1020,24 @@
     <string name="action_round">Redondear (⌊x⌉)</string>
     <string name="action_ceil">Techo (⌈x⌉)</string>
     <string name="action_floor">Piso (⌊x⌋)</string>
+    <string name="settings_section_about_updates">Acerca de y Actualizaciones</string>
+    <string name="settings_github_title">Repositorio en GitHub</string>
+    <string name="settings_github_subtitle">Código fuente, lanzamientos y reporte de errores</string>
+    <string name="settings_updates_title">Actualizaciones de la app</string>
+    <string name="settings_updates_check_button">Buscar actualizaciones</string>
+    <string name="settings_updates_checking">Comprobando última versión…</string>
+    <string name="settings_updates_up_to_date">Tienes la última versión (v%1$s)</string>
+    <string name="settings_updates_available_title">Actualización disponible: v%1$s</string>
+    <string name="settings_updates_download_install">Descargar e instalar</string>
+    <string name="settings_updates_install_ready">Instalar APK descargado</string>
+    <string name="settings_updates_downloading">Descargando actualización… %1$d%%</string>
+    <string name="settings_updates_downloading_indeterminate">Descargando actualización…</string>
+    <string name="settings_updates_cancel">Cancelar</string>
+    <string name="settings_updates_permission_required">Permite instalar apps desconocidas para continuar</string>
+    <string name="settings_updates_retry">Reintentar</string>
+    <string name="settings_updates_error_network">No se pudo conectar a GitHub. Revisa tu conexión.</string>
+    <string name="settings_updates_error_no_release">No se encontró ningún lanzamiento publicado en GitHub.</string>
+    <string name="settings_updates_error_no_apk">El último lanzamiento no incluye un APK de Android.</string>
+    <string name="settings_updates_error_download">Error al descargar el paquete de actualización.</string>
+    <string name="settings_updates_error_install">No se pudo abrir el instalador de paquetes de Android.</string>
 </resources>

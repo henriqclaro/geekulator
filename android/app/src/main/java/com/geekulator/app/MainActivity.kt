@@ -1,7 +1,11 @@
 package com.geekulator.app
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
@@ -15,6 +19,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,11 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.FileProvider
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.geekulator.app.di.CalculatorViewModelFactory
 import com.geekulator.app.di.DefaultAppContainer
 import com.geekulator.app.domain.model.AppLanguageMode
+import com.geekulator.app.domain.model.GITHUB_REPO_URL
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.components.AppTransitionOverlayReason
 import com.geekulator.app.ui.components.FullscreenExpressiveLoadingOverlay
@@ -37,11 +47,14 @@ import com.geekulator.app.ui.features.calculator.CalculatorScreen
 import com.geekulator.app.ui.features.calculator.CalculatorUiState
 import com.geekulator.app.ui.features.calculator.CalculatorViewModel
 import com.geekulator.app.ui.features.formulas.FormulasCallbacks
+import com.geekulator.app.ui.features.updates.AppUpdateEffect
+import com.geekulator.app.ui.features.updates.AppUpdateViewModel
 import com.geekulator.app.ui.theme.GeekulatorTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private val appContainer by lazy { DefaultAppContainer(applicationContext) }
@@ -52,22 +65,84 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
+            val viewModelFactory = remember(appContainer) {
+                CalculatorViewModelFactory(appContainer)
+            }
             val calculatorViewModel: CalculatorViewModel = viewModel(
-                factory = CalculatorViewModelFactory(appContainer),
+                factory = viewModelFactory,
+            )
+            val appUpdateViewModel: AppUpdateViewModel = viewModel(
+                factory = viewModelFactory,
             )
             LaunchedEffect(Unit) {
                 calculatorViewModel.syncSessionFromStorage()
+                appUpdateViewModel.cleanupInstalledApksOnStartup()
             }
             val uiState by calculatorViewModel.uiState.collectAsState()
+            val updateUiState by appUpdateViewModel.uiState.collectAsState()
             val defaultTheme by calculatorViewModel.themePreferences.collectAsState()
             val themePreferences by calculatorViewModel.themePreferencesFlow.collectAsState(
                 initial = defaultTheme,
             )
             val ioScope = rememberCoroutineScope()
+            val lifecycleOwner = LocalLifecycleOwner.current
             var transitionOverlayReason by remember {
                 mutableStateOf<AppTransitionOverlayReason?>(null)
             }
             var transitionTargetLocaleTag by remember { mutableStateOf<String?>(null) }
+
+            val installPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult(),
+            ) {
+                appUpdateViewModel.onInstallPermissionReturned(
+                    canInstallPackages = packageManager.canRequestPackageInstalls(),
+                )
+            }
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        appUpdateViewModel.onInstallPermissionReturned(
+                            canInstallPackages = packageManager.canRequestPackageInstalls(),
+                        )
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            LaunchedEffect(appUpdateViewModel) {
+                appUpdateViewModel.effects.collect { effect ->
+                    when (effect) {
+                        AppUpdateEffect.RequestInstallPermission -> {
+                            val settingsIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName"),
+                            )
+                            try {
+                                installPermissionLauncher.launch(settingsIntent)
+                            } catch (_: ActivityNotFoundException) {
+                                appUpdateViewModel.onInstallLaunchFailed()
+                            }
+                        }
+                        is AppUpdateEffect.LaunchApkInstaller -> {
+                            if (!packageManager.canRequestPackageInstalls()) {
+                                val settingsIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName"),
+                                )
+                                try {
+                                    installPermissionLauncher.launch(settingsIntent)
+                                } catch (_: ActivityNotFoundException) {
+                                    appUpdateViewModel.onInstallLaunchFailed()
+                                }
+                            } else if (!launchApkInstaller(effect.apkPath)) {
+                                appUpdateViewModel.onInstallLaunchFailed()
+                            }
+                        }
+                    }
+                }
+            }
 
             LaunchedEffect(themePreferences.keepScreenOn) {
                 if (themePreferences.keepScreenOn) {
@@ -206,6 +281,15 @@ class MainActivity : AppCompatActivity() {
                         calculatorViewModel.onResetThemeDefaults()
                         applyAppLanguage(AppLanguageMode.SYSTEM)
                     },
+                    updateUiState = updateUiState,
+                    onOpenGitHub = { openExternalUrl(GITHUB_REPO_URL) },
+                    onCheckForUpdates = appUpdateViewModel::checkForUpdates,
+                    onDownloadOrInstallUpdate = {
+                        appUpdateViewModel.startDownloadOrInstall(
+                            canInstallPackages = packageManager.canRequestPackageInstalls(),
+                        )
+                    },
+                    onCancelUpdateDownload = appUpdateViewModel::cancelDownload,
                     onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
                     onSymbolicAction = calculatorViewModel::onSymbolicAction,
@@ -280,6 +364,38 @@ class MainActivity : AppCompatActivity() {
             LocaleListCompat.forLanguageTags(mode.localeTag)
         }
         AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    private fun openExternalUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, url, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun launchApkInstaller(apkPath: String): Boolean {
+        val apkFile = File(apkPath)
+        if (!apkFile.exists() || !apkFile.isFile) return false
+        return try {
+            val contentUri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                apkFile,
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }
 
