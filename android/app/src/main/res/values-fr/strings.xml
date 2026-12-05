@@ -1040,4 +1040,22 @@
     <string name="settings_updates_error_no_apk">La dernière version ne contient aucun APK Android.</string>
     <string name="settings_updates_error_download">Échec du téléchargement de la mise à jour.</string>
     <string name="settings_updates_error_install">Impossible d\'ouvrir l\'installateur Android.</string>
+    <string name="graph_viewport_sheet_title">Plage et Grille</string>
+    <string name="graph_viewport_presets">Préréglages rapides</string>
+    <string name="graph_preset_standard">Standard</string>
+    <string name="graph_preset_trig">Trig (π)</string>
+    <string name="graph_preset_square">Ratio 1:1</string>
+    <string name="graph_preset_autofit">Ajuster Y</string>
+    <string name="graph_viewport_pi_grid">Multiples de π sur l\'axe X</string>
+    <string name="graph_viewport_bounds">Limites des axes</string>
+    <string name="graph_viewport_apply">Appliquer</string>
+    <string name="graph_viewport_invalid_bounds">Min doit être inférieur à Max</string>
+    <string name="graph_style_dialog_title">Style de courbe · %1$s</string>
+    <string name="graph_style_color">Couleur</string>
+    <string name="graph_style_line">Style de trait</string>
+    <string name="graph_line_solid">Continu</string>
+    <string name="graph_line_dashed">Tirets</string>
+    <string name="graph_line_dotted">Pointillés</string>
+    <string name="cd_graph_toggle_visibility">Afficher ou masquer %1$s</string>
+    <string name="cd_graph_open_viewport">Modifier la plage et les préréglages du graphique</string>
 </resources>

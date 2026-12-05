@@ -1040,4 +1040,22 @@
     <string name="settings_updates_error_no_apk">Latest release has no Android APK attached.</string>
     <string name="settings_updates_error_download">Failed to download the update package.</string>
     <string name="settings_updates_error_install">Could not open the Android package installer.</string>
+    <string name="graph_viewport_sheet_title">Viewport &amp; Grid</string>
+    <string name="graph_viewport_presets">Quick presets</string>
+    <string name="graph_preset_standard">Standard</string>
+    <string name="graph_preset_trig">Trig (π)</string>
+    <string name="graph_preset_square">1:1 Square</string>
+    <string name="graph_preset_autofit">Auto-fit Y</string>
+    <string name="graph_viewport_pi_grid">π multiples on X axis</string>
+    <string name="graph_viewport_bounds">Axis bounds</string>
+    <string name="graph_viewport_apply">Apply</string>
+    <string name="graph_viewport_invalid_bounds">Min must be less than Max</string>
+    <string name="graph_style_dialog_title">Curve style · %1$s</string>
+    <string name="graph_style_color">Color</string>
+    <string name="graph_style_line">Line style</string>
+    <string name="graph_line_solid">Solid</string>
+    <string name="graph_line_dashed">Dashed</string>
+    <string name="graph_line_dotted">Dotted</string>
+    <string name="cd_graph_toggle_visibility">Toggle visibility for %1$s</string>
+    <string name="cd_graph_open_viewport">Edit graph viewport and presets</string>
 </resources>

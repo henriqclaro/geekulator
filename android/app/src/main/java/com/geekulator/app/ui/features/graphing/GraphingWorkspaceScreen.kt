@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.features.graphing
 
+import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -22,9 +23,12 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -76,9 +80,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -89,6 +96,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.FeaturePointKind
 import com.geekulator.app.domain.model.NumberFormatStyle
@@ -111,12 +119,15 @@ import com.geekulator.app.ui.theme.PillShape
 import com.geekulator.app.ui.theme.expressiveContentTransform
 import com.geekulator.app.ui.theme.expressivePressScale
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private class CachedCurveStroke(
+    val curveIndex: Int,
     val path: Path,
     val totalLength: Float,
     val color: Color,
@@ -206,6 +217,7 @@ private fun splitSegmentByCoverage(
     return runs
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GraphingWorkspaceScreen(
     state: GraphingUiState,
@@ -219,20 +231,52 @@ fun GraphingWorkspaceScreen(
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
-    val curvePalette = remember(colors) {
-        listOf(
-            colors.primary,
-            colors.tertiary,
-            colors.secondary,
-            colors.error,
-        )
-    }
+    val density = LocalDensity.current
+    val swatchPalette = rememberGraphSwatchPalette()
 
     var functionsExpanded by rememberSaveable { mutableStateOf(true) }
     var editingFunctionIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var editingCursor by rememberSaveable { mutableStateOf(0) }
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
+    var showViewportSheet by rememberSaveable { mutableStateOf(false) }
+    var stylingCurveIndex by remember { mutableStateOf<Int?>(null) }
+    var trigPiGrid by rememberSaveable { mutableStateOf(false) }
+    var hiddenCurves by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var curveColorOverrides by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var curveLineStyles by remember { mutableStateOf<Map<Int, CurveLineStyle>>(emptyMap()) }
+    var traceSample by remember { mutableStateOf<GraphTraceSample?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+
+    fun resolveColorIndex(idx: Int): Int =
+        (curveColorOverrides[idx] ?: idx).coerceIn(0, swatchPalette.lastIndex)
+
+    fun resolveCurveColor(idx: Int): Color = swatchPalette[resolveColorIndex(idx)]
+
+    fun resolveLineStyle(idx: Int): CurveLineStyle =
+        curveLineStyles[idx] ?: CurveLineStyle.SOLID
+
+    // Smooth per-curve opacity transitions when toggling visibility (max 4 curves)
+    val curveAlpha0 by animateFloatAsState(
+        targetValue = if (0 in hiddenCurves) 0f else 1f,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "curve_alpha_0",
+    )
+    val curveAlpha1 by animateFloatAsState(
+        targetValue = if (1 in hiddenCurves) 0f else 1f,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "curve_alpha_1",
+    )
+    val curveAlpha2 by animateFloatAsState(
+        targetValue = if (2 in hiddenCurves) 0f else 1f,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "curve_alpha_2",
+    )
+    val curveAlpha3 by animateFloatAsState(
+        targetValue = if (3 in hiddenCurves) 0f else 1f,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "curve_alpha_3",
+    )
+    val curveAlphas = listOf(curveAlpha0, curveAlpha1, curveAlpha2, curveAlpha3)
 
     // Keep editing index & cursor valid if function list changes
     LaunchedEffect(editingFunctionIndex) {
@@ -341,15 +385,19 @@ fun GraphingWorkspaceScreen(
     val latestOnViewportChanged by rememberUpdatedState(onViewportChanged)
     val latestAllFeatures by rememberUpdatedState(allFeatures)
     val latestOnSelectFeature by rememberUpdatedState(onSelectFeature)
+    val latestBatch by rememberUpdatedState(state.batch)
+    val latestHiddenCurves by rememberUpdatedState(hiddenCurves)
+    val latestTraceSample by rememberUpdatedState(traceSample)
+    val latestHapticsEnabled by rememberUpdatedState(prefs.hapticsEnabled)
 
-    // Smooth Desmos-style animated viewport reset (cancelled immediately if user pans/zooms)
+    // Unified smooth viewport animation (used by Reset, Double-Tap Zoom, and Viewport Presets)
+    // Cancelled immediately on user pan/pinch/trace; snaps to exact targetVp on completion to prevent drift
     val resetScope = rememberCoroutineScope()
     var resetAnimJob by remember { mutableStateOf<Job?>(null) }
 
-    val triggerAnimatedReset: () -> Unit = {
+    val animateViewportTo: (Viewport2D, (() -> Unit)?) -> Unit = { targetVp, onFinished ->
         resetAnimJob?.cancel()
         val startVp = latestViewport
-        val targetVp = Viewport2D()
         resetAnimJob = resetScope.launch {
             val anim = Animatable(0f)
             anim.animateTo(
@@ -366,10 +414,22 @@ fun GraphingWorkspaceScreen(
                     yMin = startVp.yMin + (targetVp.yMin - startVp.yMin) * t,
                     yMax = startVp.yMax + (targetVp.yMax - startVp.yMax) * t,
                 )
-                latestOnViewportChanged(curVp, 60L)
+                latestOnViewportChanged(curVp, 55L)
             }
-            onResetViewport()
+            if (isActive) {
+                if (onFinished != null) {
+                    onFinished()
+                } else {
+                    latestOnViewportChanged(targetVp, 0L)
+                }
+            }
         }
+    }
+
+    val triggerAnimatedReset: () -> Unit = {
+        trigPiGrid = false
+        traceSample = null
+        animateViewportTo(Viewport2D(), onResetViewport)
     }
 
     val isEditing = editingFunctionIndex != null
@@ -517,6 +577,7 @@ fun GraphingWorkspaceScreen(
                         .onSizeChanged { canvasSize = it }
                         .pointerInput(Unit) {
                             detectTransformGestures { centroid, pan, zoom, _ ->
+                                if (latestTraceSample != null) return@detectTransformGestures
                                 resetAnimJob?.cancel()
                                 if (!entryAnimationCompleted) {
                                     entryAnimationCompleted = true
@@ -560,37 +621,122 @@ fun GraphingWorkspaceScreen(
                             }
                         }
                         .pointerInput(Unit) {
-                            detectTapGestures { tapOffset ->
-                                val size = latestCanvasSize
-                                if (size.width <= 0 || size.height <= 0) return@detectTapGestures
-                                val vp = latestViewport
-                                val xSpan = vp.xMax - vp.xMin
-                                val ySpan = vp.yMax - vp.yMin
-                                if (xSpan <= 0.0 || ySpan <= 0.0) return@detectTapGestures
-
-                                val w = size.width.toFloat()
-                                val h = size.height.toFloat()
-                                val snapRadiusSq = 48f * 48f
-
-                                var best: PlotFeaturePoint? = null
-                                var bestDistSq = snapRadiusSq
-                                for (fp in latestAllFeatures) {
-                                    val sx = (((fp.x - vp.xMin) / xSpan) * w).toFloat()
-                                    val sy = (((vp.yMax - fp.y) / ySpan) * h).toFloat()
-                                    val dx = sx - tapOffset.x
-                                    val dy = sy - tapOffset.y
-                                    val dSq = dx * dx + dy * dy
-                                    if (dSq < bestDistSq) {
-                                        bestDistSq = dSq
-                                        best = fp
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { startOffset ->
+                                    resetAnimJob?.cancel()
+                                    latestOnSelectFeature(null)
+                                    val sample = sampleTraceOnBatch(
+                                        batch = latestBatch,
+                                        hiddenCurves = latestHiddenCurves,
+                                        features = latestAllFeatures,
+                                        viewport = latestViewport,
+                                        canvasSize = latestCanvasSize,
+                                        touchOffset = startOffset,
+                                    )
+                                    traceSample = sample
+                                    if (sample != null && latestHapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
-                                }
-                                latestOnSelectFeature(best)
-                            }
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val prevSnapped = latestTraceSample?.snappedFeature
+                                    val next = sampleTraceOnBatch(
+                                        batch = latestBatch,
+                                        hiddenCurves = latestHiddenCurves,
+                                        features = latestAllFeatures,
+                                        viewport = latestViewport,
+                                        canvasSize = latestCanvasSize,
+                                        touchOffset = change.position,
+                                    )
+                                    traceSample = next
+                                    if (next?.snappedFeature != null &&
+                                        next.snappedFeature != prevSnapped &&
+                                        latestHapticsEnabled
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                },
+                                onDragEnd = { traceSample = null },
+                                onDragCancel = { traceSample = null },
+                            )
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures(
+                                onDoubleTap = { tapOffset ->
+                                    val size = latestCanvasSize
+                                    if (size.width <= 0 || size.height <= 0) return@detectTapGestures
+                                    val vp = latestViewport
+                                    val xSpan = vp.xMax - vp.xMin
+                                    val ySpan = vp.yMax - vp.yMin
+                                    if (xSpan <= 0.0 || ySpan <= 0.0) return@detectTapGestures
+
+                                    val nx = (tapOffset.x.toDouble() / size.width.toDouble()).coerceIn(0.0, 1.0)
+                                    val ny = (tapOffset.y.toDouble() / size.height.toDouble()).coerceIn(0.0, 1.0)
+                                    val worldX = vp.xMin + nx * xSpan
+                                    val worldY = vp.yMax - ny * ySpan
+
+                                    val newXSpan = (xSpan * 0.5).coerceIn(1e-4, 1e6)
+                                    val newYSpan = (ySpan * 0.5).coerceIn(1e-4, 1e6)
+                                    val nextXMin = worldX - nx * newXSpan
+                                    val nextYMax = worldY + ny * newYSpan
+
+                                    if (latestHapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    traceSample = null
+                                    animateViewportTo(
+                                        vp.copy(
+                                            xMin = nextXMin,
+                                            xMax = nextXMin + newXSpan,
+                                            yMin = nextYMax - newYSpan,
+                                            yMax = nextYMax,
+                                        ),
+                                        null,
+                                    )
+                                },
+                                onTap = { tapOffset ->
+                                    traceSample = null
+                                    val size = latestCanvasSize
+                                    if (size.width <= 0 || size.height <= 0) return@detectTapGestures
+                                    val vp = latestViewport
+                                    val xSpan = vp.xMax - vp.xMin
+                                    val ySpan = vp.yMax - vp.yMin
+                                    if (xSpan <= 0.0 || ySpan <= 0.0) return@detectTapGestures
+
+                                    val w = size.width.toFloat()
+                                    val h = size.height.toFloat()
+                                    val snapRadiusSq = 48f * 48f
+
+                                    var best: PlotFeaturePoint? = null
+                                    var bestDistSq = snapRadiusSq
+                                    for (fp in latestAllFeatures) {
+                                        if (fp.curveIndex in latestHiddenCurves) continue
+                                        val sx = (((fp.x - vp.xMin) / xSpan) * w).toFloat()
+                                        val sy = (((vp.yMax - fp.y) / ySpan) * h).toFloat()
+                                        val dx = sx - tapOffset.x
+                                        val dy = sy - tapOffset.y
+                                        val dSq = dx * dx + dy * dy
+                                        if (dSq < bestDistSq) {
+                                            bestDistSq = dSq
+                                            best = fp
+                                        }
+                                    }
+                                    latestOnSelectFeature(best)
+                                },
+                            )
                         },
                 ) {
                     val gridColor = colors.outlineVariant.copy(alpha = 0.35f)
                     val axisColor = colors.onSurfaceVariant.copy(alpha = 0.65f)
+                    val tickTextColorArgb = colors.onSurfaceVariant.copy(alpha = 0.72f).toArgb()
+                    val tickPaint = remember(tickTextColorArgb, density) {
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = tickTextColorArgb
+                            textSize = with(density) { 10.sp.toPx() }
+                            fontFeatureSettings = "tnum"
+                        }
+                    }
                     val markerFill = colors.surfaceContainerLowest
                     val batch = state.batch
                     val sampledVp = state.sampledViewport
@@ -598,6 +744,11 @@ fun GraphingWorkspaceScreen(
                     val viewportState = rememberUpdatedState(state.viewport)
                     val featuresState = rememberUpdatedState(allFeatures)
                     val selectedFeatureState = rememberUpdatedState(state.selectedFeature)
+                    val trigPiGridState = rememberUpdatedState(trigPiGrid)
+                    val curveAlphasState = rememberUpdatedState(curveAlphas)
+                    val curveLineStylesState = rememberUpdatedState(curveLineStyles)
+                    val curveColorOverridesState = rememberUpdatedState(curveColorOverrides)
+                    val traceSampleState = rememberUpdatedState(traceSample)
 
                     // Cache Paths + PathMeasure ONLY when batch / sampledViewport / size changes (never on pan/zoom frames)
                     val needEntryPaths = !entryAnimationCompleted
@@ -690,6 +841,7 @@ fun GraphingWorkspaceScreen(
                                     }
 
                                     fun buildStroke(
+                                        curveIndex: Int,
                                         pts: List<PlotPoint>,
                                         color: Color,
                                         reverseOrder: Boolean,
@@ -720,6 +872,7 @@ fun GraphingWorkspaceScreen(
                                             emptyList()
                                         }
                                         return CachedCurveStroke(
+                                            curveIndex = curveIndex,
                                             path = path,
                                             totalLength = length,
                                             color = color,
@@ -730,11 +883,12 @@ fun GraphingWorkspaceScreen(
 
                                     buildList {
                                         batch.curves.forEachIndexed { idx, curve ->
-                                            val curveColor = curvePalette[idx % curvePalette.size]
+                                            val curveColor = resolveCurveColor(idx)
                                             for (seg in curve.segments) {
                                                 if (seg.points.size < 2) continue
                                                 if (prevCoveredXRange == null) {
                                                     buildStroke(
+                                                        curveIndex = idx,
                                                         pts = seg.points,
                                                         color = curveColor,
                                                         reverseOrder = false,
@@ -748,6 +902,7 @@ fun GraphingWorkspaceScreen(
                                                     for ((runPts, zone) in splitRuns) {
                                                         if (zone == RevealZone.STATIC) {
                                                             buildStroke(
+                                                                curveIndex = idx,
                                                                 pts = runPts,
                                                                 color = curveColor,
                                                                 reverseOrder = false,
@@ -763,6 +918,7 @@ fun GraphingWorkspaceScreen(
                                                             for ((subPts, subZone) in visibleSplit) {
                                                                 val isVisibleReveal = subZone == RevealZone.STATIC
                                                                 buildStroke(
+                                                                    curveIndex = idx,
                                                                     pts = subPts,
                                                                     color = curveColor,
                                                                     reverseOrder = isVisibleReveal && zone == RevealZone.LEFT,
@@ -791,10 +947,21 @@ fun GraphingWorkspaceScreen(
                                     fun toScreenY(wy: Double): Float =
                                         (((vp.yMax - wy) / ySpan) * h).toFloat()
 
-                                    val xStep = niceGridStep(xSpan / 6.0)
+                                    val usePiGrid = trigPiGridState.value
+                                    val xStep = if (usePiGrid) nicePiGridStep(xSpan / 6.0) else niceGridStep(xSpan / 6.0)
                                     val yStep = niceGridStep(ySpan / 6.0)
                                     val gridStrokePx = 1.dp.toPx()
                                     val axisStrokePx = 1.6.dp.toPx()
+                                    val zeroX = toScreenX(0.0)
+                                    val zeroY = toScreenY(0.0)
+                                    val tickOffsetPx = 4.dp.toPx()
+                                    val labelPadX = 14.dp.toPx()
+                                    val topPillAvoidX = 216.dp.toPx()
+                                    val topPillAvoidY = 38.dp.toPx()
+                                    val xLabelY = (zeroY + tickPaint.textSize + tickOffsetPx)
+                                        .coerceIn(topPillAvoidY + tickPaint.textSize, h - 8.dp.toPx())
+                                    val yLabelAnchorX = (zeroX + tickOffsetPx)
+                                        .coerceIn(8.dp.toPx(), w - 38.dp.toPx())
 
                                     val firstGridX = (vp.xMin / xStep).toInt() * xStep
                                     var gx = firstGridX - xStep
@@ -808,6 +975,20 @@ fun GraphingWorkspaceScreen(
                                                 end = Offset(sx, h),
                                                 strokeWidth = gridStrokePx,
                                             )
+                                            if (abs(gx) > xStep * 1e-3 && sx in labelPadX..(w - labelPadX)) {
+                                                val label = if (usePiGrid) formatPiTick(gx) else formatAxisTick(gx, xStep)
+                                                val tw = tickPaint.measureText(label)
+                                                val drawX = (sx - tw * 0.5f).coerceIn(4.dp.toPx(), w - tw - 4.dp.toPx())
+                                                val overlapsTopPill = drawX < topPillAvoidX && xLabelY - tickPaint.textSize < topPillAvoidY
+                                                if (!overlapsTopPill) {
+                                                    drawContext.canvas.nativeCanvas.drawText(
+                                                        label,
+                                                        drawX,
+                                                        xLabelY,
+                                                        tickPaint,
+                                                    )
+                                                }
+                                            }
                                         }
                                         gx += xStep
                                         guard++
@@ -825,12 +1006,24 @@ fun GraphingWorkspaceScreen(
                                                 end = Offset(w, sy),
                                                 strokeWidth = gridStrokePx,
                                             )
+                                            if (abs(gy) > yStep * 1e-3 && sy in (topPillAvoidY + 4.dp.toPx())..(h - 14.dp.toPx())) {
+                                                val label = formatAxisTick(gy, yStep)
+                                                val drawY = sy + tickPaint.textSize * 0.35f
+                                                val overlapsTopPill = yLabelAnchorX < topPillAvoidX && drawY - tickPaint.textSize < topPillAvoidY
+                                                if (!overlapsTopPill) {
+                                                    drawContext.canvas.nativeCanvas.drawText(
+                                                        label,
+                                                        yLabelAnchorX,
+                                                        drawY,
+                                                        tickPaint,
+                                                    )
+                                                }
+                                            }
                                         }
                                         gy += yStep
                                         guard++
                                     }
 
-                                    val zeroX = toScreenX(0.0)
                                     if (zeroX in 0f..w) {
                                         drawLine(
                                             color = axisColor,
@@ -839,7 +1032,6 @@ fun GraphingWorkspaceScreen(
                                             strokeWidth = axisStrokePx,
                                         )
                                     }
-                                    val zeroY = toScreenY(0.0)
                                     if (zeroY in 0f..h) {
                                         drawLine(
                                             color = axisColor,
@@ -852,6 +1044,9 @@ fun GraphingWorkspaceScreen(
                                     // Isotropic GPU affine transform from 1:1 visible ref space to live viewport (zero Path rebuilds)
                                     val entryProgress = entryStrokeProgress.value.coerceIn(0f, 1f)
                                     val revealProgress = revealStrokeProgress.value.coerceIn(0f, 1f)
+                                    val liveAlphas = curveAlphasState.value
+                                    val liveLineStyles = curveLineStylesState.value
+                                    val liveColorOverrides = curveColorOverridesState.value
                                     if (cachedStrokes.isNotEmpty() && refVp != null && baseXSpan > 0.0 && refYSpan > 0.0) {
                                         val scaleX = (baseXSpan / xSpan).toFloat()
                                         val scaleY = (refYSpan / ySpan).toFloat()
@@ -860,10 +1055,32 @@ fun GraphingWorkspaceScreen(
                                         val avgScale = sqrt((scaleX * scaleY).coerceAtLeast(1e-4f))
                                         val compensatedStrokePx =
                                             (strokeWidthPx / avgScale).coerceIn(0.4f, strokeWidthPx * 4f)
+                                        val dashOnPx = (9.dp.toPx() / avgScale).coerceAtLeast(1f)
+                                        val dashOffPx = (6.dp.toPx() / avgScale).coerceAtLeast(1f)
+                                        val dotOnPx = (1.6.dp.toPx() / avgScale).coerceAtLeast(0.6f)
+                                        val dotOffPx = (6.5.dp.toPx() / avgScale).coerceAtLeast(1f)
                                         val solidStroke = Stroke(
                                             width = compensatedStrokePx,
                                             cap = StrokeCap.Round,
                                             join = StrokeJoin.Round,
+                                        )
+                                        val dashedStroke = Stroke(
+                                            width = compensatedStrokePx,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
+                                            pathEffect = PathEffect.dashPathEffect(
+                                                floatArrayOf(dashOnPx, dashOffPx),
+                                                0f,
+                                            ),
+                                        )
+                                        val dottedStroke = Stroke(
+                                            width = compensatedStrokePx,
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
+                                            pathEffect = PathEffect.dashPathEffect(
+                                                floatArrayOf(dotOnPx, dotOffPx),
+                                                0f,
+                                            ),
                                         )
 
                                         withTransform({
@@ -871,12 +1088,22 @@ fun GraphingWorkspaceScreen(
                                             scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero)
                                         }) {
                                             for (cached in cachedStrokes) {
+                                                val cAlpha = liveAlphas.getOrElse(cached.curveIndex) { 1f }
+                                                if (cAlpha <= 0.01f) continue
+                                                val liveColorIdx = (liveColorOverrides[cached.curveIndex]
+                                                    ?: cached.curveIndex).coerceIn(0, swatchPalette.lastIndex)
+                                                val liveColor = swatchPalette[liveColorIdx].copy(alpha = cAlpha)
+                                                val styledStroke = when (liveLineStyles[cached.curveIndex] ?: CurveLineStyle.SOLID) {
+                                                    CurveLineStyle.SOLID -> solidStroke
+                                                    CurveLineStyle.DASHED -> dashedStroke
+                                                    CurveLineStyle.DOTTED -> dottedStroke
+                                                }
                                                 if (entryProgress < 0.999f) {
                                                     for ((ePath, eLen) in cached.entryContours) {
                                                         if (eLen <= 0f) continue
                                                         drawPath(
                                                             path = ePath,
-                                                            color = cached.color,
+                                                            color = liveColor,
                                                             style = Stroke(
                                                                 width = compensatedStrokePx,
                                                                 cap = StrokeCap.Round,
@@ -894,7 +1121,7 @@ fun GraphingWorkspaceScreen(
                                                 ) {
                                                     drawPath(
                                                         path = cached.path,
-                                                        color = cached.color,
+                                                        color = liveColor,
                                                         style = Stroke(
                                                             width = compensatedStrokePx,
                                                             cap = StrokeCap.Round,
@@ -911,8 +1138,8 @@ fun GraphingWorkspaceScreen(
                                                 } else {
                                                     drawPath(
                                                         path = cached.path,
-                                                        color = cached.color,
-                                                        style = solidStroke,
+                                                        color = liveColor,
+                                                        style = styledStroke,
                                                     )
                                                 }
                                             }
@@ -934,30 +1161,73 @@ fun GraphingWorkspaceScreen(
                                     val selectedFeature = selectedFeatureState.value
                                     if (markerAlpha > 0f) {
                                         for (fp in features) {
+                                            val curveAlpha = liveAlphas.getOrElse(fp.curveIndex) { 1f }
+                                            val combinedAlpha = markerAlpha * curveAlpha
+                                            if (combinedAlpha <= 0.02f) continue
                                             val sx = toScreenX(fp.x)
                                             val sy = toScreenY(fp.y)
                                             if (sx !in -16f..(w + 16f) || sy !in -16f..(h + 16f)) {
                                                 continue
                                             }
                                             val isSelected = selectedFeature == fp
+                                            val fpColorIdx = (liveColorOverrides[fp.curveIndex]
+                                                ?: fp.curveIndex).coerceIn(0, swatchPalette.lastIndex)
                                             val ringColor = when (fp.kind) {
                                                 FeaturePointKind.INTERSECTION -> colors.error
-                                                FeaturePointKind.ROOT ->
-                                                    curvePalette[fp.curveIndex % curvePalette.size]
+                                                FeaturePointKind.ROOT -> swatchPalette[fpColorIdx]
                                                 FeaturePointKind.LOCAL_MIN,
                                                 FeaturePointKind.LOCAL_MAX -> colors.tertiary
                                             }
                                             val outerR = (if (isSelected) 8.dp.toPx() else 5.dp.toPx()) * radiusScale
                                             val innerR = (if (isSelected) 4.dp.toPx() else 2.4.dp.toPx()) * radiusScale
                                             drawCircle(
-                                                color = ringColor.copy(alpha = ringColor.alpha * markerAlpha),
+                                                color = ringColor.copy(alpha = ringColor.alpha * combinedAlpha),
                                                 radius = outerR,
                                                 center = Offset(sx, sy),
                                             )
                                             drawCircle(
-                                                color = markerFill.copy(alpha = markerAlpha),
+                                                color = markerFill.copy(alpha = combinedAlpha),
                                                 radius = innerR,
                                                 center = Offset(sx, sy),
+                                            )
+                                        }
+                                    }
+
+                                    // Interactive Trace crosshair & magnetized point (long-press + drag)
+                                    val activeTrace = traceSampleState.value
+                                    if (activeTrace != null) {
+                                        val tx = toScreenX(activeTrace.x)
+                                        val ty = toScreenY(activeTrace.y)
+                                        val traceColorIdx = (liveColorOverrides[activeTrace.curveIndex]
+                                            ?: activeTrace.curveIndex).coerceIn(0, swatchPalette.lastIndex)
+                                        val traceColor = swatchPalette[traceColorIdx]
+                                        if (tx in 0f..w) {
+                                            drawLine(
+                                                color = traceColor.copy(alpha = 0.45f),
+                                                start = Offset(tx, 0f),
+                                                end = Offset(tx, h),
+                                                strokeWidth = 1.25.dp.toPx(),
+                                                pathEffect = PathEffect.dashPathEffect(
+                                                    floatArrayOf(6.dp.toPx(), 4.dp.toPx()),
+                                                    0f,
+                                                ),
+                                            )
+                                        }
+                                        if (tx in -16f..(w + 16f) && ty in -16f..(h + 16f)) {
+                                            drawCircle(
+                                                color = traceColor.copy(alpha = 0.24f),
+                                                radius = 13.dp.toPx(),
+                                                center = Offset(tx, ty),
+                                            )
+                                            drawCircle(
+                                                color = traceColor,
+                                                radius = 6.dp.toPx(),
+                                                center = Offset(tx, ty),
+                                            )
+                                            drawCircle(
+                                                color = markerFill,
+                                                radius = 2.6.dp.toPx(),
+                                                center = Offset(tx, ty),
                                             )
                                         }
                                     }
@@ -965,13 +1235,31 @@ fun GraphingWorkspaceScreen(
                             },
                     )
 
-                    // Viewport bounds subtle badge (top-left)
+                    // Clickable viewport bounds pill (top-left) -> opens Viewport & Presets bottom sheet
+                    val vpPillInteraction = remember { MutableInteractionSource() }
+                    val vpPillPressed by vpPillInteraction.collectIsPressedAsState()
+                    val vpPillDesc = stringResource(R.string.cd_graph_open_viewport)
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .padding(10.dp),
+                            .padding(10.dp)
+                            .expressivePressScale(vpPillPressed)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = vpPillDesc
+                            }
+                            .clip(PillShape)
+                            .clickable(
+                                interactionSource = vpPillInteraction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                showViewportSheet = true
+                            },
                         shape = PillShape,
-                        color = colors.surfaceContainerHigh.copy(alpha = 0.85f),
+                        color = colors.surfaceContainerHigh.copy(alpha = 0.88f),
                     ) {
                         val rangeText = String.format(
                             Locale.US,
@@ -981,17 +1269,92 @@ fun GraphingWorkspaceScreen(
                             state.viewport.yMin,
                             state.viewport.yMax,
                         )
-                        Text(
-                            text = rangeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = rangeText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = colors.onSurfaceVariant,
+                            )
+                            if (trigPiGrid) {
+                                Text(
+                                    text = "π",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = colors.primary,
+                                )
+                            }
+                        }
+                    }
+
+                    // Live Trace coordinate readout pill (bottom-center of canvas, mutually exclusive with selectedFeature)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = traceSample != null,
+                        enter = fadeIn(tween(130)) + scaleIn(
+                            initialScale = 0.88f,
+                            animationSpec = M3MotionTokens.fastSpatial(),
+                        ),
+                        exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.88f),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(10.dp),
+                    ) {
+                        val sample = traceSample
+                        if (sample != null) {
+                            val traceColor = resolveCurveColor(sample.curveIndex)
+                            val label = sample.snappedFeature?.let { fp ->
+                                when (fp.kind) {
+                                    FeaturePointKind.ROOT -> stringResource(R.string.graph_point_root)
+                                    FeaturePointKind.LOCAL_MIN -> stringResource(R.string.graph_point_min)
+                                    FeaturePointKind.LOCAL_MAX -> stringResource(R.string.graph_point_max)
+                                    FeaturePointKind.INTERSECTION -> stringResource(R.string.graph_point_intersection)
+                                }
+                            } ?: stringResource(R.string.graph_fn_prefix, sample.curveIndex + 1)
+                            val coords = String.format(Locale.US, "(%.3f, %.3f)", sample.x, sample.y)
+                            Surface(
+                                shape = PillShape,
+                                color = colors.secondaryContainer,
+                                tonalElevation = 2.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(traceColor),
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = colors.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = coords,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        color = colors.onSecondaryContainer,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Selected snap-to-point coordinate readout pill (bottom-center of canvas)
                     androidx.compose.animation.AnimatedVisibility(
-                        visible = state.selectedFeature != null,
+                        visible = state.selectedFeature != null && traceSample == null,
                         enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.90f),
                         exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.90f),
                         modifier = Modifier
@@ -1086,7 +1449,7 @@ fun GraphingWorkspaceScreen(
                 ) { activeEditIdx ->
                     if (activeEditIdx != null && activeEditIdx < state.functions.size) {
                         val expr = state.functions[activeEditIdx]
-                        val swatch = curvePalette[activeEditIdx % curvePalette.size]
+                        val swatch = resolveCurveColor(activeEditIdx)
                         val fnTag = stringResource(R.string.graph_fn_prefix, activeEditIdx + 1)
                         val curveError = state.batch?.curves?.getOrNull(activeEditIdx)?.error
 
@@ -1235,7 +1598,21 @@ fun GraphingWorkspaceScreen(
                                         state.functions.size
                                     }
                                     state.functions.forEachIndexed { idx, expr ->
-                                        val swatch = curvePalette[idx % curvePalette.size]
+                                        val swatch = resolveCurveColor(idx)
+                                        val isHidden = idx in hiddenCurves
+                                        val rowAlpha by animateFloatAsState(
+                                            targetValue = if (isHidden) 0.48f else 1f,
+                                            animationSpec = tween(180),
+                                            label = "graph_fn_row_alpha_$idx",
+                                        )
+                                        val dotScale by animateFloatAsState(
+                                            targetValue = if (isHidden) 0.88f else 1f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.65f,
+                                                stiffness = Spring.StiffnessMedium,
+                                            ),
+                                            label = "graph_fn_dot_scale_$idx",
+                                        )
                                         val cardShape = ExpressiveShapeDefaults.byIndex(
                                             index = idx,
                                             size = totalRows,
@@ -1244,6 +1621,7 @@ fun GraphingWorkspaceScreen(
                                         )
                                         val curveError = state.batch?.curves?.getOrNull(idx)?.error
                                         val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
+                                        val toggleVisDesc = stringResource(R.string.cd_graph_toggle_visibility, fnTag)
                                         androidx.compose.animation.AnimatedVisibility(
                                             visible = deletingIndex != idx,
                                             exit = fadeOut(tween(120)) + shrinkVertically(
@@ -1254,6 +1632,7 @@ fun GraphingWorkspaceScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
+                                                    .graphicsLayer { alpha = rowAlpha }
                                                     .clip(cardShape)
                                                     .background(colors.surfaceContainerLow)
                                                     .border(
@@ -1273,16 +1652,67 @@ fun GraphingWorkspaceScreen(
                                                         }
                                                         editingFunctionIndex = idx
                                                     }
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             ) {
+                                                // Interactive color dot: tap = hide/show curve, long-press = color & line style
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(12.dp)
+                                                        .size(32.dp)
                                                         .clip(CircleShape)
-                                                        .background(swatch),
-                                                )
+                                                        .semantics {
+                                                            role = Role.Button
+                                                            contentDescription = toggleVisDesc
+                                                        }
+                                                        .combinedClickable(
+                                                            onClick = {
+                                                                if (prefs.hapticsEnabled) {
+                                                                    haptic.performHapticFeedback(
+                                                                        HapticFeedbackType.TextHandleMove,
+                                                                    )
+                                                                }
+                                                                hiddenCurves = if (isHidden) {
+                                                                    hiddenCurves - idx
+                                                                } else {
+                                                                    if (state.selectedFeature?.curveIndex == idx) {
+                                                                        onSelectFeature(null)
+                                                                    }
+                                                                    hiddenCurves + idx
+                                                                }
+                                                            },
+                                                            onLongClick = {
+                                                                if (prefs.hapticsEnabled) {
+                                                                    haptic.performHapticFeedback(
+                                                                        HapticFeedbackType.LongPress,
+                                                                    )
+                                                                }
+                                                                stylingCurveIndex = idx
+                                                            },
+                                                        ),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(13.dp)
+                                                            .graphicsLayer {
+                                                                scaleX = dotScale
+                                                                scaleY = dotScale
+                                                            }
+                                                            .clip(CircleShape)
+                                                            .then(
+                                                                if (isHidden) {
+                                                                    Modifier.border(
+                                                                        width = 2.dp,
+                                                                        color = swatch,
+                                                                        shape = CircleShape,
+                                                                    )
+                                                                } else {
+                                                                    Modifier.background(swatch)
+                                                                },
+                                                            ),
+                                                    )
+                                                }
                                                 Text(
                                                     text = fnTag,
                                                     style = MaterialTheme.typography.labelLarge.copy(
@@ -1328,6 +1758,16 @@ fun GraphingWorkspaceScreen(
                                                                     val next = state.functions.toMutableList()
                                                                     if (idx in next.indices) {
                                                                         next.removeAt(idx)
+                                                                        hiddenCurves = hiddenCurves
+                                                                            .filter { it != idx }
+                                                                            .map { if (it > idx) it - 1 else it }
+                                                                            .toSet()
+                                                                        curveColorOverrides = curveColorOverrides
+                                                                            .filterKeys { it != idx }
+                                                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
+                                                                        curveLineStyles = curveLineStyles
+                                                                            .filterKeys { it != idx }
+                                                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
                                                                         onFunctionsChanged(next)
                                                                     }
                                                                     deletingIndex = null
@@ -1401,6 +1841,40 @@ fun GraphingWorkspaceScreen(
                 showCatalogSheet = false
             },
             onDismiss = { showCatalogSheet = false },
+        )
+    }
+
+    if (showViewportSheet) {
+        ViewportSettingsBottomSheet(
+            viewport = state.viewport,
+            trigPiGrid = trigPiGrid,
+            canvasSize = canvasSize,
+            batch = state.batch,
+            hiddenCurves = hiddenCurves,
+            onToggleTrigPiGrid = { trigPiGrid = it },
+            onApplyViewport = { targetVp, enablePi ->
+                trigPiGrid = enablePi
+                traceSample = null
+                animateViewportTo(targetVp, null)
+            },
+            onDismiss = { showViewportSheet = false },
+        )
+    }
+
+    val styleIdx = stylingCurveIndex
+    if (styleIdx != null && styleIdx < state.functions.size) {
+        CurveStyleDialog(
+            fnLabel = stringResource(R.string.graph_fn_prefix, styleIdx + 1),
+            swatches = swatchPalette,
+            selectedColorIndex = resolveColorIndex(styleIdx),
+            selectedLineStyle = resolveLineStyle(styleIdx),
+            onSelectColorIndex = { colorIdx ->
+                curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)
+            },
+            onSelectLineStyle = { lineStyle ->
+                curveLineStyles = curveLineStyles + (styleIdx to lineStyle)
+            },
+            onDismiss = { stylingCurveIndex = null },
         )
     }
 }

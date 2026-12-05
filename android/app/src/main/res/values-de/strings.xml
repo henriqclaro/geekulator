@@ -1040,4 +1040,22 @@
     <string name="settings_updates_error_no_apk">Das neueste Release enthält keine Android-APK.</string>
     <string name="settings_updates_error_download">Download des Update-Pakets fehlgeschlagen.</string>
     <string name="settings_updates_error_install">Android-Paketinstaller konnte nicht geöffnet werden.</string>
+    <string name="graph_viewport_sheet_title">Bereich &amp; Raster</string>
+    <string name="graph_viewport_presets">Schnellvorlagen</string>
+    <string name="graph_preset_standard">Standard</string>
+    <string name="graph_preset_trig">Trig (π)</string>
+    <string name="graph_preset_square">1:1 Quadratisch</string>
+    <string name="graph_preset_autofit">Y automatisch</string>
+    <string name="graph_viewport_pi_grid">π-Vielfache auf X-Achse</string>
+    <string name="graph_viewport_bounds">Achsenbereich</string>
+    <string name="graph_viewport_apply">Anwenden</string>
+    <string name="graph_viewport_invalid_bounds">Min muss kleiner als Max sein</string>
+    <string name="graph_style_dialog_title">Kurvenstil · %1$s</string>
+    <string name="graph_style_color">Farbe</string>
+    <string name="graph_style_line">Linienstil</string>
+    <string name="graph_line_solid">Durchgezogen</string>
+    <string name="graph_line_dashed">Gestrichelt</string>
+    <string name="graph_line_dotted">Gepunktet</string>
+    <string name="cd_graph_toggle_visibility">Sichtbarkeit für %1$s umschalten</string>
+    <string name="cd_graph_open_viewport">Diagrammbereich und Vorlagen bearbeiten</string>
 </resources>

@@ -1040,4 +1040,22 @@
     <string name="settings_updates_error_no_apk">El último lanzamiento no incluye un APK de Android.</string>
     <string name="settings_updates_error_download">Error al descargar el paquete de actualización.</string>
     <string name="settings_updates_error_install">No se pudo abrir el instalador de paquetes de Android.</string>
+    <string name="graph_viewport_sheet_title">Rango y Cuadrícula</string>
+    <string name="graph_viewport_presets">Preajustes rápidos</string>
+    <string name="graph_preset_standard">Estándar</string>
+    <string name="graph_preset_trig">Trig (π)</string>
+    <string name="graph_preset_square">Proporción 1:1</string>
+    <string name="graph_preset_autofit">Autoajustar Y</string>
+    <string name="graph_viewport_pi_grid">Múltiplos de π en eje X</string>
+    <string name="graph_viewport_bounds">Límites de los ejes</string>
+    <string name="graph_viewport_apply">Aplicar</string>
+    <string name="graph_viewport_invalid_bounds">Mínimo debe ser menor que Máximo</string>
+    <string name="graph_style_dialog_title">Estilo de curva · %1$s</string>
+    <string name="graph_style_color">Color</string>
+    <string name="graph_style_line">Tipo de línea</string>
+    <string name="graph_line_solid">Sólida</string>
+    <string name="graph_line_dashed">Discontinua</string>
+    <string name="graph_line_dotted">Punteada</string>
+    <string name="cd_graph_toggle_visibility">Alternar visibilidad de %1$s</string>
+    <string name="cd_graph_open_viewport">Editar rango y preajustes del gráfico</string>
 </resources>

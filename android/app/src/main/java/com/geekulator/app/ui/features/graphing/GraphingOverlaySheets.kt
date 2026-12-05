@@ -1,0 +1,799 @@
+package com.geekulator.app.ui.features.graphing
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.geekulator.app.R
+import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotFeaturePoint
+import com.geekulator.app.domain.model.Viewport2D
+import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
+import com.geekulator.app.ui.theme.LocalUserThemePreferences
+import com.geekulator.app.ui.theme.PillShape
+import com.geekulator.app.ui.theme.expressivePressScale
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+enum class CurveLineStyle {
+    SOLID,
+    DASHED,
+    DOTTED,
+}
+
+data class GraphTraceSample(
+    val curveIndex: Int,
+    val x: Double,
+    val y: Double,
+    val snappedFeature: PlotFeaturePoint? = null,
+)
+
+/**
+ * High-contrast theme-harmonized color palette for graph curves (zero hardcoded hex literals).
+ */
+@Composable
+internal fun rememberGraphSwatchPalette(): List<Color> {
+    val colors = MaterialTheme.colorScheme
+    return remember(colors) {
+        listOf(
+            colors.primary,
+            colors.tertiary,
+            colors.secondary,
+            colors.error,
+            Color.hsl(214f, 0.78f, 0.56f),
+            Color.hsl(152f, 0.64f, 0.46f),
+            Color.hsl(36f, 0.88f, 0.54f),
+            Color.hsl(312f, 0.68f, 0.58f),
+        )
+    }
+}
+
+internal fun nicePiGridStep(roughStep: Double): Double {
+    if (!roughStep.isFinite() || roughStep <= 0.0) return PI / 2.0
+    val candidates = doubleArrayOf(
+        PI / 12.0,
+        PI / 6.0,
+        PI / 4.0,
+        PI / 3.0,
+        PI / 2.0,
+        PI,
+        2.0 * PI,
+        4.0 * PI,
+        8.0 * PI,
+        16.0 * PI,
+    )
+    for (c in candidates) {
+        if (c >= roughStep * 0.85) return c
+    }
+    val k = 10.0.pow(floor(log10(roughStep / PI)))
+    return k * PI
+}
+
+internal fun formatAxisTick(value: Double, step: Double): String {
+    if (abs(value) < step * 1e-4) return "0"
+    val absVal = abs(value)
+    return when {
+        absVal >= 1e5 || (absVal > 0.0 && absVal < 1e-3) ->
+            String.format(Locale.US, "%.1e", value)
+        step >= 1.0 && abs(value - value.roundToInt()) < 1e-4 ->
+            value.roundToInt().toString()
+        step >= 0.1 ->
+            String.format(Locale.US, "%.1f", value).trimEnd('0').trimEnd('.')
+        step >= 0.01 ->
+            String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+        else ->
+            String.format(Locale.US, "%.3f", value).trimEnd('0').trimEnd('.')
+    }
+}
+
+internal fun formatPiTick(value: Double): String {
+    val ratio = value / PI
+    if (abs(ratio) < 1e-4) return "0"
+    // Check common denominators (1, 2, 3, 4, 6, 12)
+    val denominators = intArrayOf(1, 2, 3, 4, 6, 12)
+    for (den in denominators) {
+        val scaled = ratio * den
+        val num = scaled.roundToInt()
+        if (abs(scaled - num) < 1e-3) {
+            val g = gcd(abs(num), den)
+            val sn = num / g
+            val sd = den / g
+            val sign = if (sn < 0) "−" else ""
+            val absNum = abs(sn)
+            return when {
+                sd == 1 && absNum == 1 -> "${sign}π"
+                sd == 1 -> "${sign}${absNum}π"
+                absNum == 1 -> "${sign}π/$sd"
+                else -> "${sign}${absNum}π/$sd"
+            }
+        }
+    }
+    return String.format(Locale.US, "%.1fπ", ratio)
+}
+
+private fun gcd(a: Int, b: Int): Int {
+    var x = a
+    var y = b
+    while (y != 0) {
+        val t = x % y
+        x = y
+        y = t
+    }
+    return if (x == 0) 1 else x
+}
+
+internal fun computeSquareViewport(vp: Viewport2D, canvasSize: IntSize): Viewport2D {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return vp
+    val xSpan = vp.xMax - vp.xMin
+    val yCenter = (vp.yMin + vp.yMax) * 0.5
+    val aspect = canvasSize.height.toDouble() / canvasSize.width.toDouble()
+    val targetYSpan = (xSpan * aspect).coerceIn(1e-4, 1e6)
+    return vp.copy(
+        yMin = yCenter - targetYSpan * 0.5,
+        yMax = yCenter + targetYSpan * 0.5,
+    )
+}
+
+internal fun computeAutoFitYViewport(
+    vp: Viewport2D,
+    batch: PlotBatchResult?,
+    hiddenCurves: Set<Int>,
+): Viewport2D? {
+    if (batch == null) return null
+    var minY = Double.POSITIVE_INFINITY
+    var maxY = Double.NEGATIVE_INFINITY
+    batch.curves.forEachIndexed { idx, curve ->
+        if (idx in hiddenCurves) return@forEachIndexed
+        for (segment in curve.segments) {
+            for (pt in segment.points) {
+                if (pt.x in vp.xMin..vp.xMax && pt.y.isFinite() && abs(pt.y) < 1e6) {
+                    if (pt.y < minY) minY = pt.y
+                    if (pt.y > maxY) maxY = pt.y
+                }
+            }
+        }
+    }
+    if (!minY.isFinite() || !maxY.isFinite()) return null
+    val span = (maxY - minY).let { if (it < 1e-4) 2.0 else it }
+    val pad = span * 0.16
+    return vp.copy(
+        yMin = minY - pad,
+        yMax = maxY + pad,
+    )
+}
+
+internal fun sampleTraceOnBatch(
+    batch: PlotBatchResult?,
+    hiddenCurves: Set<Int>,
+    features: List<PlotFeaturePoint>,
+    viewport: Viewport2D,
+    canvasSize: IntSize,
+    touchOffset: Offset,
+): GraphTraceSample? {
+    if (batch == null || canvasSize.width <= 0 || canvasSize.height <= 0) return null
+    val xSpan = viewport.xMax - viewport.xMin
+    val ySpan = viewport.yMax - viewport.yMin
+    if (xSpan <= 0.0 || ySpan <= 0.0) return null
+
+    val w = canvasSize.width.toDouble()
+    val h = canvasSize.height.toDouble()
+    val worldX = viewport.xMin + (touchOffset.x / w) * xSpan
+    val worldY = viewport.yMax - (touchOffset.y / h) * ySpan
+
+    // 1. Magnetic snap to any visible notable feature point within ~26px
+    var bestFeature: PlotFeaturePoint? = null
+    var bestFeatureDist = 28.0
+    for (fp in features) {
+        if (fp.curveIndex in hiddenCurves) continue
+        val sx = ((fp.x - viewport.xMin) / xSpan) * w
+        val sy = ((viewport.yMax - fp.y) / ySpan) * h
+        val dist = hypot(sx - touchOffset.x, sy - touchOffset.y)
+        if (dist < bestFeatureDist) {
+            bestFeatureDist = dist
+            bestFeature = fp
+        }
+    }
+    if (bestFeature != null) {
+        return GraphTraceSample(
+            curveIndex = bestFeature.curveIndex,
+            x = bestFeature.x,
+            y = bestFeature.y,
+            snappedFeature = bestFeature,
+        )
+    }
+
+    // 2. Interpolate y(worldX) on each visible curve and pick the one closest vertically to the finger
+    var bestCurveIdx = -1
+    var bestY = 0.0
+    var bestVerticalScreenDist = Double.POSITIVE_INFINITY
+
+    batch.curves.forEachIndexed { idx, curve ->
+        if (idx in hiddenCurves) return@forEachIndexed
+        var curveBestY: Double? = null
+        var curveBestDiff = Double.POSITIVE_INFINITY
+        for (seg in curve.segments) {
+            val pts = seg.points
+            if (pts.size < 2) continue
+            for (i in 0 until pts.lastIndex) {
+                val a = pts[i]
+                val b = pts[i + 1]
+                val loX = minOf(a.x, b.x)
+                val hiX = maxOf(a.x, b.x)
+                if (worldX in loX..hiX) {
+                    val dx = b.x - a.x
+                    val yInterp = if (abs(dx) > 1e-12) {
+                        val t = ((worldX - a.x) / dx).coerceIn(0.0, 1.0)
+                        a.y + (b.y - a.y) * t
+                    } else {
+                        a.y
+                    }
+                    if (yInterp.isFinite()) {
+                        val diff = abs(yInterp - worldY)
+                        if (diff < curveBestDiff) {
+                            curveBestDiff = diff
+                            curveBestY = yInterp
+                        }
+                    }
+                }
+            }
+        }
+        val yVal = curveBestY ?: return@forEachIndexed
+        val sy = ((viewport.yMax - yVal) / ySpan) * h
+        val vDist = abs(sy - touchOffset.y)
+        if (vDist < bestVerticalScreenDist) {
+            bestVerticalScreenDist = vDist
+            bestCurveIdx = idx
+            bestY = yVal
+        }
+    }
+
+    return if (bestCurveIdx >= 0) {
+        GraphTraceSample(
+            curveIndex = bestCurveIdx,
+            x = worldX,
+            y = bestY,
+            snappedFeature = null,
+        )
+    } else {
+        null
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ViewportSettingsBottomSheet(
+    viewport: Viewport2D,
+    trigPiGrid: Boolean,
+    canvasSize: IntSize,
+    batch: PlotBatchResult?,
+    hiddenCurves: Set<Int>,
+    onToggleTrigPiGrid: (Boolean) -> Unit,
+    onApplyViewport: (Viewport2D, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var xMinText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.xMin)) }
+    var xMaxText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.xMax)) }
+    var yMinText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.yMin)) }
+    var yMaxText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.yMax)) }
+    var invalidBounds by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.graph_viewport_sheet_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSurface,
+            )
+
+            // Quick presets 2x2 grid
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.graph_viewport_presets),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onApplyViewport(Viewport2D(), false)
+                            onDismiss()
+                        },
+                        shape = PillShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.graph_preset_standard),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onApplyViewport(
+                                Viewport2D(
+                                    xMin = -2.0 * PI,
+                                    xMax = 2.0 * PI,
+                                    yMin = -2.5,
+                                    yMax = 2.5,
+                                ),
+                                true,
+                            )
+                            onDismiss()
+                        },
+                        shape = PillShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.graph_preset_trig),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilledTonalButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            val sq = computeSquareViewport(viewport, canvasSize)
+                            onApplyViewport(sq, trigPiGrid)
+                            onDismiss()
+                        },
+                        shape = PillShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.graph_preset_square),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            val fitted = computeAutoFitYViewport(viewport, batch, hiddenCurves)
+                            if (fitted != null) {
+                                onApplyViewport(fitted, trigPiGrid)
+                                onDismiss()
+                            }
+                        },
+                        shape = PillShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.graph_preset_autofit),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            // Pi grid toggle card
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.graph_viewport_pi_grid),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = trigPiGrid,
+                        onCheckedChange = { enabled ->
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onToggleTrigPiGrid(enabled)
+                        },
+                    )
+                }
+            }
+
+            // Manual axis bounds
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.graph_viewport_bounds),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = xMinText,
+                        onValueChange = {
+                            xMinText = it
+                            invalidBounds = false
+                        },
+                        label = { Text("x min") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = xMaxText,
+                        onValueChange = {
+                            xMaxText = it
+                            invalidBounds = false
+                        },
+                        label = { Text("x max") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = yMinText,
+                        onValueChange = {
+                            yMinText = it
+                            invalidBounds = false
+                        },
+                        label = { Text("y min") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = yMaxText,
+                        onValueChange = {
+                            yMaxText = it
+                            invalidBounds = false
+                        },
+                        label = { Text("y max") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (invalidBounds) {
+                    Text(
+                        text = stringResource(R.string.graph_viewport_invalid_bounds),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    val xLo = xMinText.replace(',', '.').trim().toDoubleOrNull()
+                    val xHi = xMaxText.replace(',', '.').trim().toDoubleOrNull()
+                    val yLo = yMinText.replace(',', '.').trim().toDoubleOrNull()
+                    val yHi = yMaxText.replace(',', '.').trim().toDoubleOrNull()
+                    if (xLo == null || xHi == null || yLo == null || yHi == null ||
+                        xLo >= xHi || yLo >= yHi
+                    ) {
+                        invalidBounds = true
+                    } else {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onApplyViewport(
+                            Viewport2D(xMin = xLo, xMax = xHi, yMin = yLo, yMax = yHi),
+                            trigPiGrid,
+                        )
+                        onDismiss()
+                    }
+                },
+                shape = PillShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.graph_viewport_apply))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CurveStyleDialog(
+    fnLabel: String,
+    swatches: List<Color>,
+    selectedColorIndex: Int,
+    selectedLineStyle: CurveLineStyle,
+    onSelectColorIndex: (Int) -> Unit,
+    onSelectLineStyle: (CurveLineStyle) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = colors.surfaceContainerHigh,
+            tonalElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.graph_style_dialog_title, fnLabel),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurface,
+                )
+
+                // Color picker grid (2 rows of 4)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.graph_style_color),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.primary,
+                    )
+                    swatches.chunked(4).forEachIndexed { rowIdx, rowColors ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            rowColors.forEachIndexed { colIdx, swatchColor ->
+                                val idx = rowIdx * 4 + colIdx
+                                val isSelected = idx == selectedColorIndex
+                                val scale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.12f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.65f,
+                                        stiffness = Spring.StiffnessMedium,
+                                    ),
+                                    label = "curve_swatch_scale_$idx",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .graphicsLayer {
+                                            scaleX = scale
+                                            scaleY = scale
+                                        }
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(
+                                                    width = 3.dp,
+                                                    color = colors.onSurface,
+                                                    shape = CircleShape,
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .clickable {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            onSelectColorIndex(idx)
+                                        },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Line style selector (Solid / Dashed / Dotted)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.graph_style_line),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.primary,
+                    )
+                    val activeColor = swatches[selectedColorIndex.coerceIn(0, swatches.lastIndex)]
+                    val options = listOf(
+                        CurveLineStyle.SOLID to stringResource(R.string.graph_line_solid),
+                        CurveLineStyle.DASHED to stringResource(R.string.graph_line_dashed),
+                        CurveLineStyle.DOTTED to stringResource(R.string.graph_line_dotted),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        options.forEachIndexed { i, (style, label) ->
+                            val isSelected = style == selectedLineStyle
+                            val shape = ExpressiveShapeDefaults.byIndex(
+                                index = i,
+                                size = options.size,
+                                outerCorner = 16.dp,
+                                innerCorner = 8.dp,
+                            )
+                            val bg by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    colors.primaryContainer
+                                } else {
+                                    colors.surfaceContainer
+                                },
+                                label = "line_style_bg_$i",
+                            )
+                            val interaction = remember { MutableInteractionSource() }
+                            val pressed by interaction.collectIsPressedAsState()
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .expressivePressScale(pressed)
+                                    .clip(shape)
+                                    .background(bg)
+                                    .clickable(
+                                        interactionSource = interaction,
+                                        indication = null,
+                                    ) {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onSelectLineStyle(style)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .padding(horizontal = 4.dp),
+                                ) {
+                                    val effect = when (style) {
+                                        CurveLineStyle.SOLID -> null
+                                        CurveLineStyle.DASHED -> PathEffect.dashPathEffect(
+                                            floatArrayOf(12f, 8f),
+                                            0f,
+                                        )
+                                        CurveLineStyle.DOTTED -> PathEffect.dashPathEffect(
+                                            floatArrayOf(3f, 8f),
+                                            0f,
+                                        )
+                                    }
+                                    drawLine(
+                                        color = activeColor,
+                                        start = Offset(0f, size.height / 2f),
+                                        end = Offset(size.width, size.height / 2f),
+                                        strokeWidth = 3.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        pathEffect = effect,
+                                    )
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+                FilledTonalButton(
+                    onClick = onDismiss,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.graph_done_editing))
+                }
+            }
+        }
+    }
+}
+
+private fun formatBoundForInput(v: Double): String {
+    val rounded = (v * 100.0).roundToInt() / 100.0
+    return if (abs(rounded - rounded.roundToInt()) < 1e-6) {
+        rounded.roundToInt().toString()
+    } else {
+        String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+    }
+}
