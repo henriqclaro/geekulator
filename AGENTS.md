@@ -23,9 +23,10 @@ Before implementing any feature, consult:
 - `calc-core/crates/calc-cli`: Local CLI REPL for rapid manual testing and fuzzing without an Android emulator.
 - `android/app/src/main/jniLibs/`: Cross-compiled `.so` binaries (`arm64-v8a`, `x86_64`).
 - `android/app/src/main/java/com/geekulator/app/`: Android application organized by `di`, `data` (`local/db`, `local/prefs`, `repository`), `domain` (`model`, `usecase`), and `ui` (`theme`, `components`, `features`).
-- `version.properties`: Single Source of Truth for application SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`, `VERSION_CODE`, `VERSION_CHANNEL`), consumed by Gradle (`BuildConfig` / `AppVersion`) and synchronized to `calc-core/Cargo.toml` via `scripts/bump-version.sh`.
+- `version.properties`: Single Source of Truth for application SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`, `VERSION_CODE`, `VERSION_CHANNEL`), consumed by Gradle (`BuildConfig` / `AppVersion`) and synchronized to `calc-core/Cargo.toml`, `README.md`, and `README_BR.md` via `scripts/bump-version.sh` (which calls `scripts/sync-readme-version.sh`).
 - `scripts/build-rust-android.sh`: Automated build script invoking `cargo-ndk` and `uniffi-bindgen`.
-- `scripts/bump-version.sh`: Centralized version bumper synchronizing `version.properties` and `calc-core/Cargo.toml`.
+- `scripts/bump-version.sh`: Centralized version bumper synchronizing `version.properties`, `calc-core/Cargo.toml`, `README.md`, and `README_BR.md`.
+- `scripts/sync-readme-version.sh`: Synchronizes (or checks via `--check`) the version badges in `README.md` and `README_BR.md` against `version.properties`.
 
 ---
 

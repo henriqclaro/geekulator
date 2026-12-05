@@ -12,13 +12,13 @@
 
 <br />
 
-![Android API 26+](https://img.shields.io/badge/Android-API%2026+-3DDC84?style=for-the-badge&logo=android&logoColor=0B1C12)
-![Rust](https://img.shields.io/badge/Rust-Math%20Kernel-DEA584?style=for-the-badge&logo=rust&logoColor=1B130E)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=FFFFFF)
-![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)
-![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)
-![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)
-![Version](https://img.shields.io/badge/Version-1.6.7-4F378B?style=for-the-badge)
+[![Android API 26+](https://img.shields.io/badge/Android-API%2026+-3DDC84?style=for-the-badge&logo=android&logoColor=0B1C12)](https://developer.android.com/tools/releases/platforms#8.0)
+[![Rust](https://img.shields.io/badge/Rust-Math%20Kernel-DEA584?style=for-the-badge&logo=rust&logoColor=1B130E)](calc-core/crates/math-kernel)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=FFFFFF)](https://developer.android.com/compose)
+[![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)](#material-3-expressive)
+[![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)](https://mozilla.github.io/uniffi-rs/)
+[![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)](#architecture)
+[![Version](https://img.shields.io/badge/Version-1.7.0-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
 
 </div>
 

@@ -90,4 +90,9 @@ if [[ -f "$CARGO_TOML" ]]; then
   sed -i -E "0,/^version = \"[^\"]+\"/s//version = \"${NEW_VERSION}\"/" "$CARGO_TOML"
 fi
 
+# Synchronize README version badges (README.md & README_BR.md)
+if [[ -x "$ROOT_DIR/scripts/sync-readme-version.sh" ]]; then
+  "$ROOT_DIR/scripts/sync-readme-version.sh" >/dev/null
+fi
+
 echo "Versão atualizada: ${CUR_VERSION} -> ${NEW_VERSION} (versionCode=${NEW_CODE}, channel=${NEW_CHANNEL})"

@@ -95,6 +95,11 @@ if [[ -n "${NOTES_FILE}" && ! -f "${NOTES_FILE}" ]]; then
     exit 1
 fi
 
+# 2.5. Ensure README version badges match version.properties
+if [[ -x "${SCRIPT_DIR}/sync-readme-version.sh" ]]; then
+    "${SCRIPT_DIR}/sync-readme-version.sh" --check
+fi
+
 # 3. Check if a release for this tag already exists on GitHub
 EXISTING_STATE=""
 if gh release view "${TAG_NAME}" --json isDraft --jq '.isDraft' >/tmp/geekulator_rel_state 2>/dev/null; then
