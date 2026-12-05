@@ -107,6 +107,7 @@ fun CursorEditableMathText(
     cursorColor: Color = MaterialTheme.colorScheme.primary,
     textAlign: TextAlign = TextAlign.Start,
     maxLines: Int = 1,
+    softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     onTapContainer: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
@@ -214,6 +215,7 @@ fun CursorEditableMathText(
                 color = displayColor,
                 textAlign = textAlign,
                 maxLines = maxLines,
+                softWrap = softWrap,
                 overflow = overflow,
                 onTextLayout = { layoutResult = it },
                 modifier = Modifier

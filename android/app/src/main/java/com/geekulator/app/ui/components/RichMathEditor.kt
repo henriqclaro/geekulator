@@ -356,7 +356,26 @@ fun RichMathEditor(
                 onOpenSettings = onOpenSettings,
             )
 
-            // Scrollable Formula Area with Horizontal Cursor Scrubbing, Animated Size & Slot Pills
+            // Scrollable Formula Area with Horizontal Overflow Indicators, Cursor Scrubbing & Slot Pills
+            val inputScrollState = rememberScrollState()
+            val inputFadeBg = MaterialTheme.colorScheme.surfaceContainerLow
+
+            LaunchedEffect(expression, cursorPosition, inputScrollState.maxValue) {
+                val maxScroll = inputScrollState.maxValue
+                if (maxScroll > 0) {
+                    val targetScroll = when {
+                        cursorPosition >= expression.length -> maxScroll
+                        cursorPosition <= 0 -> 0
+                        expression.isNotEmpty() ->
+                            ((cursorPosition.toFloat() / expression.length.toFloat()) * maxScroll)
+                                .toInt()
+                                .coerceIn(0, maxScroll)
+                        else -> maxScroll
+                    }
+                    inputScrollState.scrollTo(targetScroll)
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -370,6 +389,7 @@ fun RichMathEditor(
                         detectHorizontalDragGestures(
                             onDragStart = { dragAccumulatorPx = 0f },
                             onHorizontalDrag = { change, dragAmount ->
+                                if (inputScrollState.maxValue > 0) return@detectHorizontalDragGestures
                                 change.consume()
                                 dragAccumulatorPx += dragAmount
                                 val deltaChars = (dragAccumulatorPx / scrubStepPx).toInt()
@@ -402,27 +422,127 @@ fun RichMathEditor(
                         errorSpan = errorSpan,
                     )
                 }
-                CursorEditableMathText(
-                    text = expression,
-                    annotatedText = annotatedFormula,
-                    cursorPosition = cursorPosition,
-                    onCursorChange = onCursorChange,
-                    focused = historyProgress < 0.5f,
-                    style = expressionStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    placeholder = placeholderText,
-                    placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    textAlign = TextAlign.End,
-                    maxLines = Int.MAX_VALUE,
-                    onLongPress = {
-                        readClipboardText(context)?.let { pasted ->
-                            onPasteText(pasted)
-                        }
-                    },
+
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                )
+                        .padding(horizontal = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(inputScrollState),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CursorEditableMathText(
+                            text = expression,
+                            annotatedText = annotatedFormula,
+                            cursorPosition = cursorPosition,
+                            onCursorChange = onCursorChange,
+                            focused = historyProgress < 0.5f,
+                            style = expressionStyle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            placeholder = placeholderText,
+                            placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            softWrap = false,
+                            onLongPress = {
+                                readClipboardText(context)?.let { pasted ->
+                                    onPasteText(pasted)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = inputScrollState.canScrollBackward,
+                        enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(180, easing = FastOutSlowInEasing)) { -it / 2 } +
+                            scaleIn(
+                                initialScale = 0.88f,
+                                transformOrigin = TransformOrigin(0f, 0.5f),
+                                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                            ),
+                        exit = fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(150, easing = FastOutSlowInEasing)) { -it / 2 } +
+                            scaleOut(
+                                targetScale = 0.88f,
+                                transformOrigin = TransformOrigin(0f, 0.5f),
+                                animationSpec = tween(150, easing = FastOutSlowInEasing),
+                            ),
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to inputFadeBg,
+                                            0.55f to inputFadeBg,
+                                            0.78f to inputFadeBg.copy(alpha = 0.90f),
+                                            1.0f to inputFadeBg.copy(alpha = 0f),
+                                        ),
+                                    ),
+                                )
+                                .padding(end = 18.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = "…",
+                                style = expressionStyle,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = inputScrollState.canScrollForward,
+                        enter = fadeIn(tween(180, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(180, easing = FastOutSlowInEasing)) { it / 2 } +
+                            scaleIn(
+                                initialScale = 0.88f,
+                                transformOrigin = TransformOrigin(1f, 0.5f),
+                                animationSpec = tween(180, easing = FastOutSlowInEasing),
+                            ),
+                        exit = fadeOut(tween(150, easing = FastOutSlowInEasing)) +
+                            slideOutHorizontally(tween(150, easing = FastOutSlowInEasing)) { it / 2 } +
+                            scaleOut(
+                                targetScale = 0.88f,
+                                transformOrigin = TransformOrigin(1f, 0.5f),
+                                animationSpec = tween(150, easing = FastOutSlowInEasing),
+                            ),
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to inputFadeBg.copy(alpha = 0f),
+                                            0.22f to inputFadeBg.copy(alpha = 0.90f),
+                                            0.45f to inputFadeBg,
+                                            1.0f to inputFadeBg,
+                                        ),
+                                    ),
+                                )
+                                .padding(start = 18.dp),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            Text(
+                                text = "…",
+                                style = expressionStyle,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
 
                 // Clickable legacy Argument Slot Pills ([expr], [var], [a], [b]) when present
                 val legacySlots = remember(argumentSlots) {

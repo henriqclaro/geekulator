@@ -243,7 +243,18 @@ fun GraphingWorkspaceScreen(
     var trigPiGrid by rememberSaveable { mutableStateOf(false) }
     var hiddenCurves by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var deletingCurveIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingRemovedCurveIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingRemovedFromRevision by remember { mutableStateOf<Long?>(null) }
     var curveColorOverrides by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+
+    // Clear post-delete suppression ONLY after the new Rust plot batch without the removed curve arrives
+    LaunchedEffect(state.batchRevision) {
+        val fromRev = pendingRemovedFromRevision
+        if (fromRev != null && state.batchRevision != fromRev) {
+            pendingRemovedCurveIndex = null
+            pendingRemovedFromRevision = null
+        }
+    }
     var curveLineStyles by remember { mutableStateOf<Map<Int, CurveLineStyle>>(emptyMap()) }
     var traceSample by remember { mutableStateOf<GraphTraceSample?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -277,7 +288,12 @@ fun GraphingWorkspaceScreen(
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_3",
     )
-    val curveAlphas = listOf(curveAlpha0, curveAlpha1, curveAlpha2, curveAlpha3)
+    val curveAlphas = listOf(
+        if (pendingRemovedCurveIndex == 0) 0f else curveAlpha0,
+        if (pendingRemovedCurveIndex == 1) 0f else curveAlpha1,
+        if (pendingRemovedCurveIndex == 2) 0f else curveAlpha2,
+        if (pendingRemovedCurveIndex == 3) 0f else curveAlpha3,
+    )
 
     // Keep editing index & cursor valid if function list changes
     LaunchedEffect(editingFunctionIndex) {
@@ -1763,6 +1779,9 @@ fun GraphingWorkspaceScreen(
                                                                     delay(195L)
                                                                     val next = state.functions.toMutableList()
                                                                     if (idx in next.indices) {
+                                                                        // Hold curve at alpha=0 until the new batch arrives (zero 1-frame flash)
+                                                                        pendingRemovedCurveIndex = idx
+                                                                        pendingRemovedFromRevision = latestBatchRevision.value
                                                                         next.removeAt(idx)
                                                                         hiddenCurves = hiddenCurves
                                                                             .filter { it != idx }
@@ -1807,7 +1826,8 @@ fun GraphingWorkspaceScreen(
                                                 .background(colors.surfaceContainer)
                                                 .clickable {
                                                     val newIdx = state.functions.size
-                                                    onFunctionsChanged(state.functions + "cos(x)")
+                                                    val nextExpr = pickNextDefaultFunction(state.functions)
+                                                    onFunctionsChanged(state.functions + nextExpr)
                                                     editingFunctionIndex = newIdx
                                                 }
                                                 .padding(vertical = 10.dp),

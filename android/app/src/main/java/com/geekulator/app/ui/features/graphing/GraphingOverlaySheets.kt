@@ -88,6 +88,28 @@ data class GraphTraceSample(
     val snappedFeature: PlotFeaturePoint? = null,
 )
 
+private val defaultGraphFunctionCandidates = listOf(
+    "cos(x)",
+    "0.5*x + 1",
+    "x^3/8 - x",
+    "sin(x)",
+    "0.25*x^2 - 1",
+    "exp(-x^2/4)",
+)
+
+/**
+ * Picks a distinct default function expression that is not already plotted,
+ * preventing duplicate overlapping curves and excessive intersection markers.
+ */
+internal fun pickNextDefaultFunction(existingFunctions: List<String>): String {
+    val normalizedExisting = existingFunctions
+        .map { it.replace(" ", "").lowercase(Locale.US) }
+        .toSet()
+    return defaultGraphFunctionCandidates.firstOrNull { candidate ->
+        candidate.replace(" ", "").lowercase(Locale.US) !in normalizedExisting
+    } ?: "x/${existingFunctions.size + 1}"
+}
+
 /**
  * High-contrast theme-harmonized color palette for graph curves (zero hardcoded hex literals).
  */

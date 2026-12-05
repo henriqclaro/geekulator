@@ -18,7 +18,7 @@
 [![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)](#material-3-expressive)
 [![UniFFI](https://img.shields.io/badge/Ponte-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)](https://mozilla.github.io/uniffi-rs/)
 [![Offline](https://img.shields.io/badge/Modo-100%25%20Offline-006A66?style=for-the-badge)](#arquitetura)
-[![Versão](https://img.shields.io/badge/Versão-1.8.1-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
+[![Versão](https://img.shields.io/badge/Versão-1.8.2-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
 
 </div>
 
