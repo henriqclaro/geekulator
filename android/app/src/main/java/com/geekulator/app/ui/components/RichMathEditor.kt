@@ -178,6 +178,7 @@ fun RichMathEditor(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
+    onSendCommittedResultToInput: () -> Unit = {},
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -558,6 +559,7 @@ fun RichMathEditor(
                 onSelectDisclosureMode = onSelectDisclosureMode,
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
+                onSendCommittedResultToInput = onSendCommittedResultToInput,
             )
                 }
             }
@@ -947,6 +949,7 @@ private fun ReadoutFooter(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
+    onSendCommittedResultToInput: () -> Unit = {},
 ) {
     val prefs = LocalUserThemePreferences.current
     val numberStyle = prefs.numberFormatStyle
@@ -1254,6 +1257,7 @@ private fun ReadoutFooter(
                                         onSelectDisclosureMode = onSelectDisclosureMode,
                                         onConvertUnit = onConvertUnit,
                                         onSymbolicAction = onSymbolicAction,
+                                        onSendCommittedResultToInput = onSendCommittedResultToInput,
                                     )
                                 }
                             }
@@ -1911,10 +1915,18 @@ private fun ProgressiveDisclosureBar(
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit,
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
+    onSendCommittedResultToInput: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val hapticsEnabled = LocalUserThemePreferences.current.hapticsEnabled
+    val triggerMenuHaptic: () -> Unit = {
+        if (hapticsEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
-    // Progressive Disclosure Actions for EvalValue::Symbolic (Plot 2D, d/dx, Expand)
+    // Progressive Disclosure Actions for EvalValue::Symbolic (Send to input, Plot 2D, d/dx, Expand)
     if (committedValue is CalcValue.Symbolic) {
         val plotLabel = stringResource(R.string.action_plot_2d)
         val diffLabel = stringResource(R.string.action_differentiate)
@@ -1933,8 +1945,15 @@ private fun ProgressiveDisclosureBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport)) {
+                SendResultToInputButton(onClick = onSendCommittedResultToInput)
+            }
+
             AssistChip(
-                onClick = { onSymbolicAction(SymbolicAction.PLOT_2D) },
+                onClick = {
+                    triggerMenuHaptic()
+                    onSymbolicAction(SymbolicAction.PLOT_2D)
+                },
                 label = { Text(text = plotLabel, style = MaterialTheme.typography.labelMedium) },
                 shape = PillShape,
                 colors = AssistChipDefaults.assistChipColors(
@@ -1949,7 +1968,10 @@ private fun ProgressiveDisclosureBar(
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
-                            onClick = { onSymbolicAction(SymbolicAction.DIFFERENTIATE) },
+                            onClick = {
+                                triggerMenuHaptic()
+                                onSymbolicAction(SymbolicAction.DIFFERENTIATE)
+                            },
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1964,7 +1986,10 @@ private fun ProgressiveDisclosureBar(
                     trailingButton = {
                         SplitButtonDefaults.TonalTrailingButton(
                             checked = menuExpanded,
-                            onCheckedChange = { menuExpanded = it },
+                            onCheckedChange = {
+                                triggerMenuHaptic()
+                                menuExpanded = it
+                            },
                             modifier = Modifier.semantics {
                                 contentDescription = symbolicMenuDesc
                             },
@@ -1993,6 +2018,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(text = diffLabel) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSymbolicAction(SymbolicAction.DIFFERENTIATE)
                         },
@@ -2000,6 +2026,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(text = expandLabel) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSymbolicAction(SymbolicAction.EXPAND)
                         },
@@ -2007,6 +2034,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(text = plotLabel) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSymbolicAction(SymbolicAction.PLOT_2D)
                         },
@@ -2034,10 +2062,17 @@ private fun ProgressiveDisclosureBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
+                SendResultToInputButton(onClick = onSendCommittedResultToInput)
+            }
+
+            Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
-                            onClick = { menuExpanded = !menuExpanded },
+                            onClick = {
+                                triggerMenuHaptic()
+                                menuExpanded = !menuExpanded
+                            },
                             modifier = Modifier.semantics {
                                 contentDescription = badgeDesc
                             },
@@ -2055,7 +2090,10 @@ private fun ProgressiveDisclosureBar(
                     trailingButton = {
                         SplitButtonDefaults.TonalTrailingButton(
                             checked = menuExpanded,
-                            onCheckedChange = { menuExpanded = it },
+                            onCheckedChange = {
+                                triggerMenuHaptic()
+                                menuExpanded = it
+                            },
                             modifier = Modifier.semantics {
                                 contentDescription = badgeDesc
                             },
@@ -2086,6 +2124,7 @@ private fun ProgressiveDisclosureBar(
                         DropdownMenuItem(
                             text = { Text(text = unitText) },
                             onClick = {
+                                triggerMenuHaptic()
                                 menuExpanded = false
                                 onConvertUnit(targetUnit)
                             },
@@ -2152,6 +2191,10 @@ private fun ProgressiveDisclosureBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
+            SendResultToInputButton(onClick = onSendCommittedResultToInput)
+        }
+
         if (committedExactRational != null && committedExactRational != committedDisplay) {
             val exactChipText = stringResource(
                 R.string.action_exact_fraction,
@@ -2167,6 +2210,7 @@ private fun ProgressiveDisclosureBar(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
                         onClick = {
+                            triggerMenuHaptic()
                             val next = when {
                                 isComplex && disclosureMode == ResultDisclosureMode.POLAR ->
                                     ResultDisclosureMode.DEFAULT
@@ -2225,6 +2269,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_rectangular_form)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.DEFAULT)
                         },
@@ -2232,6 +2277,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_polar_form)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.POLAR)
                         },
@@ -2239,6 +2285,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_modulus)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.MODULUS)
                         },
@@ -2247,6 +2294,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_standard_format)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.DEFAULT)
                         },
@@ -2261,6 +2309,7 @@ private fun ProgressiveDisclosureBar(
                                 )
                             },
                             onClick = {
+                                triggerMenuHaptic()
                                 menuExpanded = false
                                 onSelectDisclosureMode(ResultDisclosureMode.ROUND)
                             },
@@ -2268,6 +2317,7 @@ private fun ProgressiveDisclosureBar(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_ceil)) },
                             onClick = {
+                                triggerMenuHaptic()
                                 menuExpanded = false
                                 onSelectDisclosureMode(ResultDisclosureMode.CEIL)
                             },
@@ -2275,6 +2325,7 @@ private fun ProgressiveDisclosureBar(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_floor)) },
                             onClick = {
+                                triggerMenuHaptic()
                                 menuExpanded = false
                                 onSelectDisclosureMode(ResultDisclosureMode.FLOOR)
                             },
@@ -2283,6 +2334,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_scientific)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.SCIENTIFIC)
                         },
@@ -2290,6 +2342,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_engineering)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.ENGINEERING)
                         },
@@ -2297,6 +2350,7 @@ private fun ProgressiveDisclosureBar(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_prime_factors)) },
                         onClick = {
+                            triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.PRIME_FACTORS)
                         },
@@ -2304,6 +2358,52 @@ private fun ProgressiveDisclosureBar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SendResultToInputButton(
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val desc = stringResource(R.string.cd_send_result_to_input)
+
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics {
+                role = Role.Button
+                contentDescription = desc
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+            ) {
+                if (prefs.hapticsEnabled) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = GeekulatorIcons.SendToInput,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(17.dp),
+        )
     }
 }
 
@@ -2685,6 +2785,7 @@ private fun ScrollableSingleLineResultText(
                 }
             }
 
+            val isPreviewScaled = visualScale < 0.99f
             androidx.compose.animation.AnimatedVisibility(
                 visible = showStartEllipsis,
                 enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
@@ -2701,20 +2802,27 @@ private fun ScrollableSingleLineResultText(
                         transformOrigin = TransformOrigin(0f, 0.5f),
                         animationSpec = tween(160, easing = FastOutSlowInEasing),
                     ),
-                modifier = Modifier.align(Alignment.CenterStart),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .graphicsLayer {
+                        if (isPreviewScaled) {
+                            translationX = -3.dp.toPx()
+                        }
+                    },
             ) {
                 Box(
                     modifier = Modifier
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(
-                                    fadeBackgroundColor,
-                                    fadeBackgroundColor.copy(alpha = 0.92f),
-                                    fadeBackgroundColor.copy(alpha = 0f),
+                                colorStops = arrayOf(
+                                    0.0f to fadeBackgroundColor,
+                                    0.55f to fadeBackgroundColor,
+                                    0.78f to fadeBackgroundColor.copy(alpha = 0.90f),
+                                    1.0f to fadeBackgroundColor.copy(alpha = 0f),
                                 ),
                             ),
                         )
-                        .padding(end = 18.dp),
+                        .padding(start = if (isPreviewScaled) 3.dp else 0.dp, end = 18.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(

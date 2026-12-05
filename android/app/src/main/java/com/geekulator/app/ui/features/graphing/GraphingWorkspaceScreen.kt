@@ -242,6 +242,7 @@ fun GraphingWorkspaceScreen(
     var stylingCurveIndex by remember { mutableStateOf<Int?>(null) }
     var trigPiGrid by rememberSaveable { mutableStateOf(false) }
     var hiddenCurves by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var deletingCurveIndex by remember { mutableStateOf<Int?>(null) }
     var curveColorOverrides by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var curveLineStyles by remember { mutableStateOf<Map<Int, CurveLineStyle>>(emptyMap()) }
     var traceSample by remember { mutableStateOf<GraphTraceSample?>(null) }
@@ -255,24 +256,24 @@ fun GraphingWorkspaceScreen(
     fun resolveLineStyle(idx: Int): CurveLineStyle =
         curveLineStyles[idx] ?: CurveLineStyle.SOLID
 
-    // Smooth per-curve opacity transitions when toggling visibility (max 4 curves)
+    // Smooth per-curve opacity transitions when toggling visibility or deleting a function (max 4 curves)
     val curveAlpha0 by animateFloatAsState(
-        targetValue = if (0 in hiddenCurves) 0f else 1f,
+        targetValue = if (0 in hiddenCurves || deletingCurveIndex == 0) 0f else 1f,
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_0",
     )
     val curveAlpha1 by animateFloatAsState(
-        targetValue = if (1 in hiddenCurves) 0f else 1f,
+        targetValue = if (1 in hiddenCurves || deletingCurveIndex == 1) 0f else 1f,
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_1",
     )
     val curveAlpha2 by animateFloatAsState(
-        targetValue = if (2 in hiddenCurves) 0f else 1f,
+        targetValue = if (2 in hiddenCurves || deletingCurveIndex == 2) 0f else 1f,
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_2",
     )
     val curveAlpha3 by animateFloatAsState(
-        targetValue = if (3 in hiddenCurves) 0f else 1f,
+        targetValue = if (3 in hiddenCurves || deletingCurveIndex == 3) 0f else 1f,
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_3",
     )
@@ -1576,7 +1577,6 @@ fun GraphingWorkspaceScreen(
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                var deletingIndex by remember { mutableStateOf<Int?>(null) }
                                 val listAnimScope = rememberCoroutineScope()
                                 Column(
                                     modifier = Modifier
@@ -1623,10 +1623,10 @@ fun GraphingWorkspaceScreen(
                                         val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
                                         val toggleVisDesc = stringResource(R.string.cd_graph_toggle_visibility, fnTag)
                                         androidx.compose.animation.AnimatedVisibility(
-                                            visible = deletingIndex != idx,
-                                            exit = fadeOut(tween(120)) + shrinkVertically(
+                                            visible = deletingCurveIndex != idx,
+                                            exit = fadeOut(tween(170)) + shrinkVertically(
                                                 shrinkTowards = Alignment.Top,
-                                                animationSpec = tween(140, easing = FastOutSlowInEasing),
+                                                animationSpec = tween(185, easing = FastOutSlowInEasing),
                                             ),
                                         ) {
                                             Row(
@@ -1746,15 +1746,21 @@ fun GraphingWorkspaceScreen(
                                                                 role = Role.Button
                                                                 contentDescription = removeDesc
                                                             }
-                                                            .clickable(enabled = deletingIndex == null) {
+                                                            .clickable(enabled = deletingCurveIndex == null) {
                                                                 if (prefs.hapticsEnabled) {
                                                                     haptic.performHapticFeedback(
                                                                         HapticFeedbackType.TextHandleMove,
                                                                     )
                                                                 }
-                                                                deletingIndex = idx
+                                                                if (state.selectedFeature?.curveIndex == idx) {
+                                                                    onSelectFeature(null)
+                                                                }
+                                                                if (traceSample?.curveIndex == idx) {
+                                                                    traceSample = null
+                                                                }
+                                                                deletingCurveIndex = idx
                                                                 listAnimScope.launch {
-                                                                    delay(145L)
+                                                                    delay(195L)
                                                                     val next = state.functions.toMutableList()
                                                                     if (idx in next.indices) {
                                                                         next.removeAt(idx)
@@ -1770,7 +1776,7 @@ fun GraphingWorkspaceScreen(
                                                                             .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
                                                                         onFunctionsChanged(next)
                                                                     }
-                                                                    deletingIndex = null
+                                                                    deletingCurveIndex = null
                                                                 }
                                                             },
                                                         contentAlignment = Alignment.Center,

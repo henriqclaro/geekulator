@@ -485,6 +485,70 @@ class CalculatorViewModel(
         }
     }
 
+    /**
+     * Replaces the current input expression with the active committed result (respecting
+     * any disclosure/dropdown transformation such as Scientific, Engineering, Round, Ceil,
+     * Floor, Polar, Modulus, Prime Factors, unit conversions, or symbolic results).
+     */
+    fun onSendCommittedResultToInput() {
+        val state = _uiState.value
+        val raw = when {
+            state.committedValue is CalcValue.Symbolic ->
+                state.committedValue.plottableExpression?.takeIf { it.isNotBlank() }
+                    ?: state.committedValue.pretty
+            !state.committedAlternateDisplay.isNullOrBlank() ->
+                state.committedAlternateDisplay
+            !state.committedDisplay.isNullOrBlank() ->
+                state.committedDisplay
+            else -> return
+        }
+        val reusable = normalizeCommittedResultForInput(raw)
+        if (reusable.isNotBlank()) {
+            onExpressionChanged(reusable)
+        }
+    }
+
+    private fun normalizeCommittedResultForInput(raw: String): String {
+        val stripped = raw
+            .trim()
+            .removePrefix("=")
+            .removePrefix("≈")
+            .trim()
+        val sb = StringBuilder(stripped.length + 4)
+        var i = 0
+        while (i < stripped.length) {
+            val ch = stripped[i]
+            val supDigit = when (ch) {
+                '⁰' -> '0'
+                '¹' -> '1'
+                '²' -> '2'
+                '³' -> '3'
+                '⁴' -> '4'
+                '⁵' -> '5'
+                '⁶' -> '6'
+                '⁷' -> '7'
+                '⁸' -> '8'
+                '⁹' -> '9'
+                else -> null
+            }
+            if (supDigit != null) {
+                if (sb.isNotEmpty() && sb.last() != '^' && !sb.endsWith("^(")) {
+                    sb.append('^')
+                }
+                sb.append(supDigit)
+            } else {
+                when (ch) {
+                    '·', '×' -> sb.append('*')
+                    '−' -> sb.append('-')
+                    '÷' -> sb.append('/')
+                    else -> sb.append(ch)
+                }
+            }
+            i++
+        }
+        return sb.toString().trim()
+    }
+
     fun onConvertCommittedUnit(targetUnit: String) {
         if (targetUnit.isBlank()) return
         disclosureJob?.cancel()

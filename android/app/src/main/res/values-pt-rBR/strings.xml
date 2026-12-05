@@ -1058,4 +1058,5 @@
     <string name="graph_line_dotted">Pontilhado</string>
     <string name="cd_graph_toggle_visibility">Alternar visibilidade de %1$s</string>
     <string name="cd_graph_open_viewport">Editar intervalo e predefinições do gráfico</string>
+    <string name="cd_send_result_to_input">Enviar resultado para a expressão</string>
 </resources>

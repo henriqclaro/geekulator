@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import kotlin.math.hypot
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class CurveLineStyle {
     SOLID,
@@ -333,6 +335,13 @@ internal fun ViewportSettingsBottomSheet(
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetScope = rememberCoroutineScope()
+    val dismissAnimated: () -> Unit = {
+        sheetScope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
 
     var xMinText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.xMin)) }
     var xMaxText by remember(viewport) { mutableStateOf(formatBoundForInput(viewport.xMax)) }
@@ -377,7 +386,7 @@ internal fun ViewportSettingsBottomSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                             onApplyViewport(Viewport2D(), false)
-                            onDismiss()
+                            dismissAnimated()
                         },
                         shape = PillShape,
                         modifier = Modifier.weight(1f),
@@ -402,7 +411,7 @@ internal fun ViewportSettingsBottomSheet(
                                 ),
                                 true,
                             )
-                            onDismiss()
+                            dismissAnimated()
                         },
                         shape = PillShape,
                         modifier = Modifier.weight(1f),
@@ -425,7 +434,7 @@ internal fun ViewportSettingsBottomSheet(
                             }
                             val sq = computeSquareViewport(viewport, canvasSize)
                             onApplyViewport(sq, trigPiGrid)
-                            onDismiss()
+                            dismissAnimated()
                         },
                         shape = PillShape,
                         modifier = Modifier.weight(1f),
@@ -444,7 +453,7 @@ internal fun ViewportSettingsBottomSheet(
                             val fitted = computeAutoFitYViewport(viewport, batch, hiddenCurves)
                             if (fitted != null) {
                                 onApplyViewport(fitted, trigPiGrid)
-                                onDismiss()
+                                dismissAnimated()
                             }
                         },
                         shape = PillShape,
@@ -582,7 +591,7 @@ internal fun ViewportSettingsBottomSheet(
                             Viewport2D(xMin = xLo, xMax = xHi, yMin = yLo, yMax = yHi),
                             trigPiGrid,
                         )
-                        onDismiss()
+                        dismissAnimated()
                     }
                 },
                 shape = PillShape,

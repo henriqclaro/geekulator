@@ -293,6 +293,7 @@ class MainActivity : AppCompatActivity() {
                     onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
                     onSymbolicAction = calculatorViewModel::onSymbolicAction,
+                    onSendCommittedResultToInput = calculatorViewModel::onSendCommittedResultToInput,
                     onExecuteDirectExpression = calculatorViewModel::onExecuteDirectExpression,
                     onPlotViewportChanged = calculatorViewModel::onPlotViewportChanged,
                     onPlotFunctionsChanged = calculatorViewModel::onPlotFunctionsChanged,

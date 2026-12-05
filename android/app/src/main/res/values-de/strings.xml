@@ -1058,4 +1058,5 @@
     <string name="graph_line_dotted">Gepunktet</string>
     <string name="cd_graph_toggle_visibility">Sichtbarkeit für %1$s umschalten</string>
     <string name="cd_graph_open_viewport">Diagrammbereich und Vorlagen bearbeiten</string>
+    <string name="cd_send_result_to_input">Ergebnis in die Eingabe übernehmen</string>
 </resources>

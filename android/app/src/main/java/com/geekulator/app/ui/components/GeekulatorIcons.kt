@@ -916,6 +916,32 @@ object GeekulatorIcons {
             }
         }.build()
     }
+    val SendToInput: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "SendToInput",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Upward-left curved/straight send arrow into input line
+                moveTo(12f, 19f)
+                lineTo(12f, 6f)
+                moveTo(6.5f, 11.5f)
+                lineTo(12f, 6f)
+                lineTo(17.5f, 11.5f)
+                moveTo(5.5f, 4f)
+                lineTo(18.5f, 4f)
+            }
+        }.build()
+    }
 }
 
 /**
