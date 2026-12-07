@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -129,6 +130,7 @@ import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.features.calculator.KeypadContext
+import com.geekulator.app.ui.features.updates.ReleaseNotesHighlightsList
 import com.geekulator.app.ui.theme.DynamicSweepGradientColors
 import com.geekulator.app.ui.theme.ExpressiveHaptics
 import com.geekulator.app.ui.theme.LocalUserThemePreferences
@@ -2390,6 +2392,7 @@ fun SettingsBottomSheet(
 
                         AnimatedContent(
                             targetState = updateUiState,
+                            contentKey = { it::class },
                             transitionSpec = {
                                 (fadeIn(tween(180)) togetherWith fadeOut(tween(140)))
                                     .using(SizeTransform(clip = false))
@@ -2472,12 +2475,9 @@ fun SettingsBottomSheet(
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                         if (state.release.releaseNotes.isNotBlank()) {
-                                            Text(
-                                                text = state.release.releaseNotes,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 4,
-                                                overflow = TextOverflow.Ellipsis,
+                                            ReleaseNotesHighlightsList(
+                                                rawReleaseNotes = state.release.releaseNotes,
+                                                maxItems = 5,
                                             )
                                         }
                                         Button(
@@ -2504,11 +2504,16 @@ fun SettingsBottomSheet(
                                 }
 
                                 is AppUpdateUiState.Downloading -> {
+                                    val progressFraction = state.progressFraction
+                                    val animatedProgress by animateFloatAsState(
+                                        targetValue = progressFraction ?: 0f,
+                                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                                        label = "settings_download_progress",
+                                    )
                                     Column(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        val progressFraction = state.progressFraction
                                         Text(
                                             text = if (progressFraction != null) {
                                                 stringResource(
@@ -2518,12 +2523,14 @@ fun SettingsBottomSheet(
                                             } else {
                                                 stringResource(R.string.settings_updates_downloading_indeterminate)
                                             },
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFeatureSettings = "tnum",
+                                            ),
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                         if (progressFraction != null) {
                                             LinearProgressIndicator(
-                                                progress = { progressFraction },
+                                                progress = { animatedProgress },
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .clip(PillShape),

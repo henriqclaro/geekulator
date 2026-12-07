@@ -35,14 +35,78 @@ class AppUpdateViewModel(
     private val _uiState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val uiState: StateFlow<AppUpdateUiState> = _uiState.asStateFlow()
 
+    private val _showStartupPrompt = MutableStateFlow(false)
+    val showStartupPrompt: StateFlow<Boolean> = _showStartupPrompt.asStateFlow()
+
     private val _effects = MutableSharedFlow<AppUpdateEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<AppUpdateEffect> = _effects.asSharedFlow()
 
     private var activeJob: Job? = null
+    private var hasCheckedOnStartup: Boolean = false
+    private var dismissedForSession: Boolean = false
 
     fun cleanupInstalledApksOnStartup() {
         viewModelScope.launch(ioDispatcher) {
             repository.cleanupInstalledOrStaleApks(currentVersionProvider())
+        }
+    }
+
+    /**
+     * Silent startup check: runs once per app process launch.
+     * - If offline or GitHub is unreachable, fails silently without altering UI state.
+     * - If a newer release exists and is neither skipped nor dismissed in this session,
+     *   opens the update dialog automatically.
+     */
+    fun checkForUpdatesSilentlyOnStartup() {
+        if (hasCheckedOnStartup) return
+        hasCheckedOnStartup = true
+        viewModelScope.launch(ioDispatcher) {
+            val currentVersion = currentVersionProvider()
+            val result = repository.fetchLatestRelease()
+            result.onSuccess { release ->
+                if (SemVerComparator.isNewer(release.versionName, currentVersion)) {
+                    val cached = repository.findCachedApk(release)
+                    val nextState = if (cached != null) {
+                        AppUpdateUiState.ReadyToInstall(
+                            release = release,
+                            apkPath = cached.absolutePath,
+                        )
+                    } else {
+                        AppUpdateUiState.UpdateAvailable(
+                            release = release,
+                            alreadyDownloaded = false,
+                        )
+                    }
+                    // Don't clobber an active user-initiated download
+                    if (_uiState.value !is AppUpdateUiState.Downloading) {
+                        _uiState.value = nextState
+                    }
+                    val skipped = repository.getSkippedVersion()
+                    if (skipped != null && SemVerComparator.isNewer(release.versionName, skipped)) {
+                        repository.setSkippedVersion(null)
+                    }
+                    val isSkipped = skipped != null &&
+                        !SemVerComparator.isNewer(release.versionName, skipped)
+                    if (!isSkipped && !dismissedForSession) {
+                        _showStartupPrompt.value = true
+                    }
+                } else {
+                    repository.cleanupInstalledOrStaleApks(currentVersion)
+                }
+            }
+        }
+    }
+
+    fun dismissStartupPromptForSession() {
+        dismissedForSession = true
+        _showStartupPrompt.value = false
+    }
+
+    fun skipVersionAndDismissPrompt(versionName: String) {
+        dismissedForSession = true
+        _showStartupPrompt.value = false
+        viewModelScope.launch(ioDispatcher) {
+            repository.setSkippedVersion(versionName)
         }
     }
 

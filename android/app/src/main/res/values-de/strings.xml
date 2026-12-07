@@ -1060,4 +1060,8 @@
     <string name="cd_graph_open_viewport">Diagrammbereich und Vorlagen bearbeiten</string>
     <string name="cd_send_result_to_input">Ergebnis in die Eingabe übernehmen</string>
     <string name="settings_updates_build_label">· Build %1$d</string>
+    <string name="updates_changelog_heading">Neuigkeiten</string>
+    <string name="updates_popup_title">Update verfügbar</string>
+    <string name="updates_popup_later">Später</string>
+    <string name="updates_popup_skip_version">Diese Version überspringen</string>
 </resources>

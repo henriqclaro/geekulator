@@ -28,6 +28,10 @@ interface AppUpdateRepository {
     ): Result<File>
 
     fun cleanupInstalledOrStaleApks(currentVersion: String)
+
+    fun getSkippedVersion(): String? = null
+
+    fun setSkippedVersion(versionName: String?) = Unit
 }
 
 class NoOpAppUpdateRepository : AppUpdateRepository {
@@ -47,6 +51,8 @@ class NoOpAppUpdateRepository : AppUpdateRepository {
 class GitHubAppUpdateRepository(
     private val cacheRootDir: File,
     private val latestReleaseUrl: String = GITHUB_LATEST_RELEASE_API_URL,
+    private val readSkippedVersion: () -> String? = { null },
+    private val writeSkippedVersion: (String?) -> Unit = {},
 ) : AppUpdateRepository {
 
     private val updatesDir: File
@@ -183,6 +189,10 @@ class GitHubAppUpdateRepository(
             }
         }
     }
+
+    override fun getSkippedVersion(): String? = readSkippedVersion()
+
+    override fun setSkippedVersion(versionName: String?) = writeSkippedVersion(versionName)
 
     private fun cleanupOtherVersions(keepVersion: String) {
         val dir = File(cacheRootDir, UPDATES_SUBDIR)

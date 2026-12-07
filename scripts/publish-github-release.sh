@@ -176,6 +176,30 @@ git push origin main
 git push origin "${TAG_NAME}"
 
 # 7. Create GitHub Release (DRAFT by default!)
+AUTO_NOTES_TMP=""
+if [[ -z "${NOTES_FILE}" ]]; then
+    PREV_TAG="$(git describe --tags --abbrev=0 --exclude="${TAG_NAME}" 2>/dev/null || true)"
+    AUTO_NOTES_TMP="$(mktemp "${TMPDIR:-/tmp}/geekulator-release-notes.XXXXXX.md")"
+    trap 'rm -f "${AUTO_NOTES_TMP}"' EXIT
+    {
+        echo "## Highlights"
+        echo ""
+        if [[ -n "${PREV_TAG}" ]]; then
+            git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"%s" | \
+                grep -E "^(feat|fix|perf|style|i18n)(\([^)]+\))?:" | \
+                sed -E 's/^[a-z]+(\([^)]+\))?: /- /' || true
+        else
+            git log -n 15 --no-merges --pretty=format:"%s" | \
+                grep -E "^(feat|fix|perf|style|i18n)(\([^)]+\))?:" | \
+                sed -E 's/^[a-z]+(\([^)]+\))?: /- /' || true
+        fi
+        echo ""
+        if [[ -n "${PREV_TAG}" ]]; then
+            echo "**Full Changelog**: https://github.com/henriqclaro/geekulator/compare/${PREV_TAG}...${TAG_NAME}"
+        fi
+    } > "${AUTO_NOTES_TMP}"
+fi
+
 GH_ARGS=(
     release create "${TAG_NAME}"
     "${APK_FILE}"
@@ -185,6 +209,8 @@ GH_ARGS=(
 
 if [[ -n "${NOTES_FILE}" ]]; then
     GH_ARGS+=(--notes-file "${NOTES_FILE}")
+elif [[ -n "${AUTO_NOTES_TMP}" && -s "${AUTO_NOTES_TMP}" ]]; then
+    GH_ARGS+=(--notes-file "${AUTO_NOTES_TMP}")
 else
     GH_ARGS+=(--generate-notes)
 fi

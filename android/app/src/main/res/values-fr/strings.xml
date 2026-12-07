@@ -1060,4 +1060,8 @@
     <string name="cd_graph_open_viewport">Modifier la plage et les préréglages du graphique</string>
     <string name="cd_send_result_to_input">Envoyer le résultat dans l\'entrée</string>
     <string name="settings_updates_build_label">· build %1$d</string>
+    <string name="updates_changelog_heading">Nouveautés</string>
+    <string name="updates_popup_title">Mise à jour disponible</string>
+    <string name="updates_popup_later">Plus tard</string>
+    <string name="updates_popup_skip_version">Ignorer cette version</string>
 </resources>

@@ -1060,4 +1060,8 @@
     <string name="cd_graph_open_viewport">Editar rango y preajustes del gráfico</string>
     <string name="cd_send_result_to_input">Enviar resultado a la expresión</string>
     <string name="settings_updates_build_label">· compilación %1$d</string>
+    <string name="updates_changelog_heading">Novedades</string>
+    <string name="updates_popup_title">Actualización disponible</string>
+    <string name="updates_popup_later">Más tarde</string>
+    <string name="updates_popup_skip_version">Omitir esta versión</string>
 </resources>

@@ -111,6 +111,7 @@ A task or phase is ONLY considered complete when **all** of the following checks
      - `minor` (`X.Y+1.0`): new backwards-compatible features (`feat`), new keypad/workspace modes, new formulas, or new math kernel capabilities.
      - `major` (`X+1.0.0`): breaking architectural/storage changes or explicit major release milestones.
    - **Unique Build Number (`VERSION_BUILD`):** For every regular task between GitHub Releases that changes app behavior, UI, or math core (before the final commit and APK install), increment **only** the unique monotonic build number via `./scripts/bump-version.sh build` (without bumping SemVer). Standalone calls to `./scripts/build-release-apk.sh` or `./scripts/install-release-debug-signed.sh` also auto-increment `VERSION_BUILD` unless `--no-bump-build` is passed.
+   - **GitHub Release Notes Format:** When creating a GitHub Release (`./scripts/publish-github-release.sh`), write concise user-facing bullet points (`- ...`) under `## Highlights` (automatically generated from `feat`/`fix`/`perf`/`style`/`i18n` commits since the last tag, or via `--notes-file`) so the in-app updater (`ReleaseNotesFormatter`) displays clean changelog highlights directly in the update popup and Settings.
    - Purely documentation-only (`docs`) or internal maintenance tasks with no APK impact may keep both SemVer and `VERSION_BUILD` unchanged.
 
 6. **Clean Working Tree & Atomic Commit:**

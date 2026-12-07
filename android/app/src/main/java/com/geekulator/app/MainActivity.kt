@@ -49,6 +49,7 @@ import com.geekulator.app.ui.features.calculator.CalculatorViewModel
 import com.geekulator.app.ui.features.formulas.FormulasCallbacks
 import com.geekulator.app.ui.features.updates.AppUpdateEffect
 import com.geekulator.app.ui.features.updates.AppUpdateViewModel
+import com.geekulator.app.ui.features.updates.UpdateAvailableDialog
 import com.geekulator.app.ui.theme.GeekulatorTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -77,9 +78,11 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(Unit) {
                 calculatorViewModel.syncSessionFromStorage()
                 appUpdateViewModel.cleanupInstalledApksOnStartup()
+                appUpdateViewModel.checkForUpdatesSilentlyOnStartup()
             }
             val uiState by calculatorViewModel.uiState.collectAsState()
             val updateUiState by appUpdateViewModel.uiState.collectAsState()
+            val showStartupUpdatePrompt by appUpdateViewModel.showStartupPrompt.collectAsState()
             val defaultTheme by calculatorViewModel.themePreferences.collectAsState()
             val themePreferences by calculatorViewModel.themePreferencesFlow.collectAsState(
                 initial = defaultTheme,
@@ -342,6 +345,21 @@ class MainActivity : AppCompatActivity() {
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,
                 )
+
+                if (showStartupUpdatePrompt) {
+                    UpdateAvailableDialog(
+                        updateUiState = updateUiState,
+                        onDownloadOrInstall = {
+                            appUpdateViewModel.startDownloadOrInstall(
+                                canInstallPackages = packageManager.canRequestPackageInstalls(),
+                            )
+                        },
+                        onCancelDownload = appUpdateViewModel::cancelDownload,
+                        onRetryCheck = appUpdateViewModel::checkForUpdates,
+                        onDismissForSession = appUpdateViewModel::dismissStartupPromptForSession,
+                        onSkipVersion = appUpdateViewModel::skipVersionAndDismissPrompt,
+                    )
+                }
 
                 FullscreenExpressiveLoadingOverlay(
                     reason = transitionOverlayReason,

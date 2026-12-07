@@ -99,3 +99,46 @@ object SemVerComparator {
         return ParsedVersion(major = major, minor = minor, patch = patch, preRelease = prePart)
     }
 }
+
+/**
+ * Extracts clean, human-readable changelog highlights from GitHub Release Markdown bodies
+ * (stripping boilerplate like "Full Changelog" links, PR URLs, and raw Markdown markers).
+ */
+object ReleaseNotesFormatter {
+    private val prTailRegex = Regex("""\s+by\s+@\S+\s+in\s+https?://\S+""", RegexOption.IGNORE_CASE)
+    private val markdownLinkRegex = Regex("""\[([^]]+)]\([^)]+\)""")
+    private val boldItalicRegex = Regex("""(\*\*|__|~~|`)""")
+
+    fun extractHighlights(rawBody: String, maxItems: Int = 8): List<String> {
+        if (rawBody.isBlank()) return emptyList()
+        val bullets = mutableListOf<String>()
+        val fallbackLines = mutableListOf<String>()
+
+        for (rawLine in rawBody.lineSequence()) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) continue
+            if (trimmed.startsWith("#")) continue
+            if (trimmed.startsWith("**Full Changelog**", ignoreCase = true)) continue
+            if (trimmed.startsWith("Full Changelog:", ignoreCase = true)) continue
+            if (trimmed.startsWith("---")) continue
+
+            val isBullet = trimmed.startsWith("- ") ||
+                trimmed.startsWith("* ") ||
+                trimmed.startsWith("• ")
+            val withoutBullet = if (isBullet) trimmed.drop(2).trim() else trimmed
+            val cleaned = withoutBullet
+                .replace(prTailRegex, "")
+                .replace(markdownLinkRegex, "$1")
+                .replace(boldItalicRegex, "")
+                .trim()
+            if (cleaned.isEmpty()) continue
+            if (isBullet) {
+                bullets += cleaned
+            } else {
+                fallbackLines += cleaned
+            }
+        }
+        val source = if (bullets.isNotEmpty()) bullets else fallbackLines
+        return source.take(maxItems)
+    }
+}

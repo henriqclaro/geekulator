@@ -4,6 +4,7 @@ import com.geekulator.app.data.repository.AppUpdateRepository
 import com.geekulator.app.data.repository.GitHubAppUpdateRepository
 import com.geekulator.app.domain.model.AppUpdateUiState
 import com.geekulator.app.domain.model.GitHubReleaseInfo
+import com.geekulator.app.domain.model.ReleaseNotesFormatter
 import com.geekulator.app.domain.model.SemVerComparator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -129,6 +130,74 @@ class AppUpdateTest {
         assertEquals(1, fakeRepo.cleanupCount)
     }
 
+    @Test
+    fun releaseNotesFormatter_extractsCleanBulletsAndStripsBoilerplate() {
+        val raw = """
+            ## Highlights
+            - **2D Graphing:** Added axis tick labels and π grid
+            * Fixed curve delete flash by @henriqclaro in https://github.com/henriqclaro/geekulator/pull/42
+            **Full Changelog**: https://github.com/henriqclaro/geekulator/compare/v1.7.0...v1.8.0
+        """.trimIndent()
+        val items = ReleaseNotesFormatter.extractHighlights(raw)
+        assertEquals(
+            listOf(
+                "2D Graphing: Added axis tick labels and π grid",
+                "Fixed curve delete flash",
+            ),
+            items,
+        )
+    }
+
+    @Test
+    fun viewModel_startupCheck_respectsSessionDismissAndPersistentSkip() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val apkFile = tempFolder.newFile("geekulator-1.9.0.apk")
+        val release19 = sampleRelease(version = "1.9.0", sizeBytes = 100L)
+        val fakeRepo = FakeAppUpdateRepository(release = release19, downloadedFile = apkFile)
+        val vm = AppUpdateViewModel(
+            repository = fakeRepo,
+            currentVersionProvider = { "1.8.2" },
+            ioDispatcher = dispatcher,
+        )
+
+        // 1. First launch finds 1.9.0 -> shows startup popup
+        vm.checkForUpdatesSilentlyOnStartup()
+        advanceUntilIdle()
+        assertTrue(vm.showStartupPrompt.value)
+
+        // 2. Session dismiss closes popup and does not reopen in same session
+        vm.dismissStartupPromptForSession()
+        assertFalse(vm.showStartupPrompt.value)
+        vm.checkForUpdatesSilentlyOnStartup()
+        advanceUntilIdle()
+        assertFalse(vm.showStartupPrompt.value)
+
+        // 3. Skipping version persists skippedVersion so a fresh ViewModel (app restart) stays quiet for 1.9.0
+        vm.skipVersionAndDismissPrompt("1.9.0")
+        advanceUntilIdle()
+        assertEquals("1.9.0", fakeRepo.getSkippedVersion())
+
+        val vmAfterRestart = AppUpdateViewModel(
+            repository = fakeRepo,
+            currentVersionProvider = { "1.8.2" },
+            ioDispatcher = dispatcher,
+        )
+        vmAfterRestart.checkForUpdatesSilentlyOnStartup()
+        advanceUntilIdle()
+        assertFalse("Skipped version must not prompt after restart", vmAfterRestart.showStartupPrompt.value)
+
+        // 4. When 1.10.0 is released, popup DOES appear again and clears old skip!
+        fakeRepo.currentRelease = sampleRelease(version = "1.10.0", sizeBytes = 100L)
+        val vmNextRelease = AppUpdateViewModel(
+            repository = fakeRepo,
+            currentVersionProvider = { "1.8.2" },
+            ioDispatcher = dispatcher,
+        )
+        vmNextRelease.checkForUpdatesSilentlyOnStartup()
+        advanceUntilIdle()
+        assertTrue("Newer release after skipped version must prompt", vmNextRelease.showStartupPrompt.value)
+    }
+
     private fun sampleRelease(version: String, sizeBytes: Long) = GitHubReleaseInfo(
         tagName = "v$version",
         versionName = version,
@@ -140,14 +209,16 @@ class AppUpdateTest {
     )
 
     private class FakeAppUpdateRepository(
-        private val release: GitHubReleaseInfo,
+        release: GitHubReleaseInfo,
         private val downloadedFile: File,
     ) : AppUpdateRepository {
+        var currentRelease: GitHubReleaseInfo = release
         var downloadCount = 0
         var cleanupCount = 0
         private var cached = false
+        private var skipped: String? = null
 
-        override suspend fun fetchLatestRelease(): Result<GitHubReleaseInfo> = Result.success(release)
+        override suspend fun fetchLatestRelease(): Result<GitHubReleaseInfo> = Result.success(currentRelease)
 
         override fun findCachedApk(release: GitHubReleaseInfo): File? =
             if (cached && downloadedFile.exists()) downloadedFile else null
@@ -164,6 +235,12 @@ class AppUpdateTest {
 
         override fun cleanupInstalledOrStaleApks(currentVersion: String) {
             cleanupCount++
+        }
+
+        override fun getSkippedVersion(): String? = skipped
+
+        override fun setSkippedVersion(versionName: String?) {
+            skipped = versionName
         }
     }
 }

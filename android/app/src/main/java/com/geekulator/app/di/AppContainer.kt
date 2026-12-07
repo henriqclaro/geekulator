@@ -77,7 +77,18 @@ class DefaultAppContainer(
 
     override val appUpdateRepository: AppUpdateRepository by lazy {
         if (context != null) {
-            GitHubAppUpdateRepository(cacheRootDir = context.applicationContext.cacheDir)
+            val appCtx = context.applicationContext
+            val prefs = appCtx.getSharedPreferences("geekulator_updates", Context.MODE_PRIVATE)
+            GitHubAppUpdateRepository(
+                cacheRootDir = appCtx.cacheDir,
+                readSkippedVersion = { prefs.getString("skipped_version", null) },
+                writeSkippedVersion = { version ->
+                    prefs.edit().apply {
+                        if (version.isNullOrBlank()) remove("skipped_version")
+                        else putString("skipped_version", version)
+                    }.apply()
+                },
+            )
         } else {
             NoOpAppUpdateRepository()
         }

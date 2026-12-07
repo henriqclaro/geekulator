@@ -1060,4 +1060,8 @@
     <string name="cd_graph_open_viewport">Edit graph viewport and presets</string>
     <string name="cd_send_result_to_input">Send result to input</string>
     <string name="settings_updates_build_label">· build %1$d</string>
+    <string name="updates_changelog_heading">What\'s new</string>
+    <string name="updates_popup_title">Update available</string>
+    <string name="updates_popup_later">Later</string>
+    <string name="updates_popup_skip_version">Skip this version</string>
 </resources>
