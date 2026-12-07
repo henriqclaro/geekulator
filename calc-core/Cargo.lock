@@ -96,14 +96,14 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "calc-cli"
-version = "1.7.0"
+version = "1.8.2"
 dependencies = [
  "math-kernel",
 ]
 
 [[package]]
 name = "calc-ffi"
-version = "1.7.0"
+version = "1.8.2"
 dependencies = [
  "math-kernel",
  "uniffi",
@@ -344,7 +344,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "math-kernel"
-version = "1.7.0"
+version = "1.8.2"
 dependencies = [
  "dashu-base",
  "dashu-float",

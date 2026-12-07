@@ -1059,4 +1059,5 @@
     <string name="cd_graph_toggle_visibility">Toggle visibility for %1$s</string>
     <string name="cd_graph_open_viewport">Edit graph viewport and presets</string>
     <string name="cd_send_result_to_input">Send result to input</string>
+    <string name="settings_updates_build_label">· build %1$d</string>
 </resources>

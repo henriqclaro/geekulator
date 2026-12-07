@@ -18,8 +18,9 @@ val versionProps = Properties().apply {
 val appVersionMajor = versionProps.getProperty("VERSION_MAJOR").trim().toInt()
 val appVersionMinor = versionProps.getProperty("VERSION_MINOR").trim().toInt()
 val appVersionPatch = versionProps.getProperty("VERSION_PATCH").trim().toInt()
+val appVersionBuild = versionProps.getProperty("VERSION_BUILD")?.trim()?.toInt() ?: 1
 val appVersionCode = versionProps.getProperty("VERSION_CODE")?.trim()?.toInt()
-    ?: (appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch)
+    ?: ((appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch) * 1000 + appVersionBuild)
 val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 val appVersionChannel = versionProps.getProperty("VERSION_CHANNEL", "stable").trim()
 
@@ -65,6 +66,7 @@ android {
         buildConfigField("int", "APP_VERSION_MAJOR", appVersionMajor.toString())
         buildConfigField("int", "APP_VERSION_MINOR", appVersionMinor.toString())
         buildConfigField("int", "APP_VERSION_PATCH", appVersionPatch.toString())
+        buildConfigField("int", "APP_VERSION_BUILD", appVersionBuild.toString())
         buildConfigField("int", "APP_VERSION_CODE", appVersionCode.toString())
         buildConfigField("String", "APP_VERSION_NAME", "\"$appVersionName\"")
         buildConfigField("String", "APP_VERSION_CHANNEL", "\"$appVersionChannel\"")

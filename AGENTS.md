@@ -23,10 +23,12 @@ Before implementing any feature, consult:
 - `calc-core/crates/calc-cli`: Local CLI REPL for rapid manual testing and fuzzing without an Android emulator.
 - `android/app/src/main/jniLibs/`: Cross-compiled `.so` binaries (`arm64-v8a`, `x86_64`).
 - `android/app/src/main/java/com/geekulator/app/`: Android application organized by `di`, `data` (`local/db`, `local/prefs`, `repository`), `domain` (`model`, `usecase`), and `ui` (`theme`, `components`, `features`).
-- `version.properties`: Single Source of Truth for application SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`, `VERSION_CODE`, `VERSION_CHANNEL`), consumed by Gradle (`BuildConfig` / `AppVersion`) and synchronized to `calc-core/Cargo.toml`, `README.md`, and `README_BR.md` via `scripts/bump-version.sh` (which calls `scripts/sync-readme-version.sh`).
+- `version.properties`: Single Source of Truth for application SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`), unique monotonic build number (`VERSION_BUILD`), `VERSION_CODE`, and `VERSION_CHANNEL`, consumed by Gradle (`BuildConfig` / `AppVersion`) and synchronized to `calc-core/Cargo.toml`, `README.md`, and `README_BR.md` via `scripts/bump-version.sh` (which calls `scripts/sync-readme-version.sh` on SemVer release bumps).
 - `scripts/build-rust-android.sh`: Automated build script invoking `cargo-ndk` and `uniffi-bindgen`.
-- `scripts/bump-version.sh`: Centralized version bumper synchronizing `version.properties`, `calc-core/Cargo.toml`, `README.md`, and `README_BR.md`.
+- `scripts/bump-version.sh`: Centralized version & build bumper (`build` for everyday builds/tasks; `patch|minor|major|X.Y.Z` exclusively for GitHub Releases, synchronizing `version.properties`, `calc-core/Cargo.toml`, `README.md`, and `README_BR.md`).
 - `scripts/sync-readme-version.sh`: Synchronizes (or checks via `--check`) the version badges in `README.md` and `README_BR.md` against `version.properties`.
+- `scripts/build-release-apk.sh`: Builds and signs the production release APK + `.sha256` (auto-incrementing `VERSION_BUILD` unless `--no-bump-build` is passed).
+- `scripts/publish-github-release.sh`: Semi-automated GitHub Release publisher (verifies README sync, Rust + Android tests + lint, builds signed APK, pushes tag, and creates a Draft release by default).
 
 ---
 
@@ -102,20 +104,21 @@ A task or phase is ONLY considered complete when **all** of the following checks
    - All Rust calls execute off the main thread (`Dispatchers.Default`) and wire up cooperative `CancelHandle` cancellation.
    - Every secondary key symbol is verified reachable by tap (`ALT`/`2nd`, long-press popup, or `...` sheet).
 
-5. **Centralized Versioning (SemVer 2.0.0):**
+5. **Centralized Versioning (SemVer for GitHub Releases + Unique Build Number on Every Build):**
    - `version.properties` at the repository root is the **Single Source of Truth** for Geekulator's version (`AppVersion.current` in Android and `[workspace.package].version` in `calc-core/Cargo.toml`).
-   - At the end of every task that changes app behavior, UI, or math core (before the final commit and release install), ALWAYS update the version using `./scripts/bump-version.sh <patch|minor|major>` according to the scope of the implementation:
+   - **SemVer (`MAJOR.MINOR.PATCH`)** MUST ONLY be bumped when preparing a **GitHub Release**, using `./scripts/bump-version.sh <patch|minor|major|X.Y.Z>` according to the accumulated scope since the last release:
      - `patch` (`X.Y.Z+1`): bug fixes (`fix`), visual/style polish (`style`), performance improvements (`perf`), localization updates (`i18n`), or internal refactors (`refactor`).
      - `minor` (`X.Y+1.0`): new backwards-compatible features (`feat`), new keypad/workspace modes, new formulas, or new math kernel capabilities.
      - `major` (`X+1.0.0`): breaking architectural/storage changes or explicit major release milestones.
-   - Purely documentation-only (`docs`) or internal maintenance tasks with no APK impact may keep the current version unchanged.
+   - **Unique Build Number (`VERSION_BUILD`):** For every regular task between GitHub Releases that changes app behavior, UI, or math core (before the final commit and APK install), increment **only** the unique monotonic build number via `./scripts/bump-version.sh build` (without bumping SemVer). Standalone calls to `./scripts/build-release-apk.sh` or `./scripts/install-release-debug-signed.sh` also auto-increment `VERSION_BUILD` unless `--no-bump-build` is passed.
+   - Purely documentation-only (`docs`) or internal maintenance tasks with no APK impact may keep both SemVer and `VERSION_BUILD` unchanged.
 
 6. **Clean Working Tree & Atomic Commit:**
    - No temporary build artifacts, untracked scratch files, or stray debug logs (`println!`, `Log.d`) remain in `git status`.
    - All changes are committed following the **Commit Guide** below.
 
 7. **Post-Task Release Build & Install:**
-   - Unless explicitly instructed otherwise by the user, ALWAYS run `./scripts/install-release-debug-signed.sh` at the end of every task to build, sign, and install the release APK.
+   - Unless explicitly instructed otherwise by the user, ALWAYS build and install the release APK at the end of every task using `./scripts/build-release-apk.sh --install --no-bump-build` (production-signed, after running `./scripts/bump-version.sh build` and committing, or `./scripts/install-release-debug-signed.sh --no-bump-build` when targeting a debug-signed installation).
 
 ---
 

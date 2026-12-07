@@ -5,19 +5,36 @@ set -euo pipefail
 # sem modificar android/app/build.gradle.kts (usa um Gradle init script temporário).
 #
 # Uso:
-#   ./scripts/install-release-debug-signed.sh                 # Compila e instala via ADB (installRelease)
-#   ./scripts/install-release-debug-signed.sh --assemble-only # Apenas compila o APK (assembleRelease)
+#   ./scripts/install-release-debug-signed.sh                 # Incrementa build, compila e instala via ADB
+#   ./scripts/install-release-debug-signed.sh --assemble-only # Incrementa build e apenas compila o APK
+#   ./scripts/install-release-debug-signed.sh --no-bump-build # Mantém o número de build atual
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ANDROID_DIR="${REPO_ROOT}/android"
 
 GRADLE_TASK="installRelease"
-if [[ "${1:-}" == "--assemble-only" ]]; then
-    GRADLE_TASK="assembleRelease"
-elif [[ -n "${1:-}" ]]; then
-    echo "Uso: $0 [--assemble-only]" >&2
-    exit 1
+BUMP_BUILD=true
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --assemble-only)
+            GRADLE_TASK="assembleRelease"
+            shift
+            ;;
+        --no-bump-build)
+            BUMP_BUILD=false
+            shift
+            ;;
+        *)
+            echo "Uso: $0 [--assemble-only] [--no-bump-build]" >&2
+            exit 1
+            ;;
+    esac
+done
+
+if [[ "${BUMP_BUILD}" == "true" ]]; then
+    "${SCRIPT_DIR}/bump-version.sh" build
 fi
 
 INIT_SCRIPT="$(mktemp "${TMPDIR:-/tmp}/geekulator-release-init.XXXXXX.gradle")"

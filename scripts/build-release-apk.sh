@@ -5,8 +5,9 @@ set -euo pipefail
 # ou variáveis de ambiente GEEKULATOR_KEYSTORE_*) e gera artefatos prontos para GitHub Releases.
 #
 # Uso:
-#   ./scripts/build-release-apk.sh            # Gera APK assinado + arquivo .sha256
-#   ./scripts/build-release-apk.sh --install  # Gera APK assinado e instala via ADB
+#   ./scripts/build-release-apk.sh                    # Incrementa build, gera APK assinado + .sha256
+#   ./scripts/build-release-apk.sh --install          # Incrementa build, gera APK assinado e instala via ADB
+#   ./scripts/build-release-apk.sh --no-bump-build    # Mantém o número de build atual (usado após bump prévio)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -14,12 +15,24 @@ ANDROID_DIR="${REPO_ROOT}/android"
 VERSION_FILE="${REPO_ROOT}/version.properties"
 
 INSTALL_AFTER=false
-if [[ "${1:-}" == "--install" ]]; then
-    INSTALL_AFTER=true
-elif [[ -n "${1:-}" ]]; then
-    echo "Uso: $0 [--install]" >&2
-    exit 1
-fi
+BUMP_BUILD=true
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --install)
+            INSTALL_AFTER=true
+            shift
+            ;;
+        --no-bump-build)
+            BUMP_BUILD=false
+            shift
+            ;;
+        *)
+            echo "Uso: $0 [--install] [--no-bump-build]" >&2
+            exit 1
+            ;;
+    esac
+done
 
 if [[ ! -f "${ANDROID_DIR}/keystore.properties" && -z "${GEEKULATOR_KEYSTORE_PATH:-}" ]]; then
     echo "Erro: credenciais de assinatura não encontradas." >&2
@@ -27,12 +40,17 @@ if [[ ! -f "${ANDROID_DIR}/keystore.properties" && -z "${GEEKULATOR_KEYSTORE_PAT
     exit 1
 fi
 
+if [[ "${BUMP_BUILD}" == "true" ]]; then
+    "${SCRIPT_DIR}/bump-version.sh" build
+fi
+
 read_prop() {
     grep "^${1}=" "${VERSION_FILE}" | head -n 1 | cut -d'=' -f2- | tr -d '[:space:]'
 }
 
 APP_VERSION="$(read_prop VERSION_MAJOR).$(read_prop VERSION_MINOR).$(read_prop VERSION_PATCH)"
-echo "Compilando release oficial assinada do Geekulator v${APP_VERSION}..."
+APP_BUILD="$(read_prop VERSION_BUILD)"
+echo "Compilando release oficial assinada do Geekulator v${APP_VERSION} (build #${APP_BUILD})..."
 
 (
     cd "${ANDROID_DIR}"

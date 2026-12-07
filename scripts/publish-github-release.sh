@@ -154,7 +154,7 @@ if [[ "${DRY_RUN}" == "true" ]]; then
     exit 0
 fi
 
-"${SCRIPT_DIR}/build-release-apk.sh"
+"${SCRIPT_DIR}/build-release-apk.sh" --no-bump-build
 
 RELEASE_DIR="${ANDROID_DIR}/app/build/outputs/apk/release"
 APK_FILE="${RELEASE_DIR}/geekulator-v${APP_VERSION}.apk"
