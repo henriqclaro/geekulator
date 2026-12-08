@@ -13,6 +13,7 @@ import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.components.computeMissingClosingParens
+import com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust
 import com.geekulator.app.ui.features.graphing.parseGraphPointSyntax
 import com.geekulator.app.ui.features.statistics.extractPlottableRegressionExpr
 import kotlinx.coroutines.runBlocking
@@ -117,5 +118,12 @@ class FeaturePackPolishTest {
         assertNull(parseGraphPointSyntax("atan2(x, 2)"))
         assertNull(parseGraphPointSyntax("(2, )"))
         assertNull(parseGraphPointSyntax(""))
+
+        // Comma-decimal compatibility
+        assertNull(parseGraphPointSyntax("(0,25)", useCommaDecimal = true))
+        assertEquals("1,5" to "2,5", parseGraphPointSyntax("(1,5; 2,5)", useCommaDecimal = true))
+        assertEquals("2" to "3", parseGraphPointSyntax("(2, 3)", useCommaDecimal = true))
+        assertEquals("0.25*x^2 - 1.5", normalizeGraphExprForRust("0,25*x^2 - 1,5", useCommaDecimal = true))
+        assertEquals("0,25*x^2", normalizeGraphExprForRust("0,25*x^2", useCommaDecimal = false))
     }
 }

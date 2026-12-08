@@ -1549,15 +1549,20 @@ class CalculatorViewModel(
             if (!isActive || gen != interactivePlotGeneration.get()) return@launch
 
             val snapshot = _uiState.value.graphing
+            val useCommaDec = _themePreferences.value.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
             val functionRows = snapshot.functions.mapIndexedNotNull { rowIdx, raw ->
                 val trimmed = raw.trim()
                 if (trimmed.isEmpty()) return@mapIndexedNotNull null
-                if (com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed) != null) {
+                if (com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed, useCommaDec) != null) {
                     null
                 } else {
                     val missing = com.geekulator.app.ui.components.computeMissingClosingParens(trimmed)
                     val balanced = if (missing > 0) trimmed + ")".repeat(missing) else trimmed
-                    rowIdx to balanced
+                    val normalized = com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust(
+                        balanced,
+                        useCommaDec,
+                    )
+                    rowIdx to normalized
                 }
             }
             if (functionRows.isEmpty()) return@launch
@@ -1726,18 +1731,31 @@ class CalculatorViewModel(
             cancelInteractivePlotSample()
 
             val currentGraphing = _uiState.value.graphing
+            val useCommaDec = _themePreferences.value.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
             val functionRows = mutableListOf<Pair<Int, String>>()
             val pointRows = mutableListOf<Triple<Int, String, String>>()
             currentGraphing.functions.forEachIndexed { rowIdx, raw ->
                 val trimmed = raw.trim()
                 if (trimmed.isEmpty()) return@forEachIndexed
-                val pt = com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed)
+                val pt = com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed, useCommaDec)
                 if (pt != null) {
-                    pointRows.add(Triple(rowIdx, pt.first, pt.second))
+                    val normX = com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust(
+                        pt.first,
+                        useCommaDec,
+                    )
+                    val normY = com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust(
+                        pt.second,
+                        useCommaDec,
+                    )
+                    pointRows.add(Triple(rowIdx, normX, normY))
                 } else {
                     val missing = com.geekulator.app.ui.components.computeMissingClosingParens(trimmed)
                     val balanced = if (missing > 0) trimmed + ")".repeat(missing) else trimmed
-                    functionRows.add(rowIdx to balanced)
+                    val normalized = com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust(
+                        balanced,
+                        useCommaDec,
+                    )
+                    functionRows.add(rowIdx to normalized)
                 }
             }
             if (functionRows.isEmpty() && pointRows.isEmpty()) return@launch

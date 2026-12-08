@@ -1,7 +1,15 @@
 package com.geekulator.app.ui.features.matrix
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -288,36 +296,67 @@ fun MatrixWorkspaceScreen(
                     WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
                 }
 
-                // Matrix Slot Selector Row (A, B, C) placed cleanly below header
+                // Matrix Slot Selector Row (A, B, C) with expressive press scale, animated colors & haptics
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val bounce = prefs.motionBounceMode
                     MATRIX_SLOTS.forEach { slot ->
                         val selected = activeSlot == slot
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(
-                                        HapticFeedbackType.TextHandleMove,
-                                    )
-                                }
-                                activeSlot = slot
+                        val slotBg by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            label = {
-                                Text(
-                                    text = slot,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
-                            shape = PillShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
+                            animationSpec = tween(180),
+                            label = "matrix_slot_bg_$slot",
                         )
+                        val slotFg by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = tween(180),
+                            label = "matrix_slot_fg_$slot",
+                        )
+                        val slotInteraction = remember { MutableInteractionSource() }
+                        val slotPressed by slotInteraction.collectIsPressedAsState()
+                        Box(
+                            modifier = Modifier
+                                .expressivePressScale(
+                                    isPressed = slotPressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
+                                .clip(PillShape)
+                                .background(slotBg)
+                                .clickable(
+                                    interactionSource = slotInteraction,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(
+                                            HapticFeedbackType.TextHandleMove,
+                                        )
+                                    }
+                                    activeSlot = slot
+                                }
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = slot,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = slotFg,
+                            )
+                        }
                     }
                 }
 
@@ -350,28 +389,49 @@ fun MatrixWorkspaceScreen(
                     )
                 }
 
-                // Dynamic Grid Editor inside Minimal Vector Square Brackets [ ]
+                // Dynamic Grid Editor inside Minimal Vector Square Brackets [ ] with directional A/B/C transition
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MatrixBracketContainer {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (r in 0 until rows) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (c in 0 until cols) {
-                                        val cellDesc = stringResource(
-                                            R.string.cd_matrix_cell,
-                                            r + 1,
-                                            c + 1,
-                                        )
-                                        MatrixCellInput(
-                                            value = getCell(r, c),
-                                            contentDesc = cellDesc,
-                                            onValueChange = { setCell(r, c, it) },
-                                        )
+                    AnimatedContent(
+                        targetState = activeSlot,
+                        transitionSpec = {
+                            val forward = MATRIX_SLOTS.indexOf(targetState) >= MATRIX_SLOTS.indexOf(initialState)
+                            val dir = if (forward) 1 else -1
+                            (
+                                slideInHorizontally(
+                                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { fullWidth -> (fullWidth * 0.22f * dir).toInt() },
+                                ) + fadeIn(tween(180))
+                                ) togetherWith (
+                                slideOutHorizontally(
+                                    animationSpec = tween(170, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { fullWidth -> (-fullWidth * 0.22f * dir).toInt() },
+                                ) + fadeOut(tween(130))
+                                )
+                        },
+                        label = "matrix_slot_grid_transition",
+                    ) { slotKey ->
+                        val (slotR, slotC) = slotDims[slotKey] ?: (2 to 2)
+                        MatrixBracketContainer {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (r in 0 until slotR) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        for (c in 0 until slotC) {
+                                            val cellDesc = stringResource(
+                                                R.string.cd_matrix_cell,
+                                                r + 1,
+                                                c + 1,
+                                            )
+                                            MatrixCellInput(
+                                                value = cellValues["$slotKey:$r:$c"] ?: "0",
+                                                contentDesc = cellDesc,
+                                                onValueChange = { cellValues["$slotKey:$r:$c"] = it },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -404,7 +464,11 @@ fun MatrixWorkspaceScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    val saveInteraction = remember { MutableInteractionSource() }
+                    val savePressed by saveInteraction.collectIsPressedAsState()
+                    val saveBounce = prefs.motionBounceMode
                     FilledTonalButton(
+                        interactionSource = saveInteraction,
                         onClick = {
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -412,12 +476,25 @@ fun MatrixWorkspaceScreen(
                             onExecuteExpression("$activeSlot = ${currentLiteral()}")
                         },
                         shape = PillShape,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .expressivePressScale(
+                                isPressed = savePressed,
+                                pressedScale = saveBounce.pressedScale,
+                                dampingRatio = saveBounce.dampingRatio,
+                                stiffness = saveBounce.stiffness,
+                            ),
                     ) {
-                        Text(
-                            text = saveSlotLabel,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        AnimatedContent(
+                            targetState = saveSlotLabel,
+                            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+                            label = "matrix_save_slot_label",
+                        ) { label ->
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
             }
@@ -653,7 +730,9 @@ private fun StepperButton(
     contentDesc: String,
     onClick: () -> Unit,
 ) {
-    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val bounce = prefs.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     Box(
@@ -674,7 +753,12 @@ private fun StepperButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {

@@ -98,6 +98,21 @@ private val defaultGraphFunctionCandidates = listOf(
     "exp(-x^2/4)",
 )
 
+private val decimalCommaBetweenDigitsRegex = Regex("(?<=\\d),(?=\\d)")
+private val leadingDecimalCommaRegex = Regex("(?<![\\d\\w]),(?=\\d)")
+
+/**
+ * Converts user-typed decimal commas (e.g. `0,25*x^2` or `,5`) to canonical dot decimals
+ * for the Rust math kernel when [useCommaDecimal] is enabled, without altering
+ * semicolon or space-separated argument/coordinate delimiters.
+ */
+fun normalizeGraphExprForRust(expr: String, useCommaDecimal: Boolean): String {
+    if (!useCommaDecimal || !expr.contains(',')) return expr
+    return expr
+        .replace(decimalCommaBetweenDigitsRegex, ".")
+        .replace(leadingDecimalCommaRegex, ".")
+}
+
 /**
  * Pure structural syntax detector for Desmos-style ordered-pair points such as
  * `(2, 3)`, `(pi/2, 1)`, `(-1.5; sqrt(2))`, or `P = (2, 3)`.
@@ -105,7 +120,10 @@ private val defaultGraphFunctionCandidates = listOf(
  * be treated as a regular `f(x)` function expression.
  * Performs ZERO mathematical evaluation (all evaluation happens in Rust).
  */
-fun parseGraphPointSyntax(raw: String): Pair<String, String>? {
+fun parseGraphPointSyntax(
+    raw: String,
+    useCommaDecimal: Boolean = false,
+): Pair<String, String>? {
     var trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
     // Optional leading label such as "P = (2, 3)" or "A=(1, 2)"
@@ -145,7 +163,19 @@ fun parseGraphPointSyntax(raw: String): Pair<String, String>? {
 
     val splitIdx = when {
         topSemicolons.size == 1 -> topSemicolons[0]
-        topSemicolons.isEmpty() && topCommas.size == 1 -> topCommas[0]
+        topSemicolons.isEmpty() && topCommas.size == 1 -> {
+            val cIdx = topCommas[0]
+            // In comma-decimal mode, "(0,25)" has a decimal comma tight between digits -> NOT a point
+            if (useCommaDecimal &&
+                cIdx > 0 &&
+                cIdx < balanced.lastIndex &&
+                balanced[cIdx - 1].isDigit() &&
+                balanced[cIdx + 1].isDigit()
+            ) {
+                return null
+            }
+            cIdx
+        }
         else -> return null
     }
     val xExpr = balanced.substring(1, splitIdx).trim()

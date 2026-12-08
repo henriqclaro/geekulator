@@ -721,12 +721,14 @@ internal fun IntegralCompactKeypad(
     modifier: Modifier = Modifier,
     catalogKeyOverride: Pair<String, String>? = null,
     replaceSqrtWithCommaWhenDotDecimal: Boolean = false,
+    emitCommaDecimalToken: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
     val bounce = prefs.motionBounceMode
     val decGlyph = if (useCommaDecimal) "," else "."
+    val decToken = if (useCommaDecimal && emitCommaDecimalToken) "," else "."
     val sqrtOrCommaKey = if (replaceSqrtWithCommaWhenDotDecimal && !useCommaDecimal) {
         "," to ","
     } else {
@@ -743,6 +745,7 @@ internal fun IntegralCompactKeypad(
     val rows = remember(
         variable,
         decGlyph,
+        decToken,
         sqrtOrCommaKey,
         mulGlyph,
         expVarLabel,
@@ -755,7 +758,7 @@ internal fun IntegralCompactKeypad(
             listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "BS" to "BS"),
             listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, ")" to ")", "C" to "CLR"),
             listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+", "π" to "π"),
-            listOf("0" to "0", decGlyph to ".", sqrtOrCommaKey, invVarLabel to "1/$variable", sqVarLabel to "$variable^2", bottomRightKey),
+            listOf("0" to "0", decGlyph to decToken, sqrtOrCommaKey, invVarLabel to "1/$variable", sqVarLabel to "$variable^2", bottomRightKey),
         )
     }
 

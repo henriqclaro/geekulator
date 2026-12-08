@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -268,6 +269,9 @@ fun StatisticsWorkspaceScreen(
                             .clip(PillShape)
                             .background(colors.primaryContainer)
                             .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                                 val nextIdx = state.rows.size + 1
                                 onUpdateRows(state.rows + ("$nextIdx" to "0"))
                             }
@@ -284,11 +288,11 @@ fun StatisticsWorkspaceScreen(
                 }
             }
 
-            // Column headers (exact same horizontal alignment as data rows below)
+            // Column headers (exact same horizontal alignment as data rows below, with subtle breathing room)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp),
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -346,6 +350,9 @@ fun StatisticsWorkspaceScreen(
                                 contentDescription = deleteDesc
                             }
                             .clickable(enabled = state.rows.size > 2) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                                 val next = state.rows.toMutableList()
                                 next.removeAt(idx)
                                 onUpdateRows(next)
@@ -392,75 +399,86 @@ fun StatisticsWorkspaceScreen(
             val regCarouselViewport = rememberCarouselViewportState()
             val regScope = rememberCoroutineScope()
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .carouselViewport(regCarouselViewport)
-                    .clip(PillShape)
-                    .horizontalScroll(regScrollState),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StatsFilterPill(
-                    label = stringResource(R.string.stats_reg_linear),
-                    selected = state.regressionKind == RegressionKind.LINEAR,
-                    onClick = {
-                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.LINEAR) }
-                        onSelectRegressionKind(RegressionKind.LINEAR)
-                    },
-                    modifier = Modifier.carouselEdgeItem(
-                        regScrollState,
-                        regCarouselViewport,
-                        itemKey = RegressionKind.LINEAR,
-                    ),
-                )
-                StatsFilterPill(
-                    label = stringResource(R.string.stats_reg_poly),
-                    selected = state.regressionKind == RegressionKind.POLYNOMIAL,
-                    onClick = {
-                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.POLYNOMIAL) }
-                        onSelectRegressionKind(RegressionKind.POLYNOMIAL)
-                    },
-                    modifier = Modifier.carouselEdgeItem(
-                        regScrollState,
-                        regCarouselViewport,
-                        itemKey = RegressionKind.POLYNOMIAL,
-                    ),
-                )
-                StatsFilterPill(
-                    label = stringResource(R.string.stats_reg_exp),
-                    selected = state.regressionKind == RegressionKind.EXPONENTIAL,
-                    onClick = {
-                        regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.EXPONENTIAL) }
-                        onSelectRegressionKind(RegressionKind.EXPONENTIAL)
-                    },
-                    modifier = Modifier.carouselEdgeItem(
-                        regScrollState,
-                        regCarouselViewport,
-                        itemKey = RegressionKind.EXPONENTIAL,
-                    ),
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.regressionKind == RegressionKind.POLYNOMIAL,
-                enter = fadeIn(tween(150)) + expandVertically(),
-                exit = fadeOut(tween(110)) + shrinkVertically(),
-            ) {
+            // Tight wrapper around Regression Mode pills + Polynomial Degree strip so AnimatedVisibility
+            // owns its own top padding and shrinks smoothly to 0px without end-of-animation gap snap.
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .carouselViewport(regCarouselViewport)
+                        .clip(PillShape)
+                        .horizontalScroll(regScrollState),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = stringResource(R.string.stats_poly_degree),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
+                    StatsFilterPill(
+                        label = stringResource(R.string.stats_reg_linear),
+                        selected = state.regressionKind == RegressionKind.LINEAR,
+                        onClick = {
+                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.LINEAR) }
+                            onSelectRegressionKind(RegressionKind.LINEAR)
+                        },
+                        modifier = Modifier.carouselEdgeItem(
+                            regScrollState,
+                            regCarouselViewport,
+                            itemKey = RegressionKind.LINEAR,
+                        ),
                     )
-                    for (deg in 2..4) {
-                        StatsFilterPill(
-                            label = "$deg",
-                            selected = state.regressionDegree == deg,
-                            onClick = { onSetRegressionDegree(deg) },
+                    StatsFilterPill(
+                        label = stringResource(R.string.stats_reg_poly),
+                        selected = state.regressionKind == RegressionKind.POLYNOMIAL,
+                        onClick = {
+                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.POLYNOMIAL) }
+                            onSelectRegressionKind(RegressionKind.POLYNOMIAL)
+                        },
+                        modifier = Modifier.carouselEdgeItem(
+                            regScrollState,
+                            regCarouselViewport,
+                            itemKey = RegressionKind.POLYNOMIAL,
+                        ),
+                    )
+                    StatsFilterPill(
+                        label = stringResource(R.string.stats_reg_exp),
+                        selected = state.regressionKind == RegressionKind.EXPONENTIAL,
+                        onClick = {
+                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.EXPONENTIAL) }
+                            onSelectRegressionKind(RegressionKind.EXPONENTIAL)
+                        },
+                        modifier = Modifier.carouselEdgeItem(
+                            regScrollState,
+                            regCarouselViewport,
+                            itemKey = RegressionKind.EXPONENTIAL,
+                        ),
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = state.regressionKind == RegressionKind.POLYNOMIAL,
+                    enter = expandVertically(
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(tween(160)),
+                    exit = shrinkVertically(
+                        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(tween(130)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.stats_poly_degree),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
                         )
+                        for (deg in 2..4) {
+                            StatsFilterPill(
+                                label = "$deg",
+                                selected = state.regressionDegree == deg,
+                                onClick = { onSetRegressionDegree(deg) },
+                            )
+                        }
                     }
                 }
             }
@@ -947,7 +965,9 @@ private fun StatsFilterPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val bounce = prefs.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val bg by animateColorAsState(
@@ -973,7 +993,12 @@ private fun StatsFilterPill(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                },
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,

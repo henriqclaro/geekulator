@@ -1556,15 +1556,16 @@ fun GraphingWorkspaceScreen(
                     if (activeEditIdx != null && activeEditIdx < state.functions.size) {
                         val expr = state.functions[activeEditIdx]
                         val swatch = resolveCurveColor(activeEditIdx)
-                        val isPointRow = parseGraphPointSyntax(expr) != null
+                        val useCommaDec = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+                        val isPointRow = parseGraphPointSyntax(expr, useCommaDec) != null
                         val rowTag = if (isPointRow) {
                             val ptOrdinal = state.functions.take(activeEditIdx + 1)
-                                .count { parseGraphPointSyntax(it) != null }
+                                .count { parseGraphPointSyntax(it, useCommaDec) != null }
                                 .coerceAtLeast(1)
                             stringResource(R.string.graph_point_prefix, ptOrdinal)
                         } else {
                             val fnOrdinal = state.functions.take(activeEditIdx + 1)
-                                .count { parseGraphPointSyntax(it) == null }
+                                .count { parseGraphPointSyntax(it, useCommaDec) == null }
                                 .coerceAtLeast(1)
                             stringResource(R.string.graph_fn_prefix, fnOrdinal)
                         }
@@ -1664,11 +1665,12 @@ fun GraphingWorkspaceScreen(
                                 )
                             }
 
-                            // Same compact math keypad used in calculus composers, with comma key in DOT_DECIMAL mode
+                            // Same compact math keypad used in calculus composers, with comma decimal/separator support
                             IntegralCompactKeypad(
                                 variable = "x",
                                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
                                 replaceSqrtWithCommaWhenDotDecimal = true,
+                                emitCommaDecimalToken = true,
                                 onToken = { token ->
                                     val (clean, _) = unpackCursorTemplate(token)
                                     val cur = state.functions[activeEditIdx]
@@ -1765,7 +1767,8 @@ fun GraphingWorkspaceScreen(
                                             outerCorner = 18.dp,
                                             innerCorner = 6.dp,
                                         )
-                                        val isPointRow = parseGraphPointSyntax(expr) != null
+                                        val useCommaDec = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+                                        val isPointRow = parseGraphPointSyntax(expr, useCommaDec) != null
                                         val mappedCurveIdx = state.curveRowMapping.indexOf(idx)
                                         val curveError = if (isPointRow) {
                                             state.plottedPoints[idx]?.error
@@ -1776,12 +1779,12 @@ fun GraphingWorkspaceScreen(
                                         }
                                         val fnTag = if (isPointRow) {
                                             val ptOrdinal = state.functions.take(idx + 1)
-                                                .count { parseGraphPointSyntax(it) != null }
+                                                .count { parseGraphPointSyntax(it, useCommaDec) != null }
                                                 .coerceAtLeast(1)
                                             stringResource(R.string.graph_point_prefix, ptOrdinal)
                                         } else {
                                             val fnOrdinal = state.functions.take(idx + 1)
-                                                .count { parseGraphPointSyntax(it) == null }
+                                                .count { parseGraphPointSyntax(it, useCommaDec) == null }
                                                 .coerceAtLeast(1)
                                             stringResource(R.string.graph_fn_prefix, fnOrdinal)
                                         }
