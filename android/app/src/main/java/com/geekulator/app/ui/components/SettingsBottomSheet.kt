@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -44,6 +45,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -2449,23 +2451,71 @@ fun SettingsBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            val logoInteraction = remember { MutableInteractionSource() }
+                            val logoPressed by logoInteraction.collectIsPressedAsState()
+                            val logoBounce = themePreferences.motionBounceMode
+                            val logoScope = rememberCoroutineScope()
+                            val logoTilt = remember { Animatable(0f) }
+                            val logoPulse = remember { Animatable(1f) }
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                    .size(42.dp)
+                                    .expressivePressScale(
+                                        isPressed = logoPressed,
+                                        pressedScale = logoBounce.pressedScale,
+                                        dampingRatio = logoBounce.dampingRatio,
+                                        stiffness = logoBounce.stiffness,
+                                    )
+                                    .graphicsLayer {
+                                        rotationZ = logoTilt.value
+                                        scaleX = logoPulse.value
+                                        scaleY = logoPulse.value
+                                    }
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .clickable(
+                                        interactionSource = logoInteraction,
+                                        indication = null,
+                                    ) {
+                                        if (themePreferences.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
+                                        logoScope.launch {
+                                            logoPulse.snapTo(1.10f)
+                                            logoPulse.animateTo(
+                                                1f,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.45f,
+                                                    stiffness = Spring.StiffnessMedium,
+                                                ),
+                                            )
+                                        }
+                                        logoScope.launch {
+                                            logoTilt.animateTo(
+                                                -10f,
+                                                animationSpec = tween(70, easing = FastOutSlowInEasing),
+                                            )
+                                            logoTilt.animateTo(
+                                                8f,
+                                                animationSpec = tween(90, easing = FastOutSlowInEasing),
+                                            )
+                                            logoTilt.animateTo(
+                                                0f,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.50f,
+                                                    stiffness = Spring.StiffnessMedium,
+                                                ),
+                                            )
+                                        }
+                                    },
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // Native 56dp vector rendering clipped to 42dp squircle (crisp resolution, balanced proportion)
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_launcher_monochrome),
                                     contentDescription = stringResource(R.string.app_name),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .graphicsLayer {
-                                            scaleX = 1.68f
-                                            scaleY = 1.68f
-                                        },
+                                    modifier = Modifier.requiredSize(56.dp),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {

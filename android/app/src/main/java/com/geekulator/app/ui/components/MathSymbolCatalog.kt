@@ -493,64 +493,27 @@ object MathSymbolCatalog {
         CatalogSymbolItem("binomial_pmf()", "binomial_pmf(|; 10; 0.5)", SymbolCategory.STATISTICS, "binomial probability distribution"),
         CatalogSymbolItem("poisson_pmf()", "poisson_pmf(|; 3)", SymbolCategory.STATISTICS, "poisson probability distribution"),
 
-        // 7. Units (Base units only — SI metric prefixes are applied via the section prefix dropdown)
+        // 7. Units (Grouped cleanly: SI prefixable units together by domain, then compound/non-SI by domain)
         CatalogSymbolItem("to", " to ", SymbolCategory.UNITS, "convert unit to"),
-        // Length
+        // SI Base & Mechanics (Length, Area, Volume, Time, Frequency, Mass, Force)
         CatalogSymbolItem("m", " m", SymbolCategory.UNITS, "meter km cm mm nm um length distance", acceptsSiPrefix = true),
-        CatalogSymbolItem("ft", " ft", SymbolCategory.UNITS, "foot feet length"),
-        CatalogSymbolItem("inch", " inch", SymbolCategory.UNITS, "inch length"),
-        CatalogSymbolItem("mi", " mi", SymbolCategory.UNITS, "mile distance length"),
-        // Time
+        CatalogSymbolItem("m²", " m^2", SymbolCategory.UNITS, "square meter cm2 mm2 km2 area", acceptsSiPrefix = true),
+        CatalogSymbolItem("m³", " m^3", SymbolCategory.UNITS, "cubic meter cm3 mm3 volume", acceptsSiPrefix = true),
+        CatalogSymbolItem("L", " L", SymbolCategory.UNITS, "liter mL uL dL volume", acceptsSiPrefix = true),
         CatalogSymbolItem("s", " s", SymbolCategory.UNITS, "second ms us ns ps fs as time", acceptsSiPrefix = true),
-        CatalogSymbolItem("min", " min", SymbolCategory.UNITS, "minute time"),
-        CatalogSymbolItem("h", " h", SymbolCategory.UNITS, "hour time"),
-        // Speed & Acceleration
-        CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second speed velocity"),
-        CatalogSymbolItem("km/h", " km/h", SymbolCategory.UNITS, "kilometers per hour speed"),
-        CatalogSymbolItem("mph", " mph", SymbolCategory.UNITS, "miles per hour speed"),
-        CatalogSymbolItem("m/s²", " m/s^2", SymbolCategory.UNITS, "meters per second squared acceleration"),
-        CatalogSymbolItem("rad/s", " rad/s", SymbolCategory.UNITS, "radians per second angular velocity"),
-        // Mass
+        CatalogSymbolItem("Hz", " Hz", SymbolCategory.UNITS, "hertz kHz MHz GHz THz frequency", acceptsSiPrefix = true),
         CatalogSymbolItem("g", " g", SymbolCategory.UNITS, "gram kg mg ug kilogram milligram mass", acceptsSiPrefix = true),
-        CatalogSymbolItem("t", " t", SymbolCategory.UNITS, "metric tonne ton mass"),
-        CatalogSymbolItem("lb", " lb", SymbolCategory.UNITS, "pound mass"),
-        // Force, Torque, Momentum & Impulse
         CatalogSymbolItem("N", " N", SymbolCategory.UNITS, "newton kN mN force", acceptsSiPrefix = true),
-        CatalogSymbolItem("lbf", " lbf", SymbolCategory.UNITS, "pound force"),
-        CatalogSymbolItem("kgf", " kgf", SymbolCategory.UNITS, "kilogram force"),
-        CatalogSymbolItem("N/m", " N/m", SymbolCategory.UNITS, "newton per meter spring constant"),
-        CatalogSymbolItem("N·m", " N*m", SymbolCategory.UNITS, "newton meter torque"),
-        CatalogSymbolItem("N·s", " N*s", SymbolCategory.UNITS, "newton second impulse"),
-        CatalogSymbolItem("kg·m/s", " kg*m/s", SymbolCategory.UNITS, "kilogram meter per second momentum"),
-        // Energy & Power
+        // SI Energy, Power, Pressure & Substance
         CatalogSymbolItem("J", " J", SymbolCategory.UNITS, "joule kJ MJ energy work heat", acceptsSiPrefix = true),
         CatalogSymbolItem("cal", " cal", SymbolCategory.UNITS, "calorie kcal heat energy", acceptsSiPrefix = true),
         CatalogSymbolItem("Wh", " Wh", SymbolCategory.UNITS, "watt hour kWh MWh energy", acceptsSiPrefix = true),
         CatalogSymbolItem("eV", " eV", SymbolCategory.UNITS, "electronvolt keV MeV GeV energy", acceptsSiPrefix = true),
         CatalogSymbolItem("W", " W", SymbolCategory.UNITS, "watt kW MW GW mW power", acceptsSiPrefix = true),
-        CatalogSymbolItem("hp", " hp", SymbolCategory.UNITS, "horsepower power"),
-        // Pressure
         CatalogSymbolItem("Pa", " Pa", SymbolCategory.UNITS, "pascal kPa MPa GPa pressure", acceptsSiPrefix = true),
         CatalogSymbolItem("bar", " bar", SymbolCategory.UNITS, "bar mbar pressure", acceptsSiPrefix = true),
-        CatalogSymbolItem("atm", " atm", SymbolCategory.UNITS, "atmosphere pressure"),
-        CatalogSymbolItem("psi", " psi", SymbolCategory.UNITS, "pounds per square inch pressure"),
-        CatalogSymbolItem("mmHg", " mmHg", SymbolCategory.UNITS, "millimeters mercury torr pressure"),
-        // Area, Volume & Density
-        CatalogSymbolItem("m²", " m^2", SymbolCategory.UNITS, "square meter cm2 mm2 km2 area", acceptsSiPrefix = true),
-        CatalogSymbolItem("m³", " m^3", SymbolCategory.UNITS, "cubic meter cm3 mm3 volume", acceptsSiPrefix = true),
-        CatalogSymbolItem("L", " L", SymbolCategory.UNITS, "liter mL uL dL volume", acceptsSiPrefix = true),
-        CatalogSymbolItem("kg/m³", " kg/m^3", SymbolCategory.UNITS, "kilogram per cubic meter density"),
-        CatalogSymbolItem("g/cm³", " g/cm^3", SymbolCategory.UNITS, "gram per cubic centimeter density"),
-        // Angle, Frequency, Temperature & Substance
-        CatalogSymbolItem("deg", " deg", SymbolCategory.UNITS, "degree angle"),
-        CatalogSymbolItem("rad", " rad", SymbolCategory.UNITS, "radian angle"),
-        CatalogSymbolItem("Hz", " Hz", SymbolCategory.UNITS, "hertz kHz MHz GHz THz frequency", acceptsSiPrefix = true),
-        CatalogSymbolItem("rpm", " rpm", SymbolCategory.UNITS, "revolutions per minute frequency"),
-        CatalogSymbolItem("°C", " °C", SymbolCategory.UNITS, "celsius temperature"),
-        CatalogSymbolItem("°F", " °F", SymbolCategory.UNITS, "fahrenheit temperature"),
-        CatalogSymbolItem("K", " K", SymbolCategory.UNITS, "kelvin temperature"),
         CatalogSymbolItem("mol", " mol", SymbolCategory.UNITS, "mole mmol umol amount substance chemistry", acceptsSiPrefix = true),
-        // Electromagnetism
+        // SI Electromagnetism
         CatalogSymbolItem("C", " C", SymbolCategory.UNITS, "coulomb mC uC nC pC electric charge", acceptsSiPrefix = true),
         CatalogSymbolItem("A", " A", SymbolCategory.UNITS, "ampere mA uA nA electric current", acceptsSiPrefix = true),
         CatalogSymbolItem("V", " V", SymbolCategory.UNITS, "volt mV kV MV voltage potential", acceptsSiPrefix = true),
@@ -559,15 +522,49 @@ object MathSymbolCatalog {
         CatalogSymbolItem("T", " T", SymbolCategory.UNITS, "tesla mT uT nT magnetic field", acceptsSiPrefix = true),
         CatalogSymbolItem("Wb", " Wb", SymbolCategory.UNITS, "weber mWb magnetic flux", acceptsSiPrefix = true),
         CatalogSymbolItem("H", " H", SymbolCategory.UNITS, "henry mH uH nH inductance coil", acceptsSiPrefix = true),
-        // Flow, Intensity & Molar Energy
-        CatalogSymbolItem("m³/s", " m^3/s", SymbolCategory.UNITS, "cubic meter per second flow rate"),
-        CatalogSymbolItem("L/s", " L/s", SymbolCategory.UNITS, "liter per second flow rate"),
-        CatalogSymbolItem("W/m²", " W/m^2", SymbolCategory.UNITS, "watt per square meter intensity irradiance"),
-        CatalogSymbolItem("J/mol", " J/mol", SymbolCategory.UNITS, "joule per mole activation energy"),
-        // Digital Storage & Data Rate
+        // SI Digital Storage & Data Rate
         CatalogSymbolItem("B", " B", SymbolCategory.UNITS, "byte kB MB GB TB PB storage", acceptsSiPrefix = true),
         CatalogSymbolItem("b", " b", SymbolCategory.UNITS, "bit kb Mb Gb storage", acceptsSiPrefix = true),
         CatalogSymbolItem("bps", " bps", SymbolCategory.UNITS, "bits per second kbps Mbps Gbps data rate", acceptsSiPrefix = true),
+        // Non-SI Length, Time & Angle
+        CatalogSymbolItem("ft", " ft", SymbolCategory.UNITS, "foot feet length"),
+        CatalogSymbolItem("inch", " inch", SymbolCategory.UNITS, "inch length"),
+        CatalogSymbolItem("mi", " mi", SymbolCategory.UNITS, "mile distance length"),
+        CatalogSymbolItem("min", " min", SymbolCategory.UNITS, "minute time"),
+        CatalogSymbolItem("h", " h", SymbolCategory.UNITS, "hour time"),
+        CatalogSymbolItem("deg", " deg", SymbolCategory.UNITS, "degree angle"),
+        CatalogSymbolItem("rad", " rad", SymbolCategory.UNITS, "radian angle"),
+        CatalogSymbolItem("rpm", " rpm", SymbolCategory.UNITS, "revolutions per minute frequency"),
+        // Kinematics & Flow
+        CatalogSymbolItem("m/s", " m/s", SymbolCategory.UNITS, "meters per second speed velocity"),
+        CatalogSymbolItem("km/h", " km/h", SymbolCategory.UNITS, "kilometers per hour speed"),
+        CatalogSymbolItem("mph", " mph", SymbolCategory.UNITS, "miles per hour speed"),
+        CatalogSymbolItem("m/s²", " m/s^2", SymbolCategory.UNITS, "meters per second squared acceleration"),
+        CatalogSymbolItem("rad/s", " rad/s", SymbolCategory.UNITS, "radians per second angular velocity"),
+        CatalogSymbolItem("m³/s", " m^3/s", SymbolCategory.UNITS, "cubic meter per second flow rate"),
+        CatalogSymbolItem("L/s", " L/s", SymbolCategory.UNITS, "liter per second flow rate"),
+        // Mass, Density, Force & Mechanics (Compound / Non-SI)
+        CatalogSymbolItem("t", " t", SymbolCategory.UNITS, "metric tonne ton mass"),
+        CatalogSymbolItem("lb", " lb", SymbolCategory.UNITS, "pound mass"),
+        CatalogSymbolItem("kg/m³", " kg/m^3", SymbolCategory.UNITS, "kilogram per cubic meter density"),
+        CatalogSymbolItem("g/cm³", " g/cm^3", SymbolCategory.UNITS, "gram per cubic centimeter density"),
+        CatalogSymbolItem("lbf", " lbf", SymbolCategory.UNITS, "pound force"),
+        CatalogSymbolItem("kgf", " kgf", SymbolCategory.UNITS, "kilogram force"),
+        CatalogSymbolItem("N/m", " N/m", SymbolCategory.UNITS, "newton per meter spring constant"),
+        CatalogSymbolItem("N·m", " N*m", SymbolCategory.UNITS, "newton meter torque"),
+        CatalogSymbolItem("N·s", " N*s", SymbolCategory.UNITS, "newton second impulse"),
+        CatalogSymbolItem("kg·m/s", " kg*m/s", SymbolCategory.UNITS, "kilogram meter per second momentum"),
+        // Temperature, Pressure, Power & Molar
+        CatalogSymbolItem("°C", " °C", SymbolCategory.UNITS, "celsius temperature"),
+        CatalogSymbolItem("°F", " °F", SymbolCategory.UNITS, "fahrenheit temperature"),
+        CatalogSymbolItem("K", " K", SymbolCategory.UNITS, "kelvin temperature"),
+        CatalogSymbolItem("atm", " atm", SymbolCategory.UNITS, "atmosphere pressure"),
+        CatalogSymbolItem("psi", " psi", SymbolCategory.UNITS, "pounds per square inch pressure"),
+        CatalogSymbolItem("mmHg", " mmHg", SymbolCategory.UNITS, "millimeters mercury torr pressure"),
+        CatalogSymbolItem("hp", " hp", SymbolCategory.UNITS, "horsepower power"),
+        CatalogSymbolItem("W/m²", " W/m^2", SymbolCategory.UNITS, "watt per square meter intensity irradiance"),
+        CatalogSymbolItem("J/mol", " J/mol", SymbolCategory.UNITS, "joule per mole activation energy"),
+        // Binary Storage
         CatalogSymbolItem("GiB", " GiB", SymbolCategory.UNITS, "gibibyte binary storage"),
 
         // 8. Constants (48dp Elementary Pills — Mathematical + Complete Physics Constants)

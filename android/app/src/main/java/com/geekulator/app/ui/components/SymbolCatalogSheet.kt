@@ -540,20 +540,25 @@ private fun CatalogElementaryPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
+    val colors = MaterialTheme.colorScheme
     val pillBg by animateColorAsState(
         targetValue = if (emphasized) {
-            MaterialTheme.colorScheme.primaryContainer
+            androidx.compose.ui.graphics.lerp(
+                colors.surfaceContainerHighest,
+                colors.secondaryContainer,
+                0.42f,
+            )
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            colors.surfaceContainer
         },
         animationSpec = tween(160),
         label = "catalog_pill_bg",
     )
     val pillFg by animateColorAsState(
         targetValue = if (emphasized) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            colors.onSecondaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurface
+            colors.onSurface
         },
         animationSpec = tween(160),
         label = "catalog_pill_fg",
@@ -571,8 +576,8 @@ private fun CatalogElementaryPill(
             .expressiveContainer(
                 shape = PillShape,
                 containerColor = pillBg,
-                drawBorder = prefs.showKeyBorders,
-                borderAlpha = 0.20f,
+                drawBorder = prefs.showKeyBorders || emphasized,
+                borderAlpha = if (emphasized) 0.30f else 0.20f,
             )
             .semantics {
                 role = Role.Button
