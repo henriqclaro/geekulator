@@ -29,6 +29,7 @@ import com.geekulator.app.domain.model.MotionBounceMode
 import com.geekulator.app.domain.model.MultiplicationSignStyle
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PercentageMode
+import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.ResultDisclosureMode
@@ -1548,20 +1549,37 @@ class CalculatorViewModel(
             if (!isActive || gen != interactivePlotGeneration.get()) return@launch
 
             val snapshot = _uiState.value.graphing
-            val activeFunctions = snapshot.functions.map { it.trim() }.filter { it.isNotEmpty() }
-            if (activeFunctions.isEmpty()) return@launch
+            val functionRows = snapshot.functions.mapIndexedNotNull { rowIdx, raw ->
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty()) return@mapIndexedNotNull null
+                if (com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed) != null) {
+                    null
+                } else {
+                    val missing = com.geekulator.app.ui.components.computeMissingClosingParens(trimmed)
+                    val balanced = if (missing > 0) trimmed + ")".repeat(missing) else trimmed
+                    rowIdx to balanced
+                }
+            }
+            if (functionRows.isEmpty()) return@launch
             if (isViewportComfortablyCovered(snapshot.viewport, snapshot.sampledViewport)) return@launch
 
             lastInteractivePlotStartMs = System.currentTimeMillis()
             val overscanVp = buildOverscanViewport(snapshot.viewport, maxPoints = 960)
+            val functionRowMap = functionRows.toMap()
             val derivMapping = snapshot.derivativeOverlayIndices
-                .filter { it in activeFunctions.indices }
+                .filter { it in functionRowMap }
                 .sorted()
             val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
-                val mainBatch = engine.samplePlotsFast(activeFunctions, overscanVp, token)
+                val mainBatch = engine.samplePlotsFast(
+                    functionRows.map { it.second },
+                    overscanVp,
+                    token,
+                )
                 if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
-                    val resolvedPairs = derivMapping.mapNotNull { idx ->
-                        resolveDerivativePlotExpression(activeFunctions[idx], token)?.let { idx to it }
+                    val resolvedPairs = derivMapping.mapNotNull { rowIdx ->
+                        functionRowMap[rowIdx]?.let { expr ->
+                            resolveDerivativePlotExpression(expr, token)?.let { rowIdx to it }
+                        }
                     }
                     if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
                         val dBatch = engine.samplePlotsFast(
@@ -1588,6 +1606,7 @@ class CalculatorViewModel(
                     state.copy(
                         graphing = state.graphing.copy(
                             batch = batch,
+                            curveRowMapping = functionRows.map { it.first },
                             derivativeBatch = when {
                                 derivMapping.isEmpty() -> null
                                 derivBatch?.ok == true -> derivBatch
@@ -1635,6 +1654,32 @@ class CalculatorViewModel(
         }
     }
 
+    private fun evaluateGraphPoint(
+        rowIndex: Int,
+        xExpr: String,
+        yExpr: String,
+        token: CancelToken,
+    ): PlottedPointItem {
+        fun evalCoord(expr: String): Pair<Double?, CalcError?> {
+            val outcome = engine.evaluatePreview(expr, token)
+            return when (outcome) {
+                is EvalOutcome.Success -> when (val v = outcome.value) {
+                    is CalcValue.Scalar -> {
+                        val num = v.formatted.replace(",", ".").toDoubleOrNull()
+                        if (num != null && num.isFinite()) num to null else null to CalcError.DomainError
+                    }
+                    else -> null to CalcError.DomainError
+                }
+                is EvalOutcome.Failure -> null to outcome.error
+            }
+        }
+        val (xv, xErr) = evalCoord(xExpr)
+        if (xv == null) return PlottedPointItem(rowIndex, Double.NaN, Double.NaN, xErr ?: CalcError.DomainError)
+        val (yv, yErr) = evalCoord(yExpr)
+        if (yv == null) return PlottedPointItem(rowIndex, Double.NaN, Double.NaN, yErr ?: CalcError.DomainError)
+        return PlottedPointItem(rowIndex, xv, yv, null)
+    }
+
     private fun schedulePlotSample(debounceMs: Long, allowRevealFallback: Boolean = false) {
         activePlotCancelToken?.cancel()
         activePlotCancelToken = null
@@ -1642,14 +1687,18 @@ class CalculatorViewModel(
 
         val gen = plotGeneration.incrementAndGet()
         val snapshot = _uiState.value.graphing
-        val activeFunctions = snapshot.functions.map { it.trim() }.filter { it.isNotEmpty() }
+        val hasAnyNonBlank = snapshot.functions.any { it.isNotBlank() }
 
-        if (activeFunctions.isEmpty()) {
+        if (!hasAnyNonBlank) {
             cancelInteractivePlotSample()
             _uiState.update { state ->
                 state.copy(
                     graphing = state.graphing.copy(
                         batch = null,
+                        curveRowMapping = emptyList(),
+                        plottedPoints = emptyMap(),
+                        derivativeBatch = null,
+                        derivativeCurveMapping = emptyList(),
                         sampledViewport = null,
                         previousCoveredXRange = null,
                         isSampling = false,
@@ -1677,32 +1726,70 @@ class CalculatorViewModel(
             cancelInteractivePlotSample()
 
             val currentGraphing = _uiState.value.graphing
-            val currentFunctions = currentGraphing.functions.map { it.trim() }.filter { it.isNotEmpty() }
-            if (currentFunctions.isEmpty()) return@launch
+            val functionRows = mutableListOf<Pair<Int, String>>()
+            val pointRows = mutableListOf<Triple<Int, String, String>>()
+            currentGraphing.functions.forEachIndexed { rowIdx, raw ->
+                val trimmed = raw.trim()
+                if (trimmed.isEmpty()) return@forEachIndexed
+                val pt = com.geekulator.app.ui.features.graphing.parseGraphPointSyntax(trimmed)
+                if (pt != null) {
+                    pointRows.add(Triple(rowIdx, pt.first, pt.second))
+                } else {
+                    val missing = com.geekulator.app.ui.components.computeMissingClosingParens(trimmed)
+                    val balanced = if (missing > 0) trimmed + ")".repeat(missing) else trimmed
+                    functionRows.add(rowIdx to balanced)
+                }
+            }
+            if (functionRows.isEmpty() && pointRows.isEmpty()) return@launch
 
             val overscanVp = buildOverscanViewport(currentGraphing.viewport, maxPoints = 2560)
+            val functionRowMap = functionRows.toMap()
             val derivMapping = currentGraphing.derivativeOverlayIndices
-                .filter { it in currentFunctions.indices }
+                .filter { it in functionRowMap }
                 .sorted()
-            val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
-                val mainBatch = engine.samplePlots(currentFunctions, overscanVp, token)
-                if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
-                    val resolvedPairs = derivMapping.mapNotNull { idx ->
-                        resolveDerivativePlotExpression(currentFunctions[idx], token)?.let { idx to it }
+
+            data class PlotSampleOutcome(
+                val mainBatch: PlotBatchResult?,
+                val derivBatch: PlotBatchResult?,
+                val resolvedDerivMapping: List<Int>,
+                val points: Map<Int, PlottedPointItem>,
+            )
+
+            val result = withContext(evalDispatcher) {
+                val evaluatedPoints = buildMap<Int, PlottedPointItem> {
+                    for ((rowIdx, xExpr, yExpr) in pointRows) {
+                        if (token.isCancelled()) break
+                        put(rowIdx, evaluateGraphPoint(rowIdx, xExpr, yExpr, token))
+                    }
+                }
+                val mainBatch = if (functionRows.isNotEmpty() && !token.isCancelled()) {
+                    engine.samplePlots(functionRows.map { it.second }, overscanVp, token)
+                } else {
+                    null
+                }
+                val (dBatch, dMapping) = if (
+                    mainBatch?.ok == true &&
+                    derivMapping.isNotEmpty() &&
+                    !token.isCancelled()
+                ) {
+                    val resolvedPairs = derivMapping.mapNotNull { rowIdx ->
+                        functionRowMap[rowIdx]?.let { expr ->
+                            resolveDerivativePlotExpression(expr, token)?.let { rowIdx to it }
+                        }
                     }
                     if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
-                        val dBatch = engine.samplePlots(
+                        engine.samplePlots(
                             resolvedPairs.map { it.second },
                             overscanVp,
                             token,
-                        )
-                        Triple(mainBatch, dBatch, resolvedPairs.map { it.first })
+                        ) to resolvedPairs.map { it.first }
                     } else {
-                        Triple(mainBatch, null, emptyList())
+                        null to emptyList()
                     }
                 } else {
-                    Triple(mainBatch, null, emptyList())
+                    null to emptyList()
                 }
+                PlotSampleOutcome(mainBatch, dBatch, dMapping, evaluatedPoints)
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
             if (activePlotCancelToken === token) {
@@ -1712,26 +1799,37 @@ class CalculatorViewModel(
                 val prevSampled = state.graphing.sampledViewport
                 val hadVisibleGap =
                     allowRevealFallback && didVisibleExceedSampled(state.graphing.viewport, prevSampled)
+                val mainOk = result.mainBatch?.ok == true
                 state.copy(
                     graphing = state.graphing.copy(
-                        batch = if (batch.ok) batch else state.graphing.batch,
+                        batch = when {
+                            functionRows.isEmpty() -> null
+                            mainOk -> result.mainBatch
+                            else -> state.graphing.batch
+                        },
+                        curveRowMapping = if (functionRows.isEmpty()) emptyList() else functionRows.map { it.first },
+                        plottedPoints = result.points,
                         derivativeBatch = when {
                             derivMapping.isEmpty() -> null
-                            derivBatch?.ok == true -> derivBatch
+                            result.derivBatch?.ok == true -> result.derivBatch
                             else -> state.graphing.derivativeBatch
                         },
                         derivativeCurveMapping = when {
                             derivMapping.isEmpty() -> emptyList()
-                            derivBatch?.ok == true -> resolvedDerivMapping
+                            result.derivBatch?.ok == true -> result.resolvedDerivMapping
                             else -> state.graphing.derivativeCurveMapping
                         },
-                        sampledViewport = if (batch.ok) overscanVp else state.graphing.sampledViewport,
-                        batchRevision = if (batch.ok) {
+                        sampledViewport = when {
+                            functionRows.isEmpty() -> overscanVp
+                            mainOk -> overscanVp
+                            else -> state.graphing.sampledViewport
+                        },
+                        batchRevision = if (mainOk || functionRows.isEmpty()) {
                             state.graphing.batchRevision + 1L
                         } else {
                             state.graphing.batchRevision
                         },
-                        previousCoveredXRange = if (batch.ok && hadVisibleGap && prevSampled != null) {
+                        previousCoveredXRange = if (mainOk && hadVisibleGap && prevSampled != null) {
                             prevSampled.xMin..prevSampled.xMax
                         } else {
                             null
@@ -2067,6 +2165,13 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(showFormulaLatexCopyButton = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setShowFormulaLatexCopyButton(enabled)
+        }
+    }
+
+    fun onSetPrefillGraphExamples(enabled: Boolean) {
+        _themePreferences.update { it.copy(prefillGraphExamples = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setPrefillGraphExamples(enabled)
         }
     }
 

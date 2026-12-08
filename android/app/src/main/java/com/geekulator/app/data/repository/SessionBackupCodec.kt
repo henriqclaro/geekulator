@@ -133,6 +133,7 @@ object SessionBackupCodec {
         sb.append("    \"showUndoRedoButtons\": ").append(p.showUndoRedoButtons).append(",\n")
         sb.append("    \"showCopyPasteButtons\": ").append(p.showCopyPasteButtons).append(",\n")
         sb.append("    \"showFormulaLatexCopyButton\": ").append(p.showFormulaLatexCopyButton).append(",\n")
+        sb.append("    \"prefillGraphExamples\": ").append(p.prefillGraphExamples).append(",\n")
         sb.append("    \"useLatexFontForFormulas\": ").append(p.useLatexFontForFormulas).append(",\n")
         val portableFont = if (p.fontFamily == AppFontFamily.CUSTOM) AppFontFamily.INTER else p.fontFamily
         sb.append("    \"fontFamily\": ").append(escapeJsonString(portableFont.name)).append(",\n")
@@ -202,6 +203,7 @@ object SessionBackupCodec {
             showUndoRedoButtons = boolOrDefault("showUndoRedoButtons", defaults.showUndoRedoButtons),
             showCopyPasteButtons = boolOrDefault("showCopyPasteButtons", defaults.showCopyPasteButtons),
             showFormulaLatexCopyButton = boolOrDefault("showFormulaLatexCopyButton", defaults.showFormulaLatexCopyButton),
+            prefillGraphExamples = boolOrDefault("prefillGraphExamples", defaults.prefillGraphExamples),
             useLatexFontForFormulas = boolOrDefault("useLatexFontForFormulas", defaults.useLatexFontForFormulas),
             fontFamily = if (parsedFont == AppFontFamily.CUSTOM) AppFontFamily.INTER else parsedFont,
             languageMode = enumOrDefault("languageMode", AppLanguageMode.entries, defaults.languageMode),

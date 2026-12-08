@@ -1099,4 +1099,8 @@
     <string name="cd_converter_unfavorite">Umrechnungspaar aus Favoriten entfernen</string>
     <string name="formulas_copy_result">Ergebnis kopieren</string>
     <string name="settings_backup_include_theme">Aussehen &amp; Einstellungen einschließen</string>
+    <string name="graph_add_expression">+ Ausdruck hinzufügen</string>
+    <string name="graph_point_prefix">P%1$d</string>
+    <string name="settings_prefill_graph_examples_title">Diagramm-Beispiele vorausfüllen</string>
+    <string name="settings_prefill_graph_examples_subtitle">Beispielfunktionen oder -punkte beim Hinzufügen in 2D-Graph einfügen</string>
 </resources>

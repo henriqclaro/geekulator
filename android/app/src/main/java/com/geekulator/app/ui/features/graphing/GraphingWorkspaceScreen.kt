@@ -109,6 +109,7 @@ import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.IntegralCompactKeypad
 import com.geekulator.app.ui.components.MoreSymbolsBottomSheet
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
+import com.geekulator.app.ui.components.computeMissingClosingParens
 import com.geekulator.app.ui.components.deleteAtCursor
 import com.geekulator.app.ui.components.insertAtCursor
 import com.geekulator.app.ui.components.unpackCursorTemplate
@@ -770,6 +771,8 @@ fun GraphingWorkspaceScreen(
                     val curveLineStylesState = rememberUpdatedState(curveLineStyles)
                     val curveColorOverridesState = rememberUpdatedState(curveColorOverrides)
                     val traceSampleState = rememberUpdatedState(traceSample)
+                    val plottedPointsState = rememberUpdatedState(state.plottedPoints)
+                    val numberFormatStyleState = rememberUpdatedState(prefs.numberFormatStyle)
 
                     // Cache Paths + PathMeasure ONLY when batch / sampledViewport / size changes (never on pan/zoom frames)
                     val needEntryPaths = !entryAnimationCompleted
@@ -926,7 +929,8 @@ fun GraphingWorkspaceScreen(
                                             }
                                         }
 
-                                        batch.curves.forEachIndexed { idx, curve ->
+                                        batch.curves.forEachIndexed { cIdx, curve ->
+                                            val idx = state.curveRowMapping.getOrElse(cIdx) { cIdx }
                                             val curveColor = resolveCurveColor(idx)
                                             for (seg in curve.segments) {
                                                 if (seg.points.size < 2) continue
@@ -1205,6 +1209,47 @@ fun GraphingWorkspaceScreen(
                                                 }
                                             }
                                         }
+                                    }
+
+                                    // User-plotted points P_i = (x, y)
+                                    val plottedPts = plottedPointsState.value
+                                    val numStyle = numberFormatStyleState.value
+                                    for ((rowIdx, pt) in plottedPts) {
+                                        if (pt.error != null || !pt.x.isFinite() || !pt.y.isFinite()) continue
+                                        val ptAlpha = liveAlphas.getOrElse(rowIdx) { 1f }
+                                        if (ptAlpha <= 0.02f) continue
+                                        val sx = toScreenX(pt.x)
+                                        val sy = toScreenY(pt.y)
+                                        if (sx !in -24f..(w + 24f) || sy !in -24f..(h + 24f)) continue
+                                        val ptColorIdx = (liveColorOverrides[rowIdx]
+                                            ?: rowIdx).coerceIn(0, swatchPalette.lastIndex)
+                                        val ptColor = swatchPalette[ptColorIdx]
+                                        val haloR = 7.5.dp.toPx()
+                                        val dotR = 5.dp.toPx()
+                                        drawCircle(
+                                            color = markerFill.copy(alpha = 0.92f * ptAlpha),
+                                            radius = haloR,
+                                            center = Offset(sx, sy),
+                                        )
+                                        drawCircle(
+                                            color = ptColor.copy(alpha = ptAlpha),
+                                            radius = dotR,
+                                            center = Offset(sx, sy),
+                                        )
+                                        val xLbl = com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
+                                            .formatForDisplay(formatAxisTick(pt.x, xStep * 0.1), numStyle)
+                                        val yLbl = com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
+                                            .formatForDisplay(formatAxisTick(pt.y, yStep * 0.1), numStyle)
+                                        val coordText = "($xLbl, $yLbl)"
+                                        val tw = tickPaint.measureText(coordText)
+                                        val lx = (sx + 10.dp.toPx()).coerceIn(6.dp.toPx(), w - tw - 6.dp.toPx())
+                                        val ly = (sy - 8.dp.toPx()).coerceIn(tickPaint.textSize + 6.dp.toPx(), h - 8.dp.toPx())
+                                        drawContext.canvas.nativeCanvas.drawText(
+                                            coordText,
+                                            lx,
+                                            ly,
+                                            tickPaint,
+                                        )
                                     }
 
                                     // Feature markers fade & spring-pop smoothly on tab entry AND after pan/zoom refinement
@@ -1511,8 +1556,30 @@ fun GraphingWorkspaceScreen(
                     if (activeEditIdx != null && activeEditIdx < state.functions.size) {
                         val expr = state.functions[activeEditIdx]
                         val swatch = resolveCurveColor(activeEditIdx)
-                        val fnTag = stringResource(R.string.graph_fn_prefix, activeEditIdx + 1)
-                        val curveError = state.batch?.curves?.getOrNull(activeEditIdx)?.error
+                        val isPointRow = parseGraphPointSyntax(expr) != null
+                        val rowTag = if (isPointRow) {
+                            val ptOrdinal = state.functions.take(activeEditIdx + 1)
+                                .count { parseGraphPointSyntax(it) != null }
+                                .coerceAtLeast(1)
+                            stringResource(R.string.graph_point_prefix, ptOrdinal)
+                        } else {
+                            val fnOrdinal = state.functions.take(activeEditIdx + 1)
+                                .count { parseGraphPointSyntax(it) == null }
+                                .coerceAtLeast(1)
+                            stringResource(R.string.graph_fn_prefix, fnOrdinal)
+                        }
+                        val mappedCurveIdx = state.curveRowMapping.indexOf(activeEditIdx)
+                        val curveError = if (isPointRow) {
+                            state.plottedPoints[activeEditIdx]?.error
+                        } else if (mappedCurveIdx >= 0) {
+                            state.batch?.curves?.getOrNull(mappedCurveIdx)?.error
+                        } else {
+                            null
+                        }
+                        val ghostClosingParens = remember(expr) {
+                            val missing = computeMissingClosingParens(expr)
+                            if (missing > 0) ")".repeat(missing.coerceAtMost(6)) else ""
+                        }
 
                         // Anchor editor at exact final target height from frame 1 so keys never reflow or snap
                         Box(
@@ -1526,7 +1593,7 @@ fun GraphingWorkspaceScreen(
                                     .padding(top = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                            // Highlighted active function card in focus directly beneath the graph
+                            // Highlighted active expression card in focus directly beneath the graph
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1548,18 +1615,27 @@ fun GraphingWorkspaceScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(12.dp)
-                                        .clip(CircleShape)
+                                        .graphicsLayer { rotationZ = if (isPointRow) 45f else 0f }
+                                        .clip(if (isPointRow) RoundedCornerShape(3.dp) else CircleShape)
                                         .background(swatch),
                                 )
-                                Text(
-                                    text = "$fnTag =",
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = swatch,
-                                )
+                                AnimatedContent(
+                                    targetState = rowTag,
+                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+                                    label = "graph_active_row_tag",
+                                ) { tag ->
+                                    Text(
+                                        text = "$tag =",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = swatch,
+                                    )
+                                }
                                 CursorEditableMathText(
                                     text = expr,
+                                    ghostSuffix = ghostClosingParens,
+                                    ghostSuffixColor = colors.onSurfaceVariant.copy(alpha = 0.34f),
                                     cursorPosition = editingCursor,
                                     onCursorChange = { editingCursor = it },
                                     focused = true,
@@ -1575,14 +1651,24 @@ fun GraphingWorkspaceScreen(
                                 )
                                 GraphDonePill(
                                     label = stringResource(R.string.graph_done_editing),
-                                    onClick = { editingFunctionIndex = null },
+                                    onClick = {
+                                        val cur = state.functions.getOrNull(activeEditIdx).orEmpty()
+                                        val missing = computeMissingClosingParens(cur)
+                                        if (cur.isNotBlank() && missing > 0) {
+                                            val next = state.functions.toMutableList()
+                                            next[activeEditIdx] = cur + ")".repeat(missing)
+                                            onFunctionsChanged(next)
+                                        }
+                                        editingFunctionIndex = null
+                                    },
                                 )
                             }
 
-                            // Same compact math keypad used in calculus composers, with full f(x) catalog support
+                            // Same compact math keypad used in calculus composers, with comma key in DOT_DECIMAL mode
                             IntegralCompactKeypad(
                                 variable = "x",
                                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
+                                replaceSqrtWithCommaWhenDotDecimal = true,
                                 onToken = { token ->
                                     val (clean, _) = unpackCursorTemplate(token)
                                     val cur = state.functions[activeEditIdx]
@@ -1679,8 +1765,26 @@ fun GraphingWorkspaceScreen(
                                             outerCorner = 18.dp,
                                             innerCorner = 6.dp,
                                         )
-                                        val curveError = state.batch?.curves?.getOrNull(idx)?.error
-                                        val fnTag = stringResource(R.string.graph_fn_prefix, idx + 1)
+                                        val isPointRow = parseGraphPointSyntax(expr) != null
+                                        val mappedCurveIdx = state.curveRowMapping.indexOf(idx)
+                                        val curveError = if (isPointRow) {
+                                            state.plottedPoints[idx]?.error
+                                        } else if (mappedCurveIdx >= 0) {
+                                            state.batch?.curves?.getOrNull(mappedCurveIdx)?.error
+                                        } else {
+                                            null
+                                        }
+                                        val fnTag = if (isPointRow) {
+                                            val ptOrdinal = state.functions.take(idx + 1)
+                                                .count { parseGraphPointSyntax(it) != null }
+                                                .coerceAtLeast(1)
+                                            stringResource(R.string.graph_point_prefix, ptOrdinal)
+                                        } else {
+                                            val fnOrdinal = state.functions.take(idx + 1)
+                                                .count { parseGraphPointSyntax(it) == null }
+                                                .coerceAtLeast(1)
+                                            stringResource(R.string.graph_fn_prefix, fnOrdinal)
+                                        }
                                         val toggleVisDesc = stringResource(R.string.cd_graph_toggle_visibility, fnTag)
                                         androidx.compose.animation.AnimatedVisibility(
                                             visible = deletingCurveIndex != idx,
@@ -1752,20 +1856,26 @@ fun GraphingWorkspaceScreen(
                                                         ),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
+                                                    val markerShape = if (isPointRow) {
+                                                        RoundedCornerShape(3.dp)
+                                                    } else {
+                                                        CircleShape
+                                                    }
                                                     Box(
                                                         modifier = Modifier
                                                             .size(13.dp)
                                                             .graphicsLayer {
                                                                 scaleX = dotScale
                                                                 scaleY = dotScale
+                                                                rotationZ = if (isPointRow) 45f else 0f
                                                             }
-                                                            .clip(CircleShape)
+                                                            .clip(markerShape)
                                                             .then(
                                                                 if (isHidden) {
                                                                     Modifier.border(
                                                                         width = 2.dp,
                                                                         color = swatch,
-                                                                        shape = CircleShape,
+                                                                        shape = markerShape,
                                                                     )
                                                                 } else {
                                                                     Modifier.background(swatch)
@@ -1855,7 +1965,7 @@ fun GraphingWorkspaceScreen(
                                         }
                                     }
 
-                                    // Add function button row (appends and opens inline math keypad editor)
+                                    // Generic Add expression button row (auto-classifies as f(x) or P(x, y))
                                     if (state.functions.size < 4) {
                                         val addShape = ExpressiveShapeDefaults.byIndex(
                                             index = state.functions.size,
@@ -1869,16 +1979,24 @@ fun GraphingWorkspaceScreen(
                                                 .clip(addShape)
                                                 .background(colors.surfaceContainer)
                                                 .clickable {
+                                                    if (prefs.hapticsEnabled) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
                                                     val newIdx = state.functions.size
-                                                    val nextExpr = pickNextDefaultFunction(state.functions)
+                                                    val nextExpr = if (prefs.prefillGraphExamples) {
+                                                        pickNextDefaultFunction(state.functions)
+                                                    } else {
+                                                        ""
+                                                    }
                                                     onFunctionsChanged(state.functions + nextExpr)
+                                                    editingCursor = nextExpr.length
                                                     editingFunctionIndex = newIdx
                                                 }
                                                 .padding(vertical = 10.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.graph_add_function),
+                                                text = stringResource(R.string.graph_add_expression),
                                                 style = MaterialTheme.typography.labelLarge.copy(
                                                     fontWeight = FontWeight.Medium,
                                                 ),
@@ -1933,6 +2051,8 @@ fun GraphingWorkspaceScreen(
                     functions = state.functions,
                     viewport = state.viewport,
                     batch = state.batch,
+                    curveRowMapping = state.curveRowMapping,
+                    plottedPoints = state.plottedPoints,
                     derivativeBatch = state.derivativeBatch,
                     derivativeCurveMapping = state.derivativeCurveMapping,
                     hiddenCurves = hiddenCurves,
@@ -1953,11 +2073,25 @@ fun GraphingWorkspaceScreen(
 
     val styleIdx = stylingCurveIndex
     if (styleIdx != null && styleIdx < state.functions.size) {
+        val styleExpr = state.functions[styleIdx]
+        val isStylingPoint = parseGraphPointSyntax(styleExpr) != null
+        val styleTag = if (isStylingPoint) {
+            val ptOrd = state.functions.take(styleIdx + 1)
+                .count { parseGraphPointSyntax(it) != null }
+                .coerceAtLeast(1)
+            stringResource(R.string.graph_point_prefix, ptOrd)
+        } else {
+            val fnOrd = state.functions.take(styleIdx + 1)
+                .count { parseGraphPointSyntax(it) == null }
+                .coerceAtLeast(1)
+            stringResource(R.string.graph_fn_prefix, fnOrd)
+        }
         CurveStyleDialog(
-            fnLabel = stringResource(R.string.graph_fn_prefix, styleIdx + 1),
+            fnLabel = styleTag,
             swatches = swatchPalette,
             selectedColorIndex = resolveColorIndex(styleIdx),
             selectedLineStyle = resolveLineStyle(styleIdx),
+            isPoint = isStylingPoint,
             showDerivative = styleIdx in state.derivativeOverlayIndices,
             onSelectColorIndex = { colorIdx ->
                 curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)

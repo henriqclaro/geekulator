@@ -289,6 +289,7 @@ class MainActivity : AppCompatActivity() {
                     onToggleShowUndoRedoButtons = calculatorViewModel::onSetShowUndoRedoButtons,
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onToggleShowFormulaLatexCopyButton = calculatorViewModel::onSetShowFormulaLatexCopyButton,
+                    onTogglePrefillGraphExamples = calculatorViewModel::onSetPrefillGraphExamples,
                     onToggleUseLatexFontForFormulas = calculatorViewModel::onSetUseLatexFontForFormulas,
                     onSelectPaletteStyle = calculatorViewModel::onSetPaletteStyle,
                     onChangeCustomSeedColor = calculatorViewModel::onSetCustomSeedColor,

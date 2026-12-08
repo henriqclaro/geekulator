@@ -179,6 +179,7 @@ fun SettingsBottomSheet(
     onToggleShowUndoRedoButtons: (Boolean) -> Unit = {},
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
+    onTogglePrefillGraphExamples: (Boolean) -> Unit = {},
     onToggleUseLatexFontForFormulas: (Boolean) -> Unit = {},
     onSelectPaletteStyle: (PaletteStyle) -> Unit = {},
     onChangeCustomSeedColor: (Float, Float) -> Unit = { _, _ -> },
@@ -1339,7 +1340,7 @@ fun SettingsBottomSheet(
                     title = hapticsTitle,
                     subtitle = hapticsSubtitle,
                     checked = themePreferences.hapticsEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 6),
                     onCheckedChange = { enabled ->
                         if (enabled) {
                             ExpressiveHaptics.perform(
@@ -1360,7 +1361,7 @@ fun SettingsBottomSheet(
                     label = "haptic_style_alpha",
                 )
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 6),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1413,12 +1414,12 @@ fun SettingsBottomSheet(
                     }
                 }
 
-                // Card 2 of 5: Display Undo / Redo symbolic buttons toggle
+                // Card 2 of 6: Display Undo / Redo symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_undo_redo_title),
                     subtitle = stringResource(R.string.settings_undo_redo_subtitle),
                     checked = themePreferences.showUndoRedoButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1427,12 +1428,12 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 3 of 5: Display Copy / Paste symbolic buttons toggle
+                // Card 3 of 6: Display Copy / Paste symbolic buttons toggle
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_copy_paste_title),
                     subtitle = stringResource(R.string.settings_copy_paste_subtitle),
                     checked = themePreferences.showCopyPasteButtons,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1441,17 +1442,31 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 4 of 5: Formula Copy LaTeX button toggle (disabled by default)
+                // Card 4 of 6: Formula Copy LaTeX button toggle (disabled by default)
                 ExpressivePreferenceSwitchCard(
                     title = stringResource(R.string.settings_formula_latex_copy_title),
                     subtitle = stringResource(R.string.settings_formula_latex_copy_subtitle),
                     checked = themePreferences.showFormulaLatexCopyButton,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 5),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 6),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleShowFormulaLatexCopyButton(enabled)
+                    },
+                )
+
+                // Card 5 of 6: Pre-fill example expressions when adding to 2D Graphing
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_prefill_graph_examples_title),
+                    subtitle = stringResource(R.string.settings_prefill_graph_examples_subtitle),
+                    checked = themePreferences.prefillGraphExamples,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 6),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onTogglePrefillGraphExamples(enabled)
                     },
                 )
             }

@@ -90,13 +90,69 @@ data class GraphTraceSample(
 )
 
 private val defaultGraphFunctionCandidates = listOf(
+    "(pi/2, 1)",
     "cos(x)",
-    "0.5*x + 1",
+    "0.25*x^2 - 1",
     "x^3/8 - x",
     "sin(x)",
-    "0.25*x^2 - 1",
     "exp(-x^2/4)",
 )
+
+/**
+ * Pure structural syntax detector for Desmos-style ordered-pair points such as
+ * `(2, 3)`, `(pi/2, 1)`, `(-1.5; sqrt(2))`, or `P = (2, 3)`.
+ * Returns `(xExpr, yExpr)` if [raw] represents a 2D point, or `null` if it should
+ * be treated as a regular `f(x)` function expression.
+ * Performs ZERO mathematical evaluation (all evaluation happens in Rust).
+ */
+fun parseGraphPointSyntax(raw: String): Pair<String, String>? {
+    var trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    // Optional leading label such as "P = (2, 3)" or "A=(1, 2)"
+    val eqIdx = trimmed.indexOf('=')
+    if (eqIdx > 0 && !trimmed.substring(0, eqIdx).contains('(')) {
+        val afterEq = trimmed.substring(eqIdx + 1).trim()
+        if (afterEq.startsWith("(")) {
+            trimmed = afterEq
+        }
+    }
+    if (!trimmed.startsWith("(")) return null
+    // Auto-close missing trailing ')' for live preview while typing
+    val missing = com.geekulator.app.ui.components.computeMissingClosingParens(trimmed)
+    val balanced = if (missing > 0) trimmed + ")".repeat(missing) else trimmed
+    if (!balanced.endsWith(")")) return null
+
+    // Verify that the opening '(' at index 0 matches the final ')' at lastIndex
+    var depth = 0
+    val topSemicolons = mutableListOf<Int>()
+    val topCommas = mutableListOf<Int>()
+    for (i in balanced.indices) {
+        when (balanced[i]) {
+            '(' -> depth++
+            ')' -> {
+                depth--
+                if (depth == 0 && i < balanced.lastIndex) {
+                    // Outer parens closed before end (e.g. "(x+1)*(x-1)") -> NOT a point
+                    return null
+                }
+                if (depth < 0) return null
+            }
+            ';' -> if (depth == 1) topSemicolons.add(i)
+            ',' -> if (depth == 1) topCommas.add(i)
+        }
+    }
+    if (depth != 0) return null
+
+    val splitIdx = when {
+        topSemicolons.size == 1 -> topSemicolons[0]
+        topSemicolons.isEmpty() && topCommas.size == 1 -> topCommas[0]
+        else -> return null
+    }
+    val xExpr = balanced.substring(1, splitIdx).trim()
+    val yExpr = balanced.substring(splitIdx + 1, balanced.lastIndex).trim()
+    if (xExpr.isEmpty() || yExpr.isEmpty()) return null
+    return xExpr to yExpr
+}
 
 /**
  * Picks a distinct default function expression that is not already plotted,
@@ -661,6 +717,7 @@ internal fun CurveStyleDialog(
     swatches: List<Color>,
     selectedColorIndex: Int,
     selectedLineStyle: CurveLineStyle,
+    isPoint: Boolean = false,
     showDerivative: Boolean = false,
     onSelectColorIndex: (Int) -> Unit,
     onSelectLineStyle: (CurveLineStyle) -> Unit,
@@ -745,7 +802,8 @@ internal fun CurveStyleDialog(
                     }
                 }
 
-                // Line style selector (Solid / Dashed / Dotted)
+                // Line style selector (Solid / Dashed / Dotted) — functions only
+                if (!isPoint) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.graph_style_line),
@@ -839,7 +897,7 @@ internal fun CurveStyleDialog(
                     }
                 }
 
-                // Derivative overlay toggle f'(x)
+                // Derivative overlay toggle f'(x) — functions only
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.surfaceContainer,
@@ -876,6 +934,7 @@ internal fun CurveStyleDialog(
                             },
                         )
                     }
+                }
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))

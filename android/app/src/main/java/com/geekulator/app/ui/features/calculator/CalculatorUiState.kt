@@ -1,6 +1,7 @@
 package com.geekulator.app.ui.features.calculator
 
 import com.geekulator.app.domain.model.AngleUnit
+import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.ConvertedUnitItem
@@ -33,10 +34,19 @@ data class ConverterUiState(
     val hasError: Boolean = false,
 )
 
+data class PlottedPointItem(
+    val rowIndex: Int,
+    val x: Double,
+    val y: Double,
+    val error: CalcError? = null,
+)
+
 data class GraphingUiState(
-    val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
+    val functions: List<String> = listOf("sin(x)", "(pi/2, 1)"),
     val viewport: Viewport2D = Viewport2D(),
     val batch: PlotBatchResult? = null,
+    val curveRowMapping: List<Int> = emptyList(),
+    val plottedPoints: Map<Int, PlottedPointItem> = emptyMap(),
     val derivativeOverlayIndices: Set<Int> = emptySet(),
     val derivativeBatch: PlotBatchResult? = null,
     val derivativeCurveMapping: List<Int> = emptyList(),

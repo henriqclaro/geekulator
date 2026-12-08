@@ -13,6 +13,7 @@ import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.UserThemePreferences
 import com.geekulator.app.ui.components.computeMissingClosingParens
+import com.geekulator.app.ui.features.graphing.parseGraphPointSyntax
 import com.geekulator.app.ui.features.statistics.extractPlottableRegressionExpr
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -101,5 +102,20 @@ class FeaturePackPolishTest {
         assertNotNull(decodedV1)
         assertNull(decodedV1!!.themePreferences)
         assertEquals(1, decodedV1.history?.size)
+    }
+
+    @Test
+    fun parseGraphPointSyntax_detectsPointsAndRejectsFunctions() {
+        assertEquals("pi/2" to "1", parseGraphPointSyntax("(pi/2, 1)"))
+        assertEquals("-1.5" to "sqrt(2)", parseGraphPointSyntax("(-1.5; sqrt(2))"))
+        assertEquals("2" to "3", parseGraphPointSyntax("P = (2, 3)"))
+        // Auto-closes unclosed trailing paren for live preview
+        assertEquals("pi/2" to "1", parseGraphPointSyntax("(pi/2, 1"))
+        // Regular functions must NOT be classified as points
+        assertNull(parseGraphPointSyntax("sin(x)"))
+        assertNull(parseGraphPointSyntax("(x+1)*(x-1)"))
+        assertNull(parseGraphPointSyntax("atan2(x, 2)"))
+        assertNull(parseGraphPointSyntax("(2, )"))
+        assertNull(parseGraphPointSyntax(""))
     }
 }

@@ -15,6 +15,7 @@ import androidx.core.content.FileProvider
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.Viewport2D
+import com.geekulator.app.ui.features.calculator.PlottedPointItem
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
@@ -32,6 +33,8 @@ internal fun exportGraphToPngAndShare(
     functions: List<String>,
     viewport: Viewport2D,
     batch: PlotBatchResult?,
+    curveRowMapping: List<Int> = emptyList(),
+    plottedPoints: Map<Int, PlottedPointItem> = emptyMap(),
     derivativeBatch: PlotBatchResult?,
     derivativeCurveMapping: List<Int>,
     hiddenCurves: Set<Int>,
@@ -159,7 +162,8 @@ internal fun exportGraphToPngAndShare(
 
     // 4. Primary curves
     if (batch != null) {
-        batch.curves.forEachIndexed { idx, curve ->
+        batch.curves.forEachIndexed { cIdx, curve ->
+            val idx = curveRowMapping.getOrElse(cIdx) { cIdx }
             if (idx in hiddenCurves) return@forEachIndexed
             val curveColor = curveColorResolver(idx)
             val lineStyle = curveLineStyleResolver(idx)
@@ -188,7 +192,27 @@ internal fun exportGraphToPngAndShare(
         }
     }
 
-    // 5. Compact legend card (top-left) for visible curves
+    // 4B. Plotted Points
+    if (plottedPoints.isNotEmpty()) {
+        val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = backgroundColor.toArgb()
+            style = Paint.Style.FILL
+        }
+        val ptPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for ((rowIdx, pt) in plottedPoints) {
+            if (rowIdx in hiddenCurves || pt.error != null || !pt.x.isFinite() || !pt.y.isFinite()) continue
+            val sx = toX(pt.x)
+            val sy = toY(pt.y)
+            if (sx !in -32f..(width + 32f) || sy !in -32f..(height + 32f)) continue
+            ptPaint.color = curveColorResolver(rowIdx).toArgb()
+            canvas.drawCircle(sx, sy, 15f, haloPaint)
+            canvas.drawCircle(sx, sy, 10f, ptPaint)
+            val label = "(${formatAxisTick(pt.x, xStep * 0.1)}, ${formatAxisTick(pt.y, yStep * 0.1)})"
+            canvas.drawText(label, sx + 18f, sy - 12f, tickPaint)
+        }
+    }
+
+    // 5. Compact legend card (top-left) for visible curves & points
     val legendItems = functions.mapIndexedNotNull { idx, fn ->
         if (idx in hiddenCurves || fn.isBlank()) null else idx to fn.trim()
     }
@@ -202,10 +226,18 @@ internal fun exportGraphToPngAndShare(
         val rowHeight = 42f
         val padH = 24f
         val padV = 18f
+        var fnOrd = 0
+        var ptOrd = 0
         val labels = legendItems.map { (idx, fn) ->
-            val hasDeriv = idx in derivativeCurveMapping
-            val suffix = if (hasDeriv) "  (f')" else ""
-            idx to "f${idx + 1}(x) = $fn$suffix"
+            if (parseGraphPointSyntax(fn) != null) {
+                ptOrd++
+                idx to "P$ptOrd = $fn"
+            } else {
+                fnOrd++
+                val hasDeriv = idx in derivativeCurveMapping
+                val suffix = if (hasDeriv) "  (f')" else ""
+                idx to "f$fnOrd(x) = $fn$suffix"
+            }
         }
         val maxTextWidth = labels.maxOf { legendTextPaint.measureText(it.second) }
         val boxWidth = (maxTextWidth + padH * 2f + 34f).coerceAtMost(width * 0.6f)

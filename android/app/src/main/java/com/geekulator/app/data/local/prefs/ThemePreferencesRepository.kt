@@ -92,6 +92,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setShowFormulaLatexCopyButton(enabled: Boolean)
 
+    suspend fun setPrefillGraphExamples(enabled: Boolean)
+
     suspend fun setUseLatexFontForFormulas(enabled: Boolean)
 
     suspend fun setDisplayPrecision(config: DisplayPrecisionConfig)
@@ -127,6 +129,7 @@ interface ThemePreferencesRepository {
         setShowUndoRedoButtons(prefs.showUndoRedoButtons)
         setShowCopyPasteButtons(prefs.showCopyPasteButtons)
         setShowFormulaLatexCopyButton(prefs.showFormulaLatexCopyButton)
+        setPrefillGraphExamples(prefs.prefillGraphExamples)
         setUseLatexFontForFormulas(prefs.useLatexFontForFormulas)
         if (prefs.fontFamily != AppFontFamily.CUSTOM) {
             setFontFamily(prefs.fontFamily)
@@ -234,6 +237,7 @@ class DataStoreThemePreferencesRepository(
                 val showUndoRedoButtons = prefs[KEY_SHOW_UNDO_REDO] ?: true
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
                 val showFormulaLatexCopyButton = prefs[KEY_SHOW_FORMULA_LATEX_COPY] ?: false
+                val prefillGraphExamples = prefs[KEY_PREFILL_GRAPH_EXAMPLES] ?: true
                 val useLatexFontForFormulas = prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] ?: false
                 val displayPrecision = DisplayPrecisionConfig.fromStorageString(
                     prefs[KEY_DISPLAY_PRECISION],
@@ -291,6 +295,7 @@ class DataStoreThemePreferencesRepository(
                     showUndoRedoButtons = showUndoRedoButtons,
                     showCopyPasteButtons = showCopyPasteButtons,
                     showFormulaLatexCopyButton = showFormulaLatexCopyButton,
+                    prefillGraphExamples = prefillGraphExamples,
                     useLatexFontForFormulas = useLatexFontForFormulas,
                 )
             }
@@ -418,6 +423,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_SHOW_FORMULA_LATEX_COPY] = enabled }
     }
 
+    override suspend fun setPrefillGraphExamples(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_PREFILL_GRAPH_EXAMPLES] = enabled }
+    }
+
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] = enabled }
     }
@@ -480,6 +489,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_UNDO_REDO = booleanPreferencesKey("show_undo_redo_buttons")
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
         val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
+        val KEY_PREFILL_GRAPH_EXAMPLES = booleanPreferencesKey("prefill_graph_examples")
         val KEY_USE_LATEX_FONT_FOR_FORMULAS = booleanPreferencesKey("use_latex_font_for_formulas")
         val KEY_PALETTE_STYLE = stringPreferencesKey("palette_style")
         val KEY_CUSTOM_SEED_HUE = floatPreferencesKey("custom_seed_hue")
@@ -618,6 +628,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setShowFormulaLatexCopyButton(enabled: Boolean) {
         state.update { it.copy(showFormulaLatexCopyButton = enabled) }
+    }
+
+    override suspend fun setPrefillGraphExamples(enabled: Boolean) {
+        state.update { it.copy(prefillGraphExamples = enabled) }
     }
 
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {

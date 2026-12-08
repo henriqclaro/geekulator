@@ -1099,4 +1099,8 @@
     <string name="cd_converter_unfavorite">Remover par dos favoritos</string>
     <string name="formulas_copy_result">Copiar resultado</string>
     <string name="settings_backup_include_theme">Incluir aparência e preferências</string>
+    <string name="graph_add_expression">+ Adicionar expressão</string>
+    <string name="graph_point_prefix">P%1$d</string>
+    <string name="settings_prefill_graph_examples_title">Preencher exemplos nos gráficos</string>
+    <string name="settings_prefill_graph_examples_subtitle">Inserir funções ou pontos de exemplo ao adicionar em Gráficos 2D</string>
 </resources>
