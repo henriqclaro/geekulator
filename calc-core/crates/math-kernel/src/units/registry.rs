@@ -222,9 +222,14 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
         }
     }
 
-    // SI metric prefixes
-    const SI_PREFIXES: [(&str, i32); 18] = [
+    // SI metric prefixes (complete official SI 2022 set: 10^-30 quecto .. 10^30 quetta)
+    const SI_PREFIXES: [(&str, i32); 27] = [
         ("da", 1),
+        ("q", -30),
+        ("r", -27),
+        ("y", -24),
+        ("z", -21),
+        ("a", -18),
         ("f", -15),
         ("p", -12),
         ("n", -9),
@@ -242,6 +247,10 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
         ("T", 12),
         ("P", 15),
         ("E", 18),
+        ("Z", 21),
+        ("Y", 24),
+        ("R", 27),
+        ("Q", 30),
     ];
     for (prefix, exp10) in SI_PREFIXES {
         if let Some(base) = name.strip_prefix(prefix) {
@@ -262,11 +271,11 @@ pub fn lookup_unit(name: &str) -> Option<UnitDef> {
 
 fn pow10_rbig(exp10: i32) -> RBig {
     if exp10 >= 0 {
-        let p = 10u128.pow(exp10 as u32);
+        let p = IBig::from(10u8).pow(exp10 as usize);
         RBig::from(p)
     } else {
-        let p = 10u128.pow((-exp10) as u32);
-        RBig::from_parts(IBig::ONE, p.into())
+        let p = IBig::from(10u8).pow((-exp10) as usize);
+        RBig::from_parts(IBig::ONE, p.into_parts().1)
     }
 }
 
@@ -434,9 +443,9 @@ fn lookup_iec_prefixable_base(base: &str) -> Option<UnitDef> {
 
 fn lookup_si_prefixable_base(base: &str) -> Option<UnitDef> {
     match base {
-        "m" | "g" | "s" | "L" | "N" | "J" | "W" | "Pa" | "bar" | "Hz" | "A" | "C" | "V" | "ohm"
-        | "\u{03A9}" | "F" | "T" | "Wb" | "H" | "mol" | "cd" | "eV" | "Wh" | "bit" | "b" | "B"
-        | "bps" | "Bps" => lookup_exact_unprefixed(base),
+        "m" | "g" | "s" | "L" | "N" | "J" | "cal" | "W" | "Pa" | "bar" | "Hz" | "A" | "C" | "V"
+        | "ohm" | "\u{03A9}" | "F" | "T" | "Wb" | "H" | "mol" | "cd" | "eV" | "Wh" | "bit"
+        | "b" | "B" | "bps" | "Bps" => lookup_exact_unprefixed(base),
         _ => None,
     }
 }
@@ -462,4 +471,58 @@ pub fn compatible_units_for(dim: &Dimension) -> Vec<String> {
         _ => &[],
     };
     list.iter().map(|s| (*s).to_string()).collect()
+}
+
+#[cfg(test)]
+mod si_prefix_tests {
+    use super::*;
+
+    #[test]
+    fn resolves_complete_si_2022_prefix_set_without_collisions() {
+        let prefixes = [
+            ("Q", 30),
+            ("R", 27),
+            ("Y", 24),
+            ("Z", 21),
+            ("E", 18),
+            ("P", 15),
+            ("T", 12),
+            ("G", 9),
+            ("M", 6),
+            ("k", 3),
+            ("h", 2),
+            ("da", 1),
+            ("d", -1),
+            ("c", -2),
+            ("m", -3),
+            ("u", -6),
+            ("µ", -6),
+            ("n", -9),
+            ("p", -12),
+            ("f", -15),
+            ("a", -18),
+            ("z", -21),
+            ("y", -24),
+            ("r", -27),
+            ("q", -30),
+        ];
+
+        for (prefix, exp10) in prefixes {
+            let symbol = format!("{prefix}m");
+            let def = lookup_unit(&symbol).unwrap_or_else(|| panic!("missing unit {symbol}"));
+            assert_eq!(def.dim, Dimension::LENGTH);
+            assert_eq!(def.scale_exact, Some(pow10_rbig(exp10)));
+        }
+
+        // Verify prefixed calorie and ohm work cleanly
+        assert!(lookup_unit("Mcal").is_some());
+        assert!(lookup_unit("kohm").is_some());
+        assert!(lookup_unit("aF").is_some());
+        assert!(lookup_unit("qJ").is_some());
+
+        // Verify unprefixed units are never shadowed by single-letter prefixes
+        assert_eq!(lookup_unit("rad").unwrap().dim, Dimension::ANGLE);
+        assert_eq!(lookup_unit("atm").unwrap().dim, Dimension::PRESSURE);
+        assert_eq!(lookup_unit("cal").unwrap().dim, Dimension::ENERGY);
+    }
 }

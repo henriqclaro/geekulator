@@ -3,6 +3,7 @@ package com.geekulator.app.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,11 +27,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -73,6 +80,7 @@ fun CategorizedSymbolExplorer(
 ) {
     var selectedCategory by remember { mutableStateOf<SymbolCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedUnitPrefix by remember { mutableStateOf<SiUnitPrefix?>(null) }
 
     val haptic = LocalHapticFeedback.current
     val prefs = LocalUserThemePreferences.current
@@ -193,11 +201,9 @@ fun CategorizedSymbolExplorer(
 
                     item(key = "header_${category.name}") {
                         val sectionHeader = stringResource(category.titleRes)
-                        Text(
-                            text = sectionHeader,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                        Row(
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .animateItem(
                                     fadeInSpec = tween(180),
                                     placementSpec = itemPlacementSpec,
@@ -207,8 +213,23 @@ fun CategorizedSymbolExplorer(
                                     top = if (sectionIdx == 0) 2.dp else 10.dp,
                                     bottom = 2.dp,
                                     start = 2.dp,
+                                    end = 2.dp,
                                 ),
-                        )
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = sectionHeader,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (category == SymbolCategory.UNITS) {
+                                UnitPrefixSelectorDropdown(
+                                    selectedPrefix = selectedUnitPrefix,
+                                    onSelectPrefix = { selectedUnitPrefix = it },
+                                )
+                            }
+                        }
                     }
 
                     if (multiArgCards.isNotEmpty()) {
@@ -246,9 +267,17 @@ fun CategorizedSymbolExplorer(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 elementaryPills.forEach { item ->
+                                    val activePrefix = if (category == SymbolCategory.UNITS) {
+                                        selectedUnitPrefix
+                                    } else {
+                                        null
+                                    }
+                                    val (displayLabel, effectiveToken) = item.withSiPrefix(activePrefix)
+                                    val isPrefixed = activePrefix != null && item.acceptsSiPrefix
                                     CatalogElementaryPill(
-                                        item = item,
-                                        onClick = { onInsertSymbol(item.insertToken) },
+                                        label = displayLabel,
+                                        emphasized = isPrefixed,
+                                        onClick = { onInsertSymbol(effectiveToken) },
                                     )
                                 }
                             }
@@ -318,8 +347,191 @@ private fun CatalogCategoryFilterPill(
 }
 
 @Composable
+private fun UnitPrefixSelectorDropdown(
+    selectedPrefix: SiUnitPrefix?,
+    onSelectPrefix: (SiUnitPrefix?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val prefs = LocalUserThemePreferences.current
+    val bounce = prefs.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    val noneLabel = stringResource(R.string.catalog_unit_prefix_none)
+    val valueText = if (selectedPrefix != null) {
+        "${selectedPrefix.symbol} (${selectedPrefix.exponentLabel})"
+    } else {
+        noneLabel
+    }
+    val buttonLabel = stringResource(R.string.catalog_unit_prefix_button, valueText)
+    val buttonDesc = stringResource(R.string.cd_catalog_unit_prefix_selector)
+    val hasActivePrefix = selectedPrefix != null
+
+    val bgColor by animateColorAsState(
+        targetValue = if (hasActivePrefix) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = tween(160),
+        label = "unit_prefix_pill_bg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (hasActivePrefix) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(160),
+        label = "unit_prefix_pill_fg",
+    )
+    val chevronRot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "unit_prefix_chevron",
+    )
+
+    Box {
+        Row(
+            modifier = Modifier
+                .expressivePressScale(
+                    isPressed = pressed,
+                    pressedScale = bounce.pressedScale,
+                    dampingRatio = bounce.dampingRatio,
+                    stiffness = bounce.stiffness,
+                )
+                .clip(PillShape)
+                .background(bgColor)
+                .semantics {
+                    role = Role.DropdownList
+                    contentDescription = buttonDesc
+                }
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                ) {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    expanded = !expanded
+                }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = buttonLabel,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (hasActivePrefix) FontWeight.SemiBold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = fgColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                imageVector = GeekulatorIcons.ChevronDown,
+                contentDescription = null,
+                tint = fgColor,
+                modifier = Modifier
+                    .size(15.dp)
+                    .graphicsLayer { rotationZ = chevronRot },
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 320.dp),
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = noneLabel,
+                            fontWeight = if (selectedPrefix == null) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selectedPrefix == null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = "10⁰",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    expanded = false
+                    onSelectPrefix(null)
+                },
+            )
+
+            MathSymbolCatalog.siUnitPrefixes.forEach { prefix ->
+                val isSelected = selectedPrefix == prefix
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${prefix.symbol}  ·  ${prefix.name}",
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = prefix.exponentLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    },
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        expanded = false
+                        onSelectPrefix(prefix)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun CatalogElementaryPill(
-    item: CatalogSymbolItem,
+    label: String,
+    emphasized: Boolean = false,
     onClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -327,7 +539,25 @@ private fun CatalogElementaryPill(
     val bounce = prefs.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val symbolLabel = item.label
+
+    val pillBg by animateColorAsState(
+        targetValue = if (emphasized) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(160),
+        label = "catalog_pill_bg",
+    )
+    val pillFg by animateColorAsState(
+        targetValue = if (emphasized) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(160),
+        label = "catalog_pill_fg",
+    )
 
     Box(
         modifier = Modifier
@@ -340,13 +570,13 @@ private fun CatalogElementaryPill(
             )
             .expressiveContainer(
                 shape = PillShape,
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = pillBg,
                 drawBorder = prefs.showKeyBorders,
                 borderAlpha = 0.20f,
             )
             .semantics {
                 role = Role.Button
-                contentDescription = symbolLabel
+                contentDescription = label
             }
             .clickable(
                 interactionSource = interactionSource,
@@ -361,9 +591,9 @@ private fun CatalogElementaryPill(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = symbolLabel,
+            text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = pillFg,
         )
     }
 }

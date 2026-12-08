@@ -1064,4 +1064,7 @@
     <string name="updates_popup_title">Atualização disponível</string>
     <string name="updates_popup_later">Mais tarde</string>
     <string name="updates_popup_skip_version">Pular esta versão</string>
+    <string name="catalog_unit_prefix_none">Sem prefixo</string>
+    <string name="catalog_unit_prefix_button">Prefixo: %1$s</string>
+    <string name="cd_catalog_unit_prefix_selector">Selecionar prefixo SI de unidade</string>
 </resources>
