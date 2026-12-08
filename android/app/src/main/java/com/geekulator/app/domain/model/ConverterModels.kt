@@ -39,8 +39,28 @@ data class ConversionBatchResult(
     val error: CalcError? = null,
 )
 
+data class FavoriteConversionPair(
+    val category: UnitCategory,
+    val fromUnitId: String,
+    val toUnitId: String,
+) {
+    fun encode(): String = "${category.name}|$fromUnitId|$toUnitId"
+
+    companion object {
+        fun decode(raw: String): FavoriteConversionPair? {
+            val parts = raw.trim().split('|')
+            if (parts.size != 3) return null
+            val cat = UnitCategory.entries.firstOrNull { it.name == parts[0] } ?: return null
+            val from = parts[1].takeIf { it.isNotBlank() } ?: return null
+            val to = parts[2].takeIf { it.isNotBlank() } ?: return null
+            return FavoriteConversionPair(category = cat, fromUnitId = from, toUnitId = to)
+        }
+    }
+}
+
 data class ConverterPreferences(
     val category: UnitCategory = UnitCategory.DIGITAL_STORAGE,
     val fromUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultFromUnitId,
     val toUnitId: String = UnitCategory.DIGITAL_STORAGE.defaultToUnitId,
+    val favoritePairs: List<FavoriteConversionPair> = emptyList(),
 )

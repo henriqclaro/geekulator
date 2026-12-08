@@ -30,12 +30,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +46,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,7 +72,9 @@ import androidx.compose.ui.unit.dp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.RegressionKind
+import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import com.geekulator.app.ui.components.GeekulatorIcons
 import com.geekulator.app.ui.components.WorkspaceSettingsButton
 import com.geekulator.app.ui.features.calculator.StatisticsUiState
@@ -95,6 +100,7 @@ fun StatisticsWorkspaceScreen(
     onUpdateDistribution: (DistributionKind, String, String, String) -> Unit,
     modifier: Modifier = Modifier,
     onImportDataset: (String) -> Boolean = { false },
+    onPlotRegression: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -225,6 +231,7 @@ fun StatisticsWorkspaceScreen(
                                     medianLabel = summaryMedianLabel,
                                     stdDevLabel = summaryStdDevLabel,
                                     minMaxLabel = summaryMinMaxLabel,
+                                    numberFormatStyle = prefs.numberFormatStyle,
                                 )
                                 val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 manager?.setPrimaryClip(ClipData.newPlainText(copiedLabel, formattedSummary))
@@ -459,32 +466,60 @@ fun StatisticsWorkspaceScreen(
 
             val reg = state.regressionResult
             if (reg != null && reg.ok) {
+                val formattedEq = DisplayNumberFormatter.formatForDisplay(
+                    reg.equation,
+                    prefs.numberFormatStyle,
+                )
+                val plottableEq = remember(reg.equation) {
+                    extractPlottableRegressionExpr(reg.equation)
+                }
                 AnimatedContent(
-                    targetState = reg.equation to fmtStat6(reg.rSquared),
+                    targetState = formattedEq to fmtStat6(reg.rSquared, prefs.numberFormatStyle),
                     transitionSpec = { expressiveContentTransform() },
                     label = "stats_regression_readout_anim",
                 ) { (eqText, r2Formatted) ->
-                    SelectionContainer {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.surfaceContainerLowest)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = eqText,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                ),
-                                color = colors.primary,
-                            )
-                            Text(
-                                text = stringResource(R.string.stats_r_squared, r2Formatted),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.onSurfaceVariant,
-                            )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceContainerLowest)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SelectionContainer {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = eqText,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = colors.primary,
+                                )
+                                Text(
+                                    text = stringResource(R.string.stats_r_squared, r2Formatted),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (plottableEq.isNotEmpty()) {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onPlotRegression(plottableEq)
+                                },
+                                shape = PillShape,
+                            ) {
+                                Icon(
+                                    imageVector = GeekulatorIcons.Graphing,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = stringResource(R.string.stats_plot_regression))
+                            }
                         }
                     }
                 }
@@ -666,7 +701,7 @@ fun StatisticsWorkspaceScreen(
 
             val distVal = state.distributionValue
             val distDisplay = if (distVal != null && !state.distributionHasError) {
-                fmtStat8(distVal)
+                fmtStat8(distVal, prefs.numberFormatStyle)
             } else {
                 stringResource(R.string.error_domain)
             }
@@ -778,17 +813,18 @@ fun StatisticsWorkspaceScreen(
 @Composable
 private fun DescriptiveSummarySection(stats: DescriptiveStats) {
     val colors = MaterialTheme.colorScheme
+    val style = LocalUserThemePreferences.current.numberFormatStyle
     val metrics = listOf(
-        stringResource(R.string.stats_metric_mean) to fmtStat(stats.mean),
-        stringResource(R.string.stats_metric_median) to fmtStat(stats.median),
-        stringResource(R.string.stats_metric_stdev) to (stats.stdev?.let(::fmtStat) ?: "—"),
-        stringResource(R.string.stats_metric_pop_stdev) to fmtStat(stats.popStdev),
-        stringResource(R.string.stats_metric_variance) to (stats.variance?.let(::fmtStat) ?: "—"),
-        stringResource(R.string.stats_metric_iqr) to fmtStat(stats.iqr),
+        stringResource(R.string.stats_metric_mean) to fmtStat(stats.mean, style),
+        stringResource(R.string.stats_metric_median) to fmtStat(stats.median, style),
+        stringResource(R.string.stats_metric_stdev) to (stats.stdev?.let { fmtStat(it, style) } ?: "—"),
+        stringResource(R.string.stats_metric_pop_stdev) to fmtStat(stats.popStdev, style),
+        stringResource(R.string.stats_metric_variance) to (stats.variance?.let { fmtStat(it, style) } ?: "—"),
+        stringResource(R.string.stats_metric_iqr) to fmtStat(stats.iqr, style),
         stringResource(R.string.stats_metric_quartiles) to
-            "${fmtStat(stats.q1)} / ${fmtStat(stats.q2)} / ${fmtStat(stats.q3)}",
+            "${fmtStat(stats.q1, style)} / ${fmtStat(stats.q2, style)} / ${fmtStat(stats.q3, style)}",
         stringResource(R.string.stats_metric_min_max) to
-            "${fmtStat(stats.min)} / ${fmtStat(stats.max)}",
+            "${fmtStat(stats.min, style)} / ${fmtStat(stats.max, style)}",
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -948,11 +984,32 @@ private fun StatsFilterPill(
     }
 }
 
-private fun fmtStat(v: Double): String = String.format(Locale.US, "%.4f", v)
+/**
+ * Extracts a Rust-plottable RHS expression from a formatted regression equation
+ * such as `"y = 1.98*x + 0.04"` or `"y = 2.1 * exp(0.45 * x)"`.
+ */
+internal fun extractPlottableRegressionExpr(equation: String): String {
+    val trimmed = equation.trim()
+    val rhs = if (trimmed.contains("=")) {
+        trimmed.substringAfter("=").trim()
+    } else {
+        trimmed
+    }
+    return rhs
+        .replace('−', '-')
+        .replace('·', '*')
+        .replace('×', '*')
+        .trim()
+}
 
-private fun fmtStat6(v: Double): String = String.format(Locale.US, "%.6f", v)
+private fun fmtStat(v: Double, style: NumberFormatStyle): String =
+    DisplayNumberFormatter.formatForDisplay(String.format(Locale.US, "%.4f", v), style)
 
-private fun fmtStat8(v: Double): String = String.format(Locale.US, "%.8f", v)
+private fun fmtStat6(v: Double, style: NumberFormatStyle): String =
+    DisplayNumberFormatter.formatForDisplay(String.format(Locale.US, "%.6f", v), style)
+
+private fun fmtStat8(v: Double, style: NumberFormatStyle): String =
+    DisplayNumberFormatter.formatForDisplay(String.format(Locale.US, "%.8f", v), style)
 
 private fun buildFormattedStatsSummary(
     heading: String,
@@ -964,18 +1021,20 @@ private fun buildFormattedStatsSummary(
     medianLabel: String,
     stdDevLabel: String,
     minMaxLabel: String,
+    numberFormatStyle: NumberFormatStyle,
 ): String = buildString {
     appendLine(heading)
     fun appendBlock(axis: String, s: DescriptiveStats) {
         appendLine("[$axis] n=${s.count}")
-        appendLine("  $meanLabel: ${fmtStat(s.mean)}")
-        appendLine("  $medianLabel: ${fmtStat(s.median)}")
-        s.stdev?.let { appendLine("  $stdDevLabel: ${fmtStat(it)}") }
-        appendLine("  $minMaxLabel: ${fmtStat(s.min)} / ${fmtStat(s.max)}")
+        appendLine("  $meanLabel: ${fmtStat(s.mean, numberFormatStyle)}")
+        appendLine("  $medianLabel: ${fmtStat(s.median, numberFormatStyle)}")
+        s.stdev?.let { appendLine("  $stdDevLabel: ${fmtStat(it, numberFormatStyle)}") }
+        appendLine("  $minMaxLabel: ${fmtStat(s.min, numberFormatStyle)} / ${fmtStat(s.max, numberFormatStyle)}")
     }
     statsX?.let { appendBlock("X", it) }
     statsY?.let { appendBlock("Y", it) }
     if (!regressionEquation.isNullOrBlank() && regressionR2 != null) {
-        appendLine("$regressionEquation (R² = ${fmtStat6(regressionR2)})")
+        val formattedEq = DisplayNumberFormatter.formatForDisplay(regressionEquation, numberFormatStyle)
+        appendLine("$formattedEq (R² = ${fmtStat6(regressionR2, numberFormatStyle)})")
     }
 }.trimEnd()

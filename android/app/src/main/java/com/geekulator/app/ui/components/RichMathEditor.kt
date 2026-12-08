@@ -66,7 +66,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
@@ -224,9 +227,22 @@ fun RichMathEditor(
         }
     }
     var expandedHistoryId by remember { mutableStateOf<Long?>(null) }
+    var historySearchQuery by remember { mutableStateOf("") }
     LaunchedEffect(historyProgress < 0.05f) {
         if (historyProgress < 0.05f) {
             expandedHistoryId = null
+            historySearchQuery = ""
+        }
+    }
+    val filteredHistoryItems = remember(resolvedHistoryItems, historySearchQuery) {
+        val q = historySearchQuery.trim()
+        if (q.isEmpty()) {
+            resolvedHistoryItems
+        } else {
+            resolvedHistoryItems.filter { item ->
+                item.expression.contains(q, ignoreCase = true) ||
+                    item.resultDisplay.contains(q, ignoreCase = true)
+            }
         }
     }
 
@@ -435,9 +451,15 @@ fun RichMathEditor(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val ghostClosingParens = remember(expression) {
+                            val missing = computeMissingClosingParens(expression)
+                            if (missing > 0) ")".repeat(missing.coerceAtMost(6)) else ""
+                        }
                         CursorEditableMathText(
                             text = expression,
                             annotatedText = annotatedFormula,
+                            ghostSuffix = ghostClosingParens,
+                            ghostSuffixColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f),
                             cursorPosition = cursorPosition,
                             onCursorChange = onCursorChange,
                             focused = historyProgress < 0.5f,
@@ -726,8 +748,60 @@ fun RichMathEditor(
                         }
                     }
 
+                    AnimatedVisibility(
+                        visible = resolvedHistoryItems.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(tween(180)),
+                        exit = shrinkVertically() + fadeOut(tween(140)),
+                    ) {
+                        OutlinedTextField(
+                            value = historySearchQuery,
+                            onValueChange = { historySearchQuery = it },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.history_search_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = GeekulatorIcons.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                AnimatedVisibility(
+                                    visible = historySearchQuery.isNotEmpty(),
+                                    enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.8f),
+                                    exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.8f),
+                                ) {
+                                    IconButton(onClick = { historySearchQuery = "" }) {
+                                        Icon(
+                                            imageVector = GeekulatorIcons.Close,
+                                            contentDescription = closeText,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = PillShape,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                        )
+                    }
+
+                    val historySearchEmpty = stringResource(R.string.history_search_empty)
                     AnimatedContent(
-                        targetState = resolvedHistoryItems.isEmpty(),
+                        targetState = filteredHistoryItems.isEmpty() to historySearchQuery.isNotBlank(),
                         transitionSpec = {
                             (
                                 fadeIn(tween(240)) + scaleIn(
@@ -748,14 +822,14 @@ fun RichMathEditor(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                    ) { isEmpty ->
+                    ) { (isEmpty, isSearching) ->
                         if (isEmpty) {
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = historyEmpty,
+                                    text = if (isSearching) historySearchEmpty else historyEmpty,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -771,12 +845,12 @@ fun RichMathEditor(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 itemsIndexed(
-                                    items = resolvedHistoryItems,
+                                    items = filteredHistoryItems,
                                     key = { _, item -> item.id },
                                 ) { idx, item ->
                                     val cardShape = ExpressiveShapeDefaults.byIndex(
                                         index = idx,
-                                        size = resolvedHistoryItems.size,
+                                        size = filteredHistoryItems.size,
                                         outerCorner = 20.dp,
                                         innerCorner = 6.dp,
                                     )

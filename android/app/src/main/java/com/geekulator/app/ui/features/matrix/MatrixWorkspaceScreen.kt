@@ -114,8 +114,21 @@ fun MatrixWorkspaceScreen(
     val prefs = LocalUserThemePreferences.current
 
     var activeSlot by rememberSaveable { mutableStateOf("A") }
-    var rows by rememberSaveable(activeSlot) { mutableIntStateOf(2) }
-    var cols by rememberSaveable(activeSlot) { mutableIntStateOf(2) }
+    val slotDims = remember {
+        mutableStateMapOf(
+            "A" to (2 to 2),
+            "B" to (2 to 2),
+            "C" to (2 to 2),
+        )
+    }
+    val rows = slotDims[activeSlot]?.first ?: 2
+    val cols = slotDims[activeSlot]?.second ?: 2
+    fun setRows(newRows: Int) {
+        slotDims[activeSlot] = newRows.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM) to cols
+    }
+    fun setCols(newCols: Int) {
+        slotDims[activeSlot] = rows to newCols.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM)
+    }
 
     // Per-slot cell values keyed by "$slot:$r:$c"
     val cellValues = remember {
@@ -140,7 +153,80 @@ fun MatrixWorkspaceScreen(
         cellValues["$activeSlot:$r:$c"] = v
     }
 
+    fun literalForSlot(slot: String): String {
+        val (sr, sc) = slotDims[slot] ?: (2 to 2)
+        return formatMatrixLiteral(sr, sc) { r, c -> cellValues["$slot:$r:$c"] ?: "0" }
+    }
+
     fun currentLiteral(): String = formatMatrixLiteral(rows, cols, ::getCell)
+
+    fun fillActiveIdentity() {
+        if (prefs.hapticsEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                setCell(r, c, if (r == c) "1" else "0")
+            }
+        }
+        onExecuteExpression("$activeSlot = ${currentLiteral()}")
+    }
+
+    fun fillActiveZero() {
+        if (prefs.hapticsEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                setCell(r, c, "0")
+            }
+        }
+        onExecuteExpression("$activeSlot = ${currentLiteral()}")
+    }
+
+    fun swapSlotsAB() {
+        if (prefs.hapticsEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        val dimA = slotDims["A"] ?: (2 to 2)
+        val dimB = slotDims["B"] ?: (2 to 2)
+        val snapshotA = mutableMapOf<Pair<Int, Int>, String>()
+        val snapshotB = mutableMapOf<Pair<Int, Int>, String>()
+        for (r in 0 until MAX_MATRIX_DIM) {
+            for (c in 0 until MAX_MATRIX_DIM) {
+                cellValues["A:$r:$c"]?.let { snapshotA[r to c] = it }
+                cellValues["B:$r:$c"]?.let { snapshotB[r to c] = it }
+            }
+        }
+        slotDims["A"] = dimB
+        slotDims["B"] = dimA
+        for (r in 0 until MAX_MATRIX_DIM) {
+            for (c in 0 until MAX_MATRIX_DIM) {
+                val fromB = snapshotB[r to c]
+                if (fromB != null) cellValues["A:$r:$c"] = fromB else cellValues.remove("A:$r:$c")
+                val fromA = snapshotA[r to c]
+                if (fromA != null) cellValues["B:$r:$c"] = fromA else cellValues.remove("B:$r:$c")
+            }
+        }
+        onExecuteExpression("A = ${literalForSlot("A")}")
+        onExecuteExpression("B = ${literalForSlot("B")}")
+    }
+
+    fun loadMatrixIntoActiveSlot(matrix: CalcValue.Matrix) {
+        if (prefs.hapticsEnabled) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        val targetR = matrix.rows.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM)
+        val targetC = matrix.cols.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM)
+        slotDims[activeSlot] = targetR to targetC
+        for (r in 0 until targetR) {
+            for (c in 0 until targetC) {
+                val cell = matrix.cells.getOrNull(r * matrix.cols + c).orEmpty().ifEmpty { "0" }
+                cellValues["$activeSlot:$r:$c"] = cell
+            }
+        }
+        onExecuteExpression("$activeSlot = ${literalForSlot(activeSlot)}")
+    }
 
     fun saveAndRun(exprBuilder: (String) -> String) {
         if (prefs.hapticsEnabled) {
@@ -246,8 +332,8 @@ fun MatrixWorkspaceScreen(
                         value = rows,
                         decDesc = stringResource(R.string.cd_matrix_dec_rows),
                         incDesc = stringResource(R.string.cd_matrix_inc_rows),
-                        onDecrement = { if (rows > MIN_MATRIX_DIM) rows-- },
-                        onIncrement = { if (rows < MAX_MATRIX_DIM) rows++ },
+                        onDecrement = { if (rows > MIN_MATRIX_DIM) setRows(rows - 1) },
+                        onIncrement = { if (rows < MAX_MATRIX_DIM) setRows(rows + 1) },
                     )
                     Text(
                         text = TIMES_SIGN,
@@ -259,8 +345,8 @@ fun MatrixWorkspaceScreen(
                         value = cols,
                         decDesc = stringResource(R.string.cd_matrix_dec_cols),
                         incDesc = stringResource(R.string.cd_matrix_inc_cols),
-                        onDecrement = { if (cols > MIN_MATRIX_DIM) cols-- },
-                        onIncrement = { if (cols < MAX_MATRIX_DIM) cols++ },
+                        onDecrement = { if (cols > MIN_MATRIX_DIM) setCols(cols - 1) },
+                        onIncrement = { if (cols < MAX_MATRIX_DIM) setCols(cols + 1) },
                     )
                 }
 
@@ -293,11 +379,24 @@ fun MatrixWorkspaceScreen(
                     }
                 }
 
-                // Save active grid to slot A/B/C
-                Row(
+                // Quick-fill shortcuts (Identity I, Zero 0, Swap A ↔ B) + Save active grid
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    MatrixActionPill(
+                        label = stringResource(R.string.matrix_fill_identity),
+                        onClick = ::fillActiveIdentity,
+                    )
+                    MatrixActionPill(
+                        label = stringResource(R.string.matrix_fill_zero),
+                        onClick = ::fillActiveZero,
+                    )
+                    MatrixActionPill(
+                        label = stringResource(R.string.matrix_swap_ab),
+                        onClick = ::swapSlotsAB,
+                    )
                     FilledTonalButton(
                         onClick = {
                             if (prefs.hapticsEnabled) {
@@ -384,11 +483,24 @@ fun MatrixWorkspaceScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = resultHeading,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = resultHeading,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (resVal is CalcValue.Matrix) {
+                                MatrixActionPill(
+                                    label = stringResource(R.string.matrix_send_to_slot, activeSlot),
+                                    emphasized = true,
+                                    onClick = { loadMatrixIntoActiveSlot(resVal) },
+                                )
+                            }
+                        }
                         when {
                             resErr != null -> {
                                 val errMsg = if (resErr.formatArgs.isEmpty()) {

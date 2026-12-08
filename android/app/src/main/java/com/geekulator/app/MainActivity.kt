@@ -158,13 +158,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            var pendingBackupIncludeTheme by remember { mutableStateOf(true) }
             val exportBackupLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/json"),
             ) { uri ->
                 if (uri == null) return@rememberLauncherForActivityResult
+                val includeTheme = pendingBackupIncludeTheme
                 ioScope.launch {
                     val ok = try {
-                        val json = calculatorViewModel.exportSessionBackupJson()
+                        val json = calculatorViewModel.exportSessionBackupJson(includeTheme = includeTheme)
                         withContext(Dispatchers.IO) {
                             contentResolver.openOutputStream(uri)?.use { out ->
                                 out.write(json.toByteArray(Charsets.UTF_8))
@@ -315,7 +317,8 @@ class MainActivity : AppCompatActivity() {
                             ),
                         )
                     },
-                    onExportSessionBackup = {
+                    onExportSessionBackup = { includeTheme ->
+                        pendingBackupIncludeTheme = includeTheme
                         exportBackupLauncher.launch("geekulator-session.json")
                     },
                     onImportSessionBackup = {
@@ -361,6 +364,8 @@ class MainActivity : AppCompatActivity() {
                     onPlotFunctionsChanged = calculatorViewModel::onPlotFunctionsChanged,
                     onResetPlotViewport = calculatorViewModel::onResetPlotViewport,
                     onSelectPlotFeature = calculatorViewModel::onSelectPlotFeature,
+                    onToggleDerivativeOverlay = calculatorViewModel::onToggleDerivativeOverlay,
+                    onPlotExpressionInGraphing = calculatorViewModel::onPlotExpressionInGraphing,
                     onUpdateStatsRows = calculatorViewModel::onUpdateStatsRows,
                     onImportStatsDataset = calculatorViewModel::onImportStatsDataset,
                     onSelectRegressionKind = calculatorViewModel::onSelectRegressionKind,
@@ -376,6 +381,8 @@ class MainActivity : AppCompatActivity() {
                     onConverterClear = calculatorViewModel::onConverterClear,
                     onConverterToggleSign = calculatorViewModel::onConverterToggleSign,
                     onSendConvertedToExpression = calculatorViewModel::onSendConvertedToExpression,
+                    onConverterToggleFavorite = calculatorViewModel::onConverterToggleFavorite,
+                    onConverterApplyFavorite = calculatorViewModel::onConverterApplyFavorite,
                     formulasCallbacks = FormulasCallbacks(
                         onSelectCategory = calculatorViewModel::onFormulasSelectCategory,
                         onSearchQueryChanged = calculatorViewModel::onFormulasSearchQueryChanged,
@@ -403,6 +410,7 @@ class MainActivity : AppCompatActivity() {
                     onClearHistory = calculatorViewModel::onClearHistory,
                     onDeleteVariable = calculatorViewModel::onDeleteVariable,
                     onDeleteFunction = calculatorViewModel::onDeleteFunction,
+                    onDefineSymbol = calculatorViewModel::onDefineSymbol,
                 )
 
                 if (showStartupUpdatePrompt) {

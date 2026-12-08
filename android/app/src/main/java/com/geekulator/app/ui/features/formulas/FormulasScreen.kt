@@ -1420,55 +1420,138 @@ private fun SolvedOutputCard(
                 )
             }
 
-            // Send to Expression action pill (with press scale animation)
+            // Copy + Send to Expression action pills (with press scale & checkmark morph animations)
             val sendTarget = primaryDisplay ?: isolatedPlain
             if (sendTarget.isNotBlank()) {
+                val copyPayload = if (primaryDisplay != null && !unitSuffix.isNullOrBlank()) {
+                    "$primaryDisplay $unitSuffix"
+                } else {
+                    sendTarget
+                }
+                val context = LocalContext.current
+                val copyScope = rememberCoroutineScope()
+                var copied by remember(copyPayload) { mutableStateOf(false) }
+                val copyDesc = stringResource(R.string.formulas_copy_result)
+                val copyInteraction = remember { MutableInteractionSource() }
+                val copyPressed by copyInteraction.collectIsPressedAsState()
                 val sendDesc = stringResource(R.string.formulas_send_expression)
                 val sendInteraction = remember { MutableInteractionSource() }
                 val sendPressed by sendInteraction.collectIsPressedAsState()
                 val bounce = prefs.motionBounceMode
                 Row(
-                    modifier = Modifier
-                        .expressivePressScale(
-                            isPressed = sendPressed,
-                            pressedScale = bounce.pressedScale,
-                            dampingRatio = bounce.dampingRatio,
-                            stiffness = bounce.stiffness,
-                        )
-                        .clip(PillShape)
-                        .background(colors.primary)
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = sendDesc
-                        }
-                        .clickable(
-                            interactionSource = sendInteraction,
-                            indication = null,
-                        ) {
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onSendToExpression(sendTarget)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = GeekulatorIcons.SendToExpression,
-                        contentDescription = null,
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = if (primaryDisplay != null) {
-                            stringResource(R.string.formulas_send_result)
+                    val copyBg by animateColorAsState(
+                        targetValue = if (copied) {
+                            colors.tertiaryContainer
                         } else {
-                            stringResource(R.string.formulas_send_equation)
+                            colors.onPrimaryContainer.copy(alpha = 0.14f)
                         },
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.onPrimary,
+                        animationSpec = tween(180),
+                        label = "formula_copy_bg",
                     )
+                    val copyFg by animateColorAsState(
+                        targetValue = if (copied) {
+                            colors.onTertiaryContainer
+                        } else {
+                            colors.onPrimaryContainer
+                        },
+                        animationSpec = tween(180),
+                        label = "formula_copy_fg",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .expressivePressScale(
+                                isPressed = copyPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(PillShape)
+                            .background(copyBg)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = copyDesc
+                            }
+                            .clickable(
+                                interactionSource = copyInteraction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                val mgr = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                mgr?.setPrimaryClip(ClipData.newPlainText(copyDesc, copyPayload))
+                                copied = true
+                                copyScope.launch {
+                                    kotlinx.coroutines.delay(1400L)
+                                    copied = false
+                                }
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AnimatedContent(
+                            targetState = copied,
+                            transitionSpec = {
+                                (fadeIn(tween(150)) + scaleIn(initialScale = 0.78f)) togetherWith
+                                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.78f))
+                            },
+                            label = "formula_copy_icon_anim",
+                        ) { isCopied ->
+                            Icon(
+                                imageVector = if (isCopied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
+                                contentDescription = null,
+                                tint = copyFg,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .expressivePressScale(
+                                isPressed = sendPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(PillShape)
+                            .background(colors.primary)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = sendDesc
+                            }
+                            .clickable(
+                                interactionSource = sendInteraction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSendToExpression(sendTarget)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.SendToExpression,
+                            contentDescription = null,
+                            tint = colors.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = if (primaryDisplay != null) {
+                                stringResource(R.string.formulas_send_result)
+                            } else {
+                                stringResource(R.string.formulas_send_equation)
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onPrimary,
+                        )
+                    }
                 }
             }
         }

@@ -24,8 +24,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,6 +90,21 @@ fun deleteAtCursor(text: String, cursor: Int): Pair<String, Int> {
 }
 
 /**
+ * Counts how many closing parentheses `)` are needed to balance unclosed `(`
+ * in [expression]. Unmatched closing parentheses are ignored.
+ */
+fun computeMissingClosingParens(expression: String): Int {
+    var openDepth = 0
+    for (ch in expression) {
+        when (ch) {
+            '(' -> openDepth++
+            ')' -> if (openDepth > 0) openDepth--
+        }
+    }
+    return openDepth
+}
+
+/**
  * Custom-keypad-friendly math text display with:
  * - Zero-recomposition blinking caret drawn via `drawWithContent` (`TextLayoutResult.getCursorRect`)
  * - Tap-anywhere-to-position cursor (`TextLayoutResult.getOffsetForPosition`)
@@ -102,6 +120,8 @@ fun CursorEditableMathText(
     color: Color,
     modifier: Modifier = Modifier,
     annotatedText: AnnotatedString? = null,
+    ghostSuffix: String = "",
+    ghostSuffixColor: Color = color.copy(alpha = 0.34f),
     placeholder: String = "",
     placeholderColor: Color = color.copy(alpha = 0.45f),
     cursorColor: Color = MaterialTheme.colorScheme.primary,
@@ -132,6 +152,16 @@ fun CursorEditableMathText(
 
     val displayAnnotated = when {
         text.isEmpty() -> AnnotatedString(placeholder)
+        ghostSuffix.isNotEmpty() -> buildAnnotatedString {
+            if (annotatedText != null) {
+                append(annotatedText)
+            } else {
+                append(text)
+            }
+            withStyle(SpanStyle(color = ghostSuffixColor)) {
+                append(ghostSuffix)
+            }
+        }
         annotatedText != null -> annotatedText
         else -> AnnotatedString(text)
     }

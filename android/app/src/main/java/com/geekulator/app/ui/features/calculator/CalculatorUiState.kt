@@ -6,6 +6,7 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
+import com.geekulator.app.domain.model.FavoriteConversionPair
 import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.FormulaEvalResult
 import com.geekulator.app.domain.model.FormulaSummary
@@ -28,6 +29,7 @@ data class ConverterUiState(
     val inputText: String = "1",
     val inputCursor: Int = 1,
     val items: List<ConvertedUnitItem> = emptyList(),
+    val favoritePairs: List<FavoriteConversionPair> = emptyList(),
     val hasError: Boolean = false,
 )
 
@@ -35,6 +37,9 @@ data class GraphingUiState(
     val functions: List<String> = listOf("sin(x)", "0.25*x^2 - 1"),
     val viewport: Viewport2D = Viewport2D(),
     val batch: PlotBatchResult? = null,
+    val derivativeOverlayIndices: Set<Int> = emptySet(),
+    val derivativeBatch: PlotBatchResult? = null,
+    val derivativeCurveMapping: List<Int> = emptyList(),
     val sampledViewport: Viewport2D? = null,
     val batchRevision: Long = 0L,
     val previousCoveredXRange: ClosedFloatingPointRange<Double>? = null,

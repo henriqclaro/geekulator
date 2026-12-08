@@ -149,6 +149,7 @@ class CalculatorViewModel(
                         category = convPrefs.category,
                         fromUnitId = convPrefs.fromUnitId,
                         toUnitId = convPrefs.toUnitId,
+                        favoritePairs = convPrefs.favoritePairs,
                     ),
                 )
             }
@@ -628,6 +629,33 @@ class CalculatorViewModel(
         onCommit()
     }
 
+    fun onDefineSymbol(
+        definition: String,
+        onResult: (LocalizedError?) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val outcome = withContext(evalDispatcher) {
+                engine.commitExpression(definition)
+            }
+            when (outcome) {
+                is EvalOutcome.Success -> {
+                    val (vars, funcs) = withContext(evalDispatcher) {
+                        sessionPersistenceRepository.persistEngineScope(engine)
+                        engine.listVariables() to engine.listFunctions()
+                    }
+                    _uiState.update {
+                        it.copy(savedVariables = vars, savedFunctions = funcs)
+                    }
+                    onResult(null)
+                }
+
+                is EvalOutcome.Failure -> {
+                    onResult(errorMapper.mapCommit(outcome.error))
+                }
+            }
+        }
+    }
+
     fun onDeleteVariable(name: String) {
         viewModelScope.launch {
             val (vars, funcs) = withContext(evalDispatcher) {
@@ -878,6 +906,40 @@ class CalculatorViewModel(
         recomputeConverterBatch()
     }
 
+    fun onConverterToggleFavorite() {
+        val cur = _uiState.value.converter
+        val pair = com.geekulator.app.domain.model.FavoriteConversionPair(
+            category = cur.category,
+            fromUnitId = cur.fromUnitId,
+            toUnitId = cur.toUnitId,
+        )
+        val updated = if (pair in cur.favoritePairs) {
+            cur.favoritePairs.filterNot { it == pair }
+        } else {
+            (listOf(pair) + cur.favoritePairs).take(12)
+        }
+        _uiState.update { state ->
+            state.copy(converter = state.converter.copy(favoritePairs = updated))
+        }
+        viewModelScope.launch(evalDispatcher) {
+            converterPreferencesRepository.saveFavoritePairs(updated)
+        }
+    }
+
+    fun onConverterApplyFavorite(pair: com.geekulator.app.domain.model.FavoriteConversionPair) {
+        _uiState.update { state ->
+            state.copy(
+                converter = state.converter.copy(
+                    category = pair.category,
+                    fromUnitId = pair.fromUnitId,
+                    toUnitId = pair.toUnitId,
+                ),
+            )
+        }
+        persistConverterSelection(pair.category, pair.fromUnitId, pair.toUnitId)
+        recomputeConverterBatch()
+    }
+
     fun onConverterCursorChanged(cursor: Int) {
         _uiState.update { state ->
             val clamped = cursor.coerceIn(0, state.converter.inputText.length)
@@ -1048,9 +1110,13 @@ class CalculatorViewModel(
 
     fun onPlotFunctionsChanged(functions: List<String>) {
         _uiState.update { state ->
+            val prunedDerivs = state.graphing.derivativeOverlayIndices
+                .filter { it in functions.indices }
+                .toSet()
             state.copy(
                 graphing = state.graphing.copy(
                     functions = functions,
+                    derivativeOverlayIndices = prunedDerivs,
                     selectedFeature = null,
                     previousCoveredXRange = null,
                 ),
@@ -1061,6 +1127,47 @@ class CalculatorViewModel(
         }
         cancelInteractivePlotSample()
         schedulePlotSample(debounceMs = 120L, allowRevealFallback = false)
+    }
+
+    fun onToggleDerivativeOverlay(curveIndex: Int) {
+        _uiState.update { state ->
+            val current = state.graphing.derivativeOverlayIndices
+            val next = if (curveIndex in current) current - curveIndex else current + curveIndex
+            state.copy(
+                graphing = state.graphing.copy(
+                    derivativeOverlayIndices = next,
+                ),
+            )
+        }
+        cancelInteractivePlotSample()
+        schedulePlotSample(debounceMs = 0L, allowRevealFallback = false)
+    }
+
+    fun onPlotExpressionInGraphing(expr: String) {
+        val cleaned = expr.trim()
+        if (cleaned.isEmpty()) return
+        _uiState.update { state ->
+            val existing = state.graphing.functions
+            val updated = if (existing.any { it.trim() == cleaned }) {
+                existing
+            } else {
+                listOf(cleaned) + existing.take(5)
+            }
+            state.copy(
+                activeFeature = CalculatorFeature.GRAPHING,
+                graphing = state.graphing.copy(
+                    functions = updated,
+                    selectedFeature = null,
+                    previousCoveredXRange = null,
+                ),
+            )
+        }
+        val persisted = _uiState.value.graphing.functions
+        viewModelScope.launch(evalDispatcher) {
+            sessionPersistenceRepository.persistPlottedFunctions(persisted)
+        }
+        cancelInteractivePlotSample()
+        schedulePlotSample(debounceMs = 0L, allowRevealFallback = false)
     }
 
     fun onResetPlotViewport() {
@@ -1527,8 +1634,18 @@ class CalculatorViewModel(
             if (currentFunctions.isEmpty()) return@launch
 
             val overscanVp = buildOverscanViewport(currentGraphing.viewport, maxPoints = 2560)
-            val batch = withContext(evalDispatcher) {
-                engine.samplePlots(currentFunctions, overscanVp, token)
+            val derivMapping = currentGraphing.derivativeOverlayIndices
+                .filter { it in currentFunctions.indices }
+                .sorted()
+            val derivExprs = derivMapping.map { idx -> "d/dx(${currentFunctions[idx]})" }
+            val (batch, derivBatch) = withContext(evalDispatcher) {
+                val mainBatch = engine.samplePlots(currentFunctions, overscanVp, token)
+                val dBatch = if (mainBatch.ok && derivExprs.isNotEmpty() && !token.isCancelled()) {
+                    engine.samplePlots(derivExprs, overscanVp, token)
+                } else {
+                    null
+                }
+                mainBatch to dBatch
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
             if (activePlotCancelToken === token) {
@@ -1541,6 +1658,12 @@ class CalculatorViewModel(
                 state.copy(
                     graphing = state.graphing.copy(
                         batch = if (batch.ok) batch else state.graphing.batch,
+                        derivativeBatch = when {
+                            derivExprs.isEmpty() -> null
+                            derivBatch?.ok == true -> derivBatch
+                            else -> state.graphing.derivativeBatch
+                        },
+                        derivativeCurveMapping = if (derivExprs.isEmpty()) emptyList() else derivMapping,
                         sampledViewport = if (batch.ok) overscanVp else state.graphing.sampledViewport,
                         batchRevision = if (batch.ok) {
                             state.graphing.batchRevision + 1L
@@ -1992,11 +2115,12 @@ class CalculatorViewModel(
         }
     }
 
-    suspend fun exportSessionBackupJson(): String = withContext(evalDispatcher) {
+    suspend fun exportSessionBackupJson(includeTheme: Boolean = false): String = withContext(evalDispatcher) {
         val sessionJson = engine.exportSessionJson()
         SessionBackupCodec.encode(
             sessionJson = sessionJson,
             history = _uiState.value.historyItems,
+            themePreferences = if (includeTheme) _themePreferences.value else null,
         )
     }
 
@@ -2008,6 +2132,11 @@ class CalculatorViewModel(
                     return@withContext null
                 }
                 sessionPersistenceRepository.persistEngineScope(engine)
+            }
+            if (payload.themePreferences != null) {
+                themePreferencesRepository.applyBackupPreferences(payload.themePreferences)
+                engine.setPercentageMode(payload.themePreferences.percentageMode)
+                engine.setDisplayPrecision(payload.themePreferences.displayPrecision.effectiveDigits)
             }
             val updatedHistory = if (payload.history != null) {
                 sessionPersistenceRepository.replaceHistory(payload.history)
@@ -2022,6 +2151,13 @@ class CalculatorViewModel(
         } ?: return false
 
         val (history, scopePair, angleUnit) = imported
+        if (payload.themePreferences != null) {
+            val restoredPrefs = payload.themePreferences.copy(
+                customFontPath = _themePreferences.value.customFontPath,
+                customFontName = _themePreferences.value.customFontName,
+            )
+            _themePreferences.value = restoredPrefs
+        }
         _uiState.update { state ->
             state.copy(
                 angleUnit = angleUnit,
@@ -2309,10 +2445,19 @@ class CalculatorViewModel(
     fun onCommit() {
         cancelInFlightEvaluation()
         val generation = requestGeneration.incrementAndGet()
-        val expression = _uiState.value.expression
+        val rawExpression = _uiState.value.expression
+        val missingParens = com.geekulator.app.ui.components.computeMissingClosingParens(rawExpression)
+        val expression = if (rawExpression.isNotBlank() && missingParens > 0) {
+            rawExpression + ")".repeat(missingParens)
+        } else {
+            rawExpression
+        }
 
         _uiState.update {
             it.copy(
+                expression = expression,
+                cursorPosition = if (expression != rawExpression) expression.length else it.cursorPosition,
+                activeSlotRange = if (expression != rawExpression) null else it.activeSlotRange,
                 error = null,
                 errorSpan = null,
                 isEvaluating = true,

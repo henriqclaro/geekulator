@@ -1076,4 +1076,27 @@
     <string name="settings_font_error_too_large">Schriftdatei ist zu groß (max. 25 MB).</string>
     <string name="settings_font_error_corrupt">Schriftart konnte nicht geladen werden. Die Datei ist beschädigt oder ungültig.</string>
     <string name="settings_font_error_read">Die ausgewählte Schriftdatei konnte nicht gelesen werden.</string>
+    <string name="history_search_placeholder">Verlauf durchsuchen…</string>
+    <string name="history_search_empty">Keine passenden Berechnungen</string>
+    <string name="variables_create_action">Variable oder Funktion erstellen</string>
+    <string name="variables_type_variable">Variable</string>
+    <string name="variables_type_function">Funktion</string>
+    <string name="variables_name_hint">Name (z. B. g)</string>
+    <string name="variables_function_name_hint">Signatur (z. B. f(x))</string>
+    <string name="variables_value_hint">Wert oder Ausdruck (z. B. 9.81)</string>
+    <string name="variables_function_body_hint">Ausdruck (z. B. x^2 + 1)</string>
+    <string name="variables_save_action">Speichern</string>
+    <string name="variables_edit_action">%1$s bearbeiten</string>
+    <string name="graph_export_png">PNG exportieren</string>
+    <string name="graph_show_derivative">Ableitung f\'(x) anzeigen</string>
+    <string name="graph_show_derivative_subtitle">Gestrichelte Kurve der ersten Ableitung</string>
+    <string name="matrix_fill_identity">Einheit I</string>
+    <string name="matrix_fill_zero">Null 0</string>
+    <string name="matrix_swap_ab">A ↔ B</string>
+    <string name="matrix_send_to_slot">Als %1$s laden</string>
+    <string name="stats_plot_regression">In 2D-Graph plotten</string>
+    <string name="cd_converter_favorite">Umrechnungspaar als Favorit speichern</string>
+    <string name="cd_converter_unfavorite">Umrechnungspaar aus Favoriten entfernen</string>
+    <string name="formulas_copy_result">Ergebnis kopieren</string>
+    <string name="settings_backup_include_theme">Aussehen &amp; Einstellungen einschließen</string>
 </resources>

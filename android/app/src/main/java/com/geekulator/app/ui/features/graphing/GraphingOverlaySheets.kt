@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -351,6 +352,7 @@ internal fun ViewportSettingsBottomSheet(
     hiddenCurves: Set<Int>,
     onToggleTrigPiGrid: (Boolean) -> Unit,
     onApplyViewport: (Viewport2D, Boolean) -> Unit,
+    onExportPng: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -595,31 +597,59 @@ internal fun ViewportSettingsBottomSheet(
                 }
             }
 
-            Button(
-                onClick = {
-                    val xLo = xMinText.replace(',', '.').trim().toDoubleOrNull()
-                    val xHi = xMaxText.replace(',', '.').trim().toDoubleOrNull()
-                    val yLo = yMinText.replace(',', '.').trim().toDoubleOrNull()
-                    val yHi = yMaxText.replace(',', '.').trim().toDoubleOrNull()
-                    if (xLo == null || xHi == null || yLo == null || yHi == null ||
-                        xLo >= xHi || yLo >= yHi
-                    ) {
-                        invalidBounds = true
-                    } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = {
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
-                        onApplyViewport(
-                            Viewport2D(xMin = xLo, xMax = xHi, yMin = yLo, yMax = yHi),
-                            trigPiGrid,
-                        )
                         dismissAnimated()
-                    }
-                },
-                shape = PillShape,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(text = stringResource(R.string.graph_viewport_apply))
+                        onExportPng()
+                    },
+                    shape = PillShape,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = com.geekulator.app.ui.components.GeekulatorIcons.ExportBackup,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = stringResource(R.string.graph_export_png),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(
+                    onClick = {
+                        val xLo = xMinText.replace(',', '.').trim().toDoubleOrNull()
+                        val xHi = xMaxText.replace(',', '.').trim().toDoubleOrNull()
+                        val yLo = yMinText.replace(',', '.').trim().toDoubleOrNull()
+                        val yHi = yMaxText.replace(',', '.').trim().toDoubleOrNull()
+                        if (xLo == null || xHi == null || yLo == null || yHi == null ||
+                            xLo >= xHi || yLo >= yHi
+                        ) {
+                            invalidBounds = true
+                        } else {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onApplyViewport(
+                                Viewport2D(xMin = xLo, xMax = xHi, yMin = yLo, yMax = yHi),
+                                trigPiGrid,
+                            )
+                            dismissAnimated()
+                        }
+                    },
+                    shape = PillShape,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(text = stringResource(R.string.graph_viewport_apply))
+                }
             }
         }
     }
@@ -631,8 +661,10 @@ internal fun CurveStyleDialog(
     swatches: List<Color>,
     selectedColorIndex: Int,
     selectedLineStyle: CurveLineStyle,
+    showDerivative: Boolean = false,
     onSelectColorIndex: (Int) -> Unit,
     onSelectLineStyle: (CurveLineStyle) -> Unit,
+    onToggleDerivative: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -804,6 +836,45 @@ internal fun CurveStyleDialog(
                                 )
                             }
                         }
+                    }
+                }
+
+                // Derivative overlay toggle f'(x)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.graph_show_derivative),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = colors.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.graph_show_derivative_subtitle),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = showDerivative,
+                            onCheckedChange = { enabled ->
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onToggleDerivative(enabled)
+                            },
+                        )
                     }
                 }
 

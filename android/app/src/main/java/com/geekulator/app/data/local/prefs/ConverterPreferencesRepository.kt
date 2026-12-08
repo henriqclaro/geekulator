@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.geekulator.app.domain.model.ConverterPreferences
+import com.geekulator.app.domain.model.FavoriteConversionPair
 import com.geekulator.app.domain.model.UnitCategory
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,8 @@ interface ConverterPreferencesRepository {
     suspend fun getSavedPreferences(): ConverterPreferences
 
     suspend fun saveSelection(category: UnitCategory, fromUnitId: String, toUnitId: String)
+
+    suspend fun saveFavoritePairs(pairs: List<FavoriteConversionPair>)
 }
 
 class DataStoreConverterPreferencesRepository(
@@ -50,10 +53,16 @@ class DataStoreConverterPreferencesRepository(
                     ?: UnitCategory.DIGITAL_STORAGE
                 val from = prefs[KEY_FROM_UNIT]?.takeIf { it.isNotBlank() } ?: cat.defaultFromUnitId
                 val to = prefs[KEY_TO_UNIT]?.takeIf { it.isNotBlank() } ?: cat.defaultToUnitId
+                val favorites = prefs[KEY_FAVORITE_PAIRS]
+                    ?.lineSequence()
+                    ?.mapNotNull(FavoriteConversionPair::decode)
+                    ?.toList()
+                    ?: emptyList()
                 ConverterPreferences(
                     category = cat,
                     fromUnitId = from,
                     toUnitId = to,
+                    favoritePairs = favorites,
                 )
             }
 
@@ -71,10 +80,17 @@ class DataStoreConverterPreferencesRepository(
         }
     }
 
+    override suspend fun saveFavoritePairs(pairs: List<FavoriteConversionPair>) {
+        dataStore.edit { prefs ->
+            prefs[KEY_FAVORITE_PAIRS] = pairs.joinToString("\n") { it.encode() }
+        }
+    }
+
     private companion object {
         val KEY_CATEGORY = stringPreferencesKey("converter_category")
         val KEY_FROM_UNIT = stringPreferencesKey("converter_from_unit")
         val KEY_TO_UNIT = stringPreferencesKey("converter_to_unit")
+        val KEY_FAVORITE_PAIRS = stringPreferencesKey("converter_favorite_pairs")
     }
 }
 
@@ -91,10 +107,14 @@ class InMemoryConverterPreferencesRepository(
         fromUnitId: String,
         toUnitId: String,
     ) {
-        state.value = ConverterPreferences(
+        state.value = state.value.copy(
             category = category,
             fromUnitId = fromUnitId,
             toUnitId = toUnitId,
         )
+    }
+
+    override suspend fun saveFavoritePairs(pairs: List<FavoriteConversionPair>) {
+        state.value = state.value.copy(favoritePairs = pairs)
     }
 }

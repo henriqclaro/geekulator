@@ -107,6 +107,41 @@ interface ThemePreferencesRepository {
     suspend fun setRecentFormulaIds(ids: List<String>)
 
     suspend fun resetToDefaults()
+
+    suspend fun applyBackupPreferences(prefs: UserThemePreferences) {
+        setPaletteMode(prefs.paletteMode)
+        setPaletteStyle(prefs.paletteStyle)
+        setCustomSeedColor(prefs.customSeedHue, prefs.customSeedChroma)
+        setKeyColorLayout(prefs.keyColorLayout)
+        setAppearanceMode(prefs.appearanceMode)
+        setAmoledBlack(prefs.amoledBlack)
+        setContrastLevel(prefs.contrastLevel)
+        setSurfaceTintStrength(prefs.surfaceTintStrength)
+        setClassicDestructiveColors(prefs.classicDestructiveColors)
+        setCornerRoundness(prefs.cornerRoundness)
+        setMotionBounceMode(prefs.motionBounceMode)
+        setShowKeyBorders(prefs.showKeyBorders)
+        setHapticsEnabled(prefs.hapticsEnabled)
+        setHapticStyle(prefs.hapticStyle)
+        setNeighborRippleEnabled(prefs.neighborRippleEnabled)
+        setShowUndoRedoButtons(prefs.showUndoRedoButtons)
+        setShowCopyPasteButtons(prefs.showCopyPasteButtons)
+        setShowFormulaLatexCopyButton(prefs.showFormulaLatexCopyButton)
+        setUseLatexFontForFormulas(prefs.useLatexFontForFormulas)
+        if (prefs.fontFamily != AppFontFamily.CUSTOM) {
+            setFontFamily(prefs.fontFamily)
+        }
+        setLanguageMode(prefs.languageMode)
+        setNumberFormatStyle(prefs.numberFormatStyle)
+        setMultiplicationSignStyle(prefs.multiplicationSignStyle)
+        setPercentageMode(prefs.percentageMode)
+        setDisplayPrecision(prefs.displayPrecision)
+        setKeepScreenOn(prefs.keepScreenOn)
+        setTabOrder(prefs.tabOrder)
+        setDisabledTabs(prefs.disabledTabs)
+        setKeypadModeOrder(prefs.keypadModeOrder)
+        setDisabledKeypadModes(prefs.disabledKeypadModes)
+    }
 }
 
 class DataStoreThemePreferencesRepository(

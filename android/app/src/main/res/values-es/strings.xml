@@ -1076,4 +1076,27 @@
     <string name="settings_font_error_too_large">El archivo de fuente es demasiado grande (máx. 25 MB).</string>
     <string name="settings_font_error_corrupt">No se pudo cargar esta fuente. El archivo parece dañado o inválido.</string>
     <string name="settings_font_error_read">No se pudo leer el archivo de fuente seleccionado.</string>
+    <string name="history_search_placeholder">Buscar en el historial…</string>
+    <string name="history_search_empty">No hay cálculos coincidentes</string>
+    <string name="variables_create_action">Crear variable o función</string>
+    <string name="variables_type_variable">Variable</string>
+    <string name="variables_type_function">Función</string>
+    <string name="variables_name_hint">Nombre (ej.: g)</string>
+    <string name="variables_function_name_hint">Firma (ej.: f(x))</string>
+    <string name="variables_value_hint">Valor o expresión (ej.: 9.81)</string>
+    <string name="variables_function_body_hint">Expresión (ej.: x^2 + 1)</string>
+    <string name="variables_save_action">Guardar</string>
+    <string name="variables_edit_action">Editar %1$s</string>
+    <string name="graph_export_png">Exportar PNG</string>
+    <string name="graph_show_derivative">Mostrar derivada f\'(x)</string>
+    <string name="graph_show_derivative_subtitle">Curva discontinua de la primera derivada</string>
+    <string name="matrix_fill_identity">Identidad I</string>
+    <string name="matrix_fill_zero">Cero 0</string>
+    <string name="matrix_swap_ab">A ↔ B</string>
+    <string name="matrix_send_to_slot">Usar como %1$s</string>
+    <string name="stats_plot_regression">Graficar en 2D</string>
+    <string name="cd_converter_favorite">Guardar par en favoritos</string>
+    <string name="cd_converter_unfavorite">Quitar par de favoritos</string>
+    <string name="formulas_copy_result">Copiar resultado</string>
+    <string name="settings_backup_include_theme">Incluir apariencia y preferencias</string>
 </resources>

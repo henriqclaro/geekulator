@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -133,6 +134,7 @@ private class CachedCurveStroke(
     val color: Color,
     val isRevealExtension: Boolean,
     val entryContours: List<Pair<Path, Float>> = emptyList(),
+    val isDerivative: Boolean = false,
 )
 
 private enum class RevealZone { LEFT, STATIC, RIGHT }
@@ -225,9 +227,11 @@ fun GraphingWorkspaceScreen(
     onFunctionsChanged: (List<String>) -> Unit,
     onResetViewport: () -> Unit,
     onSelectFeature: (PlotFeaturePoint?) -> Unit,
+    onToggleDerivativeOverlay: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
@@ -863,6 +867,7 @@ fun GraphingWorkspaceScreen(
                                         color: Color,
                                         reverseOrder: Boolean,
                                         isRevealExtension: Boolean,
+                                        isDerivative: Boolean = false,
                                     ): CachedCurveStroke? {
                                         if (pts.size < 2) return null
                                         val path = Path()
@@ -883,7 +888,7 @@ fun GraphingWorkspaceScreen(
                                         } else {
                                             0f
                                         }
-                                        val entryContours = if (needEntryPaths && !isRevealExtension) {
+                                        val entryContours = if (needEntryPaths && !isRevealExtension && !isDerivative) {
                                             buildVisibleClippedContours(pts)
                                         } else {
                                             emptyList()
@@ -895,10 +900,32 @@ fun GraphingWorkspaceScreen(
                                             color = color,
                                             isRevealExtension = isRevealExtension,
                                             entryContours = entryContours,
+                                            isDerivative = isDerivative,
                                         )
                                     }
 
                                     buildList {
+                                        // Derivative overlays drawn underneath primary curves
+                                        val derivBatch = state.derivativeBatch
+                                        if (derivBatch != null) {
+                                            derivBatch.curves.forEachIndexed { dIdx, dCurve ->
+                                                val parentIdx = state.derivativeCurveMapping.getOrNull(dIdx)
+                                                    ?: return@forEachIndexed
+                                                val parentColor = resolveCurveColor(parentIdx)
+                                                for (seg in dCurve.segments) {
+                                                    if (seg.points.size < 2) continue
+                                                    buildStroke(
+                                                        curveIndex = parentIdx,
+                                                        pts = seg.points,
+                                                        color = parentColor,
+                                                        reverseOrder = false,
+                                                        isRevealExtension = false,
+                                                        isDerivative = true,
+                                                    )?.let(::add)
+                                                }
+                                            }
+                                        }
+
                                         batch.curves.forEachIndexed { idx, curve ->
                                             val curveColor = resolveCurveColor(idx)
                                             for (seg in curve.segments) {
@@ -1099,6 +1126,15 @@ fun GraphingWorkspaceScreen(
                                                 0f,
                                             ),
                                         )
+                                        val derivativeStroke = Stroke(
+                                            width = (compensatedStrokePx * 0.72f).coerceAtLeast(0.4f),
+                                            cap = StrokeCap.Round,
+                                            join = StrokeJoin.Round,
+                                            pathEffect = PathEffect.dashPathEffect(
+                                                floatArrayOf(dashOnPx * 0.85f, dashOffPx * 0.85f),
+                                                0f,
+                                            ),
+                                        )
 
                                         withTransform({
                                             translate(left = translateX, top = translateY)
@@ -1109,6 +1145,14 @@ fun GraphingWorkspaceScreen(
                                                 if (cAlpha <= 0.01f) continue
                                                 val liveColorIdx = (liveColorOverrides[cached.curveIndex]
                                                     ?: cached.curveIndex).coerceIn(0, swatchPalette.lastIndex)
+                                                if (cached.isDerivative) {
+                                                    drawPath(
+                                                        path = cached.path,
+                                                        color = swatchPalette[liveColorIdx].copy(alpha = cAlpha * 0.58f),
+                                                        style = derivativeStroke,
+                                                    )
+                                                    continue
+                                                }
                                                 val liveColor = swatchPalette[liveColorIdx].copy(alpha = cAlpha)
                                                 val styledStroke = when (liveLineStyles[cached.curveIndex] ?: CurveLineStyle.SOLID) {
                                                     CurveLineStyle.SOLID -> solidStroke
@@ -1883,6 +1927,26 @@ fun GraphingWorkspaceScreen(
                 traceSample = null
                 animateViewportTo(targetVp, null)
             },
+            onExportPng = {
+                exportGraphToPngAndShare(
+                    context = context,
+                    functions = state.functions,
+                    viewport = state.viewport,
+                    batch = state.batch,
+                    derivativeBatch = state.derivativeBatch,
+                    derivativeCurveMapping = state.derivativeCurveMapping,
+                    hiddenCurves = hiddenCurves,
+                    curveColorResolver = ::resolveCurveColor,
+                    curveLineStyleResolver = ::resolveLineStyle,
+                    trigPiGrid = trigPiGrid,
+                    backgroundColor = colors.surfaceContainerLowest,
+                    gridColor = colors.outlineVariant.copy(alpha = 0.42f),
+                    axisColor = colors.onSurfaceVariant.copy(alpha = 0.72f),
+                    tickTextColor = colors.onSurfaceVariant.copy(alpha = 0.85f),
+                    legendBgColor = colors.surfaceContainerHigh,
+                    legendTextColor = colors.onSurface,
+                )
+            },
             onDismiss = { showViewportSheet = false },
         )
     }
@@ -1894,11 +1958,15 @@ fun GraphingWorkspaceScreen(
             swatches = swatchPalette,
             selectedColorIndex = resolveColorIndex(styleIdx),
             selectedLineStyle = resolveLineStyle(styleIdx),
+            showDerivative = styleIdx in state.derivativeOverlayIndices,
             onSelectColorIndex = { colorIdx ->
                 curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)
             },
             onSelectLineStyle = { lineStyle ->
                 curveLineStyles = curveLineStyles + (styleIdx to lineStyle)
+            },
+            onToggleDerivative = {
+                onToggleDerivativeOverlay(styleIdx)
             },
             onDismiss = { stylingCurveIndex = null },
         )

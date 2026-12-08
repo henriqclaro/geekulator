@@ -1076,4 +1076,27 @@
     <string name="settings_font_error_too_large">Le fichier de police est trop volumineux (max 25 Mo).</string>
     <string name="settings_font_error_corrupt">Impossible de charger cette police. Le fichier semble corrompu ou invalide.</string>
     <string name="settings_font_error_read">Impossible de lire le fichier de police sélectionné.</string>
+    <string name="history_search_placeholder">Rechercher dans l\'historique…</string>
+    <string name="history_search_empty">Aucun calcul correspondant</string>
+    <string name="variables_create_action">Créer une variable ou fonction</string>
+    <string name="variables_type_variable">Variable</string>
+    <string name="variables_type_function">Fonction</string>
+    <string name="variables_name_hint">Nom (ex. : g)</string>
+    <string name="variables_function_name_hint">Signature (ex. : f(x))</string>
+    <string name="variables_value_hint">Valeur ou expression (ex. : 9.81)</string>
+    <string name="variables_function_body_hint">Expression (ex. : x^2 + 1)</string>
+    <string name="variables_save_action">Enregistrer</string>
+    <string name="variables_edit_action">Modifier %1$s</string>
+    <string name="graph_export_png">Exporter PNG</string>
+    <string name="graph_show_derivative">Afficher la dérivée f\'(x)</string>
+    <string name="graph_show_derivative_subtitle">Courbe en tirets de la dérivée première</string>
+    <string name="matrix_fill_identity">Identité I</string>
+    <string name="matrix_fill_zero">Zéro 0</string>
+    <string name="matrix_swap_ab">A ↔ B</string>
+    <string name="matrix_send_to_slot">Utiliser comme %1$s</string>
+    <string name="stats_plot_regression">Tracer en 2D</string>
+    <string name="cd_converter_favorite">Ajouter cette paire aux favoris</string>
+    <string name="cd_converter_unfavorite">Retirer cette paire des favoris</string>
+    <string name="formulas_copy_result">Copier le résultat</string>
+    <string name="settings_backup_include_theme">Inclure l\'apparence et les préférences</string>
 </resources>

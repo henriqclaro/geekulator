@@ -1076,4 +1076,27 @@
     <string name="settings_font_error_too_large">Font file is too large (max 25 MB).</string>
     <string name="settings_font_error_corrupt">Could not load this font. The file appears corrupted or invalid.</string>
     <string name="settings_font_error_read">Could not read the selected font file.</string>
+    <string name="history_search_placeholder">Search history…</string>
+    <string name="history_search_empty">No matching calculations</string>
+    <string name="variables_create_action">Create variable or function</string>
+    <string name="variables_type_variable">Variable</string>
+    <string name="variables_type_function">Function</string>
+    <string name="variables_name_hint">Name (e.g. g)</string>
+    <string name="variables_function_name_hint">Signature (e.g. f(x))</string>
+    <string name="variables_value_hint">Value or expression (e.g. 9.81)</string>
+    <string name="variables_function_body_hint">Expression (e.g. x^2 + 1)</string>
+    <string name="variables_save_action">Save</string>
+    <string name="variables_edit_action">Edit %1$s</string>
+    <string name="graph_export_png">Export PNG</string>
+    <string name="graph_show_derivative">Show derivative f\'(x)</string>
+    <string name="graph_show_derivative_subtitle">Dashed curve of the first derivative</string>
+    <string name="matrix_fill_identity">Identity I</string>
+    <string name="matrix_fill_zero">Zero 0</string>
+    <string name="matrix_swap_ab">A ↔ B</string>
+    <string name="matrix_send_to_slot">Use as %1$s</string>
+    <string name="stats_plot_regression">Plot in 2D Graphing</string>
+    <string name="cd_converter_favorite">Save conversion pair as favorite</string>
+    <string name="cd_converter_unfavorite">Remove conversion pair from favorites</string>
+    <string name="formulas_copy_result">Copy result</string>
+    <string name="settings_backup_include_theme">Include appearance &amp; preferences</string>
 </resources>

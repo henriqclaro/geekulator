@@ -16,6 +16,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -54,11 +56,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -94,6 +100,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -180,7 +187,7 @@ fun SettingsBottomSheet(
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
     onImportCustomFont: () -> Unit = {},
-    onExportSessionBackup: () -> Unit = {},
+    onExportSessionBackup: (Boolean) -> Unit = {},
     onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
     onSelectNumberFormatStyle: (NumberFormatStyle) -> Unit = {},
@@ -2302,6 +2309,28 @@ fun SettingsBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        var includeThemeInBackup by remember { mutableStateOf(true) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_backup_include_theme),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = includeThemeInBackup,
+                                onCheckedChange = {
+                                    if (themePreferences.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    includeThemeInBackup = it
+                                },
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2311,7 +2340,7 @@ fun SettingsBottomSheet(
                                     if (themePreferences.hapticsEnabled) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
-                                    onExportSessionBackup()
+                                    onExportSessionBackup(includeThemeInBackup)
                                 },
                                 shape = PillShape,
                                 modifier = Modifier.weight(1f),
@@ -2420,11 +2449,20 @@ fun SettingsBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            ExpressiveIconBadge(
-                                icon = GeekulatorIcons.SystemUpdate,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_launcher_monochrome),
+                                    contentDescription = stringResource(R.string.app_name),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.settings_updates_title),
@@ -3468,6 +3506,17 @@ fun HistoryTopSheet(
     val dismissThresholdPx = remember(density) { with(density) { 64.dp.toPx() } }
 
     var dragOffsetPx by remember(visible) { mutableFloatStateOf(0f) }
+    var searchQuery by remember(visible) { mutableStateOf("") }
+    val filteredEntries = remember(historyEntries, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
+            historyEntries
+        } else {
+            historyEntries.filter { (expr, result) ->
+                expr.contains(q, ignoreCase = true) || result.contains(q, ignoreCase = true)
+            }
+        }
+    }
     val animatedDragOffset by animateFloatAsState(
         targetValue = dragOffsetPx,
         animationSpec = spring(
@@ -3555,6 +3604,57 @@ fun HistoryTopSheet(
                         }
                     }
 
+                    AnimatedVisibility(
+                        visible = historyEntries.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(tween(180)),
+                        exit = shrinkVertically() + fadeOut(tween(140)),
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = {
+                                Text(
+                                    text = stringResource(R.string.history_search_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = GeekulatorIcons.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                AnimatedVisibility(
+                                    visible = searchQuery.isNotEmpty(),
+                                    enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.8f),
+                                    exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.8f),
+                                ) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(
+                                            imageVector = GeekulatorIcons.Close,
+                                            contentDescription = stringResource(R.string.action_close),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = PillShape,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
+                        )
+                    }
+
                     val historyScrollState = rememberScrollState()
                     val historyCarouselViewport = rememberCarouselViewportState()
 
@@ -3568,15 +3668,19 @@ fun HistoryTopSheet(
                             .padding(vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (historyEntries.isEmpty()) {
+                        if (filteredEntries.isEmpty()) {
                             Text(
-                                text = emptyText,
+                                text = if (searchQuery.isNotBlank()) {
+                                    stringResource(R.string.history_search_empty)
+                                } else {
+                                    emptyText
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 12.dp),
                             )
                         } else {
-                            historyEntries.forEachIndexed { idx, (expr, result) ->
+                            filteredEntries.forEachIndexed { idx, (expr, result) ->
                                 val formattedResult = DisplayNumberFormatter.formatForDisplay(
                                     result,
                                     prefs.numberFormatStyle,
@@ -3584,7 +3688,7 @@ fun HistoryTopSheet(
                                 val entryText = expr + EQUALS_JOINER + formattedResult
                                 val cardShape = ExpressiveShapeDefaults.byIndex(
                                     index = idx,
-                                    size = historyEntries.size,
+                                    size = filteredEntries.size,
                                 )
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -3662,16 +3766,32 @@ fun SavedVariablesBottomSheet(
     onInsertVariable: (String) -> Unit,
     onDeleteVariable: (String) -> Unit = {},
     onDeleteFunction: (String) -> Unit = {},
+    onDefineSymbol: (String, (com.geekulator.app.ui.features.calculator.LocalizedError?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
     val titleText = stringResource(R.string.variables_sheet_title)
     val varsHeading = stringResource(R.string.variables_section_heading)
     val funcsHeading = stringResource(R.string.functions_section_heading)
     val quickHeading = stringResource(R.string.variables_quick_insert)
     val hintText = stringResource(R.string.variables_empty)
     val quickVars = listOf("x", "y", "t", "θ", "ans")
+
+    var showComposer by remember { mutableStateOf(false) }
+    var composerIsFunction by remember { mutableStateOf(false) }
+    var composerName by remember { mutableStateOf("") }
+    var composerBody by remember { mutableStateOf("") }
+    var composerError by remember { mutableStateOf<com.geekulator.app.ui.features.calculator.LocalizedError?>(null) }
+    val addButtonRotation by animateFloatAsState(
+        targetValue = if (showComposer) 45f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "variables_add_rotation",
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -3686,11 +3806,176 @@ fun SavedVariablesBottomSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = titleText,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                FilledTonalIconButton(
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        if (showComposer) {
+                            showComposer = false
+                            composerError = null
+                        } else {
+                            composerIsFunction = false
+                            composerName = ""
+                            composerBody = ""
+                            composerError = null
+                            showComposer = true
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = GeekulatorIcons.Add,
+                        contentDescription = stringResource(R.string.variables_create_action),
+                        modifier = Modifier.graphicsLayer { rotationZ = addButtonRotation },
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showComposer,
+                enter = expandVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) + fadeIn(tween(180)),
+                exit = shrinkVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                ) + fadeOut(tween(140)),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = !composerIsFunction,
+                                onClick = {
+                                    composerIsFunction = false
+                                    composerError = null
+                                },
+                                label = { Text(stringResource(R.string.variables_type_variable)) },
+                                shape = PillShape,
+                            )
+                            FilterChip(
+                                selected = composerIsFunction,
+                                onClick = {
+                                    composerIsFunction = true
+                                    composerError = null
+                                },
+                                label = { Text(stringResource(R.string.variables_type_function)) },
+                                shape = PillShape,
+                            )
+                        }
+                        OutlinedTextField(
+                            value = composerName,
+                            onValueChange = {
+                                composerName = it
+                                composerError = null
+                            },
+                            label = {
+                                Text(
+                                    text = if (composerIsFunction) {
+                                        stringResource(R.string.variables_function_name_hint)
+                                    } else {
+                                        stringResource(R.string.variables_name_hint)
+                                    },
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = composerBody,
+                            onValueChange = {
+                                composerBody = it
+                                composerError = null
+                            },
+                            label = {
+                                Text(
+                                    text = if (composerIsFunction) {
+                                        stringResource(R.string.variables_function_body_hint)
+                                    } else {
+                                        stringResource(R.string.variables_value_hint)
+                                    },
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        AnimatedVisibility(visible = composerError != null) {
+                            val err = composerError
+                            if (err != null) {
+                                Text(
+                                    text = if (err.formatArgs.isEmpty()) {
+                                        stringResource(err.messageRes)
+                                    } else {
+                                        stringResource(err.messageRes, *err.formatArgs.toTypedArray())
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            FilledTonalButton(
+                                enabled = composerName.isNotBlank() && composerBody.isNotBlank(),
+                                onClick = {
+                                    val lhs = composerName.trim()
+                                    val rhs = composerBody.trim()
+                                    val formattedLhs = if (composerIsFunction && !lhs.contains("(")) {
+                                        "$lhs(x)"
+                                    } else {
+                                        lhs
+                                    }
+                                    val definition = "$formattedLhs := $rhs"
+                                    onDefineSymbol(definition) { err ->
+                                        if (err == null) {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
+                                            showComposer = false
+                                            composerName = ""
+                                            composerBody = ""
+                                            composerError = null
+                                        } else {
+                                            composerError = err
+                                        }
+                                    }
+                                },
+                                shape = PillShape,
+                            ) {
+                                Text(text = stringResource(R.string.variables_save_action))
+                            }
+                        }
+                    }
+                }
+            }
 
             if (savedVariables.isEmpty() && savedFunctions.isEmpty()) {
                 Text(
@@ -3742,6 +4027,29 @@ fun SavedVariablesBottomSheet(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f),
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            composerIsFunction = false
+                                            composerName = variable.name
+                                            composerBody = variable.displayValue
+                                            composerError = null
+                                            showComposer = true
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GeekulatorIcons.Edit,
+                                        contentDescription = stringResource(R.string.variables_edit_action, variable.name),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -3801,6 +4109,29 @@ fun SavedVariablesBottomSheet(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f),
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            composerIsFunction = true
+                                            composerName = "${func.name}(${func.params.joinToString("; ")})"
+                                            composerBody = func.body
+                                            composerError = null
+                                            showComposer = true
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = GeekulatorIcons.Edit,
+                                        contentDescription = stringResource(R.string.variables_edit_action, func.name),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)

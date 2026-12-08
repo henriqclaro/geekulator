@@ -1,5 +1,6 @@
 package com.geekulator.app.ui.features.converter
 
+import android.content.ClipData
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -62,7 +63,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -70,7 +72,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.ConvertedUnitItem
+import com.geekulator.app.domain.model.FavoriteConversionPair
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.ui.components.CursorEditableMathText
 import com.geekulator.app.ui.components.GeekulatorIcons
@@ -124,12 +126,14 @@ fun ConverterScreen(
     onToggleSign: () -> Unit,
     onSendToExpression: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onToggleFavorite: () -> Unit = {},
+    onApplyFavorite: (FavoriteConversionPair) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
-    val clipboard = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
     val bounce = prefs.motionBounceMode
 
     var pickerTarget by remember { mutableStateOf(UnitPickerTarget.NONE) }
@@ -275,6 +279,165 @@ fun ConverterScreen(
                     tint = colors.onSecondaryContainer,
                     modifier = Modifier.size(18.dp),
                 )
+            }
+
+            // Animated Favorite Star toggle for the active unit pair
+            val currentPair = remember(state.category, state.fromUnitId, state.toUnitId) {
+                FavoriteConversionPair(state.category, state.fromUnitId, state.toUnitId)
+            }
+            val isFavorite = currentPair in state.favoritePairs
+            val favDesc = stringResource(
+                if (isFavorite) R.string.cd_converter_unfavorite else R.string.cd_converter_favorite,
+            )
+            val favBg by animateColorAsState(
+                targetValue = if (isFavorite) colors.tertiaryContainer else colors.surfaceContainerHigh,
+                animationSpec = tween(180),
+                label = "converter_fav_bg",
+            )
+            val favTint by animateColorAsState(
+                targetValue = if (isFavorite) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                animationSpec = tween(180),
+                label = "converter_fav_tint",
+            )
+            val favScale by animateFloatAsState(
+                targetValue = if (isFavorite) 1.08f else 1f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                label = "converter_fav_scale",
+            )
+            val favInteraction = remember { MutableInteractionSource() }
+            val favPressed by favInteraction.collectIsPressedAsState()
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .expressivePressScale(
+                        isPressed = favPressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
+                    )
+                    .expressiveContainer(
+                        shape = CircleShape,
+                        containerColor = favBg,
+                        drawBorder = prefs.showKeyBorders,
+                        borderAlpha = 0.22f,
+                    )
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = favDesc
+                    }
+                    .clickable(
+                        interactionSource = favInteraction,
+                        indication = null,
+                    ) {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleFavorite()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) GeekulatorIcons.StarFilled else GeekulatorIcons.StarOutline,
+                    contentDescription = null,
+                    tint = favTint,
+                    modifier = Modifier
+                        .size(19.dp)
+                        .graphicsLayer {
+                            scaleX = favScale
+                            scaleY = favScale
+                        },
+                )
+            }
+        }
+
+        // 1B. Favorite Conversion Pairs quick-access strip
+        AnimatedVisibility(
+            visible = state.favoritePairs.isNotEmpty(),
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeIn(tween(180)),
+            exit = shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            ) + fadeOut(tween(140)),
+        ) {
+            val favScrollState = rememberScrollState()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(PillShape)
+                    .horizontalScroll(favScrollState),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                state.favoritePairs.forEach { pair ->
+                    val isActive = pair.category == state.category &&
+                        pair.fromUnitId == state.fromUnitId &&
+                        pair.toUnitId == state.toUnitId
+                    val pillBg by animateColorAsState(
+                        targetValue = if (isActive) {
+                            colors.tertiaryContainer
+                        } else {
+                            colors.surfaceContainerHigh
+                        },
+                        animationSpec = tween(170),
+                        label = "fav_chip_bg",
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (isActive) {
+                            colors.onTertiaryContainer
+                        } else {
+                            colors.onSurfaceVariant
+                        },
+                        animationSpec = tween(170),
+                        label = "fav_chip_fg",
+                    )
+                    val chipInteraction = remember { MutableInteractionSource() }
+                    val chipPressed by chipInteraction.collectIsPressedAsState()
+                    Row(
+                        modifier = Modifier
+                            .expressivePressScale(
+                                isPressed = chipPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(PillShape)
+                            .background(pillBg)
+                            .clickable(
+                                interactionSource = chipInteraction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onApplyFavorite(pair)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.StarFilled,
+                            contentDescription = null,
+                            tint = pillFg,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "${pair.fromUnitId} → ${pair.toUnitId}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
+                            color = pillFg,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
 
@@ -438,7 +601,13 @@ fun ConverterScreen(
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                clipboard.setText(AnnotatedString(item.formattedValue))
+                                scope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(
+                                            ClipData.newPlainText("converted_value", item.formattedValue),
+                                        ),
+                                    )
+                                }
                                 onSelectToUnit(item.unitId)
                             }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
