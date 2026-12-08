@@ -28,7 +28,7 @@ Before implementing any feature, consult:
 - `scripts/bump-version.sh`: Centralized version & build bumper (`build` for everyday builds/tasks; `patch|minor|major|X.Y.Z` exclusively for GitHub Releases, synchronizing `version.properties`, `calc-core/Cargo.toml`, `README.md`, and `README_BR.md`).
 - `scripts/sync-readme-version.sh`: Synchronizes (or checks via `--check`) the version badges in `README.md` and `README_BR.md` against `version.properties`.
 - `scripts/build-release-apk.sh`: Builds and signs the production release APK + `.sha256` (auto-incrementing `VERSION_BUILD` unless `--no-bump-build` is passed).
-- `scripts/publish-github-release.sh`: Semi-automated GitHub Release publisher (verifies README sync, Rust + Android tests + lint, builds signed APK, pushes tag, and creates a Draft release by default).
+- `scripts/publish-github-release.sh`: Semi-automated GitHub Release publisher (see `.agents/skills/github-release-draft/SKILL.md` for the full release & draft workflow).
 
 ---
 
@@ -106,12 +106,8 @@ A task or phase is ONLY considered complete when **all** of the following checks
 
 5. **Centralized Versioning (SemVer for GitHub Releases + Unique Build Number on Every Build):**
    - `version.properties` at the repository root is the **Single Source of Truth** for Geekulator's version (`AppVersion.current` in Android and `[workspace.package].version` in `calc-core/Cargo.toml`).
-   - **SemVer (`MAJOR.MINOR.PATCH`)** MUST ONLY be bumped when preparing a **GitHub Release**, using `./scripts/bump-version.sh <patch|minor|major|X.Y.Z>` according to the accumulated scope since the last release:
-     - `patch` (`X.Y.Z+1`): bug fixes (`fix`), visual/style polish (`style`), performance improvements (`perf`), localization updates (`i18n`), or internal refactors (`refactor`).
-     - `minor` (`X.Y+1.0`): new backwards-compatible features (`feat`), new keypad/workspace modes, new formulas, or new math kernel capabilities.
-     - `major` (`X+1.0.0`): breaking architectural/storage changes or explicit major release milestones.
    - **Unique Build Number (`VERSION_BUILD`):** For every regular task between GitHub Releases that changes app behavior, UI, or math core (before the final commit and APK install), increment **only** the unique monotonic build number via `./scripts/bump-version.sh build` (without bumping SemVer). Standalone calls to `./scripts/build-release-apk.sh` or `./scripts/install-release-debug-signed.sh` also auto-increment `VERSION_BUILD` unless `--no-bump-build` is passed.
-   - **GitHub Release Notes Format:** When creating a GitHub Release (`./scripts/publish-github-release.sh`), write concise user-facing bullet points (`- ...`) under `## Highlights` (automatically generated from `feat`/`fix`/`perf`/`style`/`i18n` commits since the last tag, or via `--notes-file`) so the in-app updater (`ReleaseNotesFormatter`) displays clean changelog highlights directly in the update popup and Settings.
+   - **GitHub Releases (SemVer, READMEs & Draft Publication):** SemVer (`MAJOR.MINOR.PATCH`) MUST ONLY be bumped when preparing a GitHub Release. Follow `.agents/skills/github-release-draft/SKILL.md` for SemVer selection, `README.md`/`README_BR.md` synchronization, complete changelog formatting with `## Highlights` (for the in-app updater), and creating the GitHub Release draft via `./scripts/publish-github-release.sh`.
    - Purely documentation-only (`docs`) or internal maintenance tasks with no APK impact may keep both SemVer and `VERSION_BUILD` unchanged.
 
 6. **Clean Working Tree & Atomic Commit:**
