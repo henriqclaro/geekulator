@@ -1067,4 +1067,13 @@
     <string name="catalog_unit_prefix_none">Sem prefixo</string>
     <string name="catalog_unit_prefix_button">Prefixo: %1$s</string>
     <string name="cd_catalog_unit_prefix_selector">Selecionar prefixo SI de unidade</string>
+    <string name="settings_font_custom">Fonte personalizada (.ttf, .otf, .ttc, .otc)</string>
+    <string name="settings_font_custom_named">Personalizada · %1$s</string>
+    <string name="settings_font_custom_hint">Carregar um arquivo de fonte do dispositivo</string>
+    <string name="settings_font_custom_change">Trocar</string>
+    <string name="settings_font_custom_loaded">Fonte personalizada carregada: %1$s</string>
+    <string name="settings_font_error_unsupported">Formato não suportado. Escolha um arquivo .ttf, .otf, .ttc ou .otc.</string>
+    <string name="settings_font_error_too_large">Arquivo de fonte muito grande (máximo 25 MB).</string>
+    <string name="settings_font_error_corrupt">Não foi possível carregar esta fonte. O arquivo parece corrompido ou inválido.</string>
+    <string name="settings_font_error_read">Não foi possível ler o arquivo de fonte selecionado.</string>
 </resources>

@@ -1979,6 +1979,19 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetCustomFont(path: String, displayName: String) {
+        _themePreferences.update {
+            it.copy(
+                fontFamily = AppFontFamily.CUSTOM,
+                customFontPath = path,
+                customFontName = displayName,
+            )
+        }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setCustomFont(path, displayName)
+        }
+    }
+
     suspend fun exportSessionBackupJson(): String = withContext(evalDispatcher) {
         val sessionJson = engine.exportSessionJson()
         SessionBackupCodec.encode(

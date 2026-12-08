@@ -100,6 +100,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setFontFamily(fontFamily: AppFontFamily)
 
+    suspend fun setCustomFont(path: String, displayName: String)
+
     suspend fun setFavoriteFormulaIds(ids: Set<String>)
 
     suspend fun setRecentFormulaIds(ids: List<String>)
@@ -205,6 +207,8 @@ class DataStoreThemePreferencesRepository(
                 val fontFamily = prefs[KEY_FONT_FAMILY]
                     ?.let { raw -> AppFontFamily.entries.firstOrNull { it.name == raw } }
                     ?: AppFontFamily.INTER
+                val customFontPath = prefs[KEY_CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() }
+                val customFontName = prefs[KEY_CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() }
                 val favoriteFormulaIds = prefs[KEY_FAVORITE_FORMULAS]
                     ?.split(",")
                     ?.filter { it.isNotBlank() }
@@ -241,6 +245,8 @@ class DataStoreThemePreferencesRepository(
                     displayPrecision = displayPrecision,
                     keepScreenOn = keepScreenOn,
                     fontFamily = fontFamily,
+                    customFontPath = customFontPath,
+                    customFontName = customFontName,
                     favoriteFormulaIds = favoriteFormulaIds,
                     recentFormulaIds = recentFormulaIds,
                     tabOrder = tabOrder,
@@ -393,6 +399,14 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_FONT_FAMILY] = fontFamily.name }
     }
 
+    override suspend fun setCustomFont(path: String, displayName: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CUSTOM_FONT_PATH] = path
+            prefs[KEY_CUSTOM_FONT_NAME] = displayName
+            prefs[KEY_FONT_FAMILY] = AppFontFamily.CUSTOM.name
+        }
+    }
+
     override suspend fun setFavoriteFormulaIds(ids: Set<String>) {
         dataStore.edit { prefs ->
             prefs[KEY_FAVORITE_FORMULAS] = ids.filter { it.isNotBlank() }.joinToString(",")
@@ -441,6 +455,8 @@ class DataStoreThemePreferencesRepository(
         val KEY_DISPLAY_PRECISION = stringPreferencesKey("display_precision")
         val KEY_KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val KEY_FONT_FAMILY = stringPreferencesKey("app_font_family")
+        val KEY_CUSTOM_FONT_PATH = stringPreferencesKey("custom_font_path")
+        val KEY_CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
         val KEY_FAVORITE_FORMULAS = stringPreferencesKey("favorite_formula_ids")
         val KEY_RECENT_FORMULAS = stringPreferencesKey("recent_formula_ids")
     }
@@ -583,6 +599,16 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setFontFamily(fontFamily: AppFontFamily) {
         state.update { it.copy(fontFamily = fontFamily) }
+    }
+
+    override suspend fun setCustomFont(path: String, displayName: String) {
+        state.update {
+            it.copy(
+                fontFamily = AppFontFamily.CUSTOM,
+                customFontPath = path,
+                customFontName = displayName,
+            )
+        }
     }
 
     override suspend fun setFavoriteFormulaIds(ids: Set<String>) {

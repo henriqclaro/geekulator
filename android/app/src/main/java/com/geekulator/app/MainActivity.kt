@@ -50,6 +50,9 @@ import com.geekulator.app.ui.features.formulas.FormulasCallbacks
 import com.geekulator.app.ui.features.updates.AppUpdateEffect
 import com.geekulator.app.ui.features.updates.AppUpdateViewModel
 import com.geekulator.app.ui.features.updates.UpdateAvailableDialog
+import com.geekulator.app.ui.theme.CustomFontImportError
+import com.geekulator.app.ui.theme.CustomFontImportResult
+import com.geekulator.app.ui.theme.CustomFontManager
 import com.geekulator.app.ui.theme.GeekulatorTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -208,6 +211,51 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            val importCustomFontLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument(),
+            ) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                ioScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        CustomFontManager.importFromUri(this@MainActivity, uri)
+                    }
+                    when (result) {
+                        is CustomFontImportResult.Success -> {
+                            transitionOverlayReason = AppTransitionOverlayReason.FONT
+                            delay(200L)
+                            calculatorViewModel.onSetCustomFont(
+                                path = result.storedPath,
+                                displayName = result.displayName,
+                            )
+                            delay(550L)
+                            transitionOverlayReason = null
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.settings_font_custom_loaded, result.displayName),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        is CustomFontImportResult.Failure -> {
+                            val errRes = when (result.error) {
+                                CustomFontImportError.UNSUPPORTED_FORMAT ->
+                                    R.string.settings_font_error_unsupported
+                                CustomFontImportError.FILE_TOO_LARGE ->
+                                    R.string.settings_font_error_too_large
+                                CustomFontImportError.CORRUPT_OR_INVALID_FONT ->
+                                    R.string.settings_font_error_corrupt
+                                CustomFontImportError.READ_FAILED ->
+                                    R.string.settings_font_error_read
+                            }
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(errRes),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                }
+            }
+
             GeekulatorTheme(themePreferences = themePreferences) {
                 CalculatorScreen(
                     uiState = uiState,
@@ -255,6 +303,17 @@ class MainActivity : AppCompatActivity() {
                             delay(550L)
                             transitionOverlayReason = null
                         }
+                    },
+                    onImportCustomFont = {
+                        importCustomFontLauncher.launch(
+                            arrayOf(
+                                "font/*",
+                                "application/x-font-ttf",
+                                "application/x-font-otf",
+                                "application/octet-stream",
+                                "*/*",
+                            ),
+                        )
                     },
                     onExportSessionBackup = {
                         exportBackupLauncher.launch("geekulator-session.json")

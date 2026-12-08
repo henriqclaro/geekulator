@@ -126,6 +126,7 @@ enum class AppFontFamily {
     GOOGLE_SANS_FLEX,
     COMPUTER_MODERN,
     DEVICE_DEFAULT,
+    CUSTOM,
 }
 
 enum class MotionBounceMode(
@@ -173,6 +174,8 @@ data class UserThemePreferences(
     val showFormulaLatexCopyButton: Boolean = false,
     val useLatexFontForFormulas: Boolean = false,
     val fontFamily: AppFontFamily = AppFontFamily.INTER,
+    val customFontPath: String? = null,
+    val customFontName: String? = null,
     val languageMode: AppLanguageMode = AppLanguageMode.SYSTEM,
     val numberFormatStyle: NumberFormatStyle = NumberFormatStyle.DOT_DECIMAL,
     val multiplicationSignStyle: MultiplicationSignStyle = MultiplicationSignStyle.CROSS,

@@ -1067,4 +1067,13 @@
     <string name="catalog_unit_prefix_none">Ohne</string>
     <string name="catalog_unit_prefix_button">Präfix: %1$s</string>
     <string name="cd_catalog_unit_prefix_selector">SI-Einheitenpräfix auswählen</string>
+    <string name="settings_font_custom">Eigene Schriftart (.ttf, .otf, .ttc, .otc)</string>
+    <string name="settings_font_custom_named">Eigene · %1$s</string>
+    <string name="settings_font_custom_hint">Schriftdatei vom Gerät laden</string>
+    <string name="settings_font_custom_change">Ändern</string>
+    <string name="settings_font_custom_loaded">Eigene Schriftart geladen: %1$s</string>
+    <string name="settings_font_error_unsupported">Nicht unterstütztes Format. Wähle eine .ttf-, .otf-, .ttc- oder .otc-Datei.</string>
+    <string name="settings_font_error_too_large">Schriftdatei ist zu groß (max. 25 MB).</string>
+    <string name="settings_font_error_corrupt">Schriftart konnte nicht geladen werden. Die Datei ist beschädigt oder ungültig.</string>
+    <string name="settings_font_error_read">Die ausgewählte Schriftdatei konnte nicht gelesen werden.</string>
 </resources>

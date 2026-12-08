@@ -618,8 +618,11 @@ fun GeekulatorTheme(
     }
 
     val motionScheme = remember { MotionScheme.expressive() }
-    val typography = remember(themePreferences.fontFamily) {
-        geekulatorTypography(themePreferences.fontFamily)
+    val typography = remember(themePreferences.fontFamily, themePreferences.customFontPath) {
+        geekulatorTypography(
+            appFont = themePreferences.fontFamily,
+            customFontPath = themePreferences.customFontPath,
+        )
     }
 
     CompositionLocalProvider(LocalUserThemePreferences provides themePreferences) {

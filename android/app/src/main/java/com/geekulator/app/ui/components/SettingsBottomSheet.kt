@@ -179,6 +179,7 @@ fun SettingsBottomSheet(
     onSelectDisplayPrecision: (DisplayPrecisionConfig) -> Unit = {},
     onToggleKeepScreenOn: (Boolean) -> Unit = {},
     onSelectFontFamily: (AppFontFamily) -> Unit = {},
+    onImportCustomFont: () -> Unit = {},
     onExportSessionBackup: () -> Unit = {},
     onImportSessionBackup: () -> Unit = {},
     onSelectLanguageMode: (AppLanguageMode) -> Unit = {},
@@ -1066,6 +1067,15 @@ fun SettingsBottomSheet(
                 )
 
                 // Card 3 of 5 in Appearance & Typography: App Font Picker Dropdown
+                val customFontLoaded = !themePreferences.customFontPath.isNullOrBlank()
+                val customFontLabel = if (customFontLoaded) {
+                    stringResource(
+                        R.string.settings_font_custom_named,
+                        themePreferences.customFontName ?: "Custom",
+                    )
+                } else {
+                    stringResource(R.string.settings_font_custom)
+                }
                 val fontOptions = listOf(
                     AppFontFamily.INTER to stringResource(R.string.settings_font_inter),
                     AppFontFamily.RUBIK to stringResource(R.string.settings_font_rubik),
@@ -1074,6 +1084,7 @@ fun SettingsBottomSheet(
                     AppFontFamily.GOOGLE_SANS_FLEX to stringResource(R.string.settings_font_google_sans_flex),
                     AppFontFamily.COMPUTER_MODERN to stringResource(R.string.settings_font_computer_modern),
                     AppFontFamily.DEVICE_DEFAULT to stringResource(R.string.settings_font_device_default),
+                    AppFontFamily.CUSTOM to customFontLabel,
                 )
                 val activeFontLabel = fontOptions
                     .firstOrNull { it.first == themePreferences.fontFamily }
@@ -1110,7 +1121,10 @@ fun SettingsBottomSheet(
                                 Text(
                                     text = activeFontLabel,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = resolveAppFontFamily(themePreferences.fontFamily),
+                                        fontFamily = resolveAppFontFamily(
+                                            themePreferences.fontFamily,
+                                            themePreferences.customFontPath,
+                                        ),
                                     ),
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -1162,7 +1176,10 @@ fun SettingsBottomSheet(
                                         outerCorner = 16.dp,
                                         innerCorner = 6.dp,
                                     )
-                                    val previewFamily = remember(font) { resolveAppFontFamily(font) }
+                                    val previewFamily = remember(font, themePreferences.customFontPath) {
+                                        resolveAppFontFamily(font, themePreferences.customFontPath)
+                                    }
+                                    val isCustomRow = font == AppFontFamily.CUSTOM
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1180,9 +1197,13 @@ fun SettingsBottomSheet(
                                                         HapticFeedbackType.TextHandleMove,
                                                     )
                                                 }
-                                                isFontExpanded = false
-                                                if (!isSelected) {
-                                                    onSelectFontFamily(font)
+                                                if (isCustomRow && !customFontLoaded) {
+                                                    onImportCustomFont()
+                                                } else {
+                                                    isFontExpanded = false
+                                                    if (!isSelected) {
+                                                        onSelectFontFamily(font)
+                                                    }
                                                 }
                                             }
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -1205,9 +1226,15 @@ fun SettingsBottomSheet(
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurface
                                                 },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                text = "123 + 45 = 168 · sin(π/2)",
+                                                text = if (isCustomRow && !customFontLoaded) {
+                                                    stringResource(R.string.settings_font_custom_hint)
+                                                } else {
+                                                    "123 + 45 = 168 · sin(π/2)"
+                                                },
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = previewFamily,
                                                 ),
@@ -1218,13 +1245,52 @@ fun SettingsBottomSheet(
                                                 },
                                             )
                                         }
-                                        if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary),
-                                            )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            if (isCustomRow && customFontLoaded) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(PillShape)
+                                                        .background(
+                                                            if (isSelected) {
+                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                            } else {
+                                                                MaterialTheme.colorScheme.surfaceContainerHigh
+                                                            },
+                                                        )
+                                                        .clickable {
+                                                            if (themePreferences.hapticsEnabled) {
+                                                                haptic.performHapticFeedback(
+                                                                    HapticFeedbackType.TextHandleMove,
+                                                                )
+                                                            }
+                                                            onImportCustomFont()
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.settings_font_custom_change),
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                        color = if (isSelected) {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.primary
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                            if (isSelected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(MaterialTheme.colorScheme.primary),
+                                                )
+                                            }
                                         }
                                     }
                                 }

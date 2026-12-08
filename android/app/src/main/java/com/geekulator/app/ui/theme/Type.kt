@@ -87,7 +87,10 @@ val ComputerModernFontFamily: FontFamily by lazy {
     )
 }
 
-fun resolveAppFontFamily(appFont: AppFontFamily): FontFamily = when (appFont) {
+fun resolveAppFontFamily(
+    appFont: AppFontFamily,
+    customFontPath: String? = null,
+): FontFamily = when (appFont) {
     AppFontFamily.INTER -> InterFontFamily
     AppFontFamily.RUBIK -> RubikFontFamily
     AppFontFamily.GOOGLE_SANS -> GoogleSansFontFamily
@@ -95,6 +98,7 @@ fun resolveAppFontFamily(appFont: AppFontFamily): FontFamily = when (appFont) {
     AppFontFamily.GOOGLE_SANS_FLEX -> GoogleSansFlexRoundedFontFamily
     AppFontFamily.COMPUTER_MODERN -> ComputerModernFontFamily
     AppFontFamily.DEVICE_DEFAULT -> FontFamily.Default
+    AppFontFamily.CUSTOM -> CustomFontManager.resolveCustomFontFamily(customFontPath) ?: FontFamily.Default
 }
 
 private fun TextStyle.withAppFontAndTabularNumerals(fontFamily: FontFamily): TextStyle =
@@ -105,8 +109,11 @@ private fun TextStyle.withAppFontAndTabularNumerals(fontFamily: FontFamily): Tex
 
 private val BaseTypography = Typography()
 
-fun geekulatorTypography(appFont: AppFontFamily = AppFontFamily.INTER): Typography {
-    val family = resolveAppFontFamily(appFont)
+fun geekulatorTypography(
+    appFont: AppFontFamily = AppFontFamily.INTER,
+    customFontPath: String? = null,
+): Typography {
+    val family = resolveAppFontFamily(appFont, customFontPath)
     return Typography(
         displayLarge = BaseTypography.displayLarge.withAppFontAndTabularNumerals(family),
         displayMedium = BaseTypography.displayMedium.withAppFontAndTabularNumerals(family),

@@ -1067,4 +1067,13 @@
     <string name="catalog_unit_prefix_none">None</string>
     <string name="catalog_unit_prefix_button">Prefix: %1$s</string>
     <string name="cd_catalog_unit_prefix_selector">Select SI unit prefix</string>
+    <string name="settings_font_custom">Custom font (.ttf, .otf, .ttc, .otc)</string>
+    <string name="settings_font_custom_named">Custom · %1$s</string>
+    <string name="settings_font_custom_hint">Load a font file from your device</string>
+    <string name="settings_font_custom_change">Change</string>
+    <string name="settings_font_custom_loaded">Custom font loaded: %1$s</string>
+    <string name="settings_font_error_unsupported">Unsupported format. Choose a .ttf, .otf, .ttc, or .otc font file.</string>
+    <string name="settings_font_error_too_large">Font file is too large (max 25 MB).</string>
+    <string name="settings_font_error_corrupt">Could not load this font. The file appears corrupted or invalid.</string>
+    <string name="settings_font_error_read">Could not read the selected font file.</string>
 </resources>
