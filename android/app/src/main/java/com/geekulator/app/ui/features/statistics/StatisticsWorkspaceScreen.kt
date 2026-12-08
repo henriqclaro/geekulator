@@ -284,12 +284,13 @@ fun StatisticsWorkspaceScreen(
                 }
             }
 
-            // Column headers
+            // Column headers (exact same horizontal alignment as data rows below)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(top = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.stats_col_x),
@@ -305,7 +306,7 @@ fun StatisticsWorkspaceScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
-                Box(modifier = Modifier.size(28.dp))
+                Spacer(modifier = Modifier.width(28.dp))
             }
 
             state.rows.forEachIndexed { idx, (xVal, yVal) ->
@@ -511,13 +512,14 @@ fun StatisticsWorkspaceScreen(
                                     onPlotRegression(plottableEq)
                                 },
                                 shape = PillShape,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Icon(
                                     imageVector = GeekulatorIcons.Graphing,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(text = stringResource(R.string.stats_plot_regression))
                             }
                         }
@@ -919,12 +921,14 @@ private fun LabeledDistInput(
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
             color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         StatsCellField(
             value = value,

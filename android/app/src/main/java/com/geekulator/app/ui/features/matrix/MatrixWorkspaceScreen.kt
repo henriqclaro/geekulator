@@ -379,24 +379,31 @@ fun MatrixWorkspaceScreen(
                     }
                 }
 
-                // Quick-fill shortcuts (Identity I, Zero 0, Swap A ↔ B) + Save active grid
-                FlowRow(
+                // Quick-fill shortcuts (Identity I, Zero 0, Swap A ↔ B) evenly distributed + full-width Save button
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MatrixActionPill(
-                        label = stringResource(R.string.matrix_fill_identity),
-                        onClick = ::fillActiveIdentity,
-                    )
-                    MatrixActionPill(
-                        label = stringResource(R.string.matrix_fill_zero),
-                        onClick = ::fillActiveZero,
-                    )
-                    MatrixActionPill(
-                        label = stringResource(R.string.matrix_swap_ab),
-                        onClick = ::swapSlotsAB,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MatrixActionPill(
+                            label = stringResource(R.string.matrix_fill_identity),
+                            onClick = ::fillActiveIdentity,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MatrixActionPill(
+                            label = stringResource(R.string.matrix_fill_zero),
+                            onClick = ::fillActiveZero,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MatrixActionPill(
+                            label = stringResource(R.string.matrix_swap_ab),
+                            onClick = ::swapSlotsAB,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     FilledTonalButton(
                         onClick = {
                             if (prefs.hapticsEnabled) {
@@ -405,6 +412,7 @@ fun MatrixWorkspaceScreen(
                             onExecuteExpression("$activeSlot = ${currentLiteral()}")
                         },
                         shape = PillShape,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = saveSlotLabel,
@@ -449,15 +457,22 @@ fun MatrixWorkspaceScreen(
                         onClick = { saveAndRun(builder) },
                     )
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 MatrixActionPill(
                     label = "A × B",
                     emphasized = true,
                     onClick = { saveAndRun { "A * B" } },
+                    modifier = Modifier.weight(1f),
                 )
                 MatrixActionPill(
                     label = solveAbLabel,
                     emphasized = true,
                     onClick = { saveAndRun { "linsolve(A; B)" } },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -735,6 +750,7 @@ private fun MatrixBracketContainer(
 private fun MatrixActionPill(
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
     val bg = if (emphasized) {
@@ -751,7 +767,7 @@ private fun MatrixActionPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     Box(
-        modifier = Modifier
+        modifier = modifier
             .expressivePressScale(
                 isPressed = isPressed,
                 pressedScale = bounce.pressedScale,
@@ -765,13 +781,15 @@ private fun MatrixActionPill(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = fg,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }

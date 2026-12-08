@@ -1554,8 +1554,28 @@ class CalculatorViewModel(
 
             lastInteractivePlotStartMs = System.currentTimeMillis()
             val overscanVp = buildOverscanViewport(snapshot.viewport, maxPoints = 960)
-            val batch = withContext(evalDispatcher) {
-                engine.samplePlotsFast(activeFunctions, overscanVp, token)
+            val derivMapping = snapshot.derivativeOverlayIndices
+                .filter { it in activeFunctions.indices }
+                .sorted()
+            val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
+                val mainBatch = engine.samplePlotsFast(activeFunctions, overscanVp, token)
+                if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
+                    val resolvedPairs = derivMapping.mapNotNull { idx ->
+                        resolveDerivativePlotExpression(activeFunctions[idx], token)?.let { idx to it }
+                    }
+                    if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
+                        val dBatch = engine.samplePlotsFast(
+                            resolvedPairs.map { it.second },
+                            overscanVp,
+                            token,
+                        )
+                        Triple(mainBatch, dBatch, resolvedPairs.map { it.first })
+                    } else {
+                        Triple(mainBatch, null, emptyList())
+                    }
+                } else {
+                    Triple(mainBatch, null, emptyList())
+                }
             }
             if (!isActive || gen != interactivePlotGeneration.get()) return@launch
             if (activeInteractivePlotToken === token) {
@@ -1568,6 +1588,16 @@ class CalculatorViewModel(
                     state.copy(
                         graphing = state.graphing.copy(
                             batch = batch,
+                            derivativeBatch = when {
+                                derivMapping.isEmpty() -> null
+                                derivBatch?.ok == true -> derivBatch
+                                else -> state.graphing.derivativeBatch
+                            },
+                            derivativeCurveMapping = when {
+                                derivMapping.isEmpty() -> emptyList()
+                                derivBatch?.ok == true -> resolvedDerivMapping
+                                else -> state.graphing.derivativeCurveMapping
+                            },
                             sampledViewport = overscanVp,
                             batchRevision = state.graphing.batchRevision + 1L,
                             previousCoveredXRange = if (hadVisibleGap && prevSampled != null) {
@@ -1585,6 +1615,23 @@ class CalculatorViewModel(
                     maybeLaunchInteractivePlotSample()
                 }
             }
+        }
+    }
+
+    private fun resolveDerivativePlotExpression(
+        rawExpr: String,
+        token: CancelToken,
+    ): String? {
+        val cleaned = rawExpr.trim()
+        if (cleaned.isEmpty()) return null
+        val outcome = engine.evaluatePreview("d/dx($cleaned)", token)
+        return when (outcome) {
+            is EvalOutcome.Success -> when (val v = outcome.value) {
+                is CalcValue.Symbolic -> v.plottableExpression.takeIf { it.isNotBlank() }
+                is CalcValue.Scalar -> v.formatted.takeIf { it.isNotBlank() }
+                else -> null
+            }
+            is EvalOutcome.Failure -> null
         }
     }
 
@@ -1637,15 +1684,25 @@ class CalculatorViewModel(
             val derivMapping = currentGraphing.derivativeOverlayIndices
                 .filter { it in currentFunctions.indices }
                 .sorted()
-            val derivExprs = derivMapping.map { idx -> "d/dx(${currentFunctions[idx]})" }
-            val (batch, derivBatch) = withContext(evalDispatcher) {
+            val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
                 val mainBatch = engine.samplePlots(currentFunctions, overscanVp, token)
-                val dBatch = if (mainBatch.ok && derivExprs.isNotEmpty() && !token.isCancelled()) {
-                    engine.samplePlots(derivExprs, overscanVp, token)
+                if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
+                    val resolvedPairs = derivMapping.mapNotNull { idx ->
+                        resolveDerivativePlotExpression(currentFunctions[idx], token)?.let { idx to it }
+                    }
+                    if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
+                        val dBatch = engine.samplePlots(
+                            resolvedPairs.map { it.second },
+                            overscanVp,
+                            token,
+                        )
+                        Triple(mainBatch, dBatch, resolvedPairs.map { it.first })
+                    } else {
+                        Triple(mainBatch, null, emptyList())
+                    }
                 } else {
-                    null
+                    Triple(mainBatch, null, emptyList())
                 }
-                mainBatch to dBatch
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
             if (activePlotCancelToken === token) {
@@ -1659,11 +1716,15 @@ class CalculatorViewModel(
                     graphing = state.graphing.copy(
                         batch = if (batch.ok) batch else state.graphing.batch,
                         derivativeBatch = when {
-                            derivExprs.isEmpty() -> null
+                            derivMapping.isEmpty() -> null
                             derivBatch?.ok == true -> derivBatch
                             else -> state.graphing.derivativeBatch
                         },
-                        derivativeCurveMapping = if (derivExprs.isEmpty()) emptyList() else derivMapping,
+                        derivativeCurveMapping = when {
+                            derivMapping.isEmpty() -> emptyList()
+                            derivBatch?.ok == true -> resolvedDerivMapping
+                            else -> state.graphing.derivativeCurveMapping
+                        },
                         sampledViewport = if (batch.ok) overscanVp else state.graphing.sampledViewport,
                         batchRevision = if (batch.ok) {
                             state.graphing.batchRevision + 1L

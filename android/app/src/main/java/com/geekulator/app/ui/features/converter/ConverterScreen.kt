@@ -4,6 +4,7 @@ import android.content.ClipData
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -197,11 +198,16 @@ fun ConverterScreen(
             WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
         }
 
-        // 1. Top Category Pill Strip + Searchable Picker Button
+        // 1. Top Category Pill Strip + Searchable Picker + Favorites Strip (tight wrapper prevents 8dp snap on exit)
         val categoryScrollState = rememberScrollState()
         val categoryCarouselViewport = rememberCarouselViewportState()
         val scope = rememberCoroutineScope()
+        var renderedFavorites by remember { mutableStateOf(state.favoritePairs) }
+        if (state.favoritePairs.isNotEmpty()) {
+            renderedFavorites = state.favoritePairs
+        }
 
+        Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -350,32 +356,29 @@ fun ConverterScreen(
             }
         }
 
-        // 1B. Favorite Conversion Pairs quick-access strip
+        // 1B. Favorite Conversion Pairs quick-access strip (owns its top padding so exit shrinks smoothly to 0px)
         AnimatedVisibility(
             visible = state.favoritePairs.isNotEmpty(),
             enter = expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top,
             ) + fadeIn(tween(180)),
             exit = shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top,
             ) + fadeOut(tween(140)),
         ) {
             val favScrollState = rememberScrollState()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = 8.dp)
                     .clip(PillShape)
                     .horizontalScroll(favScrollState),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                state.favoritePairs.forEach { pair ->
+                renderedFavorites.forEach { pair ->
                     val isActive = pair.category == state.category &&
                         pair.fromUnitId == state.fromUnitId &&
                         pair.toUnitId == state.toUnitId
@@ -439,6 +442,7 @@ fun ConverterScreen(
                     }
                 }
             }
+        }
         }
 
         // 2. Dual Conversion Cards (From & To) with Overlapping 180° Rotating Swap Button

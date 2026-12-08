@@ -2451,8 +2451,8 @@ fun SettingsBottomSheet(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(13.dp))
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -2460,7 +2460,12 @@ fun SettingsBottomSheet(
                                     painter = painterResource(id = R.drawable.ic_launcher_monochrome),
                                     contentDescription = stringResource(R.string.app_name),
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .graphicsLayer {
+                                            scaleX = 1.68f
+                                            scaleY = 1.68f
+                                        },
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -3806,171 +3811,227 @@ fun SavedVariablesBottomSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                FilledTonalIconButton(
-                    onClick = {
-                        if (prefs.hapticsEnabled) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        if (showComposer) {
-                            showComposer = false
-                            composerError = null
-                        } else {
-                            composerIsFunction = false
-                            composerName = ""
-                            composerBody = ""
-                            composerError = null
-                            showComposer = true
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = GeekulatorIcons.Add,
-                        contentDescription = stringResource(R.string.variables_create_action),
-                        modifier = Modifier.graphicsLayer { rotationZ = addButtonRotation },
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = showComposer,
-                enter = expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ) + fadeIn(tween(180)),
-                exit = shrinkVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                ) + fadeOut(tween(140)),
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+            // Tightly group Header + Composer so AnimatedVisibility owns its own top padding
+            // and collapses smoothly to 0px without end-of-animation gap snapping or partial sheet jumps.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    FilledTonalIconButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            if (showComposer) {
+                                showComposer = false
+                                composerError = null
+                            } else {
+                                composerIsFunction = false
+                                composerName = ""
+                                composerBody = ""
+                                composerError = null
+                                showComposer = true
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.Add,
+                            contentDescription = stringResource(R.string.variables_create_action),
+                            modifier = Modifier.graphicsLayer { rotationZ = addButtonRotation },
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = showComposer,
+                    enter = expandVertically(
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        expandFrom = Alignment.Top,
+                    ) + fadeIn(tween(180)),
+                    exit = shrinkVertically(
+                        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        shrinkTowards = Alignment.Top,
+                    ) + fadeOut(tween(140)),
+                ) {
+                    val bounce = prefs.motionBounceMode
+                    val varInteraction = remember { MutableInteractionSource() }
+                    val varPressed by varInteraction.collectIsPressedAsState()
+                    val fnInteraction = remember { MutableInteractionSource() }
+                    val fnPressed by fnInteraction.collectIsPressedAsState()
+                    val saveInteraction = remember { MutableInteractionSource() }
+                    val savePressed by saveInteraction.collectIsPressedAsState()
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(top = 10.dp),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = !composerIsFunction,
-                                onClick = {
-                                    composerIsFunction = false
-                                    composerError = null
-                                },
-                                label = { Text(stringResource(R.string.variables_type_variable)) },
-                                shape = PillShape,
-                            )
-                            FilterChip(
-                                selected = composerIsFunction,
-                                onClick = {
-                                    composerIsFunction = true
-                                    composerError = null
-                                },
-                                label = { Text(stringResource(R.string.variables_type_function)) },
-                                shape = PillShape,
-                            )
-                        }
-                        OutlinedTextField(
-                            value = composerName,
-                            onValueChange = {
-                                composerName = it
-                                composerError = null
-                            },
-                            label = {
-                                Text(
-                                    text = if (composerIsFunction) {
-                                        stringResource(R.string.variables_function_name_hint)
-                                    } else {
-                                        stringResource(R.string.variables_name_hint)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = !composerIsFunction,
+                                    onClick = {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        composerIsFunction = false
+                                        composerError = null
                                     },
+                                    interactionSource = varInteraction,
+                                    label = { Text(stringResource(R.string.variables_type_variable)) },
+                                    shape = PillShape,
+                                    modifier = Modifier.expressivePressScale(
+                                        isPressed = varPressed,
+                                        pressedScale = bounce.pressedScale,
+                                        dampingRatio = bounce.dampingRatio,
+                                        stiffness = bounce.stiffness,
+                                    ),
                                 )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = composerBody,
-                            onValueChange = {
-                                composerBody = it
-                                composerError = null
-                            },
-                            label = {
-                                Text(
-                                    text = if (composerIsFunction) {
-                                        stringResource(R.string.variables_function_body_hint)
-                                    } else {
-                                        stringResource(R.string.variables_value_hint)
+                                FilterChip(
+                                    selected = composerIsFunction,
+                                    onClick = {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        composerIsFunction = true
+                                        composerError = null
                                     },
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        AnimatedVisibility(visible = composerError != null) {
-                            val err = composerError
-                            if (err != null) {
-                                Text(
-                                    text = if (err.formatArgs.isEmpty()) {
-                                        stringResource(err.messageRes)
-                                    } else {
-                                        stringResource(err.messageRes, *err.formatArgs.toTypedArray())
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    interactionSource = fnInteraction,
+                                    label = { Text(stringResource(R.string.variables_type_function)) },
+                                    shape = PillShape,
+                                    modifier = Modifier.expressivePressScale(
+                                        isPressed = fnPressed,
+                                        pressedScale = bounce.pressedScale,
+                                        dampingRatio = bounce.dampingRatio,
+                                        stiffness = bounce.stiffness,
+                                    ),
                                 )
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            FilledTonalButton(
-                                enabled = composerName.isNotBlank() && composerBody.isNotBlank(),
-                                onClick = {
-                                    val lhs = composerName.trim()
-                                    val rhs = composerBody.trim()
-                                    val formattedLhs = if (composerIsFunction && !lhs.contains("(")) {
-                                        "$lhs(x)"
-                                    } else {
-                                        lhs
-                                    }
-                                    val definition = "$formattedLhs := $rhs"
-                                    onDefineSymbol(definition) { err ->
-                                        if (err == null) {
-                                            if (prefs.hapticsEnabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
-                                            showComposer = false
-                                            composerName = ""
-                                            composerBody = ""
-                                            composerError = null
-                                        } else {
-                                            composerError = err
-                                        }
+                            OutlinedTextField(
+                                value = composerName,
+                                onValueChange = {
+                                    composerName = it
+                                    composerError = null
+                                },
+                                placeholder = {
+                                    AnimatedContent(
+                                        targetState = composerIsFunction,
+                                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                                        label = "fx_composer_name_hint",
+                                    ) { isFn ->
+                                        Text(
+                                            text = if (isFn) {
+                                                stringResource(R.string.variables_function_name_hint)
+                                            } else {
+                                                stringResource(R.string.variables_name_hint)
+                                            },
+                                        )
                                     }
                                 },
-                                shape = PillShape,
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = composerBody,
+                                onValueChange = {
+                                    composerBody = it
+                                    composerError = null
+                                },
+                                placeholder = {
+                                    AnimatedContent(
+                                        targetState = composerIsFunction,
+                                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                                        label = "fx_composer_body_hint",
+                                    ) { isFn ->
+                                        Text(
+                                            text = if (isFn) {
+                                                stringResource(R.string.variables_function_body_hint)
+                                            } else {
+                                                stringResource(R.string.variables_value_hint)
+                                            },
+                                        )
+                                    }
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            AnimatedVisibility(
+                                visible = composerError != null,
+                                enter = expandVertically(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
+                                exit = shrinkVertically(tween(160, easing = FastOutSlowInEasing)) + fadeOut(tween(120)),
                             ) {
-                                Text(text = stringResource(R.string.variables_save_action))
+                                val err = composerError
+                                if (err != null) {
+                                    Text(
+                                        text = if (err.formatArgs.isEmpty()) {
+                                            stringResource(err.messageRes)
+                                        } else {
+                                            stringResource(err.messageRes, *err.formatArgs.toTypedArray())
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                FilledTonalButton(
+                                    enabled = composerName.isNotBlank() && composerBody.isNotBlank(),
+                                    interactionSource = saveInteraction,
+                                    onClick = {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        val lhs = composerName.trim()
+                                        val rhs = composerBody.trim()
+                                        val formattedLhs = if (composerIsFunction && !lhs.contains("(")) {
+                                            "$lhs(x)"
+                                        } else {
+                                            lhs
+                                        }
+                                        val definition = "$formattedLhs := $rhs"
+                                        onDefineSymbol(definition) { err ->
+                                            if (err == null) {
+                                                if (prefs.hapticsEnabled) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                }
+                                                showComposer = false
+                                                composerName = ""
+                                                composerBody = ""
+                                                composerError = null
+                                            } else {
+                                                composerError = err
+                                            }
+                                        }
+                                    },
+                                    shape = PillShape,
+                                    modifier = Modifier.expressivePressScale(
+                                        isPressed = savePressed,
+                                        pressedScale = bounce.pressedScale,
+                                        dampingRatio = bounce.dampingRatio,
+                                        stiffness = bounce.stiffness,
+                                    ),
+                                ) {
+                                    Text(text = stringResource(R.string.variables_save_action))
+                                }
                             }
                         }
                     }
