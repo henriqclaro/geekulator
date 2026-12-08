@@ -133,15 +133,15 @@ class GraphingHelpersTest {
     @Test
     fun pickNextDefaultFunction_avoidsDuplicatesIgnoringSpacesAndCase() {
         val first = pickNextDefaultFunction(listOf("sin(x)", "0.25*x^2 - 1"))
-        assertEquals("(pi/2, 1)", first)
+        assertEquals("(pi/2; 1)", first)
 
-        val second = pickNextDefaultFunction(listOf("sin(x)", "(PI/2, 1)"))
+        val second = pickNextDefaultFunction(listOf("sin(x)", "(PI/2; 1)"))
         assertEquals("cos(x)", second)
 
-        val third = pickNextDefaultFunction(listOf("sin(x)", "(pi/2, 1)", "COS( x )"))
+        val third = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "COS( x )"))
         assertEquals("0.25*x^2 - 1", third)
 
-        val fourth = pickNextDefaultFunction(listOf("sin(x)", "(pi/2, 1)", "cos(x)", "0.25*x^2-1"))
+        val fourth = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "cos(x)", "0.25*x^2-1"))
         assertEquals("x^3/8 - x", fourth)
     }
 }

@@ -90,7 +90,7 @@ data class GraphTraceSample(
 )
 
 private val defaultGraphFunctionCandidates = listOf(
-    "(pi/2, 1)",
+    "(pi/2; 1)",
     "cos(x)",
     "0.25*x^2 - 1",
     "x^3/8 - x",

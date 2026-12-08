@@ -119,6 +119,12 @@ class FeaturePackPolishTest {
         assertNull(parseGraphPointSyntax("(2, )"))
         assertNull(parseGraphPointSyntax(""))
 
+        // Semicolon point syntax works unambiguously in both DOT_DECIMAL and COMMA_DECIMAL modes
+        assertEquals("pi/2" to "1", parseGraphPointSyntax("(pi/2; 1)", useCommaDecimal = false))
+        assertEquals("pi/2" to "1", parseGraphPointSyntax("(pi/2; 1)", useCommaDecimal = true))
+        assertEquals("0,5" to "-1,25", parseGraphPointSyntax("(0,5;-1,25)", useCommaDecimal = true))
+        assertEquals("0.5" to "-1.25", parseGraphPointSyntax("(0.5;-1.25)", useCommaDecimal = false))
+
         // Comma-decimal compatibility
         assertNull(parseGraphPointSyntax("(0,25)", useCommaDecimal = true))
         assertEquals("1,5" to "2,5", parseGraphPointSyntax("(1,5; 2,5)", useCommaDecimal = true))

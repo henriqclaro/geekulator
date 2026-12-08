@@ -42,7 +42,7 @@ data class PlottedPointItem(
 )
 
 data class GraphingUiState(
-    val functions: List<String> = listOf("sin(x)", "(pi/2, 1)"),
+    val functions: List<String> = listOf("sin(x)", "(pi/2; 1)"),
     val viewport: Viewport2D = Viewport2D(),
     val batch: PlotBatchResult? = null,
     val curveRowMapping: List<Int> = emptyList(),

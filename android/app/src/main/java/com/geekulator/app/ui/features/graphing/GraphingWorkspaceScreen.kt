@@ -1240,7 +1240,8 @@ fun GraphingWorkspaceScreen(
                                             .formatForDisplay(formatAxisTick(pt.x, xStep * 0.1), numStyle)
                                         val yLbl = com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
                                             .formatForDisplay(formatAxisTick(pt.y, yStep * 0.1), numStyle)
-                                        val coordText = "($xLbl, $yLbl)"
+                                        val coordSep = if (numStyle == NumberFormatStyle.COMMA_DECIMAL) "; " else ", "
+                                        val coordText = "($xLbl$coordSep$yLbl)"
                                         val tw = tickPaint.measureText(coordText)
                                         val lx = (sx + 10.dp.toPx()).coerceIn(6.dp.toPx(), w - tw - 6.dp.toPx())
                                         val ly = (sy - 8.dp.toPx()).coerceIn(tickPaint.textSize + 6.dp.toPx(), h - 8.dp.toPx())
@@ -1665,11 +1666,11 @@ fun GraphingWorkspaceScreen(
                                 )
                             }
 
-                            // Same compact math keypad used in calculus composers, with comma decimal/separator support
+                            // Same compact math keypad used in calculus composers, with ';' for points (x; y) in both decimal modes
                             IntegralCompactKeypad(
                                 variable = "x",
                                 useCommaDecimal = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL,
-                                replaceSqrtWithCommaWhenDotDecimal = true,
+                                replaceSqrtWithSemicolon = true,
                                 emitCommaDecimalToken = true,
                                 onToken = { token ->
                                     val (clean, _) = unpackCursorTemplate(token)
