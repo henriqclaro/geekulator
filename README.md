@@ -18,7 +18,7 @@
 [![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)](#material-3-expressive)
 [![UniFFI](https://img.shields.io/badge/Bridge-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)](https://mozilla.github.io/uniffi-rs/)
 [![Offline](https://img.shields.io/badge/Mode-100%25%20Offline-006A66?style=for-the-badge)](#architecture)
-[![Version](https://img.shields.io/badge/Version-1.8.2-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
+[![Version](https://img.shields.io/badge/Version-1.9.0-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
 
 </div>
 
@@ -54,10 +54,10 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | Workspace | Core Capabilities |
 | :--- | :--- |
 | **Expression** | Arbitrary-precision scientific, complex, symbolic CAS, calculus, unit-aware, and logical/identity evaluation with a `5×5` invariant-core keypad and interactive history drawer. |
-| **Graphing 2D** | Multi-function adaptive 2D plotting with pan/pinch & double-tap zoom, numeric & `π`-multiple axis tick labels, long-press **Trace** mode with magnetic snap, per-curve visibility/color/dash styling, interactive **Viewport & Presets** sheet (`Standard`, `Trig`, `1:1 Square`, `Auto-fit Y`), asymptote handling, root/extrema/intersection detection, and direct `Plot 2D` transfer from symbolic results. |
-| **Matrix** | Tabular matrix editor supporting determinant (`det`), inverse (`inv`), transpose, trace, `rank`, reduced row echelon form (`rref`), eigenvalues, and arbitrary-precision arithmetic. |
-| **Statistics** | Editable X/Y dataset table with 1D/2D paste import, formatted summary copy, descriptive statistics, multi-model regressions (linear, polynomial, exponential, log, power with R²), and probability distributions. |
-| **Unit Converter** | Bidirectional 1-to-1 conversion and simultaneous all-units comparison across **16 physical and digital categories** (SI/IEC storage, data rates, affine temperatures, reciprocal fuel economy, and more) with unit-aware search. |
+| **Graphing 2D** | Multi-function & Desmos-style point `(x; y)` adaptive 2D plotting with pan/pinch & double-tap zoom, numeric & `π`-multiple axis ticks, long-press **Trace** mode with magnetic snap, per-curve visibility/color/dash styling, dashed **`f'(x)` derivative overlay**, high-res **PNG export/share**, interactive **Viewport & Presets** sheet, asymptote handling, root/extrema/intersection detection, and direct `Plot 2D` transfer from symbolic results and regressions. |
+| **Matrix** | Tabular matrix editor (`A`, `B`, `C`) with quick-fill shortcuts (`I`, `0`, `A ↔ B`, reuse result matrix), determinant (`det`), inverse (`inv`), transpose, trace, `rank`, reduced row echelon form (`rref`), `Ax = b` solver, eigenvalues, and arbitrary-precision arithmetic. |
+| **Statistics** | Editable X/Y dataset table with 1D/2D paste import, formatted summary copy, descriptive statistics, multi-model regressions (linear, polynomial, exponential, log, power with R² and one-tap **Plot in 2D Graphing**), and probability distributions. |
+| **Unit Converter** | Bidirectional 1-to-1 conversion, persisted **favorite pairs** quick-access strip, and simultaneous all-units comparison across **16 physical and digital categories** (SI/IEC storage, data rates, affine temperatures, reciprocal fuel economy, and more) with unit-aware search. |
 | **Formulas** | Searchable Physics & Mathematics library featuring **native 2D mathematical rendering** (fractions, roots, powers, subscripts), **interactive symbolic variable isolation**, a canonical **Standard** equation mode, ASCII/LaTeX copy buttons, localized contextual search tags, persisted **favorites**, and a **recent formulas** strip. |
 
 ---
@@ -84,7 +84,7 @@ Geekulator organizes its capabilities into six focused workspaces accessible thr
 | **`Log` (Logic)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Three-Way Input Parity:** tap primary glyphs, swipe up for secondary glyphs, or long-press for Gboard-style drag-to-select variant popups; dedicated visual composers for integrals, derivatives, and series; searchable `...` symbol catalog with runnable examples.
-- **Display & History Quality of Life:** Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons, a one-tap **Send Result to Input (`↑`)** button (preserving active dropdown transformations and symbolic outputs), long-press paste, automatic consecutive-duplicate history filtering, and a pull-down interactive History drawer supporting **pin-to-top** (preserved when clearing history), **swipe-left to delete**, **swipe-right to insert result**, and **tap to reuse expression or insert result**.
+- **Display & History Quality of Life:** ghost auto-closing parentheses, Undo/Redo stack (recovering even an accidental `C`), optional symbolic Undo/Redo and Copy/Paste buttons, a one-tap **Send Result to Input (`↑`)** button, inline variable/function creation & editing in the `fx` drawer, searchable History drawer with **pin-to-top**, **swipe-left to delete**, **swipe-right to insert result**, and full 24-prefix **SI unit prefix selector** in the symbol catalog.
 
 <details>
 <summary><strong>Natural Inline Syntax Examples</strong></summary>
@@ -115,9 +115,9 @@ nCr(10; 3)
 
 ### Customization, Localization & Portability
 - **5 Languages:** English, Português (Brasil), Español, Français, and Deutsch — switching live without Activity recreation flicker.
-- **Session Backup (JSON):** export and import variables, saved functions, angle mode, and pinned calculation history locally via Android's Storage Access Framework.
-- **Configurable Workspace:** reorder or toggle keypad modes and navigation tabs, toggle **Keep Screen On** (`FLAG_KEEP_SCREEN_ON`) for study or lab sessions, and configure decimal separators, multiplication sign (`×` vs `*`), and percentage behavior (`Relative` vs `Literal`).
-- **In-App GitHub Updater & Adaptive Icon:** minimalist `2×2` adaptive launcher icon with native **Material You** monochrome theming (and Classic Cobalt Blue fallback), plus an **About & Updates** section in Settings with direct GitHub link and automatic GitHub Releases update checker (verified APK caching that resumes seamlessly after install-permission prompts, with automatic post-install APK cleanup).
+- **Session Backup (JSON):** export and import variables, saved functions, angle mode, pinned calculation history, and optionally **appearance & layout preferences** locally via Android's Storage Access Framework.
+- **Custom Fonts & Configurable Workspace:** import your own `.ttf`, `.otf`, `.ttc`, or `.otc` font files (with Android fallback), reorder or toggle keypad modes and navigation tabs, toggle **Keep Screen On**, and configure decimal separators, multiplication sign (`×` vs `*`), and percentage behavior (`Relative` vs `Literal`).
+- **In-App GitHub Updater, Splash Screen & Adaptive Icon:** native Android 12+ Splash Screen and minimalist `2×2` adaptive icon with **Material You** monochrome theming, plus automatic startup update notifications displaying release highlights (with *Later* and *Skip this version* options) and verified APK caching in Settings.
 
 ---
 

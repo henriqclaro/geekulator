@@ -18,7 +18,7 @@
 [![Material 3 Expressive](https://img.shields.io/badge/Material%203-Expressive-1967D2?style=for-the-badge&logo=materialdesign&logoColor=FFFFFF)](#material-3-expressive)
 [![UniFFI](https://img.shields.io/badge/Ponte-Mozilla%20UniFFI-3B5BDB?style=for-the-badge)](https://mozilla.github.io/uniffi-rs/)
 [![Offline](https://img.shields.io/badge/Modo-100%25%20Offline-006A66?style=for-the-badge)](#arquitetura)
-[![Versão](https://img.shields.io/badge/Versão-1.8.2-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
+[![Versão](https://img.shields.io/badge/Versão-1.9.0-4F378B?style=for-the-badge)](https://github.com/henriqclaro/geekulator/releases/latest)
 
 </div>
 
@@ -54,10 +54,10 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | Aba | Principais Recursos |
 | :--- | :--- |
 | **Expressões** | Avaliação científica, complexa, simbólica (CAS), cálculo, unidades inline e validação lógica/identidades em precisão arbitrária, com teclado contextual `5×5` e histórico interativo. |
-| **Gráficos 2D** | Plotagem adaptativa de múltiplas funções com pan/pinch e zoom por duplo toque, rótulos numéricos e em múltiplos de `π` nos eixos, modo **Trace** por toque longo com snap magnético, visibilidade/cor/estilo de traço por curva, painel de **Intervalo e Predefinições** (`Padrão`, `Trig`, `1:1`, `Auto-ajustar Y`), detecção de assíntotas, raízes, extremos e interseções, e envio direto (`Plot 2D`) de resultados simbólicos. |
-| **Matrizes** | Editor tabular para determinante (`det`), inversa (`inv`), transposta, traço, posto (`rank`), forma escalonada reduzida (`rref`), autovalores e aritmética matricial em precisão arbitrária. |
-| **Estatística** | Tabela X/Y editável com importação rápida 1D/2D por colagem, cópia do resumo formatado, estatísticas descritivas, regressões (linear, polinomial, exponencial, logarítmica e potência com R²) e distribuições de probabilidade. |
-| **Conversor** | Conversão bidirecional 1-para-1 e comparação simultânea de todas as unidades em **16 categorias** físicas e digitais (armazenamento SI/IEC, taxas de dados, temperatura afim, consumo recíproco, etc.) com busca por unidade. |
+| **Gráficos 2D** | Plotagem adaptativa de múltiplas funções e **pontos `(x; y)`** estilo Desmos com pan/pinch e zoom por duplo toque, rótulos numéricos e em múltiplos de `π`, modo **Trace** por toque longo com snap magnético, visibilidade/cor/estilo por curva, **overlay tracejado da derivada `f'(x)`**, **exportação/compartilhamento em PNG**, painel de **Intervalo e Predefinições**, detecção de assíntotas/raízes/extremos/interseções e envio direto (`Plot 2D`) de resultados simbólicos e regressões. |
+| **Matrizes** | Editor tabular (`A`, `B`, `C`) com atalhos rápidos (`I`, `0`, `A ↔ B`, reaproveitar resultado), determinante (`det`), inversa (`inv`), transposta, traço, posto (`rank`), forma escalonada reduzida (`rref`), resolução `Ax = b`, autovalores e aritmética matricial em precisão arbitrária. |
+| **Estatística** | Tabela X/Y editável com importação rápida 1D/2D por colagem, cópia do resumo formatado, estatísticas descritivas, regressões (linear, polinomial, exponencial, logarítmica e potência com R² e botão **Plotar em Gráficos 2D**) e distribuições de probabilidade. |
+| **Conversor** | Conversão bidirecional 1-para-1, faixa rápida de **pares favoritos** persistidos e comparação simultânea de todas as unidades em **16 categorias** físicas e digitais (armazenamento SI/IEC, taxas de dados, temperatura afim, consumo recíproco, etc.) com busca por unidade. |
 | **Fórmulas** | Biblioteca pesquisável de Física e Matemática com **renderização matemática 2D nativa** (frações, radicais, potências, subscritos), **isolamento simbólico interativo**, modo **Padrão** para equações canônicas, cópia em ASCII/LaTeX, busca por tags contextuais nos 5 idiomas, **favoritos** e faixa de **recentes**. |
 
 ---
@@ -84,7 +84,7 @@ O Geekulator organiza suas ferramentas em seis abas dedicadas, acessíveis por u
 | **`Log` (Lógico)** | `==` (`≠`), `and` (`or`), `x` (`y`), `if` (`not`) | `and`, `or`, `xor`, `not`, `if`, `==` |
 
 - **Paridade de Entrada em Três Vias:** toque simples nos glifos principais, deslize para cima nos atalhos secundários ou toque longo para popups estilo Gboard com seleção por arraste; compositores visuais dedicados para integrais, derivadas e séries; catálogo pesquisável (`...`) com exemplos executáveis.
-- **Visor e Histórico Interativo:** pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar, botão rápido **Enviar resultado para o input (`↑`)** (respeitando transformações do dropdown e expressões simbólicas), colagem por clique longo, prevenção automática de duplicatas consecutivas e gaveta de histórico com **fixação no topo** (preservada ao limpar o histórico), **deslize para a esquerda para remover**, **deslize para a direita para inserir o resultado** e **toque para escolher entre reutilizar a expressão ou inserir o resultado**.
+- **Visor e Histórico Interativo:** parênteses fantasma com fechamento automático, pilha de Desfazer/Refazer (recuperando até um `C` acidental), botões simbólicos opcionais de Desfazer/Refazer e Copiar/Colar, botão rápido **Enviar resultado para o input (`↑`)**, criação e edição direta de variáveis/funções no drawer `fx`, busca rápida na gaveta de histórico (com fixação no topo, deslize para remover/inserir) e **seletor completo de 24 prefixos SI** no catálogo de unidades.
 
 <details>
 <summary><strong>Exemplos de Sintaxe Natural em Linha</strong></summary>
@@ -115,9 +115,9 @@ nCr(10; 3)
 
 ### Personalização, Idiomas e Portabilidade
 - **5 Idiomas:** Português (Brasil), Inglês, Espanhol, Francês e Alemão — com troca instantânea sem recriação brusca da janela.
-- **Backup da Sessão (JSON):** exportação e importação local de variáveis, funções salvas, modo angular e histórico com itens fixados via Storage Access Framework.
-- **Espaço Configurável:** reordene ou ative/desative modos do teclado e abas de navegação, ative **Manter tela ligada** (`FLAG_KEEP_SCREEN_ON`) para estudos ou laboratório e ajuste separador decimal, sinal de multiplicação (`×` vs `*`) e comportamento da porcentagem (`Relativa` vs `Literal`).
-- **Atualizador via GitHub e Ícone Adaptativo:** ícone adaptativo minimalista `2×2` com suporte nativo ao tema monocromático **Material You** (e fallback em Azul Cobalto Clássico), além da seção **Sobre e Atualizações** nas Configurações com link direto para o GitHub e verificador/instalador automático de releases (com cache verificado que evita download duplicado ao conceder permissão e limpeza automática do APK após a instalação).
+- **Backup da Sessão (JSON):** exportação e importação local de variáveis, funções salvas, modo angular, histórico com itens fixados e, opcionalmente, **preferências de aparência e layout** via Storage Access Framework.
+- **Fontes Personalizadas e Espaço Configurável:** importe arquivos de fonte `.ttf`, `.otf`, `.ttc` ou `.otc` (com fallback do Android), reordene ou ative/desative modos do teclado e abas de navegação, ative **Manter tela ligada** e ajuste separador decimal, sinal de multiplicação (`×` vs `*`) e comportamento da porcentagem (`Relativa` vs `Literal`).
+- **Atualizador via GitHub, Splash Screen e Ícone Adaptativo:** Splash Screen nativa Android 12+ e ícone adaptativo minimalista `2×2` com tema monocromático **Material You**, além de aviso automático de nova versão na abertura com destaques do changelog (opções *Mais tarde* e *Pular esta versão*) e cache verificado do APK nas Configurações.
 
 ---
 
