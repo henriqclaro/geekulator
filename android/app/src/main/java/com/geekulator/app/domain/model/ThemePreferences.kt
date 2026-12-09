@@ -173,6 +173,7 @@ data class UserThemePreferences(
     val showCopyPasteButtons: Boolean = false,
     val showFormulaLatexCopyButton: Boolean = false,
     val prefillGraphExamples: Boolean = true,
+    val adaptAppIconToTheme: Boolean = true,
     val useLatexFontForFormulas: Boolean = false,
     val fontFamily: AppFontFamily = AppFontFamily.INTER,
     val customFontPath: String? = null,

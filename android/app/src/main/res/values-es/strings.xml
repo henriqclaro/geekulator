@@ -1103,4 +1103,6 @@
     <string name="graph_point_prefix">P%1$d</string>
     <string name="settings_prefill_graph_examples_title">Rellenar ejemplos en gráficos</string>
     <string name="settings_prefill_graph_examples_subtitle">Insertar funciones o puntos de ejemplo al añadir en Gráficos 2D</string>
+    <string name="settings_adapt_app_icon_title">Adaptar icono al tema</string>
+    <string name="settings_adapt_app_icon_subtitle">Ajusta el icono si los Iconos temáticos están desactivados (se aplica al salir)</string>
 </resources>

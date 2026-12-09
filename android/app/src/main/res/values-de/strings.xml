@@ -1103,4 +1103,6 @@
     <string name="graph_point_prefix">P%1$d</string>
     <string name="settings_prefill_graph_examples_title">Diagramm-Beispiele vorausfüllen</string>
     <string name="settings_prefill_graph_examples_subtitle">Beispielfunktionen oder -punkte beim Hinzufügen in 2D-Graph einfügen</string>
+    <string name="settings_adapt_app_icon_title">App-Symbol an Thema anpassen</string>
+    <string name="settings_adapt_app_icon_subtitle">Passt das Symbol an, wenn Themensymbole aus sind (wird beim Verlassen aktiv)</string>
 </resources>

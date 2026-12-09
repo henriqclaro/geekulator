@@ -2193,6 +2193,13 @@ class CalculatorViewModel(
         }
     }
 
+    fun onSetAdaptAppIconToTheme(enabled: Boolean) {
+        _themePreferences.update { it.copy(adaptAppIconToTheme = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setAdaptAppIconToTheme(enabled)
+        }
+    }
+
     fun onSetUseLatexFontForFormulas(enabled: Boolean) {
         _themePreferences.update { it.copy(useLatexFontForFormulas = enabled) }
         viewModelScope.launch(evalDispatcher) {

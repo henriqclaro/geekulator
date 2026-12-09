@@ -94,6 +94,8 @@ interface ThemePreferencesRepository {
 
     suspend fun setPrefillGraphExamples(enabled: Boolean)
 
+    suspend fun setAdaptAppIconToTheme(enabled: Boolean)
+
     suspend fun setUseLatexFontForFormulas(enabled: Boolean)
 
     suspend fun setDisplayPrecision(config: DisplayPrecisionConfig)
@@ -130,6 +132,7 @@ interface ThemePreferencesRepository {
         setShowCopyPasteButtons(prefs.showCopyPasteButtons)
         setShowFormulaLatexCopyButton(prefs.showFormulaLatexCopyButton)
         setPrefillGraphExamples(prefs.prefillGraphExamples)
+        setAdaptAppIconToTheme(prefs.adaptAppIconToTheme)
         setUseLatexFontForFormulas(prefs.useLatexFontForFormulas)
         if (prefs.fontFamily != AppFontFamily.CUSTOM) {
             setFontFamily(prefs.fontFamily)
@@ -238,6 +241,7 @@ class DataStoreThemePreferencesRepository(
                 val showCopyPasteButtons = prefs[KEY_SHOW_COPY_PASTE] ?: false
                 val showFormulaLatexCopyButton = prefs[KEY_SHOW_FORMULA_LATEX_COPY] ?: false
                 val prefillGraphExamples = prefs[KEY_PREFILL_GRAPH_EXAMPLES] ?: true
+                val adaptAppIconToTheme = prefs[KEY_ADAPT_APP_ICON] ?: true
                 val useLatexFontForFormulas = prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] ?: false
                 val displayPrecision = DisplayPrecisionConfig.fromStorageString(
                     prefs[KEY_DISPLAY_PRECISION],
@@ -296,6 +300,7 @@ class DataStoreThemePreferencesRepository(
                     showCopyPasteButtons = showCopyPasteButtons,
                     showFormulaLatexCopyButton = showFormulaLatexCopyButton,
                     prefillGraphExamples = prefillGraphExamples,
+                    adaptAppIconToTheme = adaptAppIconToTheme,
                     useLatexFontForFormulas = useLatexFontForFormulas,
                 )
             }
@@ -427,6 +432,10 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_PREFILL_GRAPH_EXAMPLES] = enabled }
     }
 
+    override suspend fun setAdaptAppIconToTheme(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_ADAPT_APP_ICON] = enabled }
+    }
+
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] = enabled }
     }
@@ -490,6 +499,7 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_COPY_PASTE = booleanPreferencesKey("show_copy_paste_buttons")
         val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
         val KEY_PREFILL_GRAPH_EXAMPLES = booleanPreferencesKey("prefill_graph_examples")
+        val KEY_ADAPT_APP_ICON = booleanPreferencesKey("adapt_app_icon_to_theme")
         val KEY_USE_LATEX_FONT_FOR_FORMULAS = booleanPreferencesKey("use_latex_font_for_formulas")
         val KEY_PALETTE_STYLE = stringPreferencesKey("palette_style")
         val KEY_CUSTOM_SEED_HUE = floatPreferencesKey("custom_seed_hue")
@@ -632,6 +642,10 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setPrefillGraphExamples(enabled: Boolean) {
         state.update { it.copy(prefillGraphExamples = enabled) }
+    }
+
+    override suspend fun setAdaptAppIconToTheme(enabled: Boolean) {
+        state.update { it.copy(adaptAppIconToTheme = enabled) }
     }
 
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {

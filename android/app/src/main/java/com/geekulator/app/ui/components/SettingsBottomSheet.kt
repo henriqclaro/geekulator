@@ -180,6 +180,7 @@ fun SettingsBottomSheet(
     onToggleShowCopyPasteButtons: (Boolean) -> Unit = {},
     onToggleShowFormulaLatexCopyButton: (Boolean) -> Unit = {},
     onTogglePrefillGraphExamples: (Boolean) -> Unit = {},
+    onToggleAdaptAppIconToTheme: (Boolean) -> Unit = {},
     onToggleUseLatexFontForFormulas: (Boolean) -> Unit = {},
     onSelectPaletteStyle: (PaletteStyle) -> Unit = {},
     onChangeCustomSeedColor: (Float, Float) -> Unit = { _, _ -> },
@@ -420,12 +421,12 @@ fun SettingsBottomSheet(
                     customSeedHue = localCustomHue,
                     customSeedChroma = localCustomChroma,
                 ),
-                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 8),
+                shape = ExpressiveShapeDefaults.byIndex(index = 0, size = 9),
             )
 
             // Card 1 of 8 in Appearance & Typography: Retractable Theme Studio
             Surface(
-                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 8),
+                shape = ExpressiveShapeDefaults.byIndex(index = 1, size = 9),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -967,7 +968,7 @@ fun SettingsBottomSheet(
 
                 // Card 2 of 8 in Appearance & Typography: Key Color Layout
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 9),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1015,7 +1016,7 @@ fun SettingsBottomSheet(
 
                 // Card 3 of 8 in Appearance & Typography: Key Corner Roundness Slider
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 3, size = 9),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -1053,7 +1054,7 @@ fun SettingsBottomSheet(
                     title = bordersTitle,
                     subtitle = bordersSubtitle,
                     checked = themePreferences.showKeyBorders,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 4, size = 9),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1067,7 +1068,7 @@ fun SettingsBottomSheet(
                     title = stringResource(R.string.settings_neighbor_ripple_title),
                     subtitle = stringResource(R.string.settings_neighbor_ripple_subtitle),
                     checked = themePreferences.neighborRippleEnabled,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 5, size = 9),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1102,7 +1103,7 @@ fun SettingsBottomSheet(
                     ?: stringResource(R.string.settings_font_inter)
 
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 6, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 6, size = 9),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1321,12 +1322,25 @@ fun SettingsBottomSheet(
                     ),
                     checked = isGlobalLatexFont || themePreferences.useLatexFontForFormulas,
                     enabled = !isGlobalLatexFont,
-                    shape = ExpressiveShapeDefaults.byIndex(index = 7, size = 8),
+                    shape = ExpressiveShapeDefaults.byIndex(index = 7, size = 9),
                     onCheckedChange = { enabled ->
                         if (themePreferences.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onToggleUseLatexFontForFormulas(enabled)
+                    },
+                )
+                // Card 8 of 9 in Appearance & Typography: Adapt launcher icon to selected theme
+                ExpressivePreferenceSwitchCard(
+                    title = stringResource(R.string.settings_adapt_app_icon_title),
+                    subtitle = stringResource(R.string.settings_adapt_app_icon_subtitle),
+                    checked = themePreferences.adaptAppIconToTheme,
+                    shape = ExpressiveShapeDefaults.byIndex(index = 8, size = 9),
+                    onCheckedChange = { enabled ->
+                        if (themePreferences.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onToggleAdaptAppIconToTheme(enabled)
                     },
                 )
             }

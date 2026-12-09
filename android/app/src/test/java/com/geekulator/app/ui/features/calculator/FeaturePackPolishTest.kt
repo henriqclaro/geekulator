@@ -8,6 +8,7 @@ import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.FavoriteConversionPair
 import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.NumberFormatStyle
+import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.ThemeAppearanceMode
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UnitCategory
@@ -16,6 +17,8 @@ import com.geekulator.app.ui.components.computeMissingClosingParens
 import com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust
 import com.geekulator.app.ui.features.graphing.parseGraphPointSyntax
 import com.geekulator.app.ui.features.statistics.extractPlottableRegressionExpr
+import com.geekulator.app.ui.theme.AppIconAlias
+import com.geekulator.app.ui.theme.AppIconManager
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -131,5 +134,81 @@ class FeaturePackPolishTest {
         assertEquals("2" to "3", parseGraphPointSyntax("(2, 3)", useCommaDecimal = true))
         assertEquals("0.25*x^2 - 1.5", normalizeGraphExprForRust("0,25*x^2 - 1,5", useCommaDecimal = true))
         assertEquals("0,25*x^2", normalizeGraphExprForRust("0,25*x^2", useCommaDecimal = false))
+    }
+
+    @Test
+    fun appIconManager_mapsPresetsAndCustomHuesAccurately() {
+        assertEquals(
+            AppIconAlias.DEFAULT,
+            AppIconManager.resolveTargetAlias(
+                UserThemePreferences(
+                    paletteMode = ThemePaletteMode.CARBON_ORANGE,
+                    adaptAppIconToTheme = false,
+                ),
+            ),
+        )
+        assertEquals(
+            AppIconAlias.DYNAMIC,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.DYNAMIC)),
+        )
+        assertEquals(
+            AppIconAlias.DEFAULT,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.CLASSIC_BLUE)),
+        )
+        assertEquals(
+            AppIconAlias.CARBON_ORANGE,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.CARBON_ORANGE)),
+        )
+        assertEquals(
+            AppIconAlias.EMERALD,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.EMERALD)),
+        )
+        assertEquals(
+            AppIconAlias.SUNSET_ORANGE,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.SUNSET_ORANGE)),
+        )
+        assertEquals(
+            AppIconAlias.ROYAL_INDIGO,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.ROYAL_INDIGO)),
+        )
+        assertEquals(
+            AppIconAlias.MONOCHROME,
+            AppIconManager.resolveTargetAlias(
+                UserThemePreferences(
+                    paletteMode = ThemePaletteMode.EMERALD,
+                    paletteStyle = PaletteStyle.MONOCHROME,
+                ),
+            ),
+        )
+        assertEquals(
+            AppIconAlias.HUE_260,
+            AppIconManager.resolveTargetAlias(
+                UserThemePreferences(
+                    paletteMode = ThemePaletteMode.CUSTOM,
+                    customSeedHue = 255f,
+                    customSeedChroma = 0.7f,
+                ),
+            ),
+        )
+        assertEquals(
+            AppIconAlias.HUE_000,
+            AppIconManager.resolveTargetAlias(
+                UserThemePreferences(
+                    paletteMode = ThemePaletteMode.CUSTOM,
+                    customSeedHue = 355f,
+                    customSeedChroma = 0.8f,
+                ),
+            ),
+        )
+        assertEquals(
+            AppIconAlias.MONOCHROME,
+            AppIconManager.resolveTargetAlias(
+                UserThemePreferences(
+                    paletteMode = ThemePaletteMode.CUSTOM,
+                    customSeedHue = 120f,
+                    customSeedChroma = 0.25f,
+                ),
+            ),
+        )
     }
 }

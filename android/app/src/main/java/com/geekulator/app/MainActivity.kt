@@ -105,11 +105,18 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
+            val latestThemePrefs by androidx.compose.runtime.rememberUpdatedState(themePreferences)
+
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         appUpdateViewModel.onInstallPermissionReturned(
                             canInstallPackages = packageManager.canRequestPackageInstalls(),
+                        )
+                    } else if (event == Lifecycle.Event.ON_STOP) {
+                        com.geekulator.app.ui.theme.AppIconManager.applyIfNeeded(
+                            context = applicationContext,
+                            prefs = latestThemePrefs,
                         )
                     }
                 }
@@ -290,6 +297,7 @@ class MainActivity : AppCompatActivity() {
                     onToggleShowCopyPasteButtons = calculatorViewModel::onSetShowCopyPasteButtons,
                     onToggleShowFormulaLatexCopyButton = calculatorViewModel::onSetShowFormulaLatexCopyButton,
                     onTogglePrefillGraphExamples = calculatorViewModel::onSetPrefillGraphExamples,
+                    onToggleAdaptAppIconToTheme = calculatorViewModel::onSetAdaptAppIconToTheme,
                     onToggleUseLatexFontForFormulas = calculatorViewModel::onSetUseLatexFontForFormulas,
                     onSelectPaletteStyle = calculatorViewModel::onSetPaletteStyle,
                     onChangeCustomSeedColor = calculatorViewModel::onSetCustomSeedColor,

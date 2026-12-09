@@ -14,17 +14,55 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Geekulator">
+
         <activity
             android:name=".MainActivity"
             android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:screenOrientation="portrait"
-            tools:ignore="LockedOrientationActivity">
+            tools:ignore="LockedOrientationActivity" />
+
+        <!-- Default / Classic Blue Launcher Alias (enabled by default) -->
+        <activity-alias
+            android:name=".IconDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <!-- Dynamic Material You & Preset Launcher Aliases -->
+        <activity-alias android:name=".IconDynamic" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_dynamic" android:roundIcon="@mipmap/ic_launcher_dynamic" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconMonochrome" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_monochrome" android:roundIcon="@mipmap/ic_launcher_monochrome" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconCarbonOrange" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_carbon_orange" android:roundIcon="@mipmap/ic_launcher_carbon_orange" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconEmerald" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_emerald" android:roundIcon="@mipmap/ic_launcher_emerald" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconSunsetOrange" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_sunset_orange" android:roundIcon="@mipmap/ic_launcher_sunset_orange" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconRoyalIndigo" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_royal_indigo" android:roundIcon="@mipmap/ic_launcher_royal_indigo" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+
+        <!-- 18 Hue-Step Launcher Aliases (every 20°, max error <= 10°) -->
+        <activity-alias android:name=".IconHue000" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_000" android:roundIcon="@mipmap/ic_launcher_hue_000" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue020" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_020" android:roundIcon="@mipmap/ic_launcher_hue_020" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue040" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_040" android:roundIcon="@mipmap/ic_launcher_hue_040" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue060" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_060" android:roundIcon="@mipmap/ic_launcher_hue_060" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue080" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_080" android:roundIcon="@mipmap/ic_launcher_hue_080" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue100" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_100" android:roundIcon="@mipmap/ic_launcher_hue_100" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue120" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_120" android:roundIcon="@mipmap/ic_launcher_hue_120" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue140" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_140" android:roundIcon="@mipmap/ic_launcher_hue_140" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue160" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_160" android:roundIcon="@mipmap/ic_launcher_hue_160" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue180" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_180" android:roundIcon="@mipmap/ic_launcher_hue_180" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue200" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_200" android:roundIcon="@mipmap/ic_launcher_hue_200" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue220" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_220" android:roundIcon="@mipmap/ic_launcher_hue_220" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue240" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_240" android:roundIcon="@mipmap/ic_launcher_hue_240" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue260" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_260" android:roundIcon="@mipmap/ic_launcher_hue_260" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue280" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_280" android:roundIcon="@mipmap/ic_launcher_hue_280" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue300" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_300" android:roundIcon="@mipmap/ic_launcher_hue_300" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue320" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_320" android:roundIcon="@mipmap/ic_launcher_hue_320" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
+        <activity-alias android:name=".IconHue340" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hue_340" android:roundIcon="@mipmap/ic_launcher_hue_340" android:targetActivity=".MainActivity"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
