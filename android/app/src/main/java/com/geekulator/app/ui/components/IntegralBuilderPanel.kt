@@ -757,11 +757,11 @@ internal fun IntegralCompactKeypad(
         bottomRightKey,
     ) {
         listOf(
-            listOf(variable to variable, "(" to "(", ")" to ")", "π" to "π", "C" to "CLR", "BS" to "BS"),
+            listOf(variable to variable, "(" to "(", ")" to ")", bottomRightKey, "C" to "CLR", "BS" to "BS"),
             listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "−" to "-", "^" to "^"),
-            listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, "+" to "+", expVarLabel to "e^("),
-            listOf("1" to "1", "2" to "2", "3" to "3", "sin" to "sin(", "cos" to "cos(", invVarLabel to "1/$variable"),
-            listOf("0" to "0", decGlyph to decToken, sqrtOrSeparatorKey, "MODE" to "MODE", sqVarLabel to "$variable^2", bottomRightKey),
+            listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, "+" to "+", sqVarLabel to "$variable^2"),
+            listOf("1" to "1", "2" to "2", "3" to "3", "sin" to "sin(", "cos" to "cos(", "π" to "π"),
+            listOf("0" to "0", decGlyph to decToken, sqrtOrSeparatorKey, expVarLabel to "e^(", invVarLabel to "1/$variable", "MODE" to "MODE"),
         )
     }
 
@@ -775,11 +775,11 @@ internal fun IntegralCompactKeypad(
         bottomRightKey,
     ) {
         listOf(
-            listOf(altVarLabel to altVarLabel, "(" to "(", ")" to ")", "e" to "e", "C" to "CLR", "BS" to "BS"),
+            listOf(altVarLabel to altVarLabel, "(" to "(", ")" to ")", bottomRightKey, "C" to "CLR", "BS" to "BS"),
             listOf("a" to "a", "b" to "b", "c" to "c", "<" to "<", "≤" to "<=", "√" to "sqrt("),
-            listOf("k" to "k", "m" to "m", "n" to "n", ">" to ">", "≥" to ">=", "ln" to "ln("),
-            listOf("t" to "t", "p" to "p", "q" to "q", "tan" to "tan(", "log" to "log(", "|x|" to "abs("),
-            listOf("=" to "=", decGlyph to decToken, sqrtOrSeparatorKey, "MODE" to "MODE", cubeVarLabel to "$variable^3", bottomRightKey),
+            listOf("k" to "k", "m" to "m", "n" to "n", ">" to ">", "≥" to ">=", cubeVarLabel to "$variable^3"),
+            listOf("t" to "t", "p" to "p", "q" to "q", "tan" to "tan(", "log" to "log(", "e" to "e"),
+            listOf("=" to "=", decGlyph to decToken, sqrtOrSeparatorKey, "ln" to "ln(", "|x|" to "abs(", "MODE" to "MODE"),
         )
     }
 
@@ -801,7 +801,7 @@ internal fun IntegralCompactKeypad(
                     val isUtility = token == "BS" || token == "CLR"
                     val isCatalog = token == "CATALOG"
                     val isModeToggle = token == "MODE"
-                    val isAccent = label == variable || label == altVarLabel || label == "π" || label == "e"
+                    val isAccent = label == variable || label == altVarLabel
                     val isFixedKey = token == "BS" || token == "CLR" || token == "CATALOG" ||
                         label == "(" || label == ")" || label == decGlyph || token == sqrtOrSeparatorKey.second
                     val targetBg = when {

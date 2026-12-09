@@ -377,6 +377,10 @@ pub enum FfiPlotInequalityKind {
     LessEqual,
     Greater,
     GreaterEqual,
+    XLess,
+    XLessEqual,
+    XGreater,
+    XGreaterEqual,
 }
 
 impl From<PlotInequalityKind> for FfiPlotInequalityKind {
@@ -387,6 +391,10 @@ impl From<PlotInequalityKind> for FfiPlotInequalityKind {
             PlotInequalityKind::LessEqual => Self::LessEqual,
             PlotInequalityKind::Greater => Self::Greater,
             PlotInequalityKind::GreaterEqual => Self::GreaterEqual,
+            PlotInequalityKind::XLess => Self::XLess,
+            PlotInequalityKind::XLessEqual => Self::XLessEqual,
+            PlotInequalityKind::XGreater => Self::XGreater,
+            PlotInequalityKind::XGreaterEqual => Self::XGreaterEqual,
         }
     }
 }
@@ -452,6 +460,7 @@ pub struct FfiMatrixSvdResult {
 pub struct FfiPlottedCurve {
     pub expression: String,
     pub inequality: FfiPlotInequalityKind,
+    pub vertical_x: Option<f64>,
     pub segments: Vec<FfiPlotPolyline>,
     pub roots: Vec<FfiPlotPoint>,
     pub extrema: Vec<FfiPlotFeaturePoint>,
@@ -464,6 +473,7 @@ impl From<PlottedCurve> for FfiPlottedCurve {
         Self {
             expression: c.expression,
             inequality: c.inequality.into(),
+            vertical_x: c.vertical_x,
             segments: c.segments.into_iter().map(Into::into).collect(),
             roots: c.roots.into_iter().map(Into::into).collect(),
             extrema: c.extrema.into_iter().map(Into::into).collect(),

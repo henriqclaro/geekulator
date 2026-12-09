@@ -38,11 +38,16 @@ enum class PlotInequalityKind {
     LESS_EQUAL,
     GREATER,
     GREATER_EQUAL,
+    X_LESS,
+    X_LESS_EQUAL,
+    X_GREATER,
+    X_GREATER_EQUAL,
 }
 
 data class PlottedCurve(
     val expression: String,
     val inequality: PlotInequalityKind = PlotInequalityKind.NONE,
+    val verticalX: Double? = null,
     val segments: List<PlotPolyline>,
     val roots: List<PlotPoint>,
     val extrema: List<PlotFeaturePoint>,

@@ -65,12 +65,26 @@ pub enum PlotInequalityKind {
     LessEqual,
     Greater,
     GreaterEqual,
+    XLess,
+    XLessEqual,
+    XGreater,
+    XGreaterEqual,
+}
+
+impl PlotInequalityKind {
+    pub fn is_vertical(self) -> bool {
+        matches!(
+            self,
+            Self::XLess | Self::XLessEqual | Self::XGreater | Self::XGreaterEqual
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlottedCurve {
     pub expression: String,
     pub inequality: PlotInequalityKind,
+    pub vertical_x: Option<f64>,
     pub segments: Vec<PlotPolyline>,
     pub roots: Vec<PlotPoint>,
     pub extrema: Vec<PlotFeaturePoint>,
@@ -90,24 +104,71 @@ struct CompiledCurve {
     inequality: PlotInequalityKind,
 }
 
-/// Strip optional `y = ...`, `f(x) = ...`, or inequality (`y < ...`, `y <= ...`, `y > ...`, `y >= ...`) prefixes.
+/// Strip optional `y = ...`, `f(x) = ...`, `y < ...`, or `x < ...` / `c < x` inequality prefixes.
 fn parse_plot_expression(raw: &str) -> (PlotInequalityKind, &str) {
     let trimmed = raw.trim();
-    let ops: [(&str, PlotInequalityKind); 7] = [
-        ("<=", PlotInequalityKind::LessEqual),
-        ("≤", PlotInequalityKind::LessEqual),
-        (">=", PlotInequalityKind::GreaterEqual),
-        ("≥", PlotInequalityKind::GreaterEqual),
-        ("<", PlotInequalityKind::Less),
-        (">", PlotInequalityKind::Greater),
-        ("=", PlotInequalityKind::None),
+    let ineq_ops: [(
+        &str,
+        PlotInequalityKind,
+        PlotInequalityKind,
+        PlotInequalityKind,
+    ); 6] = [
+        (
+            "<=",
+            PlotInequalityKind::LessEqual,
+            PlotInequalityKind::XLessEqual,
+            PlotInequalityKind::XGreaterEqual,
+        ),
+        (
+            "≤",
+            PlotInequalityKind::LessEqual,
+            PlotInequalityKind::XLessEqual,
+            PlotInequalityKind::XGreaterEqual,
+        ),
+        (
+            ">=",
+            PlotInequalityKind::GreaterEqual,
+            PlotInequalityKind::XGreaterEqual,
+            PlotInequalityKind::XLessEqual,
+        ),
+        (
+            "≥",
+            PlotInequalityKind::GreaterEqual,
+            PlotInequalityKind::XGreaterEqual,
+            PlotInequalityKind::XLessEqual,
+        ),
+        (
+            "<",
+            PlotInequalityKind::Less,
+            PlotInequalityKind::XLess,
+            PlotInequalityKind::XGreater,
+        ),
+        (
+            ">",
+            PlotInequalityKind::Greater,
+            PlotInequalityKind::XGreater,
+            PlotInequalityKind::XLess,
+        ),
     ];
-    for (op_str, kind) in ops {
+    for (op_str, y_kind, x_kind, flipped_x_kind) in ineq_ops {
         if let Some((lhs, rhs)) = trimmed.split_once(op_str) {
             let lhs_t = lhs.trim();
+            let rhs_t = rhs.trim();
             if lhs_t == "y" || lhs_t.ends_with("(x)") {
-                return (kind, rhs.trim());
+                return (y_kind, rhs_t);
             }
+            if lhs_t == "x" {
+                return (x_kind, rhs_t);
+            }
+            if rhs_t == "x" {
+                return (flipped_x_kind, lhs_t);
+            }
+        }
+    }
+    if let Some((lhs, rhs)) = trimmed.split_once('=') {
+        let lhs_t = lhs.trim();
+        if lhs_t == "y" || lhs_t.ends_with("(x)") {
+            return (PlotInequalityKind::None, rhs.trim());
         }
     }
     (PlotInequalityKind::None, trimmed)
@@ -245,6 +306,7 @@ pub(crate) fn sample_plots_with_options(
                 plotted_curves.push(PlottedCurve {
                     expression: raw_expr.clone(),
                     inequality: parse_plot_expression(raw_expr).0,
+                    vertical_x: None,
                     segments: Vec::new(),
                     roots: Vec::new(),
                     extrema: Vec::new(),
@@ -253,6 +315,37 @@ pub(crate) fn sample_plots_with_options(
                 });
             }
             Ok(compiled) => {
+                if compiled.inequality.is_vertical() {
+                    let x0 = eval_curve_at(&compiled, 0.0, &eval_ctx, limits, cancel)?;
+                    compiled_curves.push(None);
+                    match x0 {
+                        Some(bound) if bound.is_finite() => {
+                            plotted_curves.push(PlottedCurve {
+                                expression: raw_expr.clone(),
+                                inequality: compiled.inequality,
+                                vertical_x: Some(bound),
+                                segments: Vec::new(),
+                                roots: Vec::new(),
+                                extrema: Vec::new(),
+                                total_points: 1,
+                                error: None,
+                            });
+                        }
+                        _ => {
+                            plotted_curves.push(PlottedCurve {
+                                expression: raw_expr.clone(),
+                                inequality: compiled.inequality,
+                                vertical_x: None,
+                                segments: Vec::new(),
+                                roots: Vec::new(),
+                                extrema: Vec::new(),
+                                total_points: 0,
+                                error: Some(CalcError::DomainError),
+                            });
+                        }
+                    }
+                    continue;
+                }
                 let sampled = sample_single_curve(
                     raw_expr,
                     curve_idx,
@@ -400,6 +493,7 @@ fn sample_single_curve(
     Ok(PlottedCurve {
         expression: raw_expr.to_string(),
         inequality: compiled.inequality,
+        vertical_x: None,
         segments,
         roots,
         extrema,
@@ -1084,6 +1178,45 @@ mod plot_feature_tests {
         assert_eq!(batch.curves[2].inequality, PlotInequalityKind::Greater);
         assert_eq!(batch.curves[3].inequality, PlotInequalityKind::GreaterEqual);
         assert_eq!(batch.curves[4].inequality, PlotInequalityKind::None);
+    }
+
+    #[test]
+    fn x_inequalities_resolve_vertical_boundary_accurately() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec![
+            "x < 2".to_string(),
+            "x <= -1.5".to_string(),
+            "x > 0".to_string(),
+            "x >= pi/2".to_string(),
+            "3 < x".to_string(),
+        ];
+        let batch = sample_plots(
+            &exprs,
+            Viewport2D::default(),
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("x inequality batch should succeed");
+        assert_eq!(batch.curves[0].inequality, PlotInequalityKind::XLess);
+        assert_eq!(batch.curves[0].vertical_x, Some(2.0));
+        assert_eq!(batch.curves[1].inequality, PlotInequalityKind::XLessEqual);
+        assert_eq!(batch.curves[1].vertical_x, Some(-1.5));
+        assert_eq!(batch.curves[2].inequality, PlotInequalityKind::XGreater);
+        assert_eq!(batch.curves[2].vertical_x, Some(0.0));
+        assert_eq!(
+            batch.curves[3].inequality,
+            PlotInequalityKind::XGreaterEqual
+        );
+        assert!((batch.curves[3].vertical_x.unwrap() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
+        assert_eq!(batch.curves[4].inequality, PlotInequalityKind::XGreater);
+        assert_eq!(batch.curves[4].vertical_x, Some(3.0));
     }
 
     #[test]

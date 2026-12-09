@@ -3643,6 +3643,8 @@ data class FfiPlottedCurve (
     , 
     val `inequality`: FfiPlotInequalityKind
     , 
+    val `verticalX`: kotlin.Double?
+    , 
     val `segments`: List<FfiPlotPolyline>
     , 
     val `roots`: List<FfiPlotPoint>
@@ -3670,6 +3672,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
         return FfiPlottedCurve(
             FfiConverterString.read(buf),
             FfiConverterTypeFfiPlotInequalityKind.read(buf),
+            FfiConverterOptionalDouble.read(buf),
             FfiConverterSequenceTypeFfiPlotPolyline.read(buf),
             FfiConverterSequenceTypeFfiPlotPoint.read(buf),
             FfiConverterSequenceTypeFfiPlotFeaturePoint.read(buf),
@@ -3681,6 +3684,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
     override fun allocationSize(value: FfiPlottedCurve) = (
             FfiConverterString.allocationSize(value.`expression`) +
             FfiConverterTypeFfiPlotInequalityKind.allocationSize(value.`inequality`) +
+            FfiConverterOptionalDouble.allocationSize(value.`verticalX`) +
             FfiConverterSequenceTypeFfiPlotPolyline.allocationSize(value.`segments`) +
             FfiConverterSequenceTypeFfiPlotPoint.allocationSize(value.`roots`) +
             FfiConverterSequenceTypeFfiPlotFeaturePoint.allocationSize(value.`extrema`) +
@@ -3691,6 +3695,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
     override fun write(value: FfiPlottedCurve, buf: ByteBuffer) {
             FfiConverterString.write(value.`expression`, buf)
             FfiConverterTypeFfiPlotInequalityKind.write(value.`inequality`, buf)
+            FfiConverterOptionalDouble.write(value.`verticalX`, buf)
             FfiConverterSequenceTypeFfiPlotPolyline.write(value.`segments`, buf)
             FfiConverterSequenceTypeFfiPlotPoint.write(value.`roots`, buf)
             FfiConverterSequenceTypeFfiPlotFeaturePoint.write(value.`extrema`, buf)
@@ -4958,7 +4963,11 @@ enum class FfiPlotInequalityKind {
     LESS,
     LESS_EQUAL,
     GREATER,
-    GREATER_EQUAL;
+    GREATER_EQUAL,
+    X_LESS,
+    X_LESS_EQUAL,
+    X_GREATER,
+    X_GREATER_EQUAL;
 
     
 

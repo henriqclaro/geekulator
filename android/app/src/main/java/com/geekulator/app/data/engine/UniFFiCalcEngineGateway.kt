@@ -478,7 +478,12 @@ class UniFFiCalcEngineGateway(
                             com.geekulator.app.ffi.FfiPlotInequalityKind.LESS_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL
                             com.geekulator.app.ffi.FfiPlotInequalityKind.GREATER -> com.geekulator.app.domain.model.PlotInequalityKind.GREATER
                             com.geekulator.app.ffi.FfiPlotInequalityKind.GREATER_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.X_LESS -> com.geekulator.app.domain.model.PlotInequalityKind.X_LESS
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.X_LESS_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.X_GREATER -> com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.X_GREATER_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL
                         },
+                        verticalX = curve.verticalX,
                         segments = curve.segments.map { seg ->
                             PlotPolyline(seg.points.map { p -> PlotPoint(p.x, p.y) })
                         },

@@ -947,13 +947,17 @@ fun GraphingWorkspaceScreen(
                                                 com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
                                                 com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
                                                 -> -h * 4f
-                                                com.geekulator.app.domain.model.PlotInequalityKind.NONE -> 0f
+                                                else -> null
                                             }
-                                            Path().apply {
-                                                addPath(path)
-                                                lineTo(lastX, boundY)
-                                                lineTo(firstX, boundY)
-                                                close()
+                                            if (boundY != null) {
+                                                Path().apply {
+                                                    addPath(path)
+                                                    lineTo(lastX, boundY)
+                                                    lineTo(firstX, boundY)
+                                                    close()
+                                                }
+                                            } else {
+                                                null
                                             }
                                         } else {
                                             null
@@ -1297,6 +1301,60 @@ fun GraphingWorkspaceScreen(
                                                         style = styledStroke,
                                                     )
                                                 }
+                                            }
+                                        }
+                                    }
+
+                                    // Vertical x-inequality regions (e.g. x < 2, x >= -1) rendered in live viewport space
+                                    val liveBatchForVertical = liveBatchState.value
+                                    if (liveBatchForVertical != null) {
+                                        val vDash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f)
+                                        liveBatchForVertical.curves.forEachIndexed { cIdx, curve ->
+                                            val boundX = curve.verticalX ?: return@forEachIndexed
+                                            if (!boundX.isFinite() || curve.error != null) return@forEachIndexed
+                                            val rowIdx = curveRowMappingState.value.getOrElse(cIdx) { cIdx }
+                                            val cAlpha = liveAlphas.getOrElse(rowIdx) { 1f }
+                                            if (cAlpha <= 0.01f) return@forEachIndexed
+                                            val colorIdx = (liveColorOverrides[rowIdx] ?: rowIdx)
+                                                .coerceIn(0, swatchPalette.lastIndex)
+                                            val vColor = swatchPalette[colorIdx]
+                                            val sx = toScreenX(boundX)
+                                            val fillLeft = when (curve.inequality) {
+                                                com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
+                                                com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
+                                                -> true
+                                                else -> false
+                                            }
+                                            val isStrictX =
+                                                curve.inequality == com.geekulator.app.domain.model.PlotInequalityKind.X_LESS ||
+                                                    curve.inequality == com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER
+                                            if (fillLeft) {
+                                                val rightEdge = sx.coerceIn(0f, w)
+                                                if (rightEdge > 0f) {
+                                                    drawRect(
+                                                        color = vColor.copy(alpha = cAlpha * 0.16f),
+                                                        topLeft = Offset(0f, 0f),
+                                                        size = androidx.compose.ui.geometry.Size(rightEdge, h),
+                                                    )
+                                                }
+                                            } else {
+                                                val leftEdge = sx.coerceIn(0f, w)
+                                                if (leftEdge < w) {
+                                                    drawRect(
+                                                        color = vColor.copy(alpha = cAlpha * 0.16f),
+                                                        topLeft = Offset(leftEdge, 0f),
+                                                        size = androidx.compose.ui.geometry.Size(w - leftEdge, h),
+                                                    )
+                                                }
+                                            }
+                                            if (sx in -strokeWidthPx..(w + strokeWidthPx)) {
+                                                drawLine(
+                                                    color = vColor.copy(alpha = cAlpha),
+                                                    start = Offset(sx, 0f),
+                                                    end = Offset(sx, h),
+                                                    strokeWidth = strokeWidthPx,
+                                                    pathEffect = if (isStrictX) vDash else null,
+                                                )
                                             }
                                         }
                                     }
@@ -1704,24 +1762,45 @@ fun GraphingWorkspaceScreen(
                         val swatch = resolveCurveColor(activeEditIdx)
                         val useCommaDec = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
                         val isPointRow = parseGraphPointSyntax(expr, useCommaDec) != null
-                        val rowTag = if (isPointRow) {
-                            val ptOrdinal = state.functions.take(activeEditIdx + 1)
-                                .count { parseGraphPointSyntax(it, useCommaDec) != null }
-                                .coerceAtLeast(1)
-                            stringResource(R.string.graph_point_prefix, ptOrdinal)
-                        } else {
-                            val fnOrdinal = state.functions.take(activeEditIdx + 1)
-                                .count { parseGraphPointSyntax(it, useCommaDec) == null }
-                                .coerceAtLeast(1)
-                            stringResource(R.string.graph_fn_prefix, fnOrdinal)
-                        }
                         val mappedCurveIdx = state.curveRowMapping.indexOf(activeEditIdx)
-                        val curveError = if (isPointRow) {
-                            state.plottedPoints[activeEditIdx]?.error
-                        } else if (mappedCurveIdx >= 0) {
-                            state.batch?.curves?.getOrNull(mappedCurveIdx)?.error
+                        val plottedCurve = if (!isPointRow && mappedCurveIdx >= 0) {
+                            state.batch?.curves?.getOrNull(mappedCurveIdx)
                         } else {
                             null
+                        }
+                        val plottedPoint = if (isPointRow) state.plottedPoints[activeEditIdx] else null
+                        val curveError = if (isPointRow) plottedPoint?.error else plottedCurve?.error
+                        val editInequalitySym = when (plottedCurve?.inequality) {
+                            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
+                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
+                            -> "<"
+                            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
+                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
+                            -> "≤"
+                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
+                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
+                            -> ">"
+                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
+                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
+                            -> "≥"
+                            else -> null
+                        }
+                        val rowTag = when {
+                            expr.isBlank() || curveError != null -> ""
+                            isPointRow && plottedPoint != null -> {
+                                val ptOrdinal = state.functions.take(activeEditIdx + 1)
+                                    .count { parseGraphPointSyntax(it, useCommaDec) != null }
+                                    .coerceAtLeast(1)
+                                stringResource(R.string.graph_point_prefix, ptOrdinal)
+                            }
+                            editInequalitySym != null -> editInequalitySym
+                            plottedCurve != null -> {
+                                val fnOrdinal = state.functions.take(activeEditIdx + 1)
+                                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
+                                    .coerceAtLeast(1)
+                                stringResource(R.string.graph_fn_prefix, fnOrdinal)
+                            }
+                            else -> ""
                         }
                         val ghostClosingParens = remember(expr) {
                             val missing = computeMissingClosingParens(expr)
@@ -1759,25 +1838,56 @@ fun GraphingWorkspaceScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                val editIsValidPoint = isPointRow && plottedPoint != null && curveError == null
+                                val editIsValidIneq = !isPointRow && plottedCurve != null && curveError == null && editInequalitySym != null
+                                val editIsIdentified = editIsValidPoint || editIsValidIneq || (!isPointRow && plottedCurve != null && curveError == null)
+                                val editMarkerShape = when {
+                                    editIsValidPoint -> RoundedCornerShape(3.dp)
+                                    editIsValidIneq -> RoundedCornerShape(4.dp)
+                                    else -> CircleShape
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(12.dp)
-                                        .graphicsLayer { rotationZ = if (isPointRow) 45f else 0f }
-                                        .clip(if (isPointRow) RoundedCornerShape(3.dp) else CircleShape)
-                                        .background(swatch),
-                                )
-                                AnimatedContent(
-                                    targetState = rowTag,
-                                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
-                                    label = "graph_active_row_tag",
-                                ) { tag ->
-                                    Text(
-                                        text = "$tag =",
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold,
+                                        .graphicsLayer { rotationZ = if (editIsValidPoint) 45f else 0f }
+                                        .clip(editMarkerShape)
+                                        .then(
+                                            when {
+                                                !editIsIdentified -> Modifier.border(
+                                                    width = 1.5.dp,
+                                                    color = colors.outlineVariant.copy(alpha = 0.55f),
+                                                    shape = editMarkerShape,
+                                                )
+                                                editIsValidIneq -> Modifier
+                                                    .background(swatch.copy(alpha = 0.30f))
+                                                    .border(
+                                                        width = 1.8.dp,
+                                                        color = swatch,
+                                                        shape = editMarkerShape,
+                                                    )
+                                                else -> Modifier.background(swatch)
+                                            },
                                         ),
-                                        color = swatch,
-                                    )
+                                )
+                                val formattedEditTag = when {
+                                    rowTag.isEmpty() -> ""
+                                    editIsValidIneq -> rowTag
+                                    else -> "$rowTag ="
+                                }
+                                if (formattedEditTag.isNotEmpty()) {
+                                    AnimatedContent(
+                                        targetState = formattedEditTag,
+                                        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+                                        label = "graph_active_row_tag",
+                                    ) { tag ->
+                                        Text(
+                                            text = tag,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                            ),
+                                            color = swatch,
+                                        )
+                                    }
                                 }
                                 CursorEditableMathText(
                                     text = expr,
@@ -1916,25 +2026,52 @@ fun GraphingWorkspaceScreen(
                                         val useCommaDec = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
                                         val isPointRow = parseGraphPointSyntax(expr, useCommaDec) != null
                                         val mappedCurveIdx = state.curveRowMapping.indexOf(idx)
-                                        val curveError = if (isPointRow) {
-                                            state.plottedPoints[idx]?.error
-                                        } else if (mappedCurveIdx >= 0) {
-                                            state.batch?.curves?.getOrNull(mappedCurveIdx)?.error
+                                        val plottedCurve = if (!isPointRow && mappedCurveIdx >= 0) {
+                                            state.batch?.curves?.getOrNull(mappedCurveIdx)
                                         } else {
                                             null
                                         }
-                                        val fnTag = if (isPointRow) {
-                                            val ptOrdinal = state.functions.take(idx + 1)
-                                                .count { parseGraphPointSyntax(it, useCommaDec) != null }
-                                                .coerceAtLeast(1)
-                                            stringResource(R.string.graph_point_prefix, ptOrdinal)
-                                        } else {
-                                            val fnOrdinal = state.functions.take(idx + 1)
-                                                .count { parseGraphPointSyntax(it, useCommaDec) == null }
-                                                .coerceAtLeast(1)
-                                            stringResource(R.string.graph_fn_prefix, fnOrdinal)
+                                        val plottedPoint = if (isPointRow) state.plottedPoints[idx] else null
+                                        val curveError = if (isPointRow) plottedPoint?.error else plottedCurve?.error
+                                        val inequalitySym = when (plottedCurve?.inequality) {
+                                            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
+                                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
+                                            -> "<"
+                                            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
+                                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
+                                            -> "≤"
+                                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
+                                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
+                                            -> ">"
+                                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
+                                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
+                                            -> "≥"
+                                            else -> null
                                         }
-                                        val toggleVisDesc = stringResource(R.string.cd_graph_toggle_visibility, fnTag)
+                                        val isValidPoint = isPointRow && plottedPoint != null && curveError == null
+                                        val isValidInequality = !isPointRow && plottedCurve != null && curveError == null && inequalitySym != null
+                                        val isValidFunction = !isPointRow && plottedCurve != null && curveError == null && inequalitySym == null
+                                        val isIdentified = isValidPoint || isValidInequality || isValidFunction
+                                        val fnTag = when {
+                                            expr.isBlank() || !isIdentified -> ""
+                                            isValidPoint -> {
+                                                val ptOrdinal = state.functions.take(idx + 1)
+                                                    .count { parseGraphPointSyntax(it, useCommaDec) != null }
+                                                    .coerceAtLeast(1)
+                                                stringResource(R.string.graph_point_prefix, ptOrdinal)
+                                            }
+                                            isValidInequality -> inequalitySym ?: ""
+                                            else -> {
+                                                val fnOrdinal = state.functions.take(idx + 1)
+                                                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
+                                                    .coerceAtLeast(1)
+                                                stringResource(R.string.graph_fn_prefix, fnOrdinal)
+                                            }
+                                        }
+                                        val toggleVisDesc = stringResource(
+                                            R.string.cd_graph_toggle_visibility,
+                                            fnTag.ifBlank { expr.ifBlank { "#${idx + 1}" } },
+                                        )
                                         androidx.compose.animation.AnimatedVisibility(
                                             visible = deletingCurveIndex != idx,
                                             exit = fadeOut(tween(170)) + shrinkVertically(
@@ -2005,10 +2142,10 @@ fun GraphingWorkspaceScreen(
                                                         ),
                                                     contentAlignment = Alignment.Center,
                                                 ) {
-                                                    val markerShape = if (isPointRow) {
-                                                        RoundedCornerShape(3.dp)
-                                                    } else {
-                                                        CircleShape
+                                                    val markerShape = when {
+                                                        isValidPoint -> RoundedCornerShape(3.dp)
+                                                        isValidInequality -> RoundedCornerShape(4.dp)
+                                                        else -> CircleShape
                                                     }
                                                     Box(
                                                         modifier = Modifier
@@ -2016,29 +2153,42 @@ fun GraphingWorkspaceScreen(
                                                             .graphicsLayer {
                                                                 scaleX = dotScale
                                                                 scaleY = dotScale
-                                                                rotationZ = if (isPointRow) 45f else 0f
+                                                                rotationZ = if (isValidPoint) 45f else 0f
                                                             }
                                                             .clip(markerShape)
                                                             .then(
-                                                                if (isHidden) {
-                                                                    Modifier.border(
+                                                                when {
+                                                                    !isIdentified -> Modifier.border(
+                                                                        width = 1.5.dp,
+                                                                        color = colors.outlineVariant.copy(alpha = 0.55f),
+                                                                        shape = markerShape,
+                                                                    )
+                                                                    isHidden -> Modifier.border(
                                                                         width = 2.dp,
                                                                         color = swatch,
                                                                         shape = markerShape,
                                                                     )
-                                                                } else {
-                                                                    Modifier.background(swatch)
+                                                                    isValidInequality -> Modifier
+                                                                        .background(swatch.copy(alpha = 0.30f))
+                                                                        .border(
+                                                                            width = 1.8.dp,
+                                                                            color = swatch,
+                                                                            shape = markerShape,
+                                                                        )
+                                                                    else -> Modifier.background(swatch)
                                                                 },
                                                             ),
                                                     )
                                                 }
-                                                Text(
-                                                    text = fnTag,
-                                                    style = MaterialTheme.typography.labelLarge.copy(
-                                                        fontWeight = FontWeight.SemiBold,
-                                                    ),
-                                                    color = swatch,
-                                                )
+                                                if (fnTag.isNotEmpty()) {
+                                                    Text(
+                                                        text = fnTag,
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                        color = swatch,
+                                                    )
+                                                }
                                                 Text(
                                                     text = expr.ifEmpty { "…" },
                                                     style = MaterialTheme.typography.bodyLarge,
@@ -2051,7 +2201,7 @@ fun GraphingWorkspaceScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f),
                                                 )
-                                                if (!isPointRow && expr.isNotBlank()) {
+                                                if (isValidFunction && expr.isNotBlank()) {
                                                     val isAreaActive = state.areaRowIndex == idx
                                                     val areaBg by animateColorAsState(
                                                         targetValue = if (isAreaActive) {
