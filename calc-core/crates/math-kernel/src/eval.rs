@@ -23,7 +23,7 @@ use crate::lexer;
 use crate::limits::{tick_step, CancellationToken, EvalLimits};
 use crate::linalg::{
     mat_add, mat_det, mat_eigenvals, mat_inv, mat_linsolve, mat_mul, mat_pow, mat_rref, mat_scale,
-    mat_trace, mat_transpose, MatrixBig,
+    mat_trace, mat_transpose, matrix_condition_number, matrix_frobenius_norm, MatrixBig,
 };
 use crate::parser::{
     self, BinOp, CmpOp, Expr, InlineCalculusExpr, LogicOp, ParseMode, PostfixOp, UnaryOp,
@@ -320,6 +320,10 @@ pub(crate) fn is_reserved_name(name: &str) -> bool {
             | "arg"
             | "conj"
             | "diff"
+            | "lim"
+            | "taylor"
+            | "norm"
+            | "cond"
             | "expand"
             | "simplify"
             | "nderiv"
@@ -917,6 +921,66 @@ fn try_eval_special_form(
             };
             let res = differentiate(&sym, &var_name, ctx.limits, ctx.cancel, steps)?;
             Ok(Some(sym_to_numeric(res)))
+        }
+        "lim" => {
+            if args.len() < 3 || args.len() > 4 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 3,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let target = eval_limit_target(&args[2], src, ctx, locals, call_depth, steps)?;
+            let direction = if args.len() == 4 {
+                eval_limit_direction(&args[3], src, ctx, locals, call_depth, steps)?
+            } else {
+                0
+            };
+            let val = eval_limit_expr(
+                &args[0], &var_name, target, direction, src, ctx, locals, steps,
+            )?;
+            Ok(Some(val))
+        }
+        "taylor" => {
+            if args.len() < 3 || args.len() > 4 {
+                return Err(CalcError::WrongArgumentCount {
+                    name: name.to_string(),
+                    expected: 4,
+                    found: args.len(),
+                });
+            }
+            let var_name = extract_var_name(&args[1], src)?;
+            let (center, order_expr) = if args.len() == 3 {
+                (0.0, &args[2])
+            } else {
+                let a_val = eval_expr_mode(&args[2], src, ctx, locals, call_depth, false, steps)?;
+                (numeric_to_f64(&a_val)?, &args[3])
+            };
+            let order_val = eval_expr_mode(order_expr, src, ctx, locals, call_depth, false, steps)?;
+            let order_f = numeric_to_f64(&order_val)?;
+            if !order_f.is_finite() || order_f < 0.0 || (order_f - order_f.round()).abs() > 1e-9 {
+                return Err(CalcError::DomainError);
+            }
+            let order = order_f.round() as usize;
+            if order > 12 {
+                return Err(CalcError::ResourceLimitExceeded {
+                    kind: ResourceLimitKind::StepBudget,
+                });
+            }
+            let sym =
+                SymExpr::from_ast(&args[0], src, ctx.variables, ctx.limits, ctx.cancel, steps)?;
+            let poly = compute_taylor_polynomial(
+                &sym,
+                &var_name,
+                center,
+                order,
+                ctx.angle_mode,
+                ctx.limits,
+                ctx.cancel,
+                steps,
+            )?;
+            Ok(Some(sym_to_numeric(poly)))
         }
         "nderiv" => {
             if args.len() != 3 {
@@ -2518,6 +2582,20 @@ fn try_eval_builtin(
                 return Err(CalcError::InvalidMatrixDimensions);
             };
             NumericValue::Matrix(mat_eigenvals(m, limits, cancel, steps)?)
+        }
+        "norm" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            matrix_frobenius_norm(m, limits, cancel)?
+        }
+        "cond" => {
+            expect_arity(name, args, 1)?;
+            let NumericValue::Matrix(m) = &args[0] else {
+                return Err(CalcError::InvalidMatrixDimensions);
+            };
+            matrix_condition_number(m, limits, cancel)?
         }
         "mean" => {
             let data = extract_f64_data(args)?;
@@ -4173,6 +4251,418 @@ fn eval_mod(
     Ok(NumericValue::Exact(rem))
 }
 
+#[derive(Debug, Clone, Copy)]
+enum LimitTarget {
+    Finite(f64),
+    PosInf,
+    NegInf,
+}
+
+fn eval_limit_target(
+    expr: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    steps: &mut usize,
+) -> Result<LimitTarget, CalcError> {
+    match expr {
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => {
+            let name = &src[*byte_start..(*byte_start + *byte_len)];
+            if name.eq_ignore_ascii_case("inf") || name == "∞" {
+                return Ok(LimitTarget::PosInf);
+            }
+        }
+        Expr::Unary {
+            op: UnaryOp::Neg,
+            rhs,
+        } => {
+            if let Expr::Ident {
+                byte_start,
+                byte_len,
+            } = rhs.as_ref()
+            {
+                let name = &src[*byte_start..(*byte_start + *byte_len)];
+                if name.eq_ignore_ascii_case("inf") || name == "∞" {
+                    return Ok(LimitTarget::NegInf);
+                }
+            }
+        }
+        _ => {}
+    }
+    let val = eval_expr_mode(expr, src, ctx, locals, call_depth, false, steps)?;
+    let f = numeric_to_f64(&val)?;
+    if f.is_infinite() {
+        Ok(if f.is_sign_positive() {
+            LimitTarget::PosInf
+        } else {
+            LimitTarget::NegInf
+        })
+    } else if f.is_finite() {
+        Ok(LimitTarget::Finite(f))
+    } else {
+        Err(CalcError::IndeterminateOrNonReal)
+    }
+}
+
+fn eval_limit_direction(
+    expr: &Expr,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    call_depth: usize,
+    steps: &mut usize,
+) -> Result<i8, CalcError> {
+    if let Expr::Ident {
+        byte_start,
+        byte_len,
+    } = expr
+    {
+        let name = &src[*byte_start..(*byte_start + *byte_len)];
+        if name.eq_ignore_ascii_case("right") || name == "r" {
+            return Ok(1);
+        }
+        if name.eq_ignore_ascii_case("left") || name == "l" {
+            return Ok(-1);
+        }
+    }
+    let val = eval_expr_mode(expr, src, ctx, locals, call_depth, false, steps)?;
+    let f = numeric_to_f64(&val)?;
+    if f > 0.0 {
+        Ok(1)
+    } else if f < 0.0 {
+        Ok(-1)
+    } else {
+        Ok(0)
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_one_sided_limit_finite(
+    expr: &Expr,
+    var: &str,
+    a: f64,
+    sign: f64,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    steps: &mut usize,
+) -> Result<f64, CalcError> {
+    let mut samples = Vec::with_capacity(8);
+    let mut h = 1e-1_f64;
+    for _ in 0..8 {
+        tick_step(steps, ctx.limits, ctx.cancel)?;
+        let x = a + sign * h;
+        if let Ok(y) = eval_ast_f64(
+            expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, steps,
+        ) {
+            if y.is_finite() {
+                samples.push(y);
+            }
+        }
+        h *= 0.1;
+    }
+    if samples.len() < 3 {
+        return Err(CalcError::IndeterminateOrNonReal);
+    }
+    // Check convergence over last samples, using Richardson extrapolation on the best pair
+    let mut best: Option<f64> = None;
+    let mut best_diff = f64::INFINITY;
+    for win in samples.windows(2) {
+        let prev = win[0];
+        let curr = win[1];
+        let diff = (curr - prev).abs();
+        let scale = curr.abs().max(1.0);
+        if diff < best_diff && diff <= 1e-4 * scale {
+            best_diff = diff;
+            best = Some((10.0 * curr - prev) / 9.0);
+        }
+    }
+    best.ok_or(CalcError::IndeterminateOrNonReal)
+}
+
+fn eval_limit_at_infinity(
+    expr: &Expr,
+    var: &str,
+    sign: f64,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    steps: &mut usize,
+) -> Result<f64, CalcError> {
+    let mut samples = Vec::with_capacity(7);
+    let mut mag = 100.0_f64;
+    for _ in 0..7 {
+        tick_step(steps, ctx.limits, ctx.cancel)?;
+        let x = sign * mag;
+        if let Ok(y) = eval_ast_f64(
+            expr, src, ctx, var, x, locals, ctx.limits, ctx.cancel, steps,
+        ) {
+            if y.is_finite() {
+                samples.push(y);
+            }
+        }
+        mag *= 10.0;
+    }
+    if samples.len() < 3 {
+        return Err(CalcError::IndeterminateOrNonReal);
+    }
+    let mut best: Option<f64> = None;
+    let mut best_diff = f64::INFINITY;
+    for win in samples.windows(2) {
+        let prev = win[0];
+        let curr = win[1];
+        let diff = (curr - prev).abs();
+        let scale = curr.abs().max(1.0);
+        if diff < best_diff && diff <= 1e-4 * scale {
+            best_diff = diff;
+            best = Some((10.0 * curr - prev) / 9.0);
+        }
+    }
+    best.ok_or(CalcError::IndeterminateOrNonReal)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_limit_expr(
+    expr: &Expr,
+    var: &str,
+    target: LimitTarget,
+    direction: i8,
+    src: &str,
+    ctx: &EvalContext<'_>,
+    locals: Option<&BTreeMap<String, NumericValue>>,
+    steps: &mut usize,
+) -> Result<NumericValue, CalcError> {
+    let result_f64 = match target {
+        LimitTarget::PosInf => eval_limit_at_infinity(expr, var, 1.0, src, ctx, locals, steps)?,
+        LimitTarget::NegInf => eval_limit_at_infinity(expr, var, -1.0, src, ctx, locals, steps)?,
+        LimitTarget::Finite(a) => {
+            // Try bounded symbolic L'Hôpital for explicit quotients `num / den` with 0/0 form
+            if direction == 0 {
+                if let Expr::Binary {
+                    op: BinOp::Div,
+                    lhs,
+                    rhs,
+                    ..
+                } = expr
+                {
+                    if let (Ok(mut num_s), Ok(mut den_s)) = (
+                        SymExpr::from_ast(lhs, src, ctx.variables, ctx.limits, ctx.cancel, steps),
+                        SymExpr::from_ast(rhs, src, ctx.variables, ctx.limits, ctx.cancel, steps),
+                    ) {
+                        for _ in 0..3 {
+                            let n_val = eval_sym_f64(&num_s, var, a, ctx.angle_mode);
+                            let d_val = eval_sym_f64(&den_s, var, a, ctx.angle_mode);
+                            if let (Some(nv), Some(dv)) = (n_val, d_val) {
+                                if nv.abs() < 1e-11 && dv.abs() < 1e-11 {
+                                    num_s =
+                                        differentiate(&num_s, var, ctx.limits, ctx.cancel, steps)?;
+                                    den_s =
+                                        differentiate(&den_s, var, ctx.limits, ctx.cancel, steps)?;
+                                    continue;
+                                } else if dv.abs() > 1e-11 && (nv / dv).is_finite() {
+                                    return snap_limit_numeric(nv / dv);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if direction > 0 {
+                eval_one_sided_limit_finite(expr, var, a, 1.0, src, ctx, locals, steps)?
+            } else if direction < 0 {
+                eval_one_sided_limit_finite(expr, var, a, -1.0, src, ctx, locals, steps)?
+            } else {
+                let left =
+                    eval_one_sided_limit_finite(expr, var, a, -1.0, src, ctx, locals, steps)?;
+                let right =
+                    eval_one_sided_limit_finite(expr, var, a, 1.0, src, ctx, locals, steps)?;
+                let tol = 1e-3 * left.abs().max(right.abs()).max(1.0);
+                if (left - right).abs() > tol {
+                    return Err(CalcError::IndeterminateOrNonReal);
+                }
+                0.5 * (left + right)
+            }
+        }
+    };
+    snap_limit_numeric(result_f64)
+}
+
+fn snap_limit_numeric(v: f64) -> Result<NumericValue, CalcError> {
+    if !v.is_finite() {
+        return Err(CalcError::IndeterminateOrNonReal);
+    }
+    let cleaned = if v.abs() < 1e-10 { 0.0 } else { v };
+    let rounded = cleaned.round();
+    if (cleaned - rounded).abs() < 1e-7 && rounded.abs() < 1e12 {
+        return Ok(NumericValue::Exact(RBig::from(rounded as i64)));
+    }
+    f64_to_numeric(cleaned)
+}
+
+fn eval_sym_f64(sym: &SymExpr, var: &str, x: f64, angle_mode: AngleMode) -> Option<f64> {
+    let to_rad = |v: f64| match angle_mode {
+        AngleMode::Radians => v,
+        AngleMode::Degrees => v.to_radians(),
+        AngleMode::Gradians => v * std::f64::consts::PI / 200.0,
+    };
+    match sym {
+        SymExpr::Const(rb) => Some(rb.to_f64().value()),
+        SymExpr::Var(name) => {
+            if name == var {
+                Some(x)
+            } else {
+                match name.as_str() {
+                    "pi" | "π" => Some(std::f64::consts::PI),
+                    "e" => Some(std::f64::consts::E),
+                    "tau" | "τ" => Some(std::f64::consts::TAU),
+                    _ => None,
+                }
+            }
+        }
+        SymExpr::Neg(u) => eval_sym_f64(u, var, x, angle_mode).map(|v| -v),
+        SymExpr::Add(items) => {
+            let mut sum = 0.0;
+            for item in items {
+                sum += eval_sym_f64(item, var, x, angle_mode)?;
+            }
+            Some(sum)
+        }
+        SymExpr::Mul(items) => {
+            let mut prod = 1.0;
+            for item in items {
+                prod *= eval_sym_f64(item, var, x, angle_mode)?;
+            }
+            Some(prod)
+        }
+        SymExpr::Pow(b, e) => {
+            let bv = eval_sym_f64(b, var, x, angle_mode)?;
+            let ev = eval_sym_f64(e, var, x, angle_mode)?;
+            let res = bv.powf(ev);
+            res.is_finite().then_some(res)
+        }
+        SymExpr::Call(name, args) => {
+            if args.len() != 1 {
+                return None;
+            }
+            let v = eval_sym_f64(&args[0], var, x, angle_mode)?;
+            let res = match name.as_str() {
+                "sin" => to_rad(v).sin(),
+                "cos" => to_rad(v).cos(),
+                "tan" => to_rad(v).tan(),
+                "exp" => v.exp(),
+                "ln" => v.ln(),
+                "log" => v.log10(),
+                "sqrt" => v.sqrt(),
+                "abs" => v.abs(),
+                "sinh" => v.sinh(),
+                "cosh" => v.cosh(),
+                "tanh" => v.tanh(),
+                "asin" => v.asin(),
+                "acos" => v.acos(),
+                "atan" => v.atan(),
+                _ => return None,
+            };
+            res.is_finite().then_some(res)
+        }
+    }
+}
+
+fn f64_to_clean_rbig(v: f64) -> Option<RBig> {
+    if !v.is_finite() {
+        return None;
+    }
+    if v.abs() < 1e-11 {
+        return Some(RBig::ZERO);
+    }
+    let rounded = v.round();
+    if (v - rounded).abs() < 1e-9 && rounded.abs() < 1e12 {
+        return Some(RBig::from(rounded as i64));
+    }
+    // Rational approximation with small denominator (1..=1000)
+    for den in 2..=1000_i64 {
+        let num = (v * den as f64).round();
+        if (v - num / den as f64).abs() < 1e-9 && num.abs() < 1e12 {
+            return Some(RBig::from(num as i64) / RBig::from(den));
+        }
+    }
+    let db = format!("{v:.8}").parse::<DBig>().ok()?;
+    RBig::try_from(db).ok()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_taylor_polynomial(
+    sym: &SymExpr,
+    var: &str,
+    center: f64,
+    order: usize,
+    angle_mode: AngleMode,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<SymExpr, CalcError> {
+    let center_rb = f64_to_clean_rbig(center).ok_or(CalcError::IndeterminateOrNonReal)?;
+    let shifted_var = if center_rb.is_zero() {
+        SymExpr::Var(var.to_string())
+    } else {
+        SymExpr::Add(vec![
+            SymExpr::Var(var.to_string()),
+            SymExpr::Const(-center_rb),
+        ])
+    };
+
+    let mut current = sym.clone();
+    let mut terms = Vec::new();
+    let mut fact: i64 = 1;
+
+    for k in 0..=order {
+        tick_step(steps, limits, cancel)?;
+        if k > 0 {
+            fact = fact.saturating_mul(k as i64);
+            current = differentiate(&current, var, limits, cancel, steps)?;
+        }
+        let deriv_at_a = eval_sym_f64(&current, var, center, angle_mode)
+            .ok_or(CalcError::IndeterminateOrNonReal)?;
+        if !deriv_at_a.is_finite() {
+            return Err(CalcError::IndeterminateOrNonReal);
+        }
+        if deriv_at_a.abs() < 1e-11 {
+            continue;
+        }
+        let deriv_rb = f64_to_clean_rbig(deriv_at_a).ok_or(CalcError::IndeterminateOrNonReal)?;
+        let coeff = deriv_rb / RBig::from(fact);
+        if coeff.is_zero() {
+            continue;
+        }
+        let term = if k == 0 {
+            SymExpr::Const(coeff)
+        } else if k == 1 {
+            SymExpr::Mul(vec![SymExpr::Const(coeff), shifted_var.clone()])
+        } else {
+            SymExpr::Mul(vec![
+                SymExpr::Const(coeff),
+                SymExpr::Pow(
+                    Box::new(shifted_var.clone()),
+                    Box::new(SymExpr::int(k as i64)),
+                ),
+            ])
+        };
+        terms.push(term);
+    }
+
+    let poly = if terms.is_empty() {
+        SymExpr::zero()
+    } else {
+        SymExpr::Add(terms)
+    };
+    cas_simplify(poly, limits, cancel, steps)
+}
+
 #[cfg(test)]
 mod false_exact_tests {
     use crate::{CalcSession, CancellationToken, EvalValue};
@@ -4228,6 +4718,81 @@ mod false_exact_tests {
                 );
             }
             other => panic!("expected scalar, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn limits_evaluate_removable_infinity_and_one_sided() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+
+        // Classic sin(x)/x as x -> 0 = 1
+        let r1 = session
+            .evaluate_preview("lim(sin(x)/x, x, 0)", &cancel)
+            .expect("sin(x)/x limit should succeed");
+        match r1 {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "1"),
+            other => panic!("expected 1, got {other:?}"),
+        }
+
+        // Limit at infinity: (2x + 1) / (x + 5) as x -> inf = 2
+        let r2 = session
+            .evaluate_preview("lim((2*x + 1)/(x + 5), x, inf)", &cancel)
+            .expect("limit at infinity should succeed");
+        match r2 {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "2"),
+            other => panic!("expected 2, got {other:?}"),
+        }
+
+        // Non-existent bilateral limit of 1/x at 0 must fail
+        assert!(session.evaluate_preview("lim(1/x, x, 0)", &cancel).is_err());
+    }
+
+    #[test]
+    fn taylor_maclaurin_series_builds_plottable_polynomial() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+
+        let res = session
+            .evaluate_preview("taylor(sin(x), x, 5)", &cancel)
+            .expect("taylor(sin(x), x, 5) should succeed");
+        match res {
+            EvalValue::Symbolic {
+                expression,
+                plottable_expression,
+                ..
+            } => {
+                assert!(
+                    expression.contains("x^3"),
+                    "expected x^3 term in {expression}"
+                );
+                assert!(
+                    expression.contains("x^5"),
+                    "expected x^5 term in {expression}"
+                );
+                assert!(!plottable_expression.is_empty());
+            }
+            other => panic!("expected symbolic polynomial, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn matrix_norm_and_cond_evaluate_cleanly() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+        let norm = session
+            .evaluate_preview("norm([[3, 0], [0, 4]])", &cancel)
+            .expect("norm should evaluate");
+        match norm {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "5"),
+            other => panic!("expected 5, got {other:?}"),
+        }
+        let cond = session
+            .evaluate_preview("cond([[4, 0], [0, 2]])", &cancel)
+            .expect("cond should evaluate");
+        match cond {
+            EvalValue::Scalar { formatted, .. } => assert_eq!(formatted, "2"),
+            other => panic!("expected 2, got {other:?}"),
         }
     }
 }

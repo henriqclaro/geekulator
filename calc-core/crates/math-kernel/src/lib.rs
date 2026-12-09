@@ -32,12 +32,16 @@ pub use formulas::{
     FormulaVarSpec, IsolatedFormula,
 };
 pub use limits::{CancellationToken, EvalLimits};
-pub use math_visual::{MathVisualNode, MathVisualTree};
+pub use linalg::{
+    lu_decompose_grid, qr_decompose_grid, svd_and_norms_grid, MatrixGrid, MatrixLuResult,
+    MatrixQrResult, MatrixSvdResult,
+};
+pub use math_visual::{format_expression_latex, MathVisualNode, MathVisualTree};
 pub use number_theory::{format_engineering_str, format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
 pub use plot::{
-    FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotPoint, PlotPolyline, PlottedCurve,
-    Viewport2D,
+    FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline,
+    PlottedCurve, Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
 pub use units::{
@@ -174,6 +178,81 @@ impl CalcSession {
             false,
             self.angle_mode,
             &self.variables,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
+    }
+
+    pub fn sample_plots_with_params(
+        &self,
+        functions: &[String],
+        viewport: Viewport2D,
+        include_features: bool,
+        params: &BTreeMap<String, f64>,
+        cancel: &CancellationToken,
+    ) -> Result<PlotBatch, CalcError> {
+        if params.is_empty() {
+            return plot::sample_plots_with_options(
+                functions,
+                viewport,
+                include_features,
+                self.angle_mode,
+                &self.variables,
+                &self.functions,
+                self.last_value.as_ref(),
+                &self.limits,
+                cancel,
+            );
+        }
+        let mut merged = self.variables.clone();
+        for (name, &val) in params {
+            if val.is_finite() {
+                if let Ok(db) = format!("{val:.12}").parse::<dashu_float::DBig>() {
+                    merged.insert(name.clone(), NumericValue::Approx(db));
+                }
+            }
+        }
+        plot::sample_plots_with_options(
+            functions,
+            viewport,
+            include_features,
+            self.angle_mode,
+            &merged,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
+    }
+
+    pub fn detect_plot_parameters(&self, functions: &[String]) -> Vec<String> {
+        plot::detect_plot_parameters(functions, &self.variables, &self.functions, &self.limits)
+    }
+
+    pub fn integrate_plot_curve(
+        &self,
+        expression: &str,
+        a: f64,
+        b: f64,
+        params: &BTreeMap<String, f64>,
+        cancel: &CancellationToken,
+    ) -> Result<f64, CalcError> {
+        let mut merged = self.variables.clone();
+        for (name, &val) in params {
+            if val.is_finite() {
+                if let Ok(db) = format!("{val:.12}").parse::<dashu_float::DBig>() {
+                    merged.insert(name.clone(), NumericValue::Approx(db));
+                }
+            }
+        }
+        plot::integrate_plot_curve(
+            expression,
+            a,
+            b,
+            self.angle_mode,
+            &merged,
             &self.functions,
             self.last_value.as_ref(),
             &self.limits,

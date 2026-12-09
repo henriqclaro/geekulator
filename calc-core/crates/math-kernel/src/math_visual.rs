@@ -751,6 +751,367 @@ fn greek_to_latex(s: &str) -> String {
     out.trim_end().to_string()
 }
 
+/// Converts any user expression or formatted result string into clean LaTeX.
+/// Uses the Rust parser for mathematical expressions and falls back gracefully
+/// for unit-bearing or preformatted strings.
+pub fn format_expression_latex(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+
+    // Handle matrix literal / formatted matrix output: [[a, b], [c, d]]
+    if trimmed.starts_with("[[") && trimmed.ends_with("]]") {
+        if let Some(latex_mat) = try_format_matrix_latex(trimmed) {
+            return latex_mat;
+        }
+    }
+
+    // Handle indefinite integral suffix ` + C`
+    let (core, has_plus_c) = if let Some(prefix) = trimmed.strip_suffix(" + C") {
+        (prefix.trim(), true)
+    } else {
+        (trimmed, false)
+    };
+
+    // Normalize display middle-dot and minus signs before lexing
+    let normalized = core
+        .replace(['·', '×'], "*")
+        .replace('÷', "/")
+        .replace('−', "-");
+
+    let limits = crate::limits::EvalLimits::default();
+    let cancel = crate::limits::CancellationToken::new();
+    let mut steps = 0usize;
+    if let Ok(tokens) = crate::lexer::tokenize(&normalized, &limits, &cancel, &mut steps) {
+        if let Ok(crate::parser::Stmt::Expr(expr)) = crate::parser::parse_stmt(
+            &normalized,
+            &tokens,
+            crate::parser::ParseMode::Strict,
+            &limits,
+            &cancel,
+            &mut steps,
+        ) {
+            let mut rendered = ast_expr_to_latex(&normalized, &expr, 0);
+            if has_plus_c {
+                rendered.push_str(" + C");
+            }
+            return rendered;
+        }
+    }
+
+    // Fallback: format scientific notation & Greek symbols cleanly
+    escape_latex_fallback(trimmed)
+}
+
+fn try_format_matrix_latex(raw: &str) -> Option<String> {
+    let inner = raw.strip_prefix('[')?.strip_suffix(']')?.trim();
+    let mut rows = Vec::new();
+    let mut depth = 0i32;
+    let mut start = None;
+    for (idx, ch) in inner.char_indices() {
+        match ch {
+            '[' => {
+                if depth == 0 {
+                    start = Some(idx + 1);
+                }
+                depth += 1;
+            }
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    if let Some(s) = start.take() {
+                        let row_str = &inner[s..idx];
+                        let cells: Vec<String> = row_str
+                            .split([',', ';'])
+                            .map(|c| format_expression_latex(c.trim()))
+                            .collect();
+                        rows.push(cells.join(" & "));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if rows.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "\\begin{{bmatrix}} {} \\end{{bmatrix}}",
+        rows.join(" \\\\ ")
+    ))
+}
+
+fn ast_expr_to_latex(src: &str, expr: &crate::parser::Expr, parent_prec: u8) -> String {
+    use crate::parser::{BinOp, CmpOp, Expr, InlineCalculusExpr, LogicOp, PostfixOp, UnaryOp};
+    match expr {
+        Expr::Number {
+            byte_start,
+            byte_len,
+        } => format_number_latex(&src[*byte_start..(*byte_start + *byte_len)]),
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => {
+            let name = &src[*byte_start..(*byte_start + *byte_len)];
+            match name {
+                "pi" | "π" => "\\pi".to_string(),
+                "inf" | "∞" => "\\infty".to_string(),
+                "theta" => "\\theta".to_string(),
+                "alpha" => "\\alpha".to_string(),
+                "beta" => "\\beta".to_string(),
+                "gamma" => "\\gamma".to_string(),
+                "delta" => "\\delta".to_string(),
+                "omega" => "\\omega".to_string(),
+                "phi" => "\\phi".to_string(),
+                "sigma" => "\\sigma".to_string(),
+                "lambda" => "\\lambda".to_string(),
+                "mu" => "\\mu".to_string(),
+                other => greek_to_latex(other),
+            }
+        }
+        Expr::Unary { op, rhs } => match op {
+            UnaryOp::Neg => {
+                let s = format!("-{}", ast_expr_to_latex(src, rhs, 3));
+                if parent_prec > 2 {
+                    format!("\\left({s}\\right)")
+                } else {
+                    s
+                }
+            }
+            UnaryOp::Plus => format!("+{}", ast_expr_to_latex(src, rhs, 3)),
+            UnaryOp::Sqrt => format!("\\sqrt{{{}}}", ast_expr_to_latex(src, rhs, 0)),
+            UnaryOp::Cbrt => format!("\\sqrt[3]{{{}}}", ast_expr_to_latex(src, rhs, 0)),
+            UnaryOp::Not => format!("\\neg {}", ast_expr_to_latex(src, rhs, 3)),
+        },
+        Expr::Postfix { op, lhs } => {
+            let inner_s = ast_expr_to_latex(src, lhs, 4);
+            match op {
+                PostfixOp::Factorial => format!("{inner_s}!"),
+                PostfixOp::Percent => format!("{inner_s}\\%"),
+                PostfixOp::PerMille => format!("{inner_s}\\text{{‰}}"),
+                PostfixOp::PowInt(n) => format!("{inner_s}^{{{n}}}"),
+            }
+        }
+        Expr::Binary {
+            op,
+            lhs,
+            rhs,
+            implicit: _,
+        } => match op {
+            BinOp::Div => format!(
+                "\\frac{{{}}}{{{}}}",
+                ast_expr_to_latex(src, lhs, 0),
+                ast_expr_to_latex(src, rhs, 0)
+            ),
+            BinOp::Pow => {
+                let b = ast_expr_to_latex(src, lhs, 4);
+                let e = ast_expr_to_latex(src, rhs, 0);
+                format!("{b}^{{{e}}}")
+            }
+            BinOp::Mul => {
+                let s = format!(
+                    "{} \\cdot {}",
+                    ast_expr_to_latex(src, lhs, 2),
+                    ast_expr_to_latex(src, rhs, 2)
+                );
+                if parent_prec > 2 {
+                    format!("\\left({s}\\right)")
+                } else {
+                    s
+                }
+            }
+            BinOp::Add => {
+                let s = format!(
+                    "{} + {}",
+                    ast_expr_to_latex(src, lhs, 1),
+                    ast_expr_to_latex(src, rhs, 1)
+                );
+                if parent_prec > 1 {
+                    format!("\\left({s}\\right)")
+                } else {
+                    s
+                }
+            }
+            BinOp::Sub => {
+                let s = format!(
+                    "{} - {}",
+                    ast_expr_to_latex(src, lhs, 1),
+                    ast_expr_to_latex(src, rhs, 2)
+                );
+                if parent_prec > 1 {
+                    format!("\\left({s}\\right)")
+                } else {
+                    s
+                }
+            }
+            BinOp::PolarAngle => format!(
+                "{} \\angle {}",
+                ast_expr_to_latex(src, lhs, 2),
+                ast_expr_to_latex(src, rhs, 2)
+            ),
+        },
+        Expr::ChainedComparison { operands, ops } => {
+            let mut out = ast_expr_to_latex(src, &operands[0], 0);
+            for (op, rhs) in ops.iter().zip(operands.iter().skip(1)) {
+                let sym = match op {
+                    CmpOp::Eq => "=",
+                    CmpOp::Ne => "\\neq",
+                    CmpOp::Lt => "<",
+                    CmpOp::Le => "\\le",
+                    CmpOp::Gt => ">",
+                    CmpOp::Ge => "\\ge",
+                };
+                out.push(' ');
+                out.push_str(sym);
+                out.push(' ');
+                out.push_str(&ast_expr_to_latex(src, rhs, 0));
+            }
+            out
+        }
+        Expr::Logical { op, lhs, rhs } => {
+            let sym = match op {
+                LogicOp::And => "\\land",
+                LogicOp::Or => "\\lor",
+                LogicOp::Xor => "\\oplus",
+            };
+            format!(
+                "{} {sym} {}",
+                ast_expr_to_latex(src, lhs, 0),
+                ast_expr_to_latex(src, rhs, 0)
+            )
+        }
+        Expr::Convert { lhs, rhs_src, .. } => format!(
+            "{} \\to \\text{{{}}}",
+            ast_expr_to_latex(src, lhs, 0),
+            rhs_src.trim()
+        ),
+        Expr::Call {
+            name_start,
+            name_len,
+            args,
+        } => {
+            let name = &src[*name_start..(*name_start + *name_len)];
+            let rendered_args: Vec<String> =
+                args.iter().map(|a| ast_expr_to_latex(src, a, 0)).collect();
+            match name {
+                "sqrt" if rendered_args.len() == 1 => format!("\\sqrt{{{}}}", rendered_args[0]),
+                "cbrt" if rendered_args.len() == 1 => {
+                    format!("\\sqrt[3]{{{}}}", rendered_args[0])
+                }
+                "abs" if rendered_args.len() == 1 => {
+                    format!("\\left| {} \\right|", rendered_args[0])
+                }
+                "sin" | "cos" | "tan" | "csc" | "sec" | "cot" | "sinh" | "cosh" | "tanh" | "ln"
+                | "log" | "exp" | "det" | "lim" => {
+                    format!("\\{}\\left({}\\right)", name, rendered_args.join(", "))
+                }
+                "asin" => format!("\\arcsin\\left({}\\right)", rendered_args.join(", ")),
+                "acos" => format!("\\arccos\\left({}\\right)", rendered_args.join(", ")),
+                "atan" => format!("\\arctan\\left({}\\right)", rendered_args.join(", ")),
+                _ => format!(
+                    "\\operatorname{{{}}}\\left({}\\right)",
+                    name,
+                    rendered_args.join(", ")
+                ),
+            }
+        }
+        Expr::List(items) => {
+            if items.iter().all(|e| matches!(e, Expr::List(_))) && !items.is_empty() {
+                let row_strs: Vec<String> = items
+                    .iter()
+                    .map(|row| {
+                        if let Expr::List(cells) = row {
+                            cells
+                                .iter()
+                                .map(|c| ast_expr_to_latex(src, c, 0))
+                                .collect::<Vec<_>>()
+                                .join(" & ")
+                        } else {
+                            String::new()
+                        }
+                    })
+                    .collect();
+                format!(
+                    "\\begin{{bmatrix}} {} \\end{{bmatrix}}",
+                    row_strs.join(" \\\\ ")
+                )
+            } else {
+                let parts: Vec<String> =
+                    items.iter().map(|e| ast_expr_to_latex(src, e, 0)).collect();
+                format!("\\left[ {} \\right]", parts.join(", "))
+            }
+        }
+        Expr::InlineCalculus(calc) => match calc.as_ref() {
+            InlineCalculusExpr::SymDiff { expr, var } => format!(
+                "\\frac{{d}}{{d{var}}}\\left({}\\right)",
+                ast_expr_to_latex(src, expr, 0)
+            ),
+            InlineCalculusExpr::PointDeriv { expr, var, point } => format!(
+                "\\left.\\frac{{d}}{{d{var}}}\\left({}\\right)\\right|_{{{var} = {}}}",
+                ast_expr_to_latex(src, expr, 0),
+                ast_expr_to_latex(src, point, 0)
+            ),
+            InlineCalculusExpr::DefiniteIntegral {
+                expr,
+                var,
+                lower,
+                upper,
+            } => format!(
+                "\\int_{{{}}}^{{{}}} {} \\, d{var}",
+                ast_expr_to_latex(src, lower, 0),
+                ast_expr_to_latex(src, upper, 0),
+                ast_expr_to_latex(src, expr, 0)
+            ),
+            InlineCalculusExpr::IndefiniteIntegral { expr, var } => {
+                format!("\\int {} \\, d{var}", ast_expr_to_latex(src, expr, 0))
+            }
+            InlineCalculusExpr::Summation {
+                expr,
+                var,
+                start,
+                end,
+            } => format!(
+                "\\sum_{{{var} = {}}}^{{{}}} {}",
+                ast_expr_to_latex(src, start, 0),
+                ast_expr_to_latex(src, end, 0),
+                ast_expr_to_latex(src, expr, 0)
+            ),
+            InlineCalculusExpr::Product {
+                expr,
+                var,
+                start,
+                end,
+            } => format!(
+                "\\prod_{{{var} = {}}}^{{{}}} {}",
+                ast_expr_to_latex(src, start, 0),
+                ast_expr_to_latex(src, end, 0),
+                ast_expr_to_latex(src, expr, 0)
+            ),
+        },
+    }
+}
+
+fn format_number_latex(s: &str) -> String {
+    if let Some((mantissa, exp)) = s.split_once(['e', 'E']) {
+        let exp_clean = exp.trim_start_matches('+');
+        format!("{mantissa} \\times 10^{{{exp_clean}}}")
+    } else {
+        s.to_string()
+    }
+}
+
+fn escape_latex_fallback(s: &str) -> String {
+    greek_to_latex(s)
+        .replace('·', " \\cdot ")
+        .replace('×', " \\times ")
+        .replace('÷', " \\div ")
+        .replace('∞', "\\infty")
+        .replace('≠', "\\neq")
+        .replace('≤', "\\le")
+        .replace('≥', "\\ge")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -794,5 +1155,18 @@ mod tests {
     fn hooke_does_not_have_separate_standard_form() {
         let def = find_formula("phys_dyn_hooke").expect("hooke exists");
         assert!(!crate::formulas::formula_has_standard_form(def));
+    }
+
+    #[test]
+    fn format_expression_latex_handles_fractions_roots_matrices_and_scientific() {
+        assert_eq!(format_expression_latex("3/4"), "\\frac{3}{4}");
+        assert_eq!(format_expression_latex("sqrt(2)"), "\\sqrt{2}");
+        assert_eq!(format_expression_latex("12·x"), "12 \\cdot x");
+        assert_eq!(format_expression_latex("x^2 + C"), "x^{2} + C");
+        assert_eq!(
+            format_expression_latex("[[1, 2], [3, 4]]"),
+            "\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}"
+        );
+        assert_eq!(format_expression_latex("1.5e-4"), "1.5 \\times 10^{-4}");
     }
 }

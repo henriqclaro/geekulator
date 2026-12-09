@@ -58,9 +58,19 @@ pub struct PlotFeaturePoint {
     pub other_curve_index: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlotInequalityKind {
+    None,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlottedCurve {
     pub expression: String,
+    pub inequality: PlotInequalityKind,
     pub segments: Vec<PlotPolyline>,
     pub roots: Vec<PlotPoint>,
     pub extrema: Vec<PlotFeaturePoint>,
@@ -77,18 +87,30 @@ pub struct PlotBatch {
 struct CompiledCurve {
     src: String,
     expr: Expr,
+    inequality: PlotInequalityKind,
 }
 
-/// Strip optional `y = ...` or `f(x) = ...` prefixes so users can type either `sin(x)` or `y = sin(x)`.
-fn normalize_plot_expression(raw: &str) -> &str {
+/// Strip optional `y = ...`, `f(x) = ...`, or inequality (`y < ...`, `y <= ...`, `y > ...`, `y >= ...`) prefixes.
+fn parse_plot_expression(raw: &str) -> (PlotInequalityKind, &str) {
     let trimmed = raw.trim();
-    if let Some((lhs, rhs)) = trimmed.split_once('=') {
-        let lhs_t = lhs.trim();
-        if lhs_t == "y" || lhs_t.ends_with("(x)") {
-            return rhs.trim();
+    let ops: [(&str, PlotInequalityKind); 7] = [
+        ("<=", PlotInequalityKind::LessEqual),
+        ("≤", PlotInequalityKind::LessEqual),
+        (">=", PlotInequalityKind::GreaterEqual),
+        ("≥", PlotInequalityKind::GreaterEqual),
+        ("<", PlotInequalityKind::Less),
+        (">", PlotInequalityKind::Greater),
+        ("=", PlotInequalityKind::None),
+    ];
+    for (op_str, kind) in ops {
+        if let Some((lhs, rhs)) = trimmed.split_once(op_str) {
+            let lhs_t = lhs.trim();
+            if lhs_t == "y" || lhs_t.ends_with("(x)") {
+                return (kind, rhs.trim());
+            }
         }
     }
-    trimmed
+    (PlotInequalityKind::None, trimmed)
 }
 
 fn compile_curve(
@@ -96,7 +118,8 @@ fn compile_curve(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<CompiledCurve, CalcError> {
-    let src = normalize_plot_expression(raw).to_string();
+    let (inequality, normalized) = parse_plot_expression(raw);
+    let src = normalized.to_string();
     if src.is_empty() {
         return Err(CalcError::EmptyInput);
     }
@@ -108,7 +131,11 @@ fn compile_curve(
         Stmt::AssignVar { value, .. } => value,
         Stmt::DefineFunc { body, .. } => body,
     };
-    Ok(CompiledCurve { src, expr })
+    Ok(CompiledCurve {
+        src,
+        expr,
+        inequality,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -217,6 +244,7 @@ pub(crate) fn sample_plots_with_options(
                 compiled_curves.push(None);
                 plotted_curves.push(PlottedCurve {
                     expression: raw_expr.clone(),
+                    inequality: parse_plot_expression(raw_expr).0,
                     segments: Vec::new(),
                     roots: Vec::new(),
                     extrema: Vec::new(),
@@ -371,6 +399,7 @@ fn sample_single_curve(
 
     Ok(PlottedCurve {
         expression: raw_expr.to_string(),
+        inequality: compiled.inequality,
         segments,
         roots,
         extrema,
@@ -887,4 +916,205 @@ fn diff_at(
         (Some(va), Some(vb)) if (va - vb).is_finite() => Some(va - vb),
         _ => None,
     })
+}
+
+/// Detects free symbolic parameter names (e.g. `a`, `b`, `k`) used across 2D plot expressions
+/// so the UI can surface Desmos-style interactive parameter sliders.
+pub(crate) fn detect_plot_parameters(
+    functions: &[String],
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    limits: &EvalLimits,
+) -> Vec<String> {
+    let cancel = CancellationToken::new();
+    let mut found = std::collections::BTreeSet::new();
+    for raw in functions {
+        if let Ok(compiled) = compile_curve(raw, limits, &cancel) {
+            collect_free_idents(
+                &compiled.expr,
+                &compiled.src,
+                variables,
+                user_functions,
+                &mut found,
+            );
+        }
+    }
+    found.into_iter().take(6).collect()
+}
+
+fn collect_free_idents(
+    expr: &Expr,
+    src: &str,
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    out: &mut std::collections::BTreeSet<String>,
+) {
+    match expr {
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => {
+            let name = &src[*byte_start..(*byte_start + *byte_len)];
+            let is_builtin_const = matches!(
+                name,
+                "x" | "y"
+                    | "pi"
+                    | "π"
+                    | "e"
+                    | "tau"
+                    | "τ"
+                    | "phi"
+                    | "φ"
+                    | "i"
+                    | "inf"
+                    | "∞"
+                    | "ans"
+            );
+            if !is_builtin_const
+                && !variables.contains_key(name)
+                && !user_functions.contains_key(name)
+                && !crate::eval::is_reserved_name(name)
+            {
+                out.insert(name.to_string());
+            }
+        }
+        Expr::Number { .. } => {}
+        Expr::Unary { rhs, .. } => collect_free_idents(rhs, src, variables, user_functions, out),
+        Expr::Postfix { lhs, .. } => collect_free_idents(lhs, src, variables, user_functions, out),
+        Expr::Binary { lhs, rhs, .. } | Expr::Logical { lhs, rhs, .. } => {
+            collect_free_idents(lhs, src, variables, user_functions, out);
+            collect_free_idents(rhs, src, variables, user_functions, out);
+        }
+        Expr::ChainedComparison { operands, .. } | Expr::List(operands) => {
+            for op in operands {
+                collect_free_idents(op, src, variables, user_functions, out);
+            }
+        }
+        Expr::Convert { lhs, .. } => collect_free_idents(lhs, src, variables, user_functions, out),
+        Expr::Call { args, .. } => {
+            for arg in args {
+                collect_free_idents(arg, src, variables, user_functions, out);
+            }
+        }
+        Expr::InlineCalculus(_) => {}
+    }
+}
+
+/// Computes the definite integral (signed area under curve) of a plotted expression on `[a, b]`
+/// using adaptive Gauss-Kronrod quadrature with cooperative cancellation.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn integrate_plot_curve(
+    raw_expr: &str,
+    a: f64,
+    b: f64,
+    angle_mode: AngleMode,
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    last_value: Option<&NumericValue>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<f64, CalcError> {
+    if !a.is_finite() || !b.is_finite() {
+        return Err(CalcError::DomainError);
+    }
+    let compiled = compile_curve(raw_expr, limits, cancel)?;
+    let eval_ctx = EvalContext {
+        angle_mode,
+        percentage_mode: crate::value::PercentageMode::Literal,
+        variables,
+        functions: user_functions,
+        extensions: None,
+        last_value,
+        limits,
+        cancel,
+    };
+    let mut steps = 0usize;
+    crate::calculus::adaptive_gauss_kronrod(
+        |x, st| {
+            eval_ast_f64(
+                &compiled.expr,
+                &compiled.src,
+                &eval_ctx,
+                "x",
+                x,
+                None,
+                limits,
+                cancel,
+                st,
+            )
+        },
+        a,
+        b,
+        limits,
+        cancel,
+        &mut steps,
+    )
+}
+
+#[cfg(test)]
+mod plot_feature_tests {
+    use super::*;
+
+    #[test]
+    fn inequality_prefixes_are_detected_accurately() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec![
+            "y < sin(x)".to_string(),
+            "y <= x^2".to_string(),
+            "y > cos(x)".to_string(),
+            "y >= 2*x".to_string(),
+            "x^3".to_string(),
+        ];
+        let batch = sample_plots(
+            &exprs,
+            Viewport2D::default(),
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("plot batch should succeed");
+        assert_eq!(batch.curves[0].inequality, PlotInequalityKind::Less);
+        assert_eq!(batch.curves[1].inequality, PlotInequalityKind::LessEqual);
+        assert_eq!(batch.curves[2].inequality, PlotInequalityKind::Greater);
+        assert_eq!(batch.curves[3].inequality, PlotInequalityKind::GreaterEqual);
+        assert_eq!(batch.curves[4].inequality, PlotInequalityKind::None);
+    }
+
+    #[test]
+    fn detect_plot_parameters_finds_free_sliders_only() {
+        let limits = EvalLimits::default();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec!["a*sin(b*x) + pi".to_string(), "k*x^2".to_string()];
+        let params = detect_plot_parameters(&exprs, &vars, &funcs, &limits);
+        assert_eq!(params, vec!["a", "b", "k"]);
+    }
+
+    #[test]
+    fn integrate_plot_curve_computes_accurate_area() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        // Integral of x^2 from 0 to 3 is 9.0
+        let area = integrate_plot_curve(
+            "x^2",
+            0.0,
+            3.0,
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("integration should succeed");
+        assert!((area - 9.0).abs() < 1e-6, "expected 9.0, got {area}");
+    }
 }

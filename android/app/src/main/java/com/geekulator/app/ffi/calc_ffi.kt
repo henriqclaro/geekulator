@@ -687,11 +687,19 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_convert_unit_batch(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_lu(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_qr(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_svd(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_define_function(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_delete_function(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_delete_variable(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_detect_plot_parameters(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula(
     ): Int
@@ -700,6 +708,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_format_engineering(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_format_latex(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_format_scientific(
     ): Int
@@ -710,6 +720,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_get_percentage_mode(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_integrate_plot_curve(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable(
     ): Int
@@ -724,6 +736,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots_fast(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_sample_plots_with_params(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode(
     ): Int
@@ -777,12 +791,20 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_convert_unit_batch(`ptr`: Long,`valueInput`: RustBuffer.ByValue,`fromUnitId`: RustBuffer.ByValue,`category`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_lu(`ptr`: Long,`rows`: Int,`cols`: Int,`data`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_qr(`ptr`: Long,`rows`: Int,`cols`: Int,`data`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_svd(`ptr`: Long,`rows`: Int,`cols`: Int,`data`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_define_function(`ptr`: Long,`name`: RustBuffer.ByValue,`params`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_delete_function(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_delete_variable(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_detect_plot_parameters(`ptr`: Long,`functions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_formula(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -790,6 +812,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_export_session_json(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_format_engineering(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_format_latex(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_format_scientific(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -801,6 +825,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
+    external fun uniffi_calc_ffi_fn_method_calcengine_integrate_plot_curve(`ptr`: Long,`expression`: RustBuffer.ByValue,`a`: Double,`b`: Double,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_isolate_formula_variable(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_list_formulas(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -814,6 +840,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots_fast(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_sample_plots_with_params(`ptr`: Long,`functions`: RustBuffer.ByValue,`viewport`: RustBuffer.ByValue,`includeFeatures`: Byte,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_set_angle_mode(`ptr`: Long,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -967,6 +995,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_convert_unit_batch() and 0xFFFF) != 9073) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_lu() and 0xFFFF) != 16018) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_qr() and 0xFFFF) != 15746) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_decompose_matrix_svd() and 0xFFFF) != 62160) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_define_function() and 0xFFFF) != 4678) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -974,6 +1011,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_delete_variable() and 0xFFFF) != 39282) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_detect_plot_parameters() and 0xFFFF) != 9187) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula() and 0xFFFF) != 63764) {
@@ -986,6 +1026,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_engineering() and 0xFFFF) != 21904) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_latex() and 0xFFFF) != 3734) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_format_scientific() and 0xFFFF) != 52477) {
@@ -1001,6 +1044,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_import_session_json() and 0xFFFF) != 61009) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_integrate_plot_curve() and 0xFFFF) != 44516) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable() and 0xFFFF) != 49790) {
@@ -1022,6 +1068,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_sample_plots_fast() and 0xFFFF) != 24237) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_sample_plots_with_params() and 0xFFFF) != 49924) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_set_angle_mode() and 0xFFFF) != 41357) {
@@ -1439,11 +1488,19 @@ public interface CalcEngineInterface {
     
     fun `convertUnitBatch`(`valueInput`: kotlin.String, `fromUnitId`: kotlin.String, `category`: FfiUnitCategory): FfiConversionBatchResult
     
+    fun `decomposeMatrixLu`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixLuResult
+    
+    fun `decomposeMatrixQr`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixQrResult
+    
+    fun `decomposeMatrixSvd`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixSvdResult
+    
     fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean
     
     fun `deleteFunction`(`name`: kotlin.String): kotlin.Boolean
     
     fun `deleteVariable`(`name`: kotlin.String): kotlin.Boolean
+    
+    fun `detectPlotParameters`(`functions`: List<kotlin.String>): List<kotlin.String>
     
     fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult
     
@@ -1452,6 +1509,8 @@ public interface CalcEngineInterface {
     fun `exportSessionJson`(): kotlin.String?
     
     fun `formatEngineering`(`input`: kotlin.String): kotlin.String?
+    
+    fun `formatLatex`(`input`: kotlin.String): kotlin.String
     
     fun `formatScientific`(`input`: kotlin.String): kotlin.String?
     
@@ -1462,6 +1521,8 @@ public interface CalcEngineInterface {
     fun `getPercentageMode`(): FfiPercentageMode
     
     fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
+    
+    fun `integratePlotCurve`(`expression`: kotlin.String, `a`: kotlin.Double, `b`: kotlin.Double, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiPlotIntegralResult
     
     fun `isolateFormulaVariable`(`formulaId`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula
     
@@ -1476,6 +1537,8 @@ public interface CalcEngineInterface {
     fun `samplePlots`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
     
     fun `samplePlotsFast`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `cancel`: CancelHandle): FfiPlotBatch
+    
+    fun `samplePlotsWithParams`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `includeFeatures`: kotlin.Boolean, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiPlotBatch
     
     fun `setAngleMode`(`mode`: FfiAngleMode)
     
@@ -1677,6 +1740,57 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `decomposeMatrixLu`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixLuResult {
+            return FfiConverterTypeFfiMatrixLuResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_lu(
+        it,
+        
+        FfiConverterUInt.lower(`rows`),
+        FfiConverterUInt.lower(`cols`),
+        FfiConverterSequenceDouble.lower(`data`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `decomposeMatrixQr`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixQrResult {
+            return FfiConverterTypeFfiMatrixQrResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_qr(
+        it,
+        
+        FfiConverterUInt.lower(`rows`),
+        FfiConverterUInt.lower(`cols`),
+        FfiConverterSequenceDouble.lower(`data`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `decomposeMatrixSvd`(`rows`: kotlin.UInt, `cols`: kotlin.UInt, `data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiMatrixSvdResult {
+            return FfiConverterTypeFfiMatrixSvdResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_decompose_matrix_svd(
+        it,
+        
+        FfiConverterUInt.lower(`rows`),
+        FfiConverterUInt.lower(`cols`),
+        FfiConverterSequenceDouble.lower(`data`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `defineFunction`(`name`: kotlin.String, `params`: List<kotlin.String>, `body`: kotlin.String): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithHandle {
@@ -1715,6 +1829,20 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `detectPlotParameters`(`functions`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_detect_plot_parameters(
+        it,
+        
+        FfiConverterSequenceString.lower(`functions`),_status)
 }
     }
     )
@@ -1771,6 +1899,20 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_calc_ffi_fn_method_calcengine_format_engineering(
+        it,
+        
+        FfiConverterString.lower(`input`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `formatLatex`(`input`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_format_latex(
         it,
         
         FfiConverterString.lower(`input`),_status)
@@ -1841,6 +1983,24 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`json`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `integratePlotCurve`(`expression`: kotlin.String, `a`: kotlin.Double, `b`: kotlin.Double, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiPlotIntegralResult {
+            return FfiConverterTypeFfiPlotIntegralResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_integrate_plot_curve(
+        it,
+        
+        FfiConverterString.lower(`expression`),
+        FfiConverterDouble.lower(`a`),
+        FfiConverterDouble.lower(`b`),
+        FfiConverterSequenceTypeFfiPlotParam.lower(`params`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
     )
@@ -1941,6 +2101,24 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         
         FfiConverterSequenceString.lower(`functions`),
         FfiConverterTypeFfiViewport2D.lower(`viewport`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `samplePlotsWithParams`(`functions`: List<kotlin.String>, `viewport`: FfiViewport2D, `includeFeatures`: kotlin.Boolean, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiPlotBatch {
+            return FfiConverterTypeFfiPlotBatch.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_sample_plots_with_params(
+        it,
+        
+        FfiConverterSequenceString.lower(`functions`),
+        FfiConverterTypeFfiViewport2D.lower(`viewport`),
+        FfiConverterBoolean.lower(`includeFeatures`),
+        FfiConverterSequenceTypeFfiPlotParam.lower(`params`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
@@ -3005,6 +3183,208 @@ public object FfiConverterTypeFfiMathVisualTree: FfiConverterRustBuffer<FfiMathV
 
 
 
+data class FfiMatrixGrid (
+    val `rows`: kotlin.UInt
+    , 
+    val `cols`: kotlin.UInt
+    , 
+    val `values`: List<kotlin.Double>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMatrixGrid: FfiConverterRustBuffer<FfiMatrixGrid> {
+    override fun read(buf: ByteBuffer): FfiMatrixGrid {
+        return FfiMatrixGrid(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMatrixGrid) = (
+            FfiConverterUInt.allocationSize(value.`rows`) +
+            FfiConverterUInt.allocationSize(value.`cols`) +
+            FfiConverterSequenceDouble.allocationSize(value.`values`)
+    )
+
+    override fun write(value: FfiMatrixGrid, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`rows`, buf)
+            FfiConverterUInt.write(value.`cols`, buf)
+            FfiConverterSequenceDouble.write(value.`values`, buf)
+    }
+}
+
+
+
+data class FfiMatrixLuResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `p`: FfiMatrixGrid?
+    , 
+    val `l`: FfiMatrixGrid?
+    , 
+    val `u`: FfiMatrixGrid?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMatrixLuResult: FfiConverterRustBuffer<FfiMatrixLuResult> {
+    override fun read(buf: ByteBuffer): FfiMatrixLuResult {
+        return FfiMatrixLuResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiMatrixGrid.read(buf),
+            FfiConverterOptionalTypeFfiMatrixGrid.read(buf),
+            FfiConverterOptionalTypeFfiMatrixGrid.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMatrixLuResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalTypeFfiMatrixGrid.allocationSize(value.`p`) +
+            FfiConverterOptionalTypeFfiMatrixGrid.allocationSize(value.`l`) +
+            FfiConverterOptionalTypeFfiMatrixGrid.allocationSize(value.`u`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiMatrixLuResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalTypeFfiMatrixGrid.write(value.`p`, buf)
+            FfiConverterOptionalTypeFfiMatrixGrid.write(value.`l`, buf)
+            FfiConverterOptionalTypeFfiMatrixGrid.write(value.`u`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiMatrixQrResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `q`: FfiMatrixGrid?
+    , 
+    val `r`: FfiMatrixGrid?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMatrixQrResult: FfiConverterRustBuffer<FfiMatrixQrResult> {
+    override fun read(buf: ByteBuffer): FfiMatrixQrResult {
+        return FfiMatrixQrResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeFfiMatrixGrid.read(buf),
+            FfiConverterOptionalTypeFfiMatrixGrid.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMatrixQrResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterOptionalTypeFfiMatrixGrid.allocationSize(value.`q`) +
+            FfiConverterOptionalTypeFfiMatrixGrid.allocationSize(value.`r`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiMatrixQrResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterOptionalTypeFfiMatrixGrid.write(value.`q`, buf)
+            FfiConverterOptionalTypeFfiMatrixGrid.write(value.`r`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiMatrixSvdResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `singularValues`: List<kotlin.Double>
+    , 
+    val `frobeniusNorm`: kotlin.Double
+    , 
+    val `spectralNorm`: kotlin.Double
+    , 
+    val `conditionNumber`: kotlin.Double?
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiMatrixSvdResult: FfiConverterRustBuffer<FfiMatrixSvdResult> {
+    override fun read(buf: ByteBuffer): FfiMatrixSvdResult {
+        return FfiMatrixSvdResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiMatrixSvdResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceDouble.allocationSize(value.`singularValues`) +
+            FfiConverterDouble.allocationSize(value.`frobeniusNorm`) +
+            FfiConverterDouble.allocationSize(value.`spectralNorm`) +
+            FfiConverterOptionalDouble.allocationSize(value.`conditionNumber`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiMatrixSvdResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceDouble.write(value.`singularValues`, buf)
+            FfiConverterDouble.write(value.`frobeniusNorm`, buf)
+            FfiConverterDouble.write(value.`spectralNorm`, buf)
+            FfiConverterOptionalDouble.write(value.`conditionNumber`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
 data class FfiPlotBatch (
     val `ok`: kotlin.Boolean
     , 
@@ -3106,6 +3486,87 @@ public object FfiConverterTypeFfiPlotFeaturePoint: FfiConverterRustBuffer<FfiPlo
 
 
 
+data class FfiPlotIntegralResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `area`: kotlin.Double
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotIntegralResult: FfiConverterRustBuffer<FfiPlotIntegralResult> {
+    override fun read(buf: ByteBuffer): FfiPlotIntegralResult {
+        return FfiPlotIntegralResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotIntegralResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterDouble.allocationSize(value.`area`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiPlotIntegralResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterDouble.write(value.`area`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiPlotParam (
+    val `name`: kotlin.String
+    , 
+    val `value`: kotlin.Double
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotParam: FfiConverterRustBuffer<FfiPlotParam> {
+    override fun read(buf: ByteBuffer): FfiPlotParam {
+        return FfiPlotParam(
+            FfiConverterString.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiPlotParam) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterDouble.allocationSize(value.`value`)
+    )
+
+    override fun write(value: FfiPlotParam, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterDouble.write(value.`value`, buf)
+    }
+}
+
+
+
 data class FfiPlotPoint (
     val `x`: kotlin.Double
     , 
@@ -3180,6 +3641,8 @@ public object FfiConverterTypeFfiPlotPolyline: FfiConverterRustBuffer<FfiPlotPol
 data class FfiPlottedCurve (
     val `expression`: kotlin.String
     , 
+    val `inequality`: FfiPlotInequalityKind
+    , 
     val `segments`: List<FfiPlotPolyline>
     , 
     val `roots`: List<FfiPlotPoint>
@@ -3206,6 +3669,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
     override fun read(buf: ByteBuffer): FfiPlottedCurve {
         return FfiPlottedCurve(
             FfiConverterString.read(buf),
+            FfiConverterTypeFfiPlotInequalityKind.read(buf),
             FfiConverterSequenceTypeFfiPlotPolyline.read(buf),
             FfiConverterSequenceTypeFfiPlotPoint.read(buf),
             FfiConverterSequenceTypeFfiPlotFeaturePoint.read(buf),
@@ -3216,6 +3680,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
 
     override fun allocationSize(value: FfiPlottedCurve) = (
             FfiConverterString.allocationSize(value.`expression`) +
+            FfiConverterTypeFfiPlotInequalityKind.allocationSize(value.`inequality`) +
             FfiConverterSequenceTypeFfiPlotPolyline.allocationSize(value.`segments`) +
             FfiConverterSequenceTypeFfiPlotPoint.allocationSize(value.`roots`) +
             FfiConverterSequenceTypeFfiPlotFeaturePoint.allocationSize(value.`extrema`) +
@@ -3225,6 +3690,7 @@ public object FfiConverterTypeFfiPlottedCurve: FfiConverterRustBuffer<FfiPlotted
 
     override fun write(value: FfiPlottedCurve, buf: ByteBuffer) {
             FfiConverterString.write(value.`expression`, buf)
+            FfiConverterTypeFfiPlotInequalityKind.write(value.`inequality`, buf)
             FfiConverterSequenceTypeFfiPlotPolyline.write(value.`segments`, buf)
             FfiConverterSequenceTypeFfiPlotPoint.write(value.`roots`, buf)
             FfiConverterSequenceTypeFfiPlotFeaturePoint.write(value.`extrema`, buf)
@@ -4486,6 +4952,45 @@ public object FfiConverterTypeFfiPercentageMode: FfiConverterRustBuffer<FfiPerce
 
 
 
+enum class FfiPlotInequalityKind {
+    
+    NONE,
+    LESS,
+    LESS_EQUAL,
+    GREATER,
+    GREATER_EQUAL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiPlotInequalityKind: FfiConverterRustBuffer<FfiPlotInequalityKind> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiPlotInequalityKind.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiPlotInequalityKind) = 4UL
+
+    override fun write(value: FfiPlotInequalityKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiRegressionKind {
     
     LINEAR,
@@ -4784,6 +5289,38 @@ public object FfiConverterOptionalTypeFfiDescriptiveStats: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFfiMatrixGrid: FfiConverterRustBuffer<FfiMatrixGrid?> {
+    override fun read(buf: ByteBuffer): FfiMatrixGrid? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiMatrixGrid.read(buf)
+    }
+
+    override fun allocationSize(value: FfiMatrixGrid?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiMatrixGrid.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiMatrixGrid?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiMatrixGrid.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFfiCalcError: FfiConverterRustBuffer<FfiCalcError?> {
     override fun read(buf: ByteBuffer): FfiCalcError? {
         if (buf.get().toInt() == 0) {
@@ -5062,6 +5599,34 @@ public object FfiConverterSequenceTypeFfiPlotFeaturePoint: FfiConverterRustBuffe
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiPlotFeaturePoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiPlotParam: FfiConverterRustBuffer<List<FfiPlotParam>> {
+    override fun read(buf: ByteBuffer): List<FfiPlotParam> {
+        val len = buf.getInt()
+        return List<FfiPlotParam>(len) {
+            FfiConverterTypeFfiPlotParam.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiPlotParam>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiPlotParam.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiPlotParam>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiPlotParam.write(it, buf)
         }
     }
 }

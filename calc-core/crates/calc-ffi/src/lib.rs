@@ -1,15 +1,17 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
     build_formula_canonical_representations, convert_unit_batch, evaluate_formula,
-    format_engineering_str, format_scientific_str, formula_has_standard_form,
-    isolate_formula_variable, list_formulas, prime_factorize_str, AngleMode, CalcError,
-    CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
+    format_engineering_str, format_expression_latex, format_scientific_str,
+    formula_has_standard_form, isolate_formula_variable, list_formulas, lu_decompose_grid,
+    prime_factorize_str, qr_decompose_grid, svd_and_norms_grid, AngleMode, CalcError, CalcSession,
+    CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
     DistributionKind, EvalValue, FeaturePointKind, FormulaCategory, FormulaDefinition,
     FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, MathVisualNode,
-    MathVisualTree, PercentageMode, PlotBatch, PlotFeaturePoint, PlotPoint, PlotPolyline,
-    PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind, SyntaxErrorKind,
-    UnitCategory, Viewport2D,
+    MathVisualTree, MatrixGrid, PercentageMode, PlotBatch, PlotFeaturePoint, PlotInequalityKind,
+    PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
+    SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -368,9 +370,88 @@ impl From<PlotFeaturePoint> for FfiPlotFeaturePoint {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiPlotInequalityKind {
+    None,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+}
+
+impl From<PlotInequalityKind> for FfiPlotInequalityKind {
+    fn from(k: PlotInequalityKind) -> Self {
+        match k {
+            PlotInequalityKind::None => Self::None,
+            PlotInequalityKind::Less => Self::Less,
+            PlotInequalityKind::LessEqual => Self::LessEqual,
+            PlotInequalityKind::Greater => Self::Greater,
+            PlotInequalityKind::GreaterEqual => Self::GreaterEqual,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlotParam {
+    pub name: String,
+    pub value: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiPlotIntegralResult {
+    pub ok: bool,
+    pub area: f64,
+    pub error: Option<FfiCalcError>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiMatrixGrid {
+    pub rows: u32,
+    pub cols: u32,
+    pub values: Vec<f64>,
+}
+
+impl From<MatrixGrid> for FfiMatrixGrid {
+    fn from(g: MatrixGrid) -> Self {
+        Self {
+            rows: u32::try_from(g.rows).unwrap_or(0),
+            cols: u32::try_from(g.cols).unwrap_or(0),
+            values: g.values,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiMatrixLuResult {
+    pub ok: bool,
+    pub p: Option<FfiMatrixGrid>,
+    pub l: Option<FfiMatrixGrid>,
+    pub u: Option<FfiMatrixGrid>,
+    pub error: Option<FfiCalcError>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiMatrixQrResult {
+    pub ok: bool,
+    pub q: Option<FfiMatrixGrid>,
+    pub r: Option<FfiMatrixGrid>,
+    pub error: Option<FfiCalcError>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiMatrixSvdResult {
+    pub ok: bool,
+    pub singular_values: Vec<f64>,
+    pub frobenius_norm: f64,
+    pub spectral_norm: f64,
+    pub condition_number: Option<f64>,
+    pub error: Option<FfiCalcError>,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiPlottedCurve {
     pub expression: String,
+    pub inequality: FfiPlotInequalityKind,
     pub segments: Vec<FfiPlotPolyline>,
     pub roots: Vec<FfiPlotPoint>,
     pub extrema: Vec<FfiPlotFeaturePoint>,
@@ -382,6 +463,7 @@ impl From<PlottedCurve> for FfiPlottedCurve {
     fn from(c: PlottedCurve) -> Self {
         Self {
             expression: c.expression,
+            inequality: c.inequality.into(),
             segments: c.segments.into_iter().map(Into::into).collect(),
             roots: c.roots.into_iter().map(Into::into).collect(),
             extrema: c.extrema.into_iter().map(Into::into).collect(),
@@ -865,6 +947,197 @@ impl CalcEngine {
             return None;
         };
         format_engineering_str(&input, session.limits().display_precision)
+    }
+
+    pub fn format_latex(&self, input: String) -> String {
+        format_expression_latex(&input)
+    }
+
+    pub fn sample_plots_with_params(
+        &self,
+        functions: Vec<String>,
+        viewport: FfiViewport2D,
+        include_features: bool,
+        params: Vec<FfiPlotParam>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiPlotBatch {
+        let Ok(session) = self.session.read() else {
+            return FfiPlotBatch {
+                ok: false,
+                curves: Vec::new(),
+                intersections: Vec::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        let param_map: BTreeMap<String, f64> =
+            params.into_iter().map(|p| (p.name, p.value)).collect();
+        session
+            .sample_plots_with_params(
+                &functions,
+                viewport.into(),
+                include_features,
+                &param_map,
+                &cancel.token,
+            )
+            .into()
+    }
+
+    pub fn detect_plot_parameters(&self, functions: Vec<String>) -> Vec<String> {
+        let Ok(session) = self.session.read() else {
+            return Vec::new();
+        };
+        session.detect_plot_parameters(&functions)
+    }
+
+    pub fn integrate_plot_curve(
+        &self,
+        expression: String,
+        a: f64,
+        b: f64,
+        params: Vec<FfiPlotParam>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiPlotIntegralResult {
+        let Ok(session) = self.session.read() else {
+            return FfiPlotIntegralResult {
+                ok: false,
+                area: 0.0,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        let param_map: BTreeMap<String, f64> =
+            params.into_iter().map(|p| (p.name, p.value)).collect();
+        match session.integrate_plot_curve(&expression, a, b, &param_map, &cancel.token) {
+            Ok(area) => FfiPlotIntegralResult {
+                ok: true,
+                area,
+                error: None,
+            },
+            Err(err) => FfiPlotIntegralResult {
+                ok: false,
+                area: 0.0,
+                error: Some(err.into()),
+            },
+        }
+    }
+
+    pub fn decompose_matrix_lu(
+        &self,
+        rows: u32,
+        cols: u32,
+        data: Vec<f64>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiMatrixLuResult {
+        let Ok(session) = self.session.read() else {
+            return FfiMatrixLuResult {
+                ok: false,
+                p: None,
+                l: None,
+                u: None,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        match lu_decompose_grid(
+            rows as usize,
+            cols as usize,
+            &data,
+            session.limits(),
+            &cancel.token,
+        ) {
+            Ok(res) => FfiMatrixLuResult {
+                ok: true,
+                p: Some(res.p.into()),
+                l: Some(res.l.into()),
+                u: Some(res.u.into()),
+                error: None,
+            },
+            Err(err) => FfiMatrixLuResult {
+                ok: false,
+                p: None,
+                l: None,
+                u: None,
+                error: Some(err.into()),
+            },
+        }
+    }
+
+    pub fn decompose_matrix_qr(
+        &self,
+        rows: u32,
+        cols: u32,
+        data: Vec<f64>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiMatrixQrResult {
+        let Ok(session) = self.session.read() else {
+            return FfiMatrixQrResult {
+                ok: false,
+                q: None,
+                r: None,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        match qr_decompose_grid(
+            rows as usize,
+            cols as usize,
+            &data,
+            session.limits(),
+            &cancel.token,
+        ) {
+            Ok(res) => FfiMatrixQrResult {
+                ok: true,
+                q: Some(res.q.into()),
+                r: Some(res.r.into()),
+                error: None,
+            },
+            Err(err) => FfiMatrixQrResult {
+                ok: false,
+                q: None,
+                r: None,
+                error: Some(err.into()),
+            },
+        }
+    }
+
+    pub fn decompose_matrix_svd(
+        &self,
+        rows: u32,
+        cols: u32,
+        data: Vec<f64>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiMatrixSvdResult {
+        let Ok(session) = self.session.read() else {
+            return FfiMatrixSvdResult {
+                ok: false,
+                singular_values: Vec::new(),
+                frobenius_norm: 0.0,
+                spectral_norm: 0.0,
+                condition_number: None,
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        match svd_and_norms_grid(
+            rows as usize,
+            cols as usize,
+            &data,
+            session.limits(),
+            &cancel.token,
+        ) {
+            Ok(res) => FfiMatrixSvdResult {
+                ok: true,
+                singular_values: res.singular_values,
+                frobenius_norm: res.frobenius_norm,
+                spectral_norm: res.spectral_norm,
+                condition_number: res.condition_number,
+                error: None,
+            },
+            Err(err) => FfiMatrixSvdResult {
+                ok: false,
+                singular_values: Vec::new(),
+                frobenius_norm: 0.0,
+                spectral_norm: 0.0,
+                condition_number: None,
+                error: Some(err.into()),
+            },
+        }
     }
 
     pub fn sample_plots(
