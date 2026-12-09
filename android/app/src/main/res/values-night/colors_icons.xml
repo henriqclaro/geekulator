@@ -37,7 +37,6 @@
     <color name="icon_bg_hue_340">#FF671833</color>
     <color name="icon_fg_hue_340">#FFFCC5D7</color>
     <color name="icon_bg_monochrome">#FFFFFFFF</color>
-    <color name="icon_fg_monochrome">#FF121212</color>
     <color name="icon_bg_emerald">#FF00522B</color>
     <color name="icon_fg_emerald">#FF99F7B4</color>
     <color name="icon_bg_sunset_orange">#FF693C00</color>

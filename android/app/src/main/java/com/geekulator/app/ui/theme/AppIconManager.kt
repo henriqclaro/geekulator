@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 enum class AppIconAlias(val aliasClassName: String) {
     DEFAULT("com.geekulator.app.IconDefault"),
     DYNAMIC("com.geekulator.app.IconDynamic"),
-    MONOCHROME("com.geekulator.app.IconMonochrome"),
+    MONOCHROME("com.geekulator.app.IconMonoWhite"),
     CARBON_ORANGE("com.geekulator.app.IconCarbonOrange"),
     EMERALD("com.geekulator.app.IconEmerald"),
     SUNSET_ORANGE("com.geekulator.app.IconSunsetOrange"),
@@ -80,7 +80,7 @@ object AppIconManager {
             ThemePaletteMode.APERTURE_PURPLE -> AppIconAlias.HUE_260
             ThemePaletteMode.NEON_PINK -> AppIconAlias.HUE_340
             ThemePaletteMode.CUSTOM -> {
-                if (prefs.customSeedChroma <= 0.32f) {
+                if (prefs.customSeedChroma < 0.15f) {
                     AppIconAlias.MONOCHROME
                 } else {
                     nearestHueAlias(prefs.customSeedHue)
@@ -119,6 +119,8 @@ object AppIconManager {
         }
     }
 
+    private val legacyAliases = listOf("com.geekulator.app.IconMonochrome")
+
     /**
      * Safely switches the active launcher `<activity-alias>` ONLY if it differs from the
      * currently active alias. Intended to be invoked in `MainActivity.onStop()` so rapid
@@ -129,16 +131,21 @@ object AppIconManager {
         val pkg = context.packageName
         val target = resolveTargetAlias(prefs)
 
-        fun isAliasEffectivelyEnabled(alias: AppIconAlias): Boolean {
-            val state = pm.getComponentEnabledSetting(ComponentName(pkg, alias.aliasClassName))
+        fun isClassEffectivelyEnabled(className: String, defaultEnabled: Boolean): Boolean {
+            val state = pm.getComponentEnabledSetting(ComponentName(pkg, className))
             return when (state) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-                else -> alias == AppIconAlias.DEFAULT
+                else -> defaultEnabled
             }
         }
 
-        val alreadySynced = isAliasEffectivelyEnabled(target) &&
+        fun isAliasEffectivelyEnabled(alias: AppIconAlias): Boolean =
+            isClassEffectivelyEnabled(alias.aliasClassName, alias == AppIconAlias.DEFAULT)
+
+        val anyLegacyEnabled = legacyAliases.any { isClassEffectivelyEnabled(it, false) }
+        val alreadySynced = !anyLegacyEnabled &&
+            isAliasEffectivelyEnabled(target) &&
             AppIconAlias.entries.all { it == target || !isAliasEffectivelyEnabled(it) }
         if (alreadySynced) return
 
@@ -149,12 +156,21 @@ object AppIconManager {
             PackageManager.DONT_KILL_APP,
         )
 
-        // 2. Disable all other aliases that are currently enabled
+        // 2. Disable all other aliases (including legacy aliases) that are currently enabled
         for (alias in AppIconAlias.entries) {
             if (alias == target) continue
             if (isAliasEffectivelyEnabled(alias)) {
                 pm.setComponentEnabledSetting(
                     ComponentName(pkg, alias.aliasClassName),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+        for (legacy in legacyAliases) {
+            if (isClassEffectivelyEnabled(legacy, false)) {
+                pm.setComponentEnabledSetting(
+                    ComponentName(pkg, legacy),
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     PackageManager.DONT_KILL_APP,
                 )
