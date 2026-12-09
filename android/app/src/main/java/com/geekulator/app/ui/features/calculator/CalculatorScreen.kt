@@ -17,6 +17,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -208,12 +216,19 @@ fun CalculatorScreen(
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
     onSendCommittedResultToInput: () -> Unit = {},
+    onCopyCommittedResultAsLatex: () -> Unit = {},
     onExecuteDirectExpression: (String) -> Unit = {},
     onPlotViewportChanged: (Viewport2D, Long) -> Unit = { _, _ -> },
     onPlotFunctionsChanged: (List<String>) -> Unit = {},
     onResetPlotViewport: () -> Unit = {},
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit = {},
     onToggleDerivativeOverlay: (Int) -> Unit = {},
+    onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
+    onTogglePlotArea: (Int) -> Unit = {},
+    onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
+    onDecomposeMatrixLu: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixLuDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixQr: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixQrDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixSvd: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixSvdAnalysis) -> Unit) -> Unit = { _, _, _, _ -> },
     onPlotExpressionInGraphing: (String) -> Unit = {},
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit = {},
     onImportStatsDataset: (String) -> Boolean = { false },
@@ -278,8 +293,86 @@ fun CalculatorScreen(
         MathSymbolCatalog.matchingAutocomplete(uiState.expression, uiState.cursorPosition)
     }
 
+    val keyboardFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(uiState.activeFeature, showMoreSheet, showSettingsSheet, showHistorySheet, showVariablesSheet) {
+        if (uiState.activeFeature == CalculatorFeature.EXPRESSION &&
+            !showMoreSheet && !showSettingsSheet && !showHistorySheet && !showVariablesSheet
+        ) {
+            runCatching { keyboardFocusRequester.requestFocus() }
+        }
+    }
+
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .focusRequester(keyboardFocusRequester)
+            .focusable()
+            .onPreviewKeyEvent { keyEvent ->
+                if (uiState.activeFeature != CalculatorFeature.EXPRESSION ||
+                    showMoreSheet || showSettingsSheet || showHistorySheet || showVariablesSheet ||
+                    activeComposer != MathComposerMode.NONE
+                ) {
+                    return@onPreviewKeyEvent false
+                }
+                if (keyEvent.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                    return@onPreviewKeyEvent false
+                }
+                val ctrl = keyEvent.isCtrlPressed || keyEvent.isMetaPressed
+                if (ctrl) {
+                    return@onPreviewKeyEvent when (keyEvent.key) {
+                        androidx.compose.ui.input.key.Key.Z -> {
+                            if (keyEvent.isShiftPressed) onRedo() else onUndo()
+                            true
+                        }
+                        androidx.compose.ui.input.key.Key.Y -> {
+                            onRedo()
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                when (keyEvent.key) {
+                    androidx.compose.ui.input.key.Key.Enter,
+                    androidx.compose.ui.input.key.Key.NumPadEnter,
+                    -> {
+                        onCommit()
+                        true
+                    }
+                    androidx.compose.ui.input.key.Key.Backspace -> {
+                        onBackspace()
+                        true
+                    }
+                    androidx.compose.ui.input.key.Key.Delete,
+                    androidx.compose.ui.input.key.Key.Escape,
+                    -> {
+                        onClear()
+                        true
+                    }
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                        onCursorChange((uiState.cursorPosition - 1).coerceAtLeast(0))
+                        true
+                    }
+                    androidx.compose.ui.input.key.Key.DirectionRight -> {
+                        onCursorChange((uiState.cursorPosition + 1).coerceAtMost(uiState.expression.length))
+                        true
+                    }
+                    else -> {
+                        val unicode = keyEvent.nativeKeyEvent.unicodeChar
+                        if (unicode > 0) {
+                            val ch = unicode.toChar()
+                            when {
+                                ch.isDigit() || ch in "+-*/^().,;%=!_" || ch.isLetter() -> {
+                                    handleInsertToken(ch.toString(), false)
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                }
+            },
         color = MaterialTheme.colorScheme.surface,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -306,12 +399,19 @@ fun CalculatorScreen(
                     onConvertUnit = onConvertUnit,
                     onSymbolicAction = onSymbolicAction,
                     onSendCommittedResultToInput = onSendCommittedResultToInput,
+                    onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
                     onExecuteDirectExpression = onExecuteDirectExpression,
                     onPlotViewportChanged = onPlotViewportChanged,
                     onPlotFunctionsChanged = onPlotFunctionsChanged,
                     onResetPlotViewport = onResetPlotViewport,
                     onSelectPlotFeature = onSelectPlotFeature,
                     onToggleDerivativeOverlay = onToggleDerivativeOverlay,
+                    onPlotParameterChanged = onPlotParameterChanged,
+                    onTogglePlotArea = onTogglePlotArea,
+                    onUpdatePlotAreaBounds = onUpdatePlotAreaBounds,
+                    onDecomposeMatrixLu = onDecomposeMatrixLu,
+                    onDecomposeMatrixQr = onDecomposeMatrixQr,
+                    onDecomposeMatrixSvd = onDecomposeMatrixSvd,
                     onPlotExpressionInGraphing = onPlotExpressionInGraphing,
                     onUpdateStatsRows = onUpdateStatsRows,
                     onImportStatsDataset = onImportStatsDataset,
@@ -368,12 +468,19 @@ fun CalculatorScreen(
                     onConvertUnit = onConvertUnit,
                     onSymbolicAction = onSymbolicAction,
                     onSendCommittedResultToInput = onSendCommittedResultToInput,
+                    onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
                     onExecuteDirectExpression = onExecuteDirectExpression,
                     onPlotViewportChanged = onPlotViewportChanged,
                     onPlotFunctionsChanged = onPlotFunctionsChanged,
                     onResetPlotViewport = onResetPlotViewport,
                     onSelectPlotFeature = onSelectPlotFeature,
                     onToggleDerivativeOverlay = onToggleDerivativeOverlay,
+                    onPlotParameterChanged = onPlotParameterChanged,
+                    onTogglePlotArea = onTogglePlotArea,
+                    onUpdatePlotAreaBounds = onUpdatePlotAreaBounds,
+                    onDecomposeMatrixLu = onDecomposeMatrixLu,
+                    onDecomposeMatrixQr = onDecomposeMatrixQr,
+                    onDecomposeMatrixSvd = onDecomposeMatrixSvd,
                     onPlotExpressionInGraphing = onPlotExpressionInGraphing,
                     onUpdateStatsRows = onUpdateStatsRows,
                     onImportStatsDataset = onImportStatsDataset,
@@ -510,12 +617,19 @@ private fun CompactPortraitCalculatorLayout(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit,
+    onCopyCommittedResultAsLatex: () -> Unit,
     onExecuteDirectExpression: (String) -> Unit,
     onPlotViewportChanged: (Viewport2D, Long) -> Unit,
     onPlotFunctionsChanged: (List<String>) -> Unit,
     onResetPlotViewport: () -> Unit,
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
     onToggleDerivativeOverlay: (Int) -> Unit = {},
+    onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
+    onTogglePlotArea: (Int) -> Unit = {},
+    onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
+    onDecomposeMatrixLu: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixLuDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixQr: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixQrDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixSvd: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixSvdAnalysis) -> Unit) -> Unit = { _, _, _, _ -> },
     onPlotExpressionInGraphing: (String) -> Unit = {},
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
     onImportStatsDataset: (String) -> Boolean = { false },
@@ -618,6 +732,9 @@ private fun CompactPortraitCalculatorLayout(
                         resultDisplay = uiState.committedDisplay,
                         error = uiState.error,
                         onExecuteExpression = onExecuteDirectExpression,
+                        onDecomposeLu = onDecomposeMatrixLu,
+                        onDecomposeQr = onDecomposeMatrixQr,
+                        onDecomposeSvd = onDecomposeMatrixSvd,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -631,6 +748,9 @@ private fun CompactPortraitCalculatorLayout(
                         onResetViewport = onResetPlotViewport,
                         onSelectFeature = onSelectPlotFeature,
                         onToggleDerivativeOverlay = onToggleDerivativeOverlay,
+                        onPlotParameterChanged = onPlotParameterChanged,
+                        onTogglePlotArea = onTogglePlotArea,
+                        onUpdatePlotAreaBounds = onUpdatePlotAreaBounds,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -858,6 +978,7 @@ private fun CompactPortraitCalculatorLayout(
                             onConvertUnit = onConvertUnit,
                             onSymbolicAction = onSymbolicAction,
                             onSendCommittedResultToInput = onSendCommittedResultToInput,
+                    onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
                             onCycleAngleUnit = onCycleAngleUnit,
                             onOpenHistory = {
                                 coroutineScope.launch {
@@ -1039,12 +1160,19 @@ private fun ExpandedLandscapeCalculatorLayout(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit,
+    onCopyCommittedResultAsLatex: () -> Unit,
     onExecuteDirectExpression: (String) -> Unit,
     onPlotViewportChanged: (Viewport2D, Long) -> Unit,
     onPlotFunctionsChanged: (List<String>) -> Unit,
     onResetPlotViewport: () -> Unit,
     onSelectPlotFeature: (PlotFeaturePoint?) -> Unit,
     onToggleDerivativeOverlay: (Int) -> Unit = {},
+    onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
+    onTogglePlotArea: (Int) -> Unit = {},
+    onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
+    onDecomposeMatrixLu: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixLuDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixQr: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixQrDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeMatrixSvd: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixSvdAnalysis) -> Unit) -> Unit = { _, _, _, _ -> },
     onPlotExpressionInGraphing: (String) -> Unit = {},
     onUpdateStatsRows: (List<Pair<String, String>>) -> Unit,
     onImportStatsDataset: (String) -> Boolean = { false },
@@ -1185,6 +1313,9 @@ private fun ExpandedLandscapeCalculatorLayout(
                         resultDisplay = uiState.committedDisplay,
                         error = uiState.error,
                         onExecuteExpression = onExecuteDirectExpression,
+                        onDecomposeLu = onDecomposeMatrixLu,
+                        onDecomposeQr = onDecomposeMatrixQr,
+                        onDecomposeSvd = onDecomposeMatrixSvd,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1198,6 +1329,9 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onResetViewport = onResetPlotViewport,
                         onSelectFeature = onSelectPlotFeature,
                         onToggleDerivativeOverlay = onToggleDerivativeOverlay,
+                        onPlotParameterChanged = onPlotParameterChanged,
+                        onTogglePlotArea = onTogglePlotArea,
+                        onUpdatePlotAreaBounds = onUpdatePlotAreaBounds,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )

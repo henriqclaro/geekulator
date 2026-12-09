@@ -182,6 +182,7 @@ fun RichMathEditor(
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
     onSendCommittedResultToInput: () -> Unit = {},
+    onCopyCommittedResultAsLatex: () -> Unit = {},
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -702,6 +703,7 @@ fun RichMathEditor(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
                 onSendCommittedResultToInput = onSendCommittedResultToInput,
+                onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
             )
                 }
             }
@@ -1144,6 +1146,7 @@ private fun ReadoutFooter(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit = {},
+    onCopyCommittedResultAsLatex: () -> Unit = {},
 ) {
     val prefs = LocalUserThemePreferences.current
     val numberStyle = prefs.numberFormatStyle
@@ -1452,6 +1455,7 @@ private fun ReadoutFooter(
                                         onConvertUnit = onConvertUnit,
                                         onSymbolicAction = onSymbolicAction,
                                         onSendCommittedResultToInput = onSendCommittedResultToInput,
+                onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
                                     )
                                 }
                             }
@@ -2110,6 +2114,7 @@ private fun ProgressiveDisclosureBar(
     onConvertUnit: (String) -> Unit,
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit = {},
+    onCopyCommittedResultAsLatex: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -2231,6 +2236,14 @@ private fun ProgressiveDisclosureBar(
                             triggerMenuHaptic()
                             menuExpanded = false
                             onSymbolicAction(SymbolicAction.PLOT_2D)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.action_copy_latex)) },
+                        onClick = {
+                            triggerMenuHaptic()
+                            menuExpanded = false
+                            onCopyCommittedResultAsLatex()
                         },
                     )
                 }
@@ -2547,6 +2560,14 @@ private fun ProgressiveDisclosureBar(
                             triggerMenuHaptic()
                             menuExpanded = false
                             onSelectDisclosureMode(ResultDisclosureMode.PRIME_FACTORS)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_copy_latex)) },
+                        onClick = {
+                            triggerMenuHaptic()
+                            menuExpanded = false
+                            onCopyCommittedResultAsLatex()
                         },
                     )
                 }

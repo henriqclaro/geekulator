@@ -1131,4 +1131,31 @@
     <string name="a11y_symbol_clear">Leeren</string>
     <string name="a11y_symbol_equals">Gleich</string>
     <string name="a11y_graph_canvas_summary">2D-Diagrammfläche mit %1$d Funktionen und %2$d Punkten</string>
+    <string name="action_copy_latex">Als LaTeX kopieren</string>
+    <string name="latex_copied_toast">LaTeX kopiert</string>
+    <string name="graph_parameters_title">Parameter</string>
+    <string name="graph_param_play">Parameter animieren</string>
+    <string name="graph_param_pause">Animation pausieren</string>
+    <string name="graph_area_toggle">Fläche ∫</string>
+    <string name="graph_area_interval_title">Integralintervall [a, b]</string>
+    <string name="graph_area_value_template">∫ = %1$s</string>
+    <string name="graph_inequality_badge">Bereich</string>
+    <string name="matrix_op_lu">LU</string>
+    <string name="matrix_op_qr">QR</string>
+    <string name="matrix_op_svd">SVD / Normen</string>
+    <string name="matrix_svd_singular_values">Singulärwerte (σ)</string>
+    <string name="matrix_svd_frobenius">Frobeniusnorm ‖A‖F</string>
+    <string name="matrix_svd_spectral">Spektralnorm ‖A‖₂</string>
+    <string name="matrix_svd_cond">Konditionszahl κ(A)</string>
+    <string name="matrix_svd_singular">∞ (Singulär)</string>
+    <string name="shortcut_graph_short">2D-Graph</string>
+    <string name="shortcut_graph_long">2D-Graph öffnen</string>
+    <string name="shortcut_converter_short">Umrechner</string>
+    <string name="shortcut_converter_long">Einheitenumrechner öffnen</string>
+    <string name="shortcut_matrix_short">Matrizen</string>
+    <string name="shortcut_matrix_long">Matrix-Studio öffnen</string>
+    <string name="shortcut_formulas_short">Formeln</string>
+    <string name="shortcut_formulas_long">Mathe- &amp; Physikformeln öffnen</string>
+    <string name="qs_tile_label">Geekulator</string>
+    <string name="qs_tile_subtitle">Schnellrechner</string>
 </resources>

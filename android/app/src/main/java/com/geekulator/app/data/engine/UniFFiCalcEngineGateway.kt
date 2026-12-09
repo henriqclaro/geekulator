@@ -250,23 +250,194 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun formatLatex(input: String): String {
+        return try {
+            engineLazy.value.formatLatex(input)
+        } catch (_: InternalException) {
+            input
+        }
+    }
+
     override fun samplePlots(
         functions: List<String>,
         viewport: Viewport2D,
         cancelToken: CancelToken,
-    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = false)
+    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = false, params = emptyMap())
 
     override fun samplePlotsFast(
         functions: List<String>,
         viewport: Viewport2D,
         cancelToken: CancelToken,
-    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = true)
+    ): PlotBatchResult = samplePlotsInternal(functions, viewport, cancelToken, fast = true, params = emptyMap())
+
+    override fun samplePlotsWithParams(
+        functions: List<String>,
+        viewport: Viewport2D,
+        includeFeatures: Boolean,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): PlotBatchResult = samplePlotsInternal(
+        functions = functions,
+        viewport = viewport,
+        cancelToken = cancelToken,
+        fast = !includeFeatures,
+        params = params,
+    )
+
+    override fun detectPlotParameters(functions: List<String>): List<String> {
+        return try {
+            engineLazy.value.detectPlotParameters(functions)
+        } catch (_: InternalException) {
+            emptyList()
+        }
+    }
+
+    override fun integratePlotCurve(
+        expression: String,
+        a: Double,
+        b: Double,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.PlotIntegralResult {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.PlotIntegralResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.PlotIntegralResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.PlotIntegralResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiParams = params.entries.map { (k, v) -> com.geekulator.app.ffi.FfiPlotParam(k, v) }
+            val res = engineLazy.value.integratePlotCurve(expression, a, b, ffiParams, ffiHandle)
+            com.geekulator.app.domain.model.PlotIntegralResult(
+                ok = res.ok,
+                area = res.area,
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.PlotIntegralResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun decomposeMatrixLu(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.MatrixLuDecomposition {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.MatrixLuDecomposition(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.MatrixLuDecomposition(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.MatrixLuDecomposition(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val res = engineLazy.value.decomposeMatrixLu(rows.toUInt(), cols.toUInt(), data, ffiHandle)
+            com.geekulator.app.domain.model.MatrixLuDecomposition(
+                ok = res.ok,
+                p = res.p?.let { com.geekulator.app.domain.model.MatrixGridData(it.rows.toInt(), it.cols.toInt(), it.values) },
+                l = res.l?.let { com.geekulator.app.domain.model.MatrixGridData(it.rows.toInt(), it.cols.toInt(), it.values) },
+                u = res.u?.let { com.geekulator.app.domain.model.MatrixGridData(it.rows.toInt(), it.cols.toInt(), it.values) },
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.MatrixLuDecomposition(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun decomposeMatrixQr(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.MatrixQrDecomposition {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.MatrixQrDecomposition(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.MatrixQrDecomposition(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.MatrixQrDecomposition(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val res = engineLazy.value.decomposeMatrixQr(rows.toUInt(), cols.toUInt(), data, ffiHandle)
+            com.geekulator.app.domain.model.MatrixQrDecomposition(
+                ok = res.ok,
+                q = res.q?.let { com.geekulator.app.domain.model.MatrixGridData(it.rows.toInt(), it.cols.toInt(), it.values) },
+                r = res.r?.let { com.geekulator.app.domain.model.MatrixGridData(it.rows.toInt(), it.cols.toInt(), it.values) },
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.MatrixQrDecomposition(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun decomposeMatrixSvd(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.MatrixSvdAnalysis {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.MatrixSvdAnalysis(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.MatrixSvdAnalysis(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.MatrixSvdAnalysis(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val res = engineLazy.value.decomposeMatrixSvd(rows.toUInt(), cols.toUInt(), data, ffiHandle)
+            com.geekulator.app.domain.model.MatrixSvdAnalysis(
+                ok = res.ok,
+                singularValues = res.singularValues,
+                frobeniusNorm = res.frobeniusNorm,
+                spectralNorm = res.spectralNorm,
+                conditionNumber = res.conditionNumber,
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.MatrixSvdAnalysis(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
 
     private fun samplePlotsInternal(
         functions: List<String>,
         viewport: Viewport2D,
         cancelToken: CancelToken,
         fast: Boolean,
+        params: Map<String, Double>,
     ): PlotBatchResult {
         if (cancelToken.isCancelled()) {
             return PlotBatchResult(ok = false, error = CalcError.Cancelled)
@@ -288,7 +459,10 @@ class UniFFiCalcEngineGateway(
                 yMax = viewport.yMax,
                 maxPointsPerCurve = viewport.maxPointsPerCurve.coerceIn(64, 4096).toUInt(),
             )
-            val batch = if (fast) {
+            val batch = if (params.isNotEmpty()) {
+                val ffiParams = params.entries.map { (k, v) -> com.geekulator.app.ffi.FfiPlotParam(k, v) }
+                engineLazy.value.samplePlotsWithParams(functions, ffiVp, !fast, ffiParams, ffiHandle)
+            } else if (fast) {
                 engineLazy.value.samplePlotsFast(functions, ffiVp, ffiHandle)
             } else {
                 engineLazy.value.samplePlots(functions, ffiVp, ffiHandle)
@@ -298,6 +472,13 @@ class UniFFiCalcEngineGateway(
                 curves = batch.curves.map { curve ->
                     PlottedCurve(
                         expression = curve.expression,
+                        inequality = when (curve.inequality) {
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.NONE -> com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.LESS -> com.geekulator.app.domain.model.PlotInequalityKind.LESS
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.LESS_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.GREATER -> com.geekulator.app.domain.model.PlotInequalityKind.GREATER
+                            com.geekulator.app.ffi.FfiPlotInequalityKind.GREATER_EQUAL -> com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL
+                        },
                         segments = curve.segments.map { seg ->
                             PlotPolyline(seg.points.map { p -> PlotPoint(p.x, p.y) })
                         },

@@ -117,6 +117,8 @@ object MathSymbolCatalog {
         CatalogSymbolItem("∑", "∑(k = |, ) ", SymbolCategory.CALCULUS, "summation sum sigma"),
         CatalogSymbolItem("∏", "∏(k = |, ) ", SymbolCategory.CALCULUS, "product prod pi"),
         CatalogSymbolItem("solve", "solve(| = 0, x)", SymbolCategory.CALCULUS, "root finding solve equation"),
+        CatalogSymbolItem("lim", "lim(|, x, 0)", SymbolCategory.CALCULUS, "limit lim infinity"),
+        CatalogSymbolItem("taylor", "taylor(|, x, 5)", SymbolCategory.CALCULUS, "taylor maclaurin series polynomial"),
         CatalogSymbolItem("expand", "expand(|)", SymbolCategory.CAS, "polynomial expand cas"),
         CatalogSymbolItem("simplify", "simplify(|)", SymbolCategory.CAS, "algebraic simplify cas"),
     )
@@ -213,6 +215,8 @@ object MathSymbolCatalog {
         MathAutocompleteCandidate("sum", "∑(k = a, b) ", "∑(k = |, ) "),
         MathAutocompleteCandidate("prod", "∏(k = a, b) ", "∏(k = |, ) "),
         MathAutocompleteCandidate("solve", "solve( = 0, x)", "solve(| = 0, x)"),
+        MathAutocompleteCandidate("lim", "lim(expr, x, a)", "lim(|, x, 0)"),
+        MathAutocompleteCandidate("taylor", "taylor(expr, x, n)", "taylor(|, x, 5)"),
         MathAutocompleteCandidate("expand", "expand()", "expand(|)"),
         MathAutocompleteCandidate("simplify", "simplify()", "simplify(|)"),
         MathAutocompleteCandidate("det", "det(A)", "det(|)"),
@@ -453,6 +457,8 @@ object MathSymbolCatalog {
         CatalogSymbolItem("trace()", "trace(|)", SymbolCategory.LINALG, "trace diagonal matrix"),
         CatalogSymbolItem("rank()", "rank(|)", SymbolCategory.LINALG, "rank matrix"),
         CatalogSymbolItem("eigenvals()", "eigenvals(|)", SymbolCategory.LINALG, "eigenvalues matrix"),
+        CatalogSymbolItem("norm()", "norm(|)", SymbolCategory.LINALG, "frobenius norm matrix"),
+        CatalogSymbolItem("cond()", "cond(|)", SymbolCategory.LINALG, "condition number matrix"),
 
         // 6. Statistics (Rich Cards + Elementary Pills)
         CatalogSymbolItem(

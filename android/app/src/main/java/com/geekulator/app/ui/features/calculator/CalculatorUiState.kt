@@ -55,6 +55,12 @@ data class GraphingUiState(
     val previousCoveredXRange: ClosedFloatingPointRange<Double>? = null,
     val isSampling: Boolean = false,
     val selectedFeature: PlotFeaturePoint? = null,
+    val detectedParameters: List<String> = emptyList(),
+    val parameterValues: Map<String, Double> = emptyMap(),
+    val areaRowIndex: Int? = null,
+    val areaLower: Double = 0.0,
+    val areaUpper: Double = 2.0,
+    val areaValue: Double? = null,
 )
 
 data class StatisticsUiState(

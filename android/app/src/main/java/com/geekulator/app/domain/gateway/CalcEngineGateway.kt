@@ -11,8 +11,12 @@ import com.geekulator.app.domain.model.FormulaEvalResult
 import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarInput
 import com.geekulator.app.domain.model.IsolatedFormula
+import com.geekulator.app.domain.model.MatrixLuDecomposition
+import com.geekulator.app.domain.model.MatrixQrDecomposition
+import com.geekulator.app.domain.model.MatrixSvdAnalysis
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotIntegralResult
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.SessionFunction
@@ -57,6 +61,8 @@ interface CalcEngineGateway {
 
     fun formatEngineering(input: String): String? = null
 
+    fun formatLatex(input: String): String = input
+
     fun samplePlots(
         functions: List<String>,
         viewport: Viewport2D,
@@ -68,6 +74,49 @@ interface CalcEngineGateway {
         viewport: Viewport2D,
         cancelToken: CancelToken,
     ): PlotBatchResult = samplePlots(functions, viewport, cancelToken)
+
+    fun samplePlotsWithParams(
+        functions: List<String>,
+        viewport: Viewport2D,
+        includeFeatures: Boolean,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): PlotBatchResult = if (includeFeatures) {
+        samplePlots(functions, viewport, cancelToken)
+    } else {
+        samplePlotsFast(functions, viewport, cancelToken)
+    }
+
+    fun detectPlotParameters(functions: List<String>): List<String> = emptyList()
+
+    fun integratePlotCurve(
+        expression: String,
+        a: Double,
+        b: Double,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): PlotIntegralResult = PlotIntegralResult(ok = false)
+
+    fun decomposeMatrixLu(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): MatrixLuDecomposition = MatrixLuDecomposition(ok = false)
+
+    fun decomposeMatrixQr(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): MatrixQrDecomposition = MatrixQrDecomposition(ok = false)
+
+    fun decomposeMatrixSvd(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        cancelToken: CancelToken,
+    ): MatrixSvdAnalysis = MatrixSvdAnalysis(ok = false)
 
     fun computeDescriptiveStats(
         data: List<Double>,

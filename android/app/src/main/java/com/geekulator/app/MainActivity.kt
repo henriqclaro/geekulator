@@ -61,11 +61,66 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_OPEN_FEATURE = "com.geekulator.app.extra.OPEN_FEATURE"
+    }
+
     private val appContainer by lazy { DefaultAppContainer(applicationContext) }
+    private var pendingShortcutFeature by mutableStateOf<com.geekulator.app.domain.model.CalculatorFeature?>(null)
+
+    private fun extractShortcutFeature(intent: Intent?): com.geekulator.app.domain.model.CalculatorFeature? {
+        val raw = intent?.getStringExtra(EXTRA_OPEN_FEATURE) ?: return null
+        return runCatching {
+            com.geekulator.app.domain.model.CalculatorFeature.valueOf(raw)
+        }.getOrNull()
+    }
+
+    private fun publishDynamicLauncherShortcuts() {
+        val specs = listOf(
+            Triple("shortcut_graph", R.string.shortcut_graph_short, R.string.shortcut_graph_long) to
+                com.geekulator.app.domain.model.CalculatorFeature.GRAPHING,
+            Triple("shortcut_converter", R.string.shortcut_converter_short, R.string.shortcut_converter_long) to
+                com.geekulator.app.domain.model.CalculatorFeature.CONVERTER,
+            Triple("shortcut_matrix", R.string.shortcut_matrix_short, R.string.shortcut_matrix_long) to
+                com.geekulator.app.domain.model.CalculatorFeature.MATRIX,
+            Triple("shortcut_formulas", R.string.shortcut_formulas_short, R.string.shortcut_formulas_long) to
+                com.geekulator.app.domain.model.CalculatorFeature.FORMULAS,
+        )
+        val shortcuts = specs.map { (meta, feature) ->
+            val (id, shortRes, longRes) = meta
+            val intent = Intent(this, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                putExtra(EXTRA_OPEN_FEATURE, feature.name)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, id)
+                .setShortLabel(getString(shortRes))
+                .setLongLabel(getString(longRes))
+                .setIcon(
+                    androidx.core.graphics.drawable.IconCompat.createWithResource(
+                        this,
+                        R.drawable.ic_launcher_monochrome,
+                    ),
+                )
+                .setIntent(intent)
+                .build()
+        }
+        runCatching {
+            androidx.core.content.pm.ShortcutManagerCompat.setDynamicShortcuts(this, shortcuts)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractShortcutFeature(intent)?.let { pendingShortcutFeature = it }
+    }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingShortcutFeature = extractShortcutFeature(intent)
+        publishDynamicLauncherShortcuts()
         enableEdgeToEdge()
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
@@ -82,6 +137,11 @@ class MainActivity : AppCompatActivity() {
                 calculatorViewModel.syncSessionFromStorage()
                 appUpdateViewModel.cleanupInstalledApksOnStartup()
                 appUpdateViewModel.checkForUpdatesSilentlyOnStartup()
+            }
+            LaunchedEffect(pendingShortcutFeature) {
+                val target = pendingShortcutFeature ?: return@LaunchedEffect
+                calculatorViewModel.onSelectFeature(target)
+                pendingShortcutFeature = null
             }
             val uiState by calculatorViewModel.uiState.collectAsState()
             val updateUiState by appUpdateViewModel.uiState.collectAsState()
@@ -370,12 +430,32 @@ class MainActivity : AppCompatActivity() {
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
                     onSymbolicAction = calculatorViewModel::onSymbolicAction,
                     onSendCommittedResultToInput = calculatorViewModel::onSendCommittedResultToInput,
+                    onCopyCommittedResultAsLatex = {
+                        calculatorViewModel.formatCommittedResultAsLatex { latex ->
+                            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as? android.content.ClipboardManager
+                            clipboard?.setPrimaryClip(
+                                android.content.ClipData.newPlainText("LaTeX", latex),
+                            )
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.latex_copied_toast),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
                     onExecuteDirectExpression = calculatorViewModel::onExecuteDirectExpression,
                     onPlotViewportChanged = calculatorViewModel::onPlotViewportChanged,
                     onPlotFunctionsChanged = calculatorViewModel::onPlotFunctionsChanged,
                     onResetPlotViewport = calculatorViewModel::onResetPlotViewport,
                     onSelectPlotFeature = calculatorViewModel::onSelectPlotFeature,
                     onToggleDerivativeOverlay = calculatorViewModel::onToggleDerivativeOverlay,
+                    onPlotParameterChanged = calculatorViewModel::onPlotParameterChanged,
+                    onTogglePlotArea = calculatorViewModel::onTogglePlotArea,
+                    onUpdatePlotAreaBounds = calculatorViewModel::onUpdatePlotAreaBounds,
+                    onDecomposeMatrixLu = calculatorViewModel::onDecomposeMatrixLu,
+                    onDecomposeMatrixQr = calculatorViewModel::onDecomposeMatrixQr,
+                    onDecomposeMatrixSvd = calculatorViewModel::onDecomposeMatrixSvd,
                     onPlotExpressionInGraphing = calculatorViewModel::onPlotExpressionInGraphing,
                     onUpdateStatsRows = calculatorViewModel::onUpdateStatsRows,
                     onImportStatsDataset = calculatorViewModel::onImportStatsDataset,

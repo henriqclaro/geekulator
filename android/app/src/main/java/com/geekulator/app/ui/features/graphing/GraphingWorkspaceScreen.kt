@@ -3,8 +3,11 @@ package com.geekulator.app.ui.features.graphing
 import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import com.geekulator.app.ui.features.calculator.DisplayNumberFormatter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -136,6 +139,8 @@ private class CachedCurveStroke(
     val isRevealExtension: Boolean,
     val entryContours: List<Pair<Path, Float>> = emptyList(),
     val isDerivative: Boolean = false,
+    val inequalityFillPath: Path? = null,
+    val isStrictInequality: Boolean = false,
 )
 
 private enum class RevealZone { LEFT, STATIC, RIGHT }
@@ -229,6 +234,9 @@ fun GraphingWorkspaceScreen(
     onResetViewport: () -> Unit,
     onSelectFeature: (PlotFeaturePoint?) -> Unit,
     onToggleDerivativeOverlay: (Int) -> Unit = {},
+    onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
+    onTogglePlotArea: (Int) -> Unit = {},
+    onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -251,6 +259,31 @@ fun GraphingWorkspaceScreen(
     var pendingRemovedCurveIndex by remember { mutableStateOf<Int?>(null) }
     var pendingRemovedFromRevision by remember { mutableStateOf<Long?>(null) }
     var curveColorOverrides by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var playingParam by remember { mutableStateOf<String?>(null) }
+
+    // Smooth Play/Pause oscillation for interactive parameter sliders
+    val latestParamValues by rememberUpdatedState(state.parameterValues)
+    LaunchedEffect(playingParam, state.detectedParameters) {
+        val activeName = playingParam
+        if (activeName == null || activeName !in state.detectedParameters) {
+            if (activeName != null) playingParam = null
+            return@LaunchedEffect
+        }
+        var current = (latestParamValues[activeName] ?: 1.0).coerceIn(-5.0, 5.0)
+        var dir = 1.0
+        while (true) {
+            kotlinx.coroutines.delay(45L)
+            current += dir * 0.12
+            if (current >= 5.0) {
+                current = 5.0
+                dir = -1.0
+            } else if (current <= -5.0) {
+                current = -5.0
+                dir = 1.0
+            }
+            onPlotParameterChanged(activeName, current, true)
+        }
+    }
 
     // Clear post-delete suppression ONLY after the new Rust plot batch without the removed curve arrives
     LaunchedEffect(state.batchRevision) {
@@ -773,6 +806,11 @@ fun GraphingWorkspaceScreen(
                     val traceSampleState = rememberUpdatedState(traceSample)
                     val plottedPointsState = rememberUpdatedState(state.plottedPoints)
                     val numberFormatStyleState = rememberUpdatedState(prefs.numberFormatStyle)
+                    val areaRowIndexState = rememberUpdatedState(state.areaRowIndex)
+                    val areaLowerState = rememberUpdatedState(state.areaLower)
+                    val areaUpperState = rememberUpdatedState(state.areaUpper)
+                    val curveRowMappingState = rememberUpdatedState(state.curveRowMapping)
+                    val liveBatchState = rememberUpdatedState(batch)
 
                     val canvasA11ySummary = stringResource(
                         R.string.a11y_graph_canvas_summary,
@@ -879,20 +917,50 @@ fun GraphingWorkspaceScreen(
                                         reverseOrder: Boolean,
                                         isRevealExtension: Boolean,
                                         isDerivative: Boolean = false,
+                                        inequality: com.geekulator.app.domain.model.PlotInequalityKind =
+                                            com.geekulator.app.domain.model.PlotInequalityKind.NONE,
                                     ): CachedCurveStroke? {
                                         if (pts.size < 2) return null
                                         val path = Path()
                                         val count = pts.size
+                                        var firstX = 0f
+                                        var lastX = 0f
                                         for (i in 0 until count) {
                                             val pt = if (reverseOrder) pts[count - 1 - i] else pts[i]
                                             val sx = refScreenX(pt.x)
                                             val sy = refScreenY(pt.y).coerceIn(yClipLo, yClipHi)
                                             if (i == 0) {
+                                                firstX = sx
                                                 path.moveTo(sx, sy)
                                             } else {
                                                 path.lineTo(sx, sy)
                                             }
+                                            lastX = sx
                                         }
+                                        val fillPath = if (!isDerivative &&
+                                            inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                        ) {
+                                            val boundY = when (inequality) {
+                                                com.geekulator.app.domain.model.PlotInequalityKind.LESS,
+                                                com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
+                                                -> h * 4f
+                                                com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
+                                                com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
+                                                -> -h * 4f
+                                                com.geekulator.app.domain.model.PlotInequalityKind.NONE -> 0f
+                                            }
+                                            Path().apply {
+                                                addPath(path)
+                                                lineTo(lastX, boundY)
+                                                lineTo(firstX, boundY)
+                                                close()
+                                            }
+                                        } else {
+                                            null
+                                        }
+                                        val isStrictIneq =
+                                            inequality == com.geekulator.app.domain.model.PlotInequalityKind.LESS ||
+                                                inequality == com.geekulator.app.domain.model.PlotInequalityKind.GREATER
                                         val length = if (isRevealExtension) {
                                             measure.setPath(path, false)
                                             measure.length
@@ -912,6 +980,8 @@ fun GraphingWorkspaceScreen(
                                             isRevealExtension = isRevealExtension,
                                             entryContours = entryContours,
                                             isDerivative = isDerivative,
+                                            inequalityFillPath = fillPath,
+                                            isStrictInequality = isStrictIneq,
                                         )
                                     }
 
@@ -949,6 +1019,7 @@ fun GraphingWorkspaceScreen(
                                                         color = curveColor,
                                                         reverseOrder = false,
                                                         isRevealExtension = false,
+                                                        inequality = curve.inequality,
                                                     )?.let(::add)
                                                 } else {
                                                     val splitRuns = splitSegmentByCoverage(
@@ -963,6 +1034,7 @@ fun GraphingWorkspaceScreen(
                                                                 color = curveColor,
                                                                 reverseOrder = false,
                                                                 isRevealExtension = false,
+                                                                inequality = curve.inequality,
                                                             )?.let(::add)
                                                         } else {
                                                             // Animate ONLY the newly revealed portion inside the visible window;
@@ -979,6 +1051,7 @@ fun GraphingWorkspaceScreen(
                                                                     color = curveColor,
                                                                     reverseOrder = isVisibleReveal && zone == RevealZone.LEFT,
                                                                     isRevealExtension = isVisibleReveal,
+                                                                    inequality = curve.inequality,
                                                                 )?.let(::add)
                                                             }
                                                         }
@@ -1166,10 +1239,19 @@ fun GraphingWorkspaceScreen(
                                                     continue
                                                 }
                                                 val liveColor = swatchPalette[liveColorIdx].copy(alpha = cAlpha)
-                                                val styledStroke = when (liveLineStyles[cached.curveIndex] ?: CurveLineStyle.SOLID) {
-                                                    CurveLineStyle.SOLID -> solidStroke
-                                                    CurveLineStyle.DASHED -> dashedStroke
-                                                    CurveLineStyle.DOTTED -> dottedStroke
+                                                cached.inequalityFillPath?.let { fillPath ->
+                                                    drawPath(
+                                                        path = fillPath,
+                                                        color = swatchPalette[liveColorIdx].copy(alpha = cAlpha * 0.16f),
+                                                    )
+                                                }
+                                                val styledStroke = when {
+                                                    cached.isStrictInequality -> dashedStroke
+                                                    else -> when (liveLineStyles[cached.curveIndex] ?: CurveLineStyle.SOLID) {
+                                                        CurveLineStyle.SOLID -> solidStroke
+                                                        CurveLineStyle.DASHED -> dashedStroke
+                                                        CurveLineStyle.DOTTED -> dottedStroke
+                                                    }
                                                 }
                                                 if (entryProgress < 0.999f) {
                                                     for ((ePath, eLen) in cached.entryContours) {
@@ -1215,6 +1297,61 @@ fun GraphingWorkspaceScreen(
                                                         style = styledStroke,
                                                     )
                                                 }
+                                            }
+                                        }
+                                    }
+
+                                    // Shaded definite integral area under curve on [a, b]
+                                    val activeAreaRow = areaRowIndexState.value
+                                    val liveBatch = liveBatchState.value
+                                    if (activeAreaRow != null && liveBatch != null) {
+                                        val cIdx = curveRowMappingState.value.indexOf(activeAreaRow)
+                                        val targetCurve = liveBatch.curves.getOrNull(cIdx)
+                                        val aLo = minOf(areaLowerState.value, areaUpperState.value)
+                                        val aHi = maxOf(areaLowerState.value, areaUpperState.value)
+                                        if (targetCurve != null && aHi > aLo) {
+                                            val areaColorIdx = (liveColorOverrides[activeAreaRow]
+                                                ?: activeAreaRow).coerceIn(0, swatchPalette.lastIndex)
+                                            val areaColor = swatchPalette[areaColorIdx]
+                                            val axisZeroY = toScreenY(0.0).coerceIn(0f, h)
+                                            for (seg in targetCurve.segments) {
+                                                val inRange = seg.points.filter { it.x in aLo..aHi }
+                                                if (inRange.size >= 2) {
+                                                    val areaPath = Path().apply {
+                                                        val firstX = toScreenX(inRange.first().x)
+                                                        moveTo(firstX, axisZeroY)
+                                                        for (pt in inRange) {
+                                                            lineTo(toScreenX(pt.x), toScreenY(pt.y).coerceIn(-h, h * 2f))
+                                                        }
+                                                        lineTo(toScreenX(inRange.last().x), axisZeroY)
+                                                        close()
+                                                    }
+                                                    drawPath(
+                                                        path = areaPath,
+                                                        color = areaColor.copy(alpha = 0.24f),
+                                                    )
+                                                }
+                                            }
+                                            val boundDash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                                            val sxLo = toScreenX(aLo)
+                                            val sxHi = toScreenX(aHi)
+                                            if (sxLo in 0f..w) {
+                                                drawLine(
+                                                    color = areaColor.copy(alpha = 0.72f),
+                                                    start = Offset(sxLo, 0f),
+                                                    end = Offset(sxLo, h),
+                                                    strokeWidth = 1.5.dp.toPx(),
+                                                    pathEffect = boundDash,
+                                                )
+                                            }
+                                            if (sxHi in 0f..w) {
+                                                drawLine(
+                                                    color = areaColor.copy(alpha = 0.72f),
+                                                    start = Offset(sxHi, 0f),
+                                                    end = Offset(sxHi, h),
+                                                    strokeWidth = 1.5.dp.toPx(),
+                                                    pathEffect = boundDash,
+                                                )
                                             }
                                         }
                                     }
@@ -1914,6 +2051,44 @@ fun GraphingWorkspaceScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f),
                                                 )
+                                                if (!isPointRow && expr.isNotBlank()) {
+                                                    val isAreaActive = state.areaRowIndex == idx
+                                                    val areaBg by animateColorAsState(
+                                                        targetValue = if (isAreaActive) {
+                                                            swatch.copy(alpha = 0.22f)
+                                                        } else {
+                                                            colors.surfaceContainerHigh
+                                                        },
+                                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                        label = "area_chip_bg_$idx",
+                                                    )
+                                                    val areaFg by animateColorAsState(
+                                                        targetValue = if (isAreaActive) swatch else colors.onSurfaceVariant,
+                                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                        label = "area_chip_fg_$idx",
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(PillShape)
+                                                            .background(areaBg)
+                                                            .clickable {
+                                                                if (prefs.hapticsEnabled) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                }
+                                                                onTogglePlotArea(idx)
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = "∫",
+                                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                            color = areaFg,
+                                                        )
+                                                    }
+                                                }
                                                 if (state.functions.size > 1) {
                                                     val removeDesc = stringResource(
                                                         R.string.cd_delete_item,
@@ -2014,6 +2189,160 @@ fun GraphingWorkspaceScreen(
                                                 ),
                                                 color = colors.primary,
                                             )
+                                        }
+                                    }
+
+                                    // Animated Area Under Curve [a, b] Panel (no jump/overshoot)
+                                    AnimatedVisibility(
+                                        visible = state.areaRowIndex != null,
+                                        enter = fadeIn(tween(180)) + expandVertically(clip = true),
+                                        exit = fadeOut(tween(130)) + shrinkVertically(clip = true),
+                                    ) {
+                                        val vpMin = state.viewport.xMin.toFloat()
+                                        val vpMax = state.viewport.xMax.toFloat().coerceAtLeast(vpMin + 0.5f)
+                                        val loF = state.areaLower.toFloat().coerceIn(vpMin, vpMax)
+                                        val hiF = state.areaUpper.toFloat().coerceIn(loF, vpMax)
+                                        val formattedArea = state.areaValue?.let { v ->
+                                            DisplayNumberFormatter.formatForDisplay(
+                                                String.format(java.util.Locale.US, "%.4f", v),
+                                                prefs.numberFormatStyle,
+                                            )
+                                        } ?: "…"
+                                        val loLabel = DisplayNumberFormatter.formatForDisplay(
+                                            String.format(java.util.Locale.US, "%.2f", state.areaLower),
+                                            prefs.numberFormatStyle,
+                                        )
+                                        val hiLabel = DisplayNumberFormatter.formatForDisplay(
+                                            String.format(java.util.Locale.US, "%.2f", state.areaUpper),
+                                            prefs.numberFormatStyle,
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = colors.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 6.dp),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Text(
+                                                        text = "${stringResource(R.string.graph_area_interval_title)} [$loLabel, $hiLabel]",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = colors.onSurfaceVariant,
+                                                    )
+                                                    Text(
+                                                        text = stringResource(R.string.graph_area_value_template, formattedArea),
+                                                        style = MaterialTheme.typography.labelLarge.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                        ),
+                                                        color = colors.primary,
+                                                    )
+                                                }
+                                                androidx.compose.material3.RangeSlider(
+                                                    value = loF..hiF,
+                                                    onValueChange = { range ->
+                                                        onUpdatePlotAreaBounds(
+                                                            range.start.toDouble(),
+                                                            range.endInclusive.toDouble(),
+                                                        )
+                                                    },
+                                                    valueRange = vpMin..vpMax,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Animated Interactive Parameter Sliders (Desmos-style a, b, k)
+                                    AnimatedVisibility(
+                                        visible = state.detectedParameters.isNotEmpty(),
+                                        enter = fadeIn(tween(180)) + expandVertically(clip = true),
+                                        exit = fadeOut(tween(130)) + shrinkVertically(clip = true),
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = colors.surfaceContainerHigh,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 6.dp),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.graph_parameters_title),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = colors.primary,
+                                                )
+                                                state.detectedParameters.forEach { paramName ->
+                                                    val value = (state.parameterValues[paramName] ?: 1.0)
+                                                        .coerceIn(-10.0, 10.0)
+                                                    val isPlaying = playingParam == paramName
+                                                    val valStr = DisplayNumberFormatter.formatForDisplay(
+                                                        String.format(java.util.Locale.US, "%.2f", value),
+                                                        prefs.numberFormatStyle,
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(28.dp)
+                                                                .clip(CircleShape)
+                                                                .background(
+                                                                    if (isPlaying) colors.primary else colors.surfaceContainerHighest,
+                                                                )
+                                                                .clickable {
+                                                                    if (prefs.hapticsEnabled) {
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                    playingParam = if (isPlaying) null else paramName
+                                                                },
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Text(
+                                                                text = if (isPlaying) "❚❚" else "▶",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = if (isPlaying) colors.onPrimary else colors.onSurface,
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = "$paramName = $valStr",
+                                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                            color = colors.onSurface,
+                                                            modifier = Modifier.width(74.dp),
+                                                        )
+                                                        androidx.compose.material3.Slider(
+                                                            value = value.toFloat(),
+                                                            onValueChange = { v ->
+                                                                if (isPlaying) playingParam = null
+                                                                onPlotParameterChanged(paramName, v.toDouble(), true)
+                                                            },
+                                                            onValueChangeFinished = {
+                                                                onPlotParameterChanged(paramName, value, false)
+                                                            },
+                                                            valueRange = -10f..10f,
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

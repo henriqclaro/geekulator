@@ -510,6 +510,127 @@ class CalculatorViewModel(
         }
     }
 
+    fun formatCommittedResultAsLatex(onFormatted: (String) -> Unit) {
+        val state = _uiState.value
+        val raw = when {
+            state.committedValue is CalcValue.Symbolic ->
+                state.committedValue.pretty.ifBlank { state.committedValue.expression }
+            !state.committedAlternateDisplay.isNullOrBlank() ->
+                state.committedAlternateDisplay
+            !state.committedDisplay.isNullOrBlank() ->
+                state.committedDisplay
+            else -> return
+        }
+        val normalized = normalizeCommittedResultForInput(raw)
+        if (normalized.isBlank()) return
+        viewModelScope.launch(evalDispatcher) {
+            val latex = engine.formatLatex(normalized)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onFormatted(latex)
+            }
+        }
+    }
+
+    fun onPlotParameterChanged(name: String, value: Double, isDragging: Boolean) {
+        if (!value.isFinite()) return
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    parameterValues = state.graphing.parameterValues + (name to value),
+                ),
+            )
+        }
+        schedulePlotSample(debounceMs = if (isDragging) 24L else 0L)
+    }
+
+    fun onTogglePlotArea(rowIndex: Int) {
+        _uiState.update { state ->
+            val current = state.graphing.areaRowIndex
+            if (current == rowIndex) {
+                state.copy(
+                    graphing = state.graphing.copy(
+                        areaRowIndex = null,
+                        areaValue = null,
+                    ),
+                )
+            } else {
+                val vp = state.graphing.viewport
+                val span = (vp.xMax - vp.xMin).coerceAtLeast(1.0)
+                val defaultLower = (vp.xMin + span * 0.35).coerceIn(vp.xMin, vp.xMax)
+                val defaultUpper = (vp.xMin + span * 0.65).coerceIn(vp.xMin, vp.xMax)
+                state.copy(
+                    graphing = state.graphing.copy(
+                        areaRowIndex = rowIndex,
+                        areaLower = defaultLower,
+                        areaUpper = defaultUpper,
+                        areaValue = null,
+                    ),
+                )
+            }
+        }
+        schedulePlotSample(debounceMs = 0L)
+    }
+
+    fun onUpdatePlotAreaBounds(lower: Double, upper: Double) {
+        if (!lower.isFinite() || !upper.isFinite()) return
+        val lo = minOf(lower, upper)
+        val hi = maxOf(lower, upper)
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    areaLower = lo,
+                    areaUpper = hi,
+                ),
+            )
+        }
+        schedulePlotSample(debounceMs = 40L)
+    }
+
+    fun onDecomposeMatrixLu(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        onResult: (com.geekulator.app.domain.model.MatrixLuDecomposition) -> Unit,
+    ) {
+        viewModelScope.launch(evalDispatcher) {
+            val token = engine.createCancelToken()
+            val res = engine.decomposeMatrixLu(rows, cols, data, token)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(res)
+            }
+        }
+    }
+
+    fun onDecomposeMatrixQr(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        onResult: (com.geekulator.app.domain.model.MatrixQrDecomposition) -> Unit,
+    ) {
+        viewModelScope.launch(evalDispatcher) {
+            val token = engine.createCancelToken()
+            val res = engine.decomposeMatrixQr(rows, cols, data, token)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(res)
+            }
+        }
+    }
+
+    fun onDecomposeMatrixSvd(
+        rows: Int,
+        cols: Int,
+        data: List<Double>,
+        onResult: (com.geekulator.app.domain.model.MatrixSvdAnalysis) -> Unit,
+    ) {
+        viewModelScope.launch(evalDispatcher) {
+            val token = engine.createCancelToken()
+            val res = engine.decomposeMatrixSvd(rows, cols, data, token)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(res)
+            }
+        }
+    }
+
     private fun normalizeCommittedResultForInput(raw: String): String {
         val stripped = raw
             .trim()
@@ -1574,11 +1695,14 @@ class CalculatorViewModel(
             val derivMapping = snapshot.derivativeOverlayIndices
                 .filter { it in functionRowMap }
                 .sorted()
+            val currentParams = snapshot.parameterValues
             val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
-                val mainBatch = engine.samplePlotsFast(
-                    functionRows.map { it.second },
-                    overscanVp,
-                    token,
+                val mainBatch = engine.samplePlotsWithParams(
+                    functions = functionRows.map { it.second },
+                    viewport = overscanVp,
+                    includeFeatures = false,
+                    params = currentParams,
+                    cancelToken = token,
                 )
                 if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
                     val resolvedPairs = derivMapping.mapNotNull { rowIdx ->
@@ -1587,10 +1711,12 @@ class CalculatorViewModel(
                         }
                     }
                     if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
-                        val dBatch = engine.samplePlotsFast(
-                            resolvedPairs.map { it.second },
-                            overscanVp,
-                            token,
+                        val dBatch = engine.samplePlotsWithParams(
+                            functions = resolvedPairs.map { it.second },
+                            viewport = overscanVp,
+                            includeFeatures = false,
+                            params = currentParams,
+                            cancelToken = token,
                         )
                         Triple(mainBatch, dBatch, resolvedPairs.map { it.first })
                     } else {
@@ -1708,6 +1834,10 @@ class CalculatorViewModel(
                         previousCoveredXRange = null,
                         isSampling = false,
                         selectedFeature = null,
+                        detectedParameters = emptyList(),
+                        parameterValues = emptyMap(),
+                        areaRowIndex = null,
+                        areaValue = null,
                     ),
                 )
             }
@@ -1771,7 +1901,14 @@ class CalculatorViewModel(
                 val derivBatch: PlotBatchResult?,
                 val resolvedDerivMapping: List<Int>,
                 val points: Map<Int, PlottedPointItem>,
+                val detectedParams: List<String>,
+                val areaVal: Double?,
             )
+
+            val currentParams = _uiState.value.graphing.parameterValues
+            val activeAreaRow = _uiState.value.graphing.areaRowIndex
+            val activeAreaLower = _uiState.value.graphing.areaLower
+            val activeAreaUpper = _uiState.value.graphing.areaUpper
 
             val result = withContext(evalDispatcher) {
                 val evaluatedPoints = buildMap<Int, PlottedPointItem> {
@@ -1780,8 +1917,25 @@ class CalculatorViewModel(
                         put(rowIdx, evaluateGraphPoint(rowIdx, xExpr, yExpr, token))
                     }
                 }
+                val functionExprs = functionRows.map { it.second }
+                val detectedParams = if (functionExprs.isNotEmpty()) {
+                    engine.detectPlotParameters(functionExprs)
+                } else {
+                    emptyList()
+                }
+                val effectiveParams = buildMap {
+                    for (p in detectedParams) {
+                        put(p, currentParams[p] ?: 1.0)
+                    }
+                }
                 val mainBatch = if (functionRows.isNotEmpty() && !token.isCancelled()) {
-                    engine.samplePlots(functionRows.map { it.second }, overscanVp, token)
+                    engine.samplePlotsWithParams(
+                        functions = functionExprs,
+                        viewport = overscanVp,
+                        includeFeatures = true,
+                        params = effectiveParams,
+                        cancelToken = token,
+                    )
                 } else {
                     null
                 }
@@ -1796,10 +1950,12 @@ class CalculatorViewModel(
                         }
                     }
                     if (resolvedPairs.isNotEmpty() && !token.isCancelled()) {
-                        engine.samplePlots(
-                            resolvedPairs.map { it.second },
-                            overscanVp,
-                            token,
+                        engine.samplePlotsWithParams(
+                            functions = resolvedPairs.map { it.second },
+                            viewport = overscanVp,
+                            includeFeatures = false,
+                            params = effectiveParams,
+                            cancelToken = token,
                         ) to resolvedPairs.map { it.first }
                     } else {
                         null to emptyList()
@@ -1807,7 +1963,24 @@ class CalculatorViewModel(
                 } else {
                     null to emptyList()
                 }
-                PlotSampleOutcome(mainBatch, dBatch, dMapping, evaluatedPoints)
+                val areaVal = if (activeAreaRow != null && !token.isCancelled()) {
+                    val expr = functionRowMap[activeAreaRow]
+                    if (expr != null) {
+                        val integral = engine.integratePlotCurve(
+                            expression = expr,
+                            a = activeAreaLower,
+                            b = activeAreaUpper,
+                            params = effectiveParams,
+                            cancelToken = token,
+                        )
+                        if (integral.ok && integral.area.isFinite()) integral.area else null
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+                PlotSampleOutcome(mainBatch, dBatch, dMapping, evaluatedPoints, detectedParams, areaVal)
             }
             if (!isActive || gen != plotGeneration.get()) return@launch
             if (activePlotCancelToken === token) {
@@ -1847,6 +2020,14 @@ class CalculatorViewModel(
                         } else {
                             state.graphing.batchRevision
                         },
+                        detectedParameters = result.detectedParams,
+                        parameterValues = buildMap {
+                            for (p in result.detectedParams) {
+                                put(p, state.graphing.parameterValues[p] ?: 1.0)
+                            }
+                        },
+                        areaRowIndex = state.graphing.areaRowIndex?.takeIf { it in functionRowMap },
+                        areaValue = result.areaVal,
                         previousCoveredXRange = if (mainOk && hadVisibleGap && prevSampled != null) {
                             prevSampled.xMin..prevSampled.xMax
                         } else {

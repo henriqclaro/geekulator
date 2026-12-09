@@ -32,12 +32,57 @@ data class PlotFeaturePoint(
     val otherCurveIndex: Int? = null,
 )
 
+enum class PlotInequalityKind {
+    NONE,
+    LESS,
+    LESS_EQUAL,
+    GREATER,
+    GREATER_EQUAL,
+}
+
 data class PlottedCurve(
     val expression: String,
+    val inequality: PlotInequalityKind = PlotInequalityKind.NONE,
     val segments: List<PlotPolyline>,
     val roots: List<PlotPoint>,
     val extrema: List<PlotFeaturePoint>,
     val totalPoints: Int,
+    val error: CalcError? = null,
+)
+
+data class PlotIntegralResult(
+    val ok: Boolean,
+    val area: Double = 0.0,
+    val error: CalcError? = null,
+)
+
+data class MatrixGridData(
+    val rows: Int,
+    val cols: Int,
+    val values: List<Double>,
+)
+
+data class MatrixLuDecomposition(
+    val ok: Boolean,
+    val p: MatrixGridData? = null,
+    val l: MatrixGridData? = null,
+    val u: MatrixGridData? = null,
+    val error: CalcError? = null,
+)
+
+data class MatrixQrDecomposition(
+    val ok: Boolean,
+    val q: MatrixGridData? = null,
+    val r: MatrixGridData? = null,
+    val error: CalcError? = null,
+)
+
+data class MatrixSvdAnalysis(
+    val ok: Boolean,
+    val singularValues: List<Double> = emptyList(),
+    val frobeniusNorm: Double = 0.0,
+    val spectralNorm: Double = 0.0,
+    val conditionNumber: Double? = null,
     val error: CalcError? = null,
 )
 

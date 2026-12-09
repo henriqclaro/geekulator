@@ -108,6 +108,12 @@ fun formatMatrixLiteral(
     return "[${rowStrings.joinToString(", ")}]"
 }
 
+private sealed interface MatrixDecompDisplay {
+    data class Lu(val result: com.geekulator.app.domain.model.MatrixLuDecomposition) : MatrixDecompDisplay
+    data class Qr(val result: com.geekulator.app.domain.model.MatrixQrDecomposition) : MatrixDecompDisplay
+    data class Svd(val result: com.geekulator.app.domain.model.MatrixSvdAnalysis) : MatrixDecompDisplay
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MatrixWorkspaceScreen(
@@ -115,6 +121,9 @@ fun MatrixWorkspaceScreen(
     resultDisplay: String?,
     error: LocalizedError?,
     onExecuteExpression: (String) -> Unit,
+    onDecomposeLu: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixLuDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeQr: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixQrDecomposition) -> Unit) -> Unit = { _, _, _, _ -> },
+    onDecomposeSvd: (Int, Int, List<Double>, (com.geekulator.app.domain.model.MatrixSvdAnalysis) -> Unit) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -523,6 +532,19 @@ fun MatrixWorkspaceScreen(
                 "eigenvals" to { s: String -> "eigenvals($s)" },
             )
 
+            var decompDisplay by remember { mutableStateOf<MatrixDecompDisplay?>(null) }
+
+            fun currentNumericData(): List<Double> {
+                val out = ArrayList<Double>(rows * cols)
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        val raw = (cellValues["$activeSlot:$r:$c"] ?: "0").trim().replace(',', '.')
+                        out.add(raw.toDoubleOrNull() ?: 0.0)
+                    }
+                }
+                return out
+            }
+
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -531,7 +553,10 @@ fun MatrixWorkspaceScreen(
                 unaryOps.forEach { (opLabel, builder) ->
                     MatrixActionPill(
                         label = opLabel,
-                        onClick = { saveAndRun(builder) },
+                        onClick = {
+                            decompDisplay = null
+                            saveAndRun(builder)
+                        },
                     )
                 }
             }
@@ -540,17 +565,68 @@ fun MatrixWorkspaceScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MatrixActionPill(
+                    label = stringResource(R.string.matrix_op_lu),
+                    onClick = {
+                        onDecomposeLu(rows, cols, currentNumericData()) { res ->
+                            decompDisplay = MatrixDecompDisplay.Lu(res)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MatrixActionPill(
+                    label = stringResource(R.string.matrix_op_qr),
+                    onClick = {
+                        onDecomposeQr(rows, cols, currentNumericData()) { res ->
+                            decompDisplay = MatrixDecompDisplay.Qr(res)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MatrixActionPill(
+                    label = stringResource(R.string.matrix_op_svd),
+                    onClick = {
+                        onDecomposeSvd(rows, cols, currentNumericData()) { res ->
+                            decompDisplay = MatrixDecompDisplay.Svd(res)
+                        }
+                    },
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MatrixActionPill(
                     label = "A × B",
                     emphasized = true,
-                    onClick = { saveAndRun { "A * B" } },
+                    onClick = {
+                        decompDisplay = null
+                        saveAndRun { "A * B" }
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 MatrixActionPill(
                     label = solveAbLabel,
                     emphasized = true,
-                    onClick = { saveAndRun { "linsolve(A; B)" } },
+                    onClick = {
+                        decompDisplay = null
+                        saveAndRun { "linsolve(A; B)" }
+                    },
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = decompDisplay != null,
+                enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(clip = true),
+                exit = fadeOut(tween(130)) + androidx.compose.animation.shrinkVertically(clip = true),
+            ) {
+                decompDisplay?.let { display ->
+                    MatrixDecompositionCard(
+                        display = display,
+                        numberFormatStyle = prefs.numberFormatStyle,
+                    )
+                }
             }
         }
 
@@ -875,5 +951,155 @@ private fun MatrixActionPill(
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun MatrixDecompositionCard(
+    display: MatrixDecompDisplay,
+    numberFormatStyle: com.geekulator.app.domain.model.NumberFormatStyle,
+) {
+    fun fmt(v: Double): String {
+        val cleaned = if (kotlin.math.abs(v) < 1e-10) 0.0 else v
+        val raw = if (kotlin.math.abs(cleaned - kotlin.math.round(cleaned)) < 1e-7) {
+            kotlin.math.round(cleaned).toLong().toString()
+        } else {
+            String.format(java.util.Locale.US, "%.4f", cleaned).trimEnd('0').trimEnd('.')
+        }
+        return DisplayNumberFormatter.formatForDisplay(raw, numberFormatStyle)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (display) {
+                is MatrixDecompDisplay.Lu -> {
+                    if (!display.result.ok) {
+                        Text(
+                            text = stringResource(R.string.error_invalid_matrix_dimensions),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text(
+                            text = "P · A = L · U",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        display.result.p?.let { MatrixGridPreview("P", it, ::fmt) }
+                        display.result.l?.let { MatrixGridPreview("L", it, ::fmt) }
+                        display.result.u?.let { MatrixGridPreview("U", it, ::fmt) }
+                    }
+                }
+                is MatrixDecompDisplay.Qr -> {
+                    if (!display.result.ok) {
+                        Text(
+                            text = stringResource(R.string.error_invalid_matrix_dimensions),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text(
+                            text = "A = Q · R",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        display.result.q?.let { MatrixGridPreview("Q", it, ::fmt) }
+                        display.result.r?.let { MatrixGridPreview("R", it, ::fmt) }
+                    }
+                }
+                is MatrixDecompDisplay.Svd -> {
+                    if (!display.result.ok) {
+                        Text(
+                            text = stringResource(R.string.error_invalid_matrix_dimensions),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.matrix_op_svd),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        val svText = display.result.singularValues.joinToString(", ") { fmt(it) }
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_singular_values), svText)
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_frobenius), fmt(display.result.frobeniusNorm))
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_spectral), fmt(display.result.spectralNorm))
+                        val condText = display.result.conditionNumber?.let(::fmt)
+                            ?: stringResource(R.string.matrix_svd_singular)
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_cond), condText)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatrixMetricRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun MatrixGridPreview(
+    title: String,
+    grid: com.geekulator.app.domain.model.MatrixGridData,
+    fmt: (Double) -> String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "$title (${grid.rows}×${grid.cols})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                for (r in 0 until grid.rows) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (c in 0 until grid.cols) {
+                            Text(
+                                text = fmt(grid.values[r * grid.cols + c]),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
