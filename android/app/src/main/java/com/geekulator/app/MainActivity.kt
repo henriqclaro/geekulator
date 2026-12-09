@@ -76,30 +76,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun publishDynamicLauncherShortcuts() {
-        val specs = listOf(
-            Triple("shortcut_graph", R.string.shortcut_graph_short, R.string.shortcut_graph_long) to
-                com.geekulator.app.domain.model.CalculatorFeature.GRAPHING,
-            Triple("shortcut_converter", R.string.shortcut_converter_short, R.string.shortcut_converter_long) to
-                com.geekulator.app.domain.model.CalculatorFeature.CONVERTER,
-            Triple("shortcut_matrix", R.string.shortcut_matrix_short, R.string.shortcut_matrix_long) to
-                com.geekulator.app.domain.model.CalculatorFeature.MATRIX,
-            Triple("shortcut_formulas", R.string.shortcut_formulas_short, R.string.shortcut_formulas_long) to
-                com.geekulator.app.domain.model.CalculatorFeature.FORMULAS,
+        data class ShortcutSpec(
+            val id: String,
+            val shortRes: Int,
+            val longRes: Int,
+            val iconRes: Int,
+            val feature: com.geekulator.app.domain.model.CalculatorFeature,
         )
-        val shortcuts = specs.map { (meta, feature) ->
-            val (id, shortRes, longRes) = meta
+        val specs = listOf(
+            ShortcutSpec(
+                id = "shortcut_graph",
+                shortRes = R.string.shortcut_graph_short,
+                longRes = R.string.shortcut_graph_long,
+                iconRes = R.drawable.ic_shortcut_graph,
+                feature = com.geekulator.app.domain.model.CalculatorFeature.GRAPHING,
+            ),
+            ShortcutSpec(
+                id = "shortcut_converter",
+                shortRes = R.string.shortcut_converter_short,
+                longRes = R.string.shortcut_converter_long,
+                iconRes = R.drawable.ic_shortcut_converter,
+                feature = com.geekulator.app.domain.model.CalculatorFeature.CONVERTER,
+            ),
+            ShortcutSpec(
+                id = "shortcut_matrix",
+                shortRes = R.string.shortcut_matrix_short,
+                longRes = R.string.shortcut_matrix_long,
+                iconRes = R.drawable.ic_shortcut_matrix,
+                feature = com.geekulator.app.domain.model.CalculatorFeature.MATRIX,
+            ),
+            ShortcutSpec(
+                id = "shortcut_formulas",
+                shortRes = R.string.shortcut_formulas_short,
+                longRes = R.string.shortcut_formulas_long,
+                iconRes = R.drawable.ic_shortcut_formulas,
+                feature = com.geekulator.app.domain.model.CalculatorFeature.FORMULAS,
+            ),
+        )
+        val shortcuts = specs.map { spec ->
             val intent = Intent(this, MainActivity::class.java).apply {
                 action = Intent.ACTION_VIEW
-                putExtra(EXTRA_OPEN_FEATURE, feature.name)
+                putExtra(EXTRA_OPEN_FEATURE, spec.feature.name)
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
-            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, id)
-                .setShortLabel(getString(shortRes))
-                .setLongLabel(getString(longRes))
+            androidx.core.content.pm.ShortcutInfoCompat.Builder(this, spec.id)
+                .setShortLabel(getString(spec.shortRes))
+                .setLongLabel(getString(spec.longRes))
                 .setIcon(
                     androidx.core.graphics.drawable.IconCompat.createWithResource(
                         this,
-                        R.drawable.ic_launcher_monochrome,
+                        spec.iconRes,
                     ),
                 )
                 .setIntent(intent)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Circular tonal badge -->
+    <path
+        android:fillColor="#FFD3E3FD"
+        android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z" />
+    <!-- Axes -->
+    <path
+        android:strokeColor="#FF041E49"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M11,24 H37 M24,11 V37" />
+    <!-- Smooth sine curve -->
+    <path
+        android:strokeColor="#FF1967D2"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M11,24 C14.5,14 19.5,14 24,24 C28.5,34 33.5,34 37,24" />
+</vector>

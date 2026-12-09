@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Circular tonal badge -->
+    <path
+        android:fillColor="#FFD3E3FD"
+        android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z" />
+    <!-- Left and right matrix brackets -->
+    <path
+        android:strokeColor="#FF1967D2"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M16,13 H12 V35 H16 M32,13 H36 V35 H32" />
+    <!-- 2x2 matrix entries -->
+    <path
+        android:fillColor="#FF041E49"
+        android:pathData="M19.5,18 A2.3,2.3 0 1,1 19.49,18 Z M28.5,18 A2.3,2.3 0 1,1 28.49,18 Z M19.5,29 A2.3,2.3 0 1,1 19.49,29 Z" />
+    <path
+        android:fillColor="#FF1967D2"
+        android:pathData="M28.5,29 A2.5,2.5 0 1,1 28.49,29 Z" />
+</vector>

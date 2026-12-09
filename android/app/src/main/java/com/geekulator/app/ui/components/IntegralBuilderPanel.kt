@@ -740,9 +740,12 @@ internal fun IntegralCompactKeypad(
     val expVarLabel = remember(variable) { variableExponentLabel(variable) }
     val invVarLabel = "1/$variable"
     val sqVarLabel = "${variable}²"
+    val cubeVarLabel = "${variable}³"
+    val altVarLabel = if (variable == "y") "x" else "y"
     val bottomRightKey = catalogKeyOverride ?: ("f(x)" to "CATALOG")
+    var secondaryMode by rememberSaveable { mutableStateOf(false) }
 
-    val rows = remember(
+    val primaryRows = remember(
         variable,
         decGlyph,
         decToken,
@@ -754,19 +757,39 @@ internal fun IntegralCompactKeypad(
         bottomRightKey,
     ) {
         listOf(
-            listOf(variable to variable, "^" to "^", "sin" to "sin(", "cos" to "cos(", expVarLabel to "e^(", "ln" to "ln("),
-            listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "(" to "(", "BS" to "BS"),
-            listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, ")" to ")", "C" to "CLR"),
-            listOf("1" to "1", "2" to "2", "3" to "3", "−" to "-", "+" to "+", "π" to "π"),
-            listOf("0" to "0", decGlyph to decToken, sqrtOrSeparatorKey, invVarLabel to "1/$variable", sqVarLabel to "$variable^2", bottomRightKey),
+            listOf(variable to variable, "(" to "(", ")" to ")", "π" to "π", "C" to "CLR", "BS" to "BS"),
+            listOf("7" to "7", "8" to "8", "9" to "9", "÷" to "/", "−" to "-", "^" to "^"),
+            listOf("4" to "4", "5" to "5", "6" to "6", mulGlyph to mulGlyph, "+" to "+", expVarLabel to "e^("),
+            listOf("1" to "1", "2" to "2", "3" to "3", "sin" to "sin(", "cos" to "cos(", invVarLabel to "1/$variable"),
+            listOf("0" to "0", decGlyph to decToken, sqrtOrSeparatorKey, "MODE" to "MODE", sqVarLabel to "$variable^2", bottomRightKey),
         )
     }
+
+    val secondaryRows = remember(
+        altVarLabel,
+        decGlyph,
+        decToken,
+        sqrtOrSeparatorKey,
+        cubeVarLabel,
+        variable,
+        bottomRightKey,
+    ) {
+        listOf(
+            listOf(altVarLabel to altVarLabel, "(" to "(", ")" to ")", "e" to "e", "C" to "CLR", "BS" to "BS"),
+            listOf("a" to "a", "b" to "b", "c" to "c", "<" to "<", "≤" to "<=", "√" to "sqrt("),
+            listOf("k" to "k", "m" to "m", "n" to "n", ">" to ">", "≥" to ">=", "ln" to "ln("),
+            listOf("t" to "t", "p" to "p", "q" to "q", "tan" to "tan(", "log" to "log(", "|x|" to "abs("),
+            listOf("=" to "=", decGlyph to decToken, sqrtOrSeparatorKey, "MODE" to "MODE", cubeVarLabel to "$variable^3", bottomRightKey),
+        )
+    }
+
+    val rows = if (secondaryMode) secondaryRows else primaryRows
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        rows.forEach { rowItems ->
+        rows.forEachIndexed { rowIdx, rowItems ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -774,28 +797,42 @@ internal fun IntegralCompactKeypad(
                     .heightIn(min = 38.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                rowItems.forEach { (label, token) ->
+                rowItems.forEachIndexed { colIdx, (label, token) ->
                     val isUtility = token == "BS" || token == "CLR"
                     val isCatalog = token == "CATALOG"
-                    val isAccent = label == variable || label == "π"
-                    val isDynamicVarKey = label == variable ||
-                        label == expVarLabel ||
-                        label == invVarLabel ||
-                        label == sqVarLabel
-                    val bg = when {
+                    val isModeToggle = token == "MODE"
+                    val isAccent = label == variable || label == altVarLabel || label == "π" || label == "e"
+                    val isFixedKey = token == "BS" || token == "CLR" || token == "CATALOG" ||
+                        label == "(" || label == ")" || label == decGlyph || token == sqrtOrSeparatorKey.second
+                    val targetBg = when {
                         isUtility -> colors.destructiveKeyContainer(prefs.classicDestructiveColors)
+                        isModeToggle -> if (secondaryMode) colors.primary else colors.tertiaryContainer
                         isCatalog -> colors.secondaryContainer
                         isAccent -> colors.primaryContainer.copy(alpha = 0.80f)
                         else -> colors.surfaceContainerHigh
                     }
-                    val fg = when {
+                    val targetFg = when {
                         isUtility -> colors.destructiveKeyContent(prefs.classicDestructiveColors)
+                        isModeToggle -> if (secondaryMode) colors.onPrimary else colors.onTertiaryContainer
                         isCatalog -> colors.onSecondaryContainer
                         isAccent -> colors.onPrimaryContainer
                         else -> colors.onSurface
                     }
+                    val bg by animateColorAsState(
+                        targetValue = targetBg,
+                        animationSpec = tween(160),
+                        label = "composer_key_bg_${rowIdx}_$colIdx",
+                    )
+                    val fg by animateColorAsState(
+                        targetValue = targetFg,
+                        animationSpec = tween(160),
+                        label = "composer_key_fg_${rowIdx}_$colIdx",
+                    )
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
+                    val speakable = MathAccessibility.speakableSymbol(
+                        if (isModeToggle) (if (secondaryMode) "123" else "abc") else label,
+                    )
 
                     Box(
                         modifier = Modifier
@@ -822,10 +859,10 @@ internal fun IntegralCompactKeypad(
                             )
                             .semantics {
                                 role = Role.Button
-                                if (token == "BS") {
-                                    contentDescription = backspaceDesc
-                                } else if (isCatalog) {
-                                    contentDescription = catalogDesc
+                                contentDescription = when {
+                                    token == "BS" -> backspaceDesc
+                                    isCatalog -> catalogDesc
+                                    else -> speakable
                                 }
                             }
                             .clickable(
@@ -839,6 +876,7 @@ internal fun IntegralCompactKeypad(
                                     "BS" -> onBackspace()
                                     "CLR" -> onClear()
                                     "CATALOG" -> onOpenCatalog()
+                                    "MODE" -> secondaryMode = !secondaryMode
                                     else -> onToken(token)
                                 }
                             },
@@ -851,11 +889,44 @@ internal fun IntegralCompactKeypad(
                                 tint = fg,
                                 modifier = Modifier.size(19.dp),
                             )
-                        } else if (isDynamicVarKey) {
+                        } else if (isModeToggle) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                AnimatedContent(
+                                    targetState = if (secondaryMode) "123" else "abc",
+                                    transitionSpec = { expressiveContentTransform() },
+                                    label = "composer_mode_toggle_label",
+                                ) { modeText ->
+                                    Text(
+                                        text = modeText,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = fg,
+                                        maxLines = 1,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    repeat(2) { dotIdx ->
+                                        val active = (dotIdx == 1) == secondaryMode
+                                        Box(
+                                            modifier = Modifier
+                                                .size(if (active) 5.dp else 4.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (active) fg else fg.copy(alpha = 0.35f),
+                                                ),
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (!isFixedKey) {
                             AnimatedContent(
                                 targetState = label,
                                 transitionSpec = { expressiveContentTransform() },
-                                label = "composer_dynamic_var_key",
+                                label = "composer_key_${rowIdx}_$colIdx",
                             ) { animLabel ->
                                 Text(
                                     text = animLabel,
