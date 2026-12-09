@@ -56,16 +56,16 @@ object AppIconManager {
         if (prefs.paletteMode == ThemePaletteMode.DYNAMIC) {
             return AppIconAlias.DYNAMIC
         }
+        if (prefs.paletteMode == ThemePaletteMode.GRAPHITE_MONO ||
+            prefs.paletteStyle == PaletteStyle.MONOCHROME
+        ) {
+            return AppIconAlias.MONOCHROME
+        }
         if (prefs.paletteMode == ThemePaletteMode.CLASSIC_BLUE) {
             return AppIconAlias.DEFAULT
         }
         if (prefs.paletteMode == ThemePaletteMode.CARBON_ORANGE) {
             return AppIconAlias.CARBON_ORANGE
-        }
-        if (prefs.paletteMode == ThemePaletteMode.GRAPHITE_MONO ||
-            prefs.paletteStyle == PaletteStyle.MONOCHROME
-        ) {
-            return AppIconAlias.MONOCHROME
         }
 
         return when (prefs.paletteMode) {
@@ -80,7 +80,7 @@ object AppIconManager {
             ThemePaletteMode.APERTURE_PURPLE -> AppIconAlias.HUE_260
             ThemePaletteMode.NEON_PINK -> AppIconAlias.HUE_340
             ThemePaletteMode.CUSTOM -> {
-                if (prefs.customSeedChroma < 0.28f) {
+                if (prefs.customSeedChroma <= 0.32f) {
                     AppIconAlias.MONOCHROME
                 } else {
                     nearestHueAlias(prefs.customSeedHue)

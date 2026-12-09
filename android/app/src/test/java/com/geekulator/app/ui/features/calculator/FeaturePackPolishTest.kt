@@ -202,11 +202,15 @@ class FeaturePackPolishTest {
         )
         assertEquals(
             AppIconAlias.MONOCHROME,
+            AppIconManager.resolveTargetAlias(UserThemePreferences(paletteMode = ThemePaletteMode.GRAPHITE_MONO)),
+        )
+        assertEquals(
+            AppIconAlias.MONOCHROME,
             AppIconManager.resolveTargetAlias(
                 UserThemePreferences(
                     paletteMode = ThemePaletteMode.CUSTOM,
                     customSeedHue = 120f,
-                    customSeedChroma = 0.25f,
+                    customSeedChroma = 0.30f,
                 ),
             ),
         )
