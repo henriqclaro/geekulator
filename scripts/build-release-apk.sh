@@ -8,6 +8,7 @@ set -euo pipefail
 #   ./scripts/build-release-apk.sh                    # Incrementa build, gera APK assinado + .sha256
 #   ./scripts/build-release-apk.sh --install          # Incrementa build, gera APK assinado e instala via ADB
 #   ./scripts/build-release-apk.sh --no-bump-build    # Mantém o número de build atual (usado após bump prévio)
+#   ./scripts/build-release-apk.sh --keep-daemon      # Mantém os daemons do Gradle/Kotlin vivos após o build
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -16,6 +17,7 @@ VERSION_FILE="${REPO_ROOT}/version.properties"
 
 INSTALL_AFTER=false
 BUMP_BUILD=true
+KEEP_DAEMON=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -27,8 +29,12 @@ while [[ $# -gt 0 ]]; do
             BUMP_BUILD=false
             shift
             ;;
+        --keep-daemon)
+            KEEP_DAEMON=true
+            shift
+            ;;
         *)
-            echo "Uso: $0 [--install] [--no-bump-build]" >&2
+            echo "Uso: $0 [--install] [--no-bump-build] [--keep-daemon]" >&2
             exit 1
             ;;
     esac
@@ -81,4 +87,10 @@ cat "${CHECKSUM_FILE}"
 if [[ "${INSTALL_AFTER}" == "true" ]]; then
     echo "Instalando ${NAMED_APK} no dispositivo conectado..."
     adb install -r "${NAMED_APK}"
+fi
+
+if [[ "${KEEP_DAEMON}" == "false" ]]; then
+    echo "Encerrando daemons do Gradle/Kotlin para liberar RAM..."
+    (cd "${ANDROID_DIR}" && ./gradlew --stop >/dev/null 2>&1 || true)
+    pkill -TERM -f "[o]rg.jetbrains.kotlin.daemon.KotlinCompileDaemon" >/dev/null 2>&1 || true
 fi
