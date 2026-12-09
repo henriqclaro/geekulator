@@ -105,8 +105,6 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            val latestThemePrefs by androidx.compose.runtime.rememberUpdatedState(themePreferences)
-
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
@@ -116,7 +114,7 @@ class MainActivity : AppCompatActivity() {
                     } else if (event == Lifecycle.Event.ON_STOP) {
                         com.geekulator.app.ui.theme.AppIconManager.applyIfNeeded(
                             context = applicationContext,
-                            prefs = latestThemePrefs,
+                            prefs = calculatorViewModel.themePreferences.value,
                         )
                     }
                 }
@@ -354,6 +352,10 @@ class MainActivity : AppCompatActivity() {
                     onResetThemeDefaults = {
                         calculatorViewModel.onResetThemeDefaults()
                         applyAppLanguage(AppLanguageMode.SYSTEM)
+                        com.geekulator.app.ui.theme.AppIconManager.applyIfNeeded(
+                            context = applicationContext,
+                            prefs = UserThemePreferences(),
+                        )
                     },
                     updateUiState = updateUiState,
                     onOpenGitHub = { openExternalUrl(GITHUB_REPO_URL) },

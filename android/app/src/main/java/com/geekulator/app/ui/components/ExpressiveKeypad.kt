@@ -1494,14 +1494,16 @@ fun MorphingExpressiveKey(
     val outlineColor = scheme.outlineVariant.copy(alpha = 0.22f)
     val activeOutlineColor = scheme.primary.copy(alpha = 0.50f)
 
+    val speakablePrimary = MathAccessibility.speakableSymbol(spec.primaryGlyph)
+    val speakableSecondary = spec.secondaryGlyph?.let { MathAccessibility.speakableSymbol(it) }
     val resolvedContentDescription = when {
         spec.contentDescRes != null -> stringResource(spec.contentDescRes)
-        spec.secondaryGlyph != null -> stringResource(
+        speakableSecondary != null -> stringResource(
             R.string.cd_key_dual_template,
-            spec.primaryGlyph,
-            spec.secondaryGlyph,
+            speakablePrimary,
+            speakableSecondary,
         )
-        else -> spec.primaryGlyph
+        else -> speakablePrimary
     }
 
     Box(

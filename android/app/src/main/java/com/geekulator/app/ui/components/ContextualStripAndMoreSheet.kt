@@ -134,7 +134,7 @@ fun ContextualFunctionStrip(
                         val itemKey = "${keypadContext.name}_${item.label}"
                         ExpressiveStripChip(
                             label = itemLabel,
-                            contentDesc = itemLabel,
+                            contentDesc = MathAccessibility.speakableSymbol(itemLabel),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             onClick = {

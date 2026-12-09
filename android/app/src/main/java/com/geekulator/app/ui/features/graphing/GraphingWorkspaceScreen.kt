@@ -774,11 +774,19 @@ fun GraphingWorkspaceScreen(
                     val plottedPointsState = rememberUpdatedState(state.plottedPoints)
                     val numberFormatStyleState = rememberUpdatedState(prefs.numberFormatStyle)
 
+                    val canvasA11ySummary = stringResource(
+                        R.string.a11y_graph_canvas_summary,
+                        state.functions.indices.count { it !in hiddenCurves && it !in state.plottedPoints },
+                        state.plottedPoints.keys.count { it !in hiddenCurves },
+                    )
                     // Cache Paths + PathMeasure ONLY when batch / sampledViewport / size changes (never on pan/zoom frames)
                     val needEntryPaths = !entryAnimationCompleted
                     Spacer(
                         modifier = Modifier
                             .fillMaxSize()
+                            .semantics {
+                                contentDescription = canvasA11ySummary
+                            }
                             .drawWithCache {
                                 val w = size.width
                                 val h = size.height
