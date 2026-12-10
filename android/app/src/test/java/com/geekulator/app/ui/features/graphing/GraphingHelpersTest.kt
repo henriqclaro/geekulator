@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import com.geekulator.app.domain.model.FeaturePointKind
 import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotCurveKind
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.PlotPoint
 import com.geekulator.app.domain.model.PlotPolyline
@@ -143,5 +144,56 @@ class GraphingHelpersTest {
 
         val fourth = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "cos(x)", "0.25*x^2-1"))
         assertEquals("x^3/8 - x", fourth)
+    }
+
+    @Test
+    fun parseGraphPointSyntax_routesParametricExpressionsToRustAndKeepsStaticPoints() {
+        // Static points (including identifiers containing 't' such as sqrt/tan/atan)
+        assertEquals("pi/2" to "1", parseGraphPointSyntax("(pi/2; 1)"))
+        assertEquals("sqrt(2)" to "tan(1)", parseGraphPointSyntax("(sqrt(2); tan(1))"))
+        assertEquals("-1,5" to "2,5", parseGraphPointSyntax("(-1,5; 2,5)", useCommaDecimal = true))
+
+        // Parametric curves using standalone parameter `t` must NOT be parsed as static points
+        assertNull(parseGraphPointSyntax("(cos(t); sin(t))"))
+        assertNull(parseGraphPointSyntax("(2*cos(t); sin(3*t))"))
+        assertNull(parseGraphPointSyntax("(t; t^2)"))
+        assertNull(parseGraphPointSyntax("(cos(t); 1)", useCommaDecimal = true))
+    }
+
+    @Test
+    fun sampleTraceOnBatch_findsClosest2DPointForPolarAndParametricCurves() {
+        val polarCircle = PlottedCurve(
+            expression = "r = 2",
+            kind = PlotCurveKind.POLAR,
+            segments = listOf(
+                PlotPolyline(
+                    listOf(
+                        PlotPoint(2.0, 0.0),
+                        PlotPoint(0.0, 2.0),
+                        PlotPoint(-2.0, 0.0),
+                        PlotPoint(0.0, -2.0),
+                    ),
+                ),
+            ),
+            roots = emptyList(),
+            extrema = emptyList(),
+            totalPoints = 4,
+        )
+        val batch = PlotBatchResult(ok = true, curves = listOf(polarCircle), intersections = emptyList())
+        val vp = Viewport2D(xMin = -4.0, xMax = 4.0, yMin = -4.0, yMax = 4.0)
+        val size = IntSize(width = 100, height = 100)
+
+        // Touch near (0, 2) -> screen (50, 25)
+        val hit = sampleTraceOnBatch(
+            batch = batch,
+            hiddenCurves = emptySet(),
+            features = emptyList(),
+            viewport = vp,
+            canvasSize = size,
+            touchOffset = Offset(51f, 24f),
+        )
+        assertNotNull(hit)
+        assertEquals(0.0, hit!!.x, 1e-6)
+        assertEquals(2.0, hit.y, 1e-6)
     }
 }

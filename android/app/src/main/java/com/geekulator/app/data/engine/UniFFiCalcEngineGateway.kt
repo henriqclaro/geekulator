@@ -276,12 +276,14 @@ class UniFFiCalcEngineGateway(
         includeFeatures: Boolean,
         params: Map<String, Double>,
         cancelToken: CancelToken,
+        domains: Map<Int, com.geekulator.app.domain.model.PlotDomainRange>,
     ): PlotBatchResult = samplePlotsInternal(
         functions = functions,
         viewport = viewport,
         cancelToken = cancelToken,
         fast = !includeFeatures,
         params = params,
+        domains = domains,
     )
 
     override fun detectPlotParameters(functions: List<String>): List<String> {
@@ -359,7 +361,18 @@ class UniFFiCalcEngineGateway(
             )
             com.geekulator.app.domain.model.FunctionTableResult(
                 ok = res.ok,
-                rows = res.rows.map { com.geekulator.app.domain.model.FunctionTableRow(it.x, it.y) },
+                kind = when (res.kind) {
+                    com.geekulator.app.ffi.FfiPlotCurveKind.CARTESIAN -> com.geekulator.app.domain.model.PlotCurveKind.CARTESIAN
+                    com.geekulator.app.ffi.FfiPlotCurveKind.POLAR -> com.geekulator.app.domain.model.PlotCurveKind.POLAR
+                    com.geekulator.app.ffi.FfiPlotCurveKind.PARAMETRIC -> com.geekulator.app.domain.model.PlotCurveKind.PARAMETRIC
+                },
+                rows = res.rows.map {
+                    com.geekulator.app.domain.model.FunctionTableRow(
+                        param = it.param,
+                        x = it.x,
+                        y = it.y,
+                    )
+                },
                 error = res.error?.let(::mapError),
             )
         } catch (_: InternalException) {
@@ -481,6 +494,7 @@ class UniFFiCalcEngineGateway(
         cancelToken: CancelToken,
         fast: Boolean,
         params: Map<String, Double>,
+        domains: Map<Int, com.geekulator.app.domain.model.PlotDomainRange> = emptyMap(),
     ): PlotBatchResult {
         if (cancelToken.isCancelled()) {
             return PlotBatchResult(ok = false, error = CalcError.Cancelled)
@@ -502,9 +516,23 @@ class UniFFiCalcEngineGateway(
                 yMax = viewport.yMax,
                 maxPointsPerCurve = viewport.maxPointsPerCurve.coerceIn(64, 4096).toUInt(),
             )
-            val batch = if (params.isNotEmpty()) {
+            val batch = if (params.isNotEmpty() || domains.isNotEmpty()) {
                 val ffiParams = params.entries.map { (k, v) -> com.geekulator.app.ffi.FfiPlotParam(k, v) }
-                engineLazy.value.samplePlotsWithParams(functions, ffiVp, !fast, ffiParams, ffiHandle)
+                val ffiDomains = domains.entries.map { (idx, range) ->
+                    com.geekulator.app.ffi.FfiPlotDomainOverride(
+                        curveIndex = idx.coerceAtLeast(0).toUInt(),
+                        tMin = range.tMin,
+                        tMax = range.tMax,
+                    )
+                }
+                engineLazy.value.samplePlotsWithDomains(
+                    functions,
+                    ffiVp,
+                    !fast,
+                    ffiParams,
+                    ffiDomains,
+                    ffiHandle,
+                )
             } else if (fast) {
                 engineLazy.value.samplePlotsFast(functions, ffiVp, ffiHandle)
             } else {
@@ -515,6 +543,11 @@ class UniFFiCalcEngineGateway(
                 curves = batch.curves.map { curve ->
                     PlottedCurve(
                         expression = curve.expression,
+                        kind = when (curve.kind) {
+                            com.geekulator.app.ffi.FfiPlotCurveKind.CARTESIAN -> com.geekulator.app.domain.model.PlotCurveKind.CARTESIAN
+                            com.geekulator.app.ffi.FfiPlotCurveKind.POLAR -> com.geekulator.app.domain.model.PlotCurveKind.POLAR
+                            com.geekulator.app.ffi.FfiPlotCurveKind.PARAMETRIC -> com.geekulator.app.domain.model.PlotCurveKind.PARAMETRIC
+                        },
                         inequality = when (curve.inequality) {
                             com.geekulator.app.ffi.FfiPlotInequalityKind.NONE -> com.geekulator.app.domain.model.PlotInequalityKind.NONE
                             com.geekulator.app.ffi.FfiPlotInequalityKind.LESS -> com.geekulator.app.domain.model.PlotInequalityKind.LESS

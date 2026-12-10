@@ -486,6 +486,8 @@ class MainActivity : AppCompatActivity() {
                     onPlotParameterChanged = calculatorViewModel::onPlotParameterChanged,
                     onTogglePlotArea = calculatorViewModel::onTogglePlotArea,
                     onUpdatePlotAreaBounds = calculatorViewModel::onUpdatePlotAreaBounds,
+                    onTogglePlotDomainEditor = calculatorViewModel::onTogglePlotDomainEditor,
+                    onUpdatePlotDomain = calculatorViewModel::onUpdatePlotDomain,
                     onEvaluateFunctionTable = calculatorViewModel::onEvaluateFunctionTable,
                     onSendGraphValueToInput = calculatorViewModel::onSendGraphValueToInput,
                     onDecomposeMatrixLu = calculatorViewModel::onDecomposeMatrixLu,

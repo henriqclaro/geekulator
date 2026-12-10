@@ -17,6 +17,7 @@ import com.geekulator.app.domain.model.MatrixQrDecomposition
 import com.geekulator.app.domain.model.MatrixSvdAnalysis
 import com.geekulator.app.domain.model.PercentageMode
 import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotDomainRange
 import com.geekulator.app.domain.model.PlotIntegralResult
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
@@ -82,6 +83,7 @@ interface CalcEngineGateway {
         includeFeatures: Boolean,
         params: Map<String, Double>,
         cancelToken: CancelToken,
+        domains: Map<Int, PlotDomainRange> = emptyMap(),
     ): PlotBatchResult = if (includeFeatures) {
         samplePlots(functions, viewport, cancelToken)
     } else {

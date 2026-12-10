@@ -778,7 +778,7 @@ internal fun IntegralCompactKeypad(
             listOf(altVarLabel to altVarLabel, "(" to "(", ")" to ")", bottomRightKey, "C" to "CLR", "BS" to "BS"),
             listOf("a" to "a", "b" to "b", "c" to "c", "<" to "<", "≤" to "<=", "√" to "sqrt("),
             listOf("k" to "k", "m" to "m", "n" to "n", ">" to ">", "≥" to ">=", cubeVarLabel to "$variable^3"),
-            listOf("t" to "t", "p" to "p", "q" to "q", "tan" to "tan(", "log" to "log(", "e" to "e"),
+            listOf("t" to "t", "r" to "r", "θ" to "θ", "tan" to "tan(", "log" to "log(", "e" to "e"),
             listOf("=" to "=", decGlyph to decToken, sqrtOrSeparatorKey, "ln" to "ln(", "|x|" to "abs(", "MODE" to "MODE"),
         )
     }

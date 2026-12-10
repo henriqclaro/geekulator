@@ -1263,10 +1263,16 @@ class CalculatorViewModel(
             val prunedDerivs = state.graphing.derivativeOverlayIndices
                 .filter { it in functions.indices }
                 .toSet()
+            val prunedDomains = state.graphing.curveDomains
+                .filterKeys { it in functions.indices }
+            val prunedEditDomain = state.graphing.editingDomainRowIndex
+                ?.takeIf { it in functions.indices }
             state.copy(
                 graphing = state.graphing.copy(
                     functions = functions,
                     derivativeOverlayIndices = prunedDerivs,
+                    curveDomains = prunedDomains,
+                    editingDomainRowIndex = prunedEditDomain,
                     selectedFeature = null,
                     previousCoveredXRange = null,
                 ),
@@ -1277,6 +1283,32 @@ class CalculatorViewModel(
         }
         cancelInteractivePlotSample()
         schedulePlotSample(debounceMs = 120L, allowRevealFallback = false)
+    }
+
+    fun onTogglePlotDomainEditor(rowIndex: Int) {
+        _uiState.update { state ->
+            val next = if (state.graphing.editingDomainRowIndex == rowIndex) null else rowIndex
+            state.copy(
+                graphing = state.graphing.copy(
+                    editingDomainRowIndex = next,
+                ),
+            )
+        }
+    }
+
+    fun onUpdatePlotDomain(rowIndex: Int, tMin: Double, tMax: Double) {
+        if (!tMin.isFinite() || !tMax.isFinite() || tMax <= tMin) return
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    curveDomains = state.graphing.curveDomains + (
+                        rowIndex to com.geekulator.app.domain.model.PlotDomainRange(tMin, tMax)
+                    ),
+                ),
+            )
+        }
+        cancelInteractivePlotSample()
+        schedulePlotSample(debounceMs = 60L, allowRevealFallback = false)
     }
 
     fun onToggleDerivativeOverlay(curveIndex: Int) {
@@ -1724,6 +1756,11 @@ class CalculatorViewModel(
                 .filter { it in functionRowMap }
                 .sorted()
             val currentParams = snapshot.parameterValues
+            val domainOverrides = buildMap {
+                functionRows.forEachIndexed { curveIdx, (rowIdx, _) ->
+                    snapshot.curveDomains[rowIdx]?.let { put(curveIdx, it) }
+                }
+            }
             val (batch, derivBatch, resolvedDerivMapping) = withContext(evalDispatcher) {
                 val mainBatch = engine.samplePlotsWithParams(
                     functions = functionRows.map { it.second },
@@ -1731,6 +1768,7 @@ class CalculatorViewModel(
                     includeFeatures = false,
                     params = currentParams,
                     cancelToken = token,
+                    domains = domainOverrides,
                 )
                 if (mainBatch.ok && derivMapping.isNotEmpty() && !token.isCancelled()) {
                     val resolvedPairs = derivMapping.mapNotNull { rowIdx ->
@@ -1956,6 +1994,11 @@ class CalculatorViewModel(
                         put(p, currentParams[p] ?: 1.0)
                     }
                 }
+                val domainOverrides = buildMap {
+                    functionRows.forEachIndexed { curveIdx, (rowIdx, _) ->
+                        currentGraphing.curveDomains[rowIdx]?.let { put(curveIdx, it) }
+                    }
+                }
                 val mainBatch = if (functionRows.isNotEmpty() && !token.isCancelled()) {
                     engine.samplePlotsWithParams(
                         functions = functionExprs,
@@ -1963,6 +2006,7 @@ class CalculatorViewModel(
                         includeFeatures = true,
                         params = effectiveParams,
                         cancelToken = token,
+                        domains = domainOverrides,
                     )
                 } else {
                     null

@@ -102,7 +102,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.FeaturePointKind
+import com.geekulator.app.domain.model.PlotCurveKind
 import com.geekulator.app.domain.model.NumberFormatStyle
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.PlotPoint
@@ -237,8 +239,11 @@ fun GraphingWorkspaceScreen(
     onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
     onTogglePlotArea: (Int) -> Unit = {},
     onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
+    onTogglePlotDomainEditor: (Int) -> Unit = {},
+    onUpdatePlotDomain: (Int, Double, Double) -> Unit = { _, _, _ -> },
     onEvaluateFunctionTable: (String, Double, Double, Int, (com.geekulator.app.domain.model.FunctionTableResult) -> Unit) -> Unit = { _, _, _, _, _ -> },
     onSendGraphValueToInput: (String) -> Unit = {},
+    angleUnit: AngleUnit = AngleUnit.RAD,
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -256,7 +261,7 @@ fun GraphingWorkspaceScreen(
     var showViewportSheet by rememberSaveable { mutableStateOf(false) }
     var stylingCurveIndex by remember { mutableStateOf<Int?>(null) }
     var tableFunctionIndex by remember { mutableStateOf<Int?>(null) }
-    var trigPiGrid by rememberSaveable { mutableStateOf(false) }
+    var gridMode by rememberSaveable { mutableStateOf(GraphGridMode.CARTESIAN) }
     var hiddenCurves by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var deletingCurveIndex by remember { mutableStateOf<Int?>(null) }
     var pendingRemovedCurveIndex by remember { mutableStateOf<Int?>(null) }
@@ -485,7 +490,7 @@ fun GraphingWorkspaceScreen(
     }
 
     val triggerAnimatedReset: () -> Unit = {
-        trigPiGrid = false
+        gridMode = GraphGridMode.CARTESIAN
         traceSample = null
         animateViewportTo(Viewport2D(), onResetViewport)
     }
@@ -802,7 +807,7 @@ fun GraphingWorkspaceScreen(
                     val viewportState = rememberUpdatedState(state.viewport)
                     val featuresState = rememberUpdatedState(allFeatures)
                     val selectedFeatureState = rememberUpdatedState(state.selectedFeature)
-                    val trigPiGridState = rememberUpdatedState(trigPiGrid)
+                    val gridModeState = rememberUpdatedState(gridMode)
                     val curveAlphasState = rememberUpdatedState(curveAlphas)
                     val curveLineStylesState = rememberUpdatedState(curveLineStyles)
                     val curveColorOverridesState = rememberUpdatedState(curveColorOverrides)
@@ -1084,7 +1089,8 @@ fun GraphingWorkspaceScreen(
                                     fun toScreenY(wy: Double): Float =
                                         (((vp.yMax - wy) / ySpan) * h).toFloat()
 
-                                    val usePiGrid = trigPiGridState.value
+                                    val activeGridMode = gridModeState.value
+                                    val usePiGrid = activeGridMode == GraphGridMode.TRIG_PI
                                     val xStep = if (usePiGrid) nicePiGridStep(xSpan / 6.0) else niceGridStep(xSpan / 6.0)
                                     val yStep = niceGridStep(ySpan / 6.0)
                                     val gridStrokePx = 1.dp.toPx()
@@ -1100,20 +1106,28 @@ fun GraphingWorkspaceScreen(
                                     val yLabelAnchorX = (zeroX + tickOffsetPx)
                                         .coerceIn(8.dp.toPx(), w - 38.dp.toPx())
 
-                                    val firstGridX = (vp.xMin / xStep).toInt() * xStep
-                                    var gx = firstGridX - xStep
-                                    var guard = 0
-                                    while (gx <= vp.xMax + xStep && guard < 40) {
-                                        val sx = toScreenX(gx)
-                                        if (sx in 0f..w) {
-                                            drawLine(
+                                    if (activeGridMode == GraphGridMode.POLAR) {
+                                        val rStep = niceGridStep(minOf(xSpan, ySpan) / 6.0)
+                                        val maxR = kotlin.math.hypot(
+                                            maxOf(abs(vp.xMin), abs(vp.xMax)),
+                                            maxOf(abs(vp.yMin), abs(vp.yMax)),
+                                        )
+                                        val pxPerUnitX = (w / xSpan).toFloat()
+                                        val pxPerUnitY = (h / ySpan).toFloat()
+                                        var r = rStep
+                                        var ringGuard = 0
+                                        while (r <= maxR + rStep && ringGuard < 28) {
+                                            val rx = (r * pxPerUnitX).toFloat()
+                                            val ry = (r * pxPerUnitY).toFloat()
+                                            drawOval(
                                                 color = gridColor,
-                                                start = Offset(sx, 0f),
-                                                end = Offset(sx, h),
-                                                strokeWidth = gridStrokePx,
+                                                topLeft = Offset(zeroX - rx, zeroY - ry),
+                                                size = androidx.compose.ui.geometry.Size(rx * 2f, ry * 2f),
+                                                style = Stroke(width = gridStrokePx),
                                             )
-                                            if (abs(gx) > xStep * 1e-3 && sx in labelPadX..(w - labelPadX)) {
-                                                val label = if (usePiGrid) formatPiTick(gx) else formatAxisTick(gx, xStep)
+                                            val sx = zeroX + rx
+                                            if (sx in labelPadX..(w - labelPadX) && zeroY in (topPillAvoidY + 8.dp.toPx())..(h - 10.dp.toPx())) {
+                                                val label = formatAxisTick(r, rStep)
                                                 val tw = tickPaint.measureText(label)
                                                 val drawX = (sx - tw * 0.5f).coerceIn(4.dp.toPx(), w - tw - 4.dp.toPx())
                                                 val overlapsTopPill = drawX < topPillAvoidX && xLabelY - tickPaint.textSize < topPillAvoidY
@@ -1126,39 +1140,83 @@ fun GraphingWorkspaceScreen(
                                                     )
                                                 }
                                             }
+                                            r += rStep
+                                            ringGuard++
                                         }
-                                        gx += xStep
-                                        guard++
-                                    }
-
-                                    val firstGridY = (vp.yMin / yStep).toInt() * yStep
-                                    var gy = firstGridY - yStep
-                                    guard = 0
-                                    while (gy <= vp.yMax + yStep && guard < 40) {
-                                        val sy = toScreenY(gy)
-                                        if (sy in 0f..h) {
+                                        val rayR = maxR * 1.15
+                                        for (k in 0 until 12) {
+                                            if (k % 3 == 0) continue
+                                            val ang = k * kotlin.math.PI / 6.0
+                                            val ex = toScreenX(rayR * kotlin.math.cos(ang))
+                                            val ey = toScreenY(rayR * kotlin.math.sin(ang))
                                             drawLine(
-                                                color = gridColor,
-                                                start = Offset(0f, sy),
-                                                end = Offset(w, sy),
+                                                color = gridColor.copy(alpha = 0.72f),
+                                                start = Offset(zeroX, zeroY),
+                                                end = Offset(ex, ey),
                                                 strokeWidth = gridStrokePx,
                                             )
-                                            if (abs(gy) > yStep * 1e-3 && sy in (topPillAvoidY + 4.dp.toPx())..(h - 14.dp.toPx())) {
-                                                val label = formatAxisTick(gy, yStep)
-                                                val drawY = sy + tickPaint.textSize * 0.35f
-                                                val overlapsTopPill = yLabelAnchorX < topPillAvoidX && drawY - tickPaint.textSize < topPillAvoidY
-                                                if (!overlapsTopPill) {
-                                                    drawContext.canvas.nativeCanvas.drawText(
-                                                        label,
-                                                        yLabelAnchorX,
-                                                        drawY,
-                                                        tickPaint,
-                                                    )
+                                        }
+                                    } else {
+                                        val firstGridX = (vp.xMin / xStep).toInt() * xStep
+                                        var gx = firstGridX - xStep
+                                        var guard = 0
+                                        while (gx <= vp.xMax + xStep && guard < 40) {
+                                            val sx = toScreenX(gx)
+                                            if (sx in 0f..w) {
+                                                drawLine(
+                                                    color = gridColor,
+                                                    start = Offset(sx, 0f),
+                                                    end = Offset(sx, h),
+                                                    strokeWidth = gridStrokePx,
+                                                )
+                                                if (abs(gx) > xStep * 1e-3 && sx in labelPadX..(w - labelPadX)) {
+                                                    val label = if (usePiGrid) formatPiTick(gx) else formatAxisTick(gx, xStep)
+                                                    val tw = tickPaint.measureText(label)
+                                                    val drawX = (sx - tw * 0.5f).coerceIn(4.dp.toPx(), w - tw - 4.dp.toPx())
+                                                    val overlapsTopPill = drawX < topPillAvoidX && xLabelY - tickPaint.textSize < topPillAvoidY
+                                                    if (!overlapsTopPill) {
+                                                        drawContext.canvas.nativeCanvas.drawText(
+                                                            label,
+                                                            drawX,
+                                                            xLabelY,
+                                                            tickPaint,
+                                                        )
+                                                    }
                                                 }
                                             }
+                                            gx += xStep
+                                            guard++
                                         }
-                                        gy += yStep
-                                        guard++
+
+                                        val firstGridY = (vp.yMin / yStep).toInt() * yStep
+                                        var gy = firstGridY - yStep
+                                        guard = 0
+                                        while (gy <= vp.yMax + yStep && guard < 40) {
+                                            val sy = toScreenY(gy)
+                                            if (sy in 0f..h) {
+                                                drawLine(
+                                                    color = gridColor,
+                                                    start = Offset(0f, sy),
+                                                    end = Offset(w, sy),
+                                                    strokeWidth = gridStrokePx,
+                                                )
+                                                if (abs(gy) > yStep * 1e-3 && sy in (topPillAvoidY + 4.dp.toPx())..(h - 14.dp.toPx())) {
+                                                    val label = formatAxisTick(gy, yStep)
+                                                    val drawY = sy + tickPaint.textSize * 0.35f
+                                                    val overlapsTopPill = yLabelAnchorX < topPillAvoidX && drawY - tickPaint.textSize < topPillAvoidY
+                                                    if (!overlapsTopPill) {
+                                                        drawContext.canvas.nativeCanvas.drawText(
+                                                            label,
+                                                            yLabelAnchorX,
+                                                            drawY,
+                                                            tickPaint,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            gy += yStep
+                                            guard++
+                                        }
                                     }
 
                                     if (zeroX in 0f..w) {
@@ -1639,9 +1697,9 @@ fun GraphingWorkspaceScreen(
                                 ),
                                 color = colors.onSurfaceVariant,
                             )
-                            if (trigPiGrid) {
+                            if (gridMode != GraphGridMode.CARTESIAN) {
                                 Text(
-                                    text = "π",
+                                    text = if (gridMode == GraphGridMode.POLAR) "θ" else "π",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                     ),
@@ -2084,6 +2142,10 @@ fun GraphingWorkspaceScreen(
                                         val isValidPoint = isPointRow && plottedPoint != null && curveError == null
                                         val isValidInequality = !isPointRow && isRowInequality && curveError == null
                                         val isValidFunction = !isPointRow && plottedCurve != null && curveError == null && !isRowInequality
+                                        val curveKind = plottedCurve?.kind ?: PlotCurveKind.CARTESIAN
+                                        val isValidPolar = isValidFunction && curveKind == PlotCurveKind.POLAR
+                                        val isValidParametric = isValidFunction && curveKind == PlotCurveKind.PARAMETRIC
+                                        val isValidCartesian = isValidFunction && curveKind == PlotCurveKind.CARTESIAN
                                         val isIdentified = isValidPoint || isValidInequality || isValidFunction
                                         val fnTag = when {
                                             expr.isBlank() || !isIdentified -> ""
@@ -2102,12 +2164,29 @@ fun GraphingWorkspaceScreen(
                                                 }.coerceAtLeast(1)
                                                 stringResource(R.string.graph_region_prefix, regionOrdinal)
                                             }
+                                            isValidPolar -> {
+                                                val polarOrdinal = (0..idx).count { rIdx ->
+                                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                                    c != null && c.error == null && c.kind == PlotCurveKind.POLAR
+                                                }.coerceAtLeast(1)
+                                                stringResource(R.string.graph_polar_prefix, polarOrdinal)
+                                            }
+                                            isValidParametric -> {
+                                                val paramOrdinal = (0..idx).count { rIdx ->
+                                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                                    c != null && c.error == null && c.kind == PlotCurveKind.PARAMETRIC
+                                                }.coerceAtLeast(1)
+                                                stringResource(R.string.graph_parametric_prefix, paramOrdinal)
+                                            }
                                             else -> {
                                                 val fnOrdinal = (0..idx).count { rIdx ->
                                                     val cIdx = state.curveRowMapping.indexOf(rIdx)
                                                     val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
                                                     c != null && c.error == null &&
-                                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE &&
+                                                        c.kind == PlotCurveKind.CARTESIAN
                                                 }.coerceAtLeast(1)
                                                 stringResource(R.string.graph_fn_prefix, fnOrdinal)
                                             }
@@ -2189,11 +2268,18 @@ fun GraphingWorkspaceScreen(
                                                     val markerShape = when {
                                                         isValidPoint -> RoundedCornerShape(3.dp)
                                                         isValidInequality -> RoundedCornerShape(4.dp)
+                                                        isValidParametric -> PillShape
                                                         else -> CircleShape
                                                     }
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(13.dp)
+                                                            .then(
+                                                                if (isValidParametric) {
+                                                                    Modifier.size(width = 16.dp, height = 9.dp)
+                                                                } else {
+                                                                    Modifier.size(13.dp)
+                                                                },
+                                                            )
                                                             .graphicsLayer {
                                                                 scaleX = dotScale
                                                                 scaleY = dotScale
@@ -2212,6 +2298,11 @@ fun GraphingWorkspaceScreen(
                                                                         color = swatch,
                                                                         shape = markerShape,
                                                                     )
+                                                                    isValidPolar -> Modifier.border(
+                                                                        width = 2.dp,
+                                                                        color = swatch,
+                                                                        shape = CircleShape,
+                                                                    )
                                                                     isValidInequality -> Modifier
                                                                         .background(swatch.copy(alpha = 0.30f))
                                                                         .border(
@@ -2222,7 +2313,17 @@ fun GraphingWorkspaceScreen(
                                                                     else -> Modifier.background(swatch)
                                                                 },
                                                             ),
-                                                    )
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        if (isValidPolar && !isHidden) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(5.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(swatch),
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                                 if (fnTag.isNotEmpty()) {
                                                     Text(
@@ -2272,41 +2373,86 @@ fun GraphingWorkspaceScreen(
                                                             color = colors.onSurfaceVariant,
                                                         )
                                                     }
-                                                    val isAreaActive = state.areaRowIndex == idx
-                                                    val areaBg by animateColorAsState(
-                                                        targetValue = if (isAreaActive) {
-                                                            swatch.copy(alpha = 0.22f)
-                                                        } else {
-                                                            colors.surfaceContainerHigh
-                                                        },
-                                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                                                        label = "area_chip_bg_$idx",
-                                                    )
-                                                    val areaFg by animateColorAsState(
-                                                        targetValue = if (isAreaActive) swatch else colors.onSurfaceVariant,
-                                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                                                        label = "area_chip_fg_$idx",
-                                                    )
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .clip(PillShape)
-                                                            .background(areaBg)
-                                                            .clickable {
-                                                                if (prefs.hapticsEnabled) {
-                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                                }
-                                                                onTogglePlotArea(idx)
-                                                            }
-                                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Text(
-                                                            text = "∫",
-                                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                                fontWeight = FontWeight.SemiBold,
-                                                            ),
-                                                            color = areaFg,
+                                                    if (isValidCartesian) {
+                                                        val isAreaActive = state.areaRowIndex == idx
+                                                        val areaBg by animateColorAsState(
+                                                            targetValue = if (isAreaActive) {
+                                                                swatch.copy(alpha = 0.22f)
+                                                            } else {
+                                                                colors.surfaceContainerHigh
+                                                            },
+                                                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                            label = "area_chip_bg_$idx",
                                                         )
+                                                        val areaFg by animateColorAsState(
+                                                            targetValue = if (isAreaActive) swatch else colors.onSurfaceVariant,
+                                                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                            label = "area_chip_fg_$idx",
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(PillShape)
+                                                                .background(areaBg)
+                                                                .clickable {
+                                                                    if (prefs.hapticsEnabled) {
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                    onTogglePlotArea(idx)
+                                                                }
+                                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Text(
+                                                                text = "∫",
+                                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                ),
+                                                                color = areaFg,
+                                                            )
+                                                        }
+                                                    } else if (isValidPolar || isValidParametric) {
+                                                        val isDomainActive = state.editingDomainRowIndex == idx
+                                                        val domainBg by animateColorAsState(
+                                                            targetValue = if (isDomainActive) {
+                                                                swatch.copy(alpha = 0.22f)
+                                                            } else {
+                                                                colors.surfaceContainerHigh
+                                                            },
+                                                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                            label = "domain_chip_bg_$idx",
+                                                        )
+                                                        val domainFg by animateColorAsState(
+                                                            targetValue = if (isDomainActive) swatch else colors.onSurfaceVariant,
+                                                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                            label = "domain_chip_fg_$idx",
+                                                        )
+                                                        val domainChipSymbol = if (isValidPolar) "θ" else "t"
+                                                        val domainDesc = stringResource(R.string.cd_graph_domain_range, fnTag)
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(PillShape)
+                                                                .background(domainBg)
+                                                                .semantics {
+                                                                    role = Role.Button
+                                                                    contentDescription = domainDesc
+                                                                }
+                                                                .clickable {
+                                                                    if (prefs.hapticsEnabled) {
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                    onTogglePlotDomainEditor(idx)
+                                                                }
+                                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Text(
+                                                                text = domainChipSymbol,
+                                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                ),
+                                                                color = domainFg,
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 if (state.functions.size > 1) {
@@ -2409,6 +2555,147 @@ fun GraphingWorkspaceScreen(
                                                 ),
                                                 color = colors.primary,
                                             )
+                                        }
+                                    }
+
+                                    // Animated Polar/Parametric Domain [tMin, tMax] Mini-Card (no jump/overshoot)
+                                    AnimatedVisibility(
+                                        visible = state.editingDomainRowIndex != null &&
+                                            state.editingDomainRowIndex in state.functions.indices,
+                                        enter = fadeIn(tween(180)) + expandVertically(clip = true),
+                                        exit = fadeOut(tween(130)) + shrinkVertically(clip = true),
+                                    ) {
+                                        val domRowIdx = state.editingDomainRowIndex
+                                        if (domRowIdx != null && domRowIdx in state.functions.indices) {
+                                            val domCurveIdx = state.curveRowMapping.indexOf(domRowIdx)
+                                            val domCurve = if (domCurveIdx >= 0) {
+                                                state.batch?.curves?.getOrNull(domCurveIdx)
+                                            } else {
+                                                null
+                                            }
+                                            val isPolarDomain = domCurve?.kind == PlotCurveKind.POLAR
+                                            val defaultDomain = if (isPolarDomain && angleUnit == AngleUnit.DEG) {
+                                                com.geekulator.app.domain.model.PlotDomainRange(0.0, 360.0)
+                                            } else if (isPolarDomain && angleUnit == AngleUnit.GRAD) {
+                                                com.geekulator.app.domain.model.PlotDomainRange(0.0, 400.0)
+                                            } else {
+                                                com.geekulator.app.domain.model.PlotDomainRange(0.0, 2.0 * kotlin.math.PI)
+                                            }
+                                            val activeDomain = state.curveDomains[domRowIdx] ?: defaultDomain
+                                            val varSym = if (isPolarDomain) "θ" else "t"
+                                            val domAccent = resolveCurveColor(domRowIdx)
+                                            val presets = if (isPolarDomain && angleUnit == AngleUnit.DEG) {
+                                                listOf(
+                                                    "[0, 360°]" to (0.0 to 360.0),
+                                                    "[0, 720°]" to (0.0 to 720.0),
+                                                    "[-180°, 180°]" to (-180.0 to 180.0),
+                                                )
+                                            } else {
+                                                listOf(
+                                                    "[0, 2π]" to (0.0 to 2.0 * kotlin.math.PI),
+                                                    "[0, 4π]" to (0.0 to 4.0 * kotlin.math.PI),
+                                                    "[-π, π]" to (-kotlin.math.PI to kotlin.math.PI),
+                                                    "[-5, 5]" to (-5.0 to 5.0),
+                                                    "[0, 10]" to (0.0 to 10.0),
+                                                )
+                                            }
+                                            val loStr = DisplayNumberFormatter.formatForDisplay(
+                                                String.format(java.util.Locale.US, "%.2f", activeDomain.tMin).trimEnd('0').trimEnd('.'),
+                                                prefs.numberFormatStyle,
+                                            )
+                                            val hiStr = DisplayNumberFormatter.formatForDisplay(
+                                                String.format(java.util.Locale.US, "%.2f", activeDomain.tMax).trimEnd('0').trimEnd('.'),
+                                                prefs.numberFormatStyle,
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = colors.surfaceContainerHigh,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = 6.dp),
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(
+                                                            text = "$varSym ∈ [$loStr, $hiStr]",
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                            color = domAccent,
+                                                        )
+                                                        Text(
+                                                            text = "×",
+                                                            style = MaterialTheme.typography.titleSmall,
+                                                            color = colors.onSurfaceVariant,
+                                                            modifier = Modifier
+                                                                .clip(CircleShape)
+                                                                .clickable {
+                                                                    if (prefs.hapticsEnabled) {
+                                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                    }
+                                                                    onTogglePlotDomainEditor(domRowIdx)
+                                                                }
+                                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                        )
+                                                    }
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        presets.forEach { (pLabel, rangePair) ->
+                                                            val isSelected = abs(activeDomain.tMin - rangePair.first) < 1e-4 &&
+                                                                abs(activeDomain.tMax - rangePair.second) < 1e-4
+                                                            val pBg by animateColorAsState(
+                                                                targetValue = if (isSelected) {
+                                                                    domAccent.copy(alpha = 0.22f)
+                                                                } else {
+                                                                    colors.surfaceContainer
+                                                                },
+                                                                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                                label = "dom_preset_bg_$pLabel",
+                                                            )
+                                                            val pFg by animateColorAsState(
+                                                                targetValue = if (isSelected) domAccent else colors.onSurfaceVariant,
+                                                                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                                                label = "dom_preset_fg_$pLabel",
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .weight(1f)
+                                                                    .clip(PillShape)
+                                                                    .background(pBg)
+                                                                    .clickable {
+                                                                        if (prefs.hapticsEnabled) {
+                                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                        }
+                                                                        onUpdatePlotDomain(domRowIdx, rangePair.first, rangePair.second)
+                                                                    }
+                                                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                Text(
+                                                                    text = pLabel,
+                                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                                    ),
+                                                                    color = pFg,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
 
@@ -2596,13 +2883,13 @@ fun GraphingWorkspaceScreen(
     if (showViewportSheet) {
         ViewportSettingsBottomSheet(
             viewport = state.viewport,
-            trigPiGrid = trigPiGrid,
+            gridMode = gridMode,
             canvasSize = canvasSize,
             batch = state.batch,
             hiddenCurves = hiddenCurves,
-            onToggleTrigPiGrid = { trigPiGrid = it },
-            onApplyViewport = { targetVp, enablePi ->
-                trigPiGrid = enablePi
+            onSelectGridMode = { gridMode = it },
+            onApplyViewport = { targetVp, targetGridMode ->
+                gridMode = targetGridMode
                 traceSample = null
                 animateViewportTo(targetVp, null)
             },
@@ -2619,7 +2906,7 @@ fun GraphingWorkspaceScreen(
                     hiddenCurves = hiddenCurves,
                     curveColorResolver = ::resolveCurveColor,
                     curveLineStyleResolver = ::resolveLineStyle,
-                    trigPiGrid = trigPiGrid,
+                    trigPiGrid = gridMode == GraphGridMode.TRIG_PI,
                     backgroundColor = colors.surfaceContainerLowest,
                     gridColor = colors.outlineVariant.copy(alpha = 0.42f),
                     axisColor = colors.onSurfaceVariant.copy(alpha = 0.72f),
@@ -2645,6 +2932,7 @@ fun GraphingWorkspaceScreen(
         }
         val isStylingInequality = styledCurve != null &&
             styledCurve.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
+        val styledKind = styledCurve?.kind ?: PlotCurveKind.CARTESIAN
         val styleTag = when {
             isStylingPoint -> {
                 val ptOrd = state.functions.take(styleIdx + 1)
@@ -2661,12 +2949,29 @@ fun GraphingWorkspaceScreen(
                 }.coerceAtLeast(1)
                 stringResource(R.string.graph_region_prefix, regOrd)
             }
+            styledKind == PlotCurveKind.POLAR -> {
+                val pOrd = (0..styleIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null && c.kind == PlotCurveKind.POLAR
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_polar_prefix, pOrd)
+            }
+            styledKind == PlotCurveKind.PARAMETRIC -> {
+                val cOrd = (0..styleIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null && c.kind == PlotCurveKind.PARAMETRIC
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_parametric_prefix, cOrd)
+            }
             else -> {
                 val fnOrd = (0..styleIdx).count { rIdx ->
                     val cIdx = state.curveRowMapping.indexOf(rIdx)
                     val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
                     c != null && c.error == null &&
-                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE &&
+                        c.kind == PlotCurveKind.CARTESIAN
                 }.coerceAtLeast(1)
                 stringResource(R.string.graph_fn_prefix, fnOrd)
             }
@@ -2677,6 +2982,7 @@ fun GraphingWorkspaceScreen(
             selectedColorIndex = resolveColorIndex(styleIdx),
             selectedLineStyle = resolveLineStyle(styleIdx),
             isPoint = isStylingPoint || isStylingInequality,
+            showDerivativeOption = !isStylingPoint && !isStylingInequality && styledKind == PlotCurveKind.CARTESIAN,
             showDerivative = styleIdx in state.derivativeOverlayIndices,
             onSelectColorIndex = { colorIdx ->
                 curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)
@@ -2695,18 +3001,43 @@ fun GraphingWorkspaceScreen(
     if (tableIdx != null && tableIdx < state.functions.size) {
         val tableExpr = state.functions[tableIdx]
         val tableColor = resolveCurveColor(tableIdx)
-        val fnOrd = (0..tableIdx).count { rIdx ->
-            val cIdx = state.curveRowMapping.indexOf(rIdx)
-            val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
-            c != null && c.error == null &&
-                c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
-        }.coerceAtLeast(1)
-        val tableLabel = stringResource(R.string.graph_fn_prefix, fnOrd)
+        val tableCurveIdx = state.curveRowMapping.indexOf(tableIdx)
+        val tableCurve = if (tableCurveIdx >= 0) state.batch?.curves?.getOrNull(tableCurveIdx) else null
+        val tableKind = tableCurve?.kind ?: PlotCurveKind.CARTESIAN
+        val tableLabel = when (tableKind) {
+            PlotCurveKind.POLAR -> {
+                val pOrd = (0..tableIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null && c.kind == PlotCurveKind.POLAR
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_polar_prefix, pOrd)
+            }
+            PlotCurveKind.PARAMETRIC -> {
+                val cOrd = (0..tableIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null && c.kind == PlotCurveKind.PARAMETRIC
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_parametric_prefix, cOrd)
+            }
+            PlotCurveKind.CARTESIAN -> {
+                val fnOrd = (0..tableIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null &&
+                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE &&
+                        c.kind == PlotCurveKind.CARTESIAN
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_fn_prefix, fnOrd)
+            }
+        }
         FunctionTableBottomSheet(
             fnLabel = tableLabel,
             expression = tableExpr,
             accentColor = tableColor,
             initialStart = ((state.viewport.xMin + state.viewport.xMax) * 0.5) - 5.0,
+            curveKind = tableKind,
             onEvaluateTable = onEvaluateFunctionTable,
             onSendValueToInput = onSendGraphValueToInput,
             onDismiss = { tableFunctionIndex = null },

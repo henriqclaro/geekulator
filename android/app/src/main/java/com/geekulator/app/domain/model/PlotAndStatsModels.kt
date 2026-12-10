@@ -44,8 +44,20 @@ enum class PlotInequalityKind {
     X_GREATER_EQUAL,
 }
 
+enum class PlotCurveKind {
+    CARTESIAN,
+    POLAR,
+    PARAMETRIC,
+}
+
+data class PlotDomainRange(
+    val tMin: Double,
+    val tMax: Double,
+)
+
 data class PlottedCurve(
     val expression: String,
+    val kind: PlotCurveKind = PlotCurveKind.CARTESIAN,
     val inequality: PlotInequalityKind = PlotInequalityKind.NONE,
     val verticalX: Double? = null,
     val segments: List<PlotPolyline>,
@@ -62,12 +74,14 @@ data class PlotIntegralResult(
 )
 
 data class FunctionTableRow(
+    val param: Double? = null,
     val x: Double,
     val y: Double?,
 )
 
 data class FunctionTableResult(
     val ok: Boolean,
+    val kind: PlotCurveKind = PlotCurveKind.CARTESIAN,
     val rows: List<FunctionTableRow> = emptyList(),
     val error: CalcError? = null,
 )

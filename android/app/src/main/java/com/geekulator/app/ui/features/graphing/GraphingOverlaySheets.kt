@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotCurveKind
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.Viewport2D
 import com.geekulator.app.ui.theme.ExpressiveShapeDefaults
@@ -83,12 +84,20 @@ enum class CurveLineStyle {
     DOTTED,
 }
 
+enum class GraphGridMode {
+    CARTESIAN,
+    TRIG_PI,
+    POLAR,
+}
+
 data class GraphTraceSample(
     val curveIndex: Int,
     val x: Double,
     val y: Double,
     val snappedFeature: PlotFeaturePoint? = null,
 )
+
+private val standaloneParamTRegex = Regex("""(?<![\p{L}\p{N}_])t(?![\p{L}\p{N}_])""")
 
 private val defaultGraphFunctionCandidates = listOf(
     "(pi/2; 1)",
@@ -182,6 +191,10 @@ fun parseGraphPointSyntax(
     val xExpr = balanced.substring(1, splitIdx).trim()
     val yExpr = balanced.substring(splitIdx + 1, balanced.lastIndex).trim()
     if (xExpr.isEmpty() || yExpr.isEmpty()) return null
+    // Expressions referencing parameter `t` are parametric curves `(x(t); y(t))`, not static points
+    if (standaloneParamTRegex.containsMatchIn(xExpr) || standaloneParamTRegex.containsMatchIn(yExpr)) {
+        return null
+    }
     return xExpr to yExpr
 }
 
@@ -372,13 +385,38 @@ internal fun sampleTraceOnBatch(
         )
     }
 
-    // 2. Interpolate y(worldX) on each visible curve and pick the one closest vertically to the finger
+    // 2. Interpolate y(worldX) on Cartesian curves, or find closest 2D point on Polar/Parametric curves
     var bestCurveIdx = -1
+    var bestX = worldX
     var bestY = 0.0
-    var bestVerticalScreenDist = Double.POSITIVE_INFINITY
+    var bestScreenDist = Double.POSITIVE_INFINITY
 
     batch.curves.forEachIndexed { idx, curve ->
         if (idx in hiddenCurves) return@forEachIndexed
+        if (curve.kind == PlotCurveKind.POLAR || curve.kind == PlotCurveKind.PARAMETRIC) {
+            var localBestDist = Double.POSITIVE_INFINITY
+            var localBestX = 0.0
+            var localBestY = 0.0
+            for (seg in curve.segments) {
+                for (pt in seg.points) {
+                    val sx = ((pt.x - viewport.xMin) / xSpan) * w
+                    val sy = ((viewport.yMax - pt.y) / ySpan) * h
+                    val d = hypot(sx - touchOffset.x, sy - touchOffset.y)
+                    if (d < localBestDist) {
+                        localBestDist = d
+                        localBestX = pt.x
+                        localBestY = pt.y
+                    }
+                }
+            }
+            if (localBestDist < bestScreenDist) {
+                bestScreenDist = localBestDist
+                bestCurveIdx = idx
+                bestX = localBestX
+                bestY = localBestY
+            }
+            return@forEachIndexed
+        }
         var curveBestY: Double? = null
         var curveBestDiff = Double.POSITIVE_INFINITY
         for (seg in curve.segments) {
@@ -410,9 +448,10 @@ internal fun sampleTraceOnBatch(
         val yVal = curveBestY ?: return@forEachIndexed
         val sy = ((viewport.yMax - yVal) / ySpan) * h
         val vDist = abs(sy - touchOffset.y)
-        if (vDist < bestVerticalScreenDist) {
-            bestVerticalScreenDist = vDist
+        if (vDist < bestScreenDist) {
+            bestScreenDist = vDist
             bestCurveIdx = idx
+            bestX = worldX
             bestY = yVal
         }
     }
@@ -420,7 +459,7 @@ internal fun sampleTraceOnBatch(
     return if (bestCurveIdx >= 0) {
         GraphTraceSample(
             curveIndex = bestCurveIdx,
-            x = worldX,
+            x = bestX,
             y = bestY,
             snappedFeature = null,
         )
@@ -433,12 +472,12 @@ internal fun sampleTraceOnBatch(
 @Composable
 internal fun ViewportSettingsBottomSheet(
     viewport: Viewport2D,
-    trigPiGrid: Boolean,
+    gridMode: GraphGridMode,
     canvasSize: IntSize,
     batch: PlotBatchResult?,
     hiddenCurves: Set<Int>,
-    onToggleTrigPiGrid: (Boolean) -> Unit,
-    onApplyViewport: (Viewport2D, Boolean) -> Unit,
+    onSelectGridMode: (GraphGridMode) -> Unit,
+    onApplyViewport: (Viewport2D, GraphGridMode) -> Unit,
     onExportPng: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
@@ -496,7 +535,7 @@ internal fun ViewportSettingsBottomSheet(
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            onApplyViewport(Viewport2D(), false)
+                            onApplyViewport(Viewport2D(), GraphGridMode.CARTESIAN)
                             dismissAnimated()
                         },
                         shape = PillShape,
@@ -520,7 +559,7 @@ internal fun ViewportSettingsBottomSheet(
                                     yMin = -2.5,
                                     yMax = 2.5,
                                 ),
-                                true,
+                                GraphGridMode.TRIG_PI,
                             )
                             dismissAnimated()
                         },
@@ -544,7 +583,7 @@ internal fun ViewportSettingsBottomSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                             val sq = computeSquareViewport(viewport, canvasSize)
-                            onApplyViewport(sq, trigPiGrid)
+                            onApplyViewport(sq, gridMode)
                             dismissAnimated()
                         },
                         shape = PillShape,
@@ -563,7 +602,7 @@ internal fun ViewportSettingsBottomSheet(
                             }
                             val fitted = computeAutoFitYViewport(viewport, batch, hiddenCurves)
                             if (fitted != null) {
-                                onApplyViewport(fitted, trigPiGrid)
+                                onApplyViewport(fitted, gridMode)
                                 dismissAnimated()
                             }
                         },
@@ -579,34 +618,77 @@ internal fun ViewportSettingsBottomSheet(
                 }
             }
 
-            // Pi grid toggle card
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = colors.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            // Grid mode selector (Cartesian / Trig π / Polar)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.graph_grid_mode_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                )
+                val gridOptions = listOf(
+                    GraphGridMode.CARTESIAN to stringResource(R.string.graph_grid_cartesian),
+                    GraphGridMode.TRIG_PI to stringResource(R.string.graph_grid_trig),
+                    GraphGridMode.POLAR to stringResource(R.string.graph_grid_polar),
+                )
+                val bounce = prefs.motionBounceMode
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.graph_viewport_pi_grid),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = trigPiGrid,
-                        onCheckedChange = { enabled ->
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onToggleTrigPiGrid(enabled)
-                        },
-                    )
+                    gridOptions.forEachIndexed { idx, (mode, label) ->
+                        val isSelected = mode == gridMode
+                        val shape = ExpressiveShapeDefaults.byIndex(
+                            index = idx,
+                            size = gridOptions.size,
+                            outerCorner = 16.dp,
+                            innerCorner = 8.dp,
+                        )
+                        val bg by animateColorAsState(
+                            targetValue = if (isSelected) colors.primaryContainer else colors.surfaceContainer,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "grid_mode_bg_$idx",
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "grid_mode_fg_$idx",
+                        )
+                        val interaction = remember { MutableInteractionSource() }
+                        val pressed by interaction.collectIsPressedAsState()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .expressivePressScale(
+                                    isPressed = pressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
+                                .clip(shape)
+                                .background(bg)
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectGridMode(mode)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -727,7 +809,7 @@ internal fun ViewportSettingsBottomSheet(
                             }
                             onApplyViewport(
                                 Viewport2D(xMin = xLo, xMax = xHi, yMin = yLo, yMax = yHi),
-                                trigPiGrid,
+                                gridMode,
                             )
                             dismissAnimated()
                         }
@@ -749,6 +831,7 @@ internal fun CurveStyleDialog(
     selectedColorIndex: Int,
     selectedLineStyle: CurveLineStyle,
     isPoint: Boolean = false,
+    showDerivativeOption: Boolean = !isPoint,
     showDerivative: Boolean = false,
     onSelectColorIndex: (Int) -> Unit,
     onSelectLineStyle: (CurveLineStyle) -> Unit,
@@ -928,7 +1011,8 @@ internal fun CurveStyleDialog(
                     }
                 }
 
-                // Derivative overlay toggle f'(x) — functions only
+                // Derivative overlay toggle f'(x) — Cartesian functions only
+                if (showDerivativeOption) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.surfaceContainer,
@@ -967,6 +1051,7 @@ internal fun CurveStyleDialog(
                     }
                 }
                 }
+                }
 
                 Spacer(modifier = Modifier.height(2.dp))
                 FilledTonalButton(
@@ -997,6 +1082,7 @@ internal fun FunctionTableBottomSheet(
     expression: String,
     accentColor: Color,
     initialStart: Double,
+    curveKind: PlotCurveKind = PlotCurveKind.CARTESIAN,
     onEvaluateTable: (String, Double, Double, Int, (com.geekulator.app.domain.model.FunctionTableResult) -> Unit) -> Unit,
     onSendValueToInput: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -1015,6 +1101,7 @@ internal fun FunctionTableBottomSheet(
         }
     }
 
+    val isPolarOrParametric = curveKind == PlotCurveKind.POLAR || curveKind == PlotCurveKind.PARAMETRIC
     val stepPresets = remember {
         listOf(
             "0.1" to 0.1,
@@ -1025,16 +1112,27 @@ internal fun FunctionTableBottomSheet(
             "π/4" to (kotlin.math.PI / 4.0),
         )
     }
-    var selectedStep by remember { mutableStateOf(1.0) }
-    var xStart by remember(initialStart) {
-        mutableStateOf(kotlin.math.floor(initialStart).coerceIn(-10000.0, 10000.0))
+    var selectedStep by remember(curveKind) {
+        mutableStateOf(if (isPolarOrParametric) kotlin.math.PI / 4.0 else 1.0)
+    }
+    var xStart by remember(initialStart, curveKind) {
+        mutableStateOf(
+            if (isPolarOrParametric) 0.0
+            else kotlin.math.floor(initialStart).coerceIn(-10000.0, 10000.0),
+        )
     }
     val rowCount = 21
     var tableRows by remember { mutableStateOf<List<com.geekulator.app.domain.model.FunctionTableRow>>(emptyList()) }
+    var resolvedKind by remember(curveKind) { mutableStateOf(curveKind) }
 
     androidx.compose.runtime.LaunchedEffect(expression, xStart, selectedStep) {
         onEvaluateTable(expression, xStart, selectedStep, rowCount) { res ->
-            tableRows = if (res.ok) res.rows else emptyList()
+            if (res.ok) {
+                tableRows = res.rows
+                resolvedKind = res.kind
+            } else {
+                tableRows = emptyList()
+            }
         }
     }
 
@@ -1185,7 +1283,11 @@ internal fun FunctionTableBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "x₀ =",
+                        text = when (resolvedKind) {
+                            PlotCurveKind.POLAR -> "θ₀ ="
+                            PlotCurveKind.PARAMETRIC -> "t₀ ="
+                            PlotCurveKind.CARTESIAN -> "x₀ ="
+                        },
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurfaceVariant,
                     )
@@ -1339,18 +1441,56 @@ internal fun FunctionTableBottomSheet(
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "x",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = fnLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = accentColor,
-                            modifier = Modifier.weight(1.3f),
-                        )
+                        when (resolvedKind) {
+                            PlotCurveKind.PARAMETRIC -> {
+                                Text(
+                                    text = "t",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(0.8f),
+                                )
+                                Text(
+                                    text = "x(t)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = accentColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "y(t)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = accentColor,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            PlotCurveKind.POLAR -> {
+                                Text(
+                                    text = "θ",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = fnLabel,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = accentColor,
+                                    modifier = Modifier.weight(1.3f),
+                                )
+                            }
+                            PlotCurveKind.CARTESIAN -> {
+                                Text(
+                                    text = "x",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = fnLabel,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = accentColor,
+                                    modifier = Modifier.weight(1.3f),
+                                )
+                            }
+                        }
                         Text(
                             text = "→",
                             style = MaterialTheme.typography.labelMedium,
@@ -1363,35 +1503,42 @@ internal fun FunctionTableBottomSheet(
                         items(tableRows.size) { idx ->
                             val row = tableRows[idx]
                             val yVal = row.y
-                            val isOriginX = abs(row.x) < 1e-9
+                            val paramVal = row.param ?: row.x
+                            val isParametric = resolvedKind == PlotCurveKind.PARAMETRIC
+                            val canSend = if (isParametric) row.x.isFinite() && yVal != null else yVal != null
+                            val isOriginParam = abs(paramVal) < 1e-9
                             val rowInteraction = remember { MutableInteractionSource() }
                             val rowPressed by rowInteraction.collectIsPressedAsState()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .expressivePressScale(
-                                        isPressed = rowPressed && yVal != null,
+                                        isPressed = rowPressed && canSend,
                                         pressedScale = 0.985f,
                                         dampingRatio = bounce.dampingRatio,
                                         stiffness = bounce.stiffness,
                                     )
                                     .background(
                                         when {
-                                            isOriginX -> accentColor.copy(alpha = 0.10f)
+                                            isOriginParam -> accentColor.copy(alpha = 0.10f)
                                             idx % 2 == 0 -> Color.Transparent
                                             else -> colors.surfaceContainerLow.copy(alpha = 0.45f)
                                         },
                                     )
                                     .clickable(
-                                        enabled = yVal != null,
+                                        enabled = canSend,
                                         interactionSource = rowInteraction,
                                         indication = null,
                                     ) {
-                                        if (yVal != null) {
+                                        if (canSend && yVal != null) {
                                             if (prefs.hapticsEnabled) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
-                                            val sendText = rawForInput(yVal)
+                                            val sendText = if (isParametric) {
+                                                "(${rawForInput(row.x)}; ${rawForInput(yVal)})"
+                                            } else {
+                                                rawForInput(yVal)
+                                            }
                                             sheetScope.launch {
                                                 sheetState.hide()
                                                 onDismiss()
@@ -1402,21 +1549,44 @@ internal fun FunctionTableBottomSheet(
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = formatCell(row.x),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (isOriginX) FontWeight.SemiBold else FontWeight.Normal,
-                                    ),
-                                    color = if (isOriginX) accentColor else colors.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = yVal?.let(::formatCell) ?: "—",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = if (yVal != null) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
-                                    modifier = Modifier.weight(1.3f),
-                                )
-                                if (yVal != null) {
+                                if (isParametric) {
+                                    Text(
+                                        text = formatCell(paramVal),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isOriginParam) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
+                                        color = if (isOriginParam) accentColor else colors.onSurfaceVariant,
+                                        modifier = Modifier.weight(0.8f),
+                                    )
+                                    Text(
+                                        text = if (row.x.isFinite()) formatCell(row.x) else "—",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = if (row.x.isFinite()) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = yVal?.let(::formatCell) ?: "—",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = if (yVal != null) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                } else {
+                                    Text(
+                                        text = formatCell(paramVal),
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isOriginParam) FontWeight.SemiBold else FontWeight.Normal,
+                                        ),
+                                        color = if (isOriginParam) accentColor else colors.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = yVal?.let(::formatCell) ?: "—",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = if (yVal != null) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.weight(1.3f),
+                                    )
+                                }
+                                if (canSend) {
                                     Text(
                                         text = "↗",
                                         style = MaterialTheme.typography.labelMedium,

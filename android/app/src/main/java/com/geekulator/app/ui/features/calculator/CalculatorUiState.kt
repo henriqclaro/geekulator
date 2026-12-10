@@ -14,6 +14,7 @@ import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.PlotBatchResult
+import com.geekulator.app.domain.model.PlotDomainRange
 import com.geekulator.app.domain.model.PlotFeaturePoint
 import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
@@ -61,6 +62,8 @@ data class GraphingUiState(
     val areaLower: Double = 0.0,
     val areaUpper: Double = 2.0,
     val areaValue: Double? = null,
+    val curveDomains: Map<Int, PlotDomainRange> = emptyMap(),
+    val editingDomainRowIndex: Int? = null,
 )
 
 data class StatisticsUiState(

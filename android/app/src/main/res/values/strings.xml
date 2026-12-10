@@ -1102,6 +1102,13 @@
     <string name="graph_add_expression">+ Add expression</string>
     <string name="graph_point_prefix">P%1$d</string>
     <string name="graph_region_prefix">R%1$d</string>
+    <string name="graph_polar_prefix">r%1$d(θ)</string>
+    <string name="graph_parametric_prefix">C%1$d(t)</string>
+    <string name="graph_grid_mode_title">Grid style</string>
+    <string name="graph_grid_cartesian">Cartesian</string>
+    <string name="graph_grid_trig">Trig (π)</string>
+    <string name="graph_grid_polar">Polar</string>
+    <string name="cd_graph_domain_range">Parameter domain for %1$s</string>
     <string name="settings_prefill_graph_examples_title">Pre-fill graphing examples</string>
     <string name="settings_prefill_graph_examples_subtitle">Insert sample functions or points when adding to 2D Graphing</string>
     <string name="settings_adapt_app_icon_title">Adapt app icon to theme</string>
