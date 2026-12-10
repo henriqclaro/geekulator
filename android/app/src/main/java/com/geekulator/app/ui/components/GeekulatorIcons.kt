@@ -1027,42 +1027,37 @@ object GeekulatorIcons {
             path(
                 fill = null,
                 stroke = SolidColor(Color.White),
-                strokeLineWidth = 2f,
+                strokeLineWidth = 1.9f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                // Center ring
-                moveTo(12f, 8.8f)
-                curveTo(13.77f, 8.8f, 15.2f, 10.23f, 15.2f, 12f)
-                curveTo(15.2f, 13.77f, 13.77f, 15.2f, 12f, 15.2f)
-                curveTo(10.23f, 15.2f, 8.8f, 13.77f, 8.8f, 12f)
-                curveTo(8.8f, 10.23f, 10.23f, 8.8f, 12f, 8.8f)
-                // Outer gear outline (8 smooth teeth)
-                moveTo(19.4f, 15f)
-                lineTo(20.9f, 16.2f)
-                lineTo(19.2f, 19.2f)
-                lineTo(17.3f, 18.6f)
-                curveTo(16.6f, 19.1f, 15.8f, 19.6f, 14.9f, 19.9f)
-                lineTo(14.5f, 21.8f)
-                lineTo(11f, 21.8f)
-                lineTo(10.6f, 19.9f)
-                curveTo(9.7f, 19.6f, 8.9f, 19.1f, 8.2f, 18.6f)
-                lineTo(6.3f, 19.2f)
-                lineTo(4.6f, 16.2f)
-                lineTo(6.1f, 15f)
-                curveTo(5.9f, 14.1f, 5.9f, 13.2f, 6.1f, 12.3f)
-                lineTo(4.6f, 11.1f)
-                lineTo(6.3f, 8.1f)
-                lineTo(8.2f, 8.7f)
-                curveTo(8.9f, 8.2f, 9.7f, 7.7f, 10.6f, 7.4f)
-                lineTo(11f, 5.5f)
-                lineTo(14.5f, 5.5f)
-                lineTo(14.9f, 7.4f)
-                curveTo(15.8f, 7.7f, 16.6f, 8.2f, 17.3f, 8.7f)
-                lineTo(19.2f, 8.1f)
-                lineTo(20.9f, 11.1f)
-                lineTo(19.4f, 12.3f)
-                curveTo(19.6f, 13.2f, 19.6f, 14.1f, 19.4f, 15f)
+                // Exact symmetric center circle at (12, 12), r = 3.0
+                val cx = 12f
+                val cy = 12f
+                val rHole = 3.0f
+                val k = 0.5522848f * rHole
+                moveTo(cx, cy - rHole)
+                curveTo(cx + k, cy - rHole, cx + rHole, cy - k, cx + rHole, cy)
+                curveTo(cx + rHole, cy + k, cx + k, cy + rHole, cx, cy + rHole)
+                curveTo(cx - k, cy + rHole, cx - rHole, cy + k, cx - rHole, cy)
+                curveTo(cx - rHole, cy - k, cx - k, cy - rHole, cx, cy - rHole)
+                close()
+
+                // Exact 6-tooth symmetric gear centered at (12, 12)
+                val rIn = 6.4f
+                val rOut = 9.0f
+                fun px(r: Float, deg: Double): Float = cx + r * kotlin.math.cos(Math.toRadians(deg)).toFloat()
+                fun py(r: Float, deg: Double): Float = cy + r * kotlin.math.sin(Math.toRadians(deg)).toFloat()
+
+                for (i in 0 until 6) {
+                    val base = i * 60.0 - 90.0
+                    val x0 = px(rIn, base - 17.0)
+                    val y0 = py(rIn, base - 17.0)
+                    if (i == 0) moveTo(x0, y0) else lineTo(x0, y0)
+                    lineTo(px(rOut, base - 11.0), py(rOut, base - 11.0))
+                    lineTo(px(rOut, base + 11.0), py(rOut, base + 11.0))
+                    lineTo(px(rIn, base + 17.0), py(rIn, base + 17.0))
+                }
                 close()
             }
         }.build()

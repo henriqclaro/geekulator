@@ -542,6 +542,10 @@ fun MatrixWorkspaceScreen(
             )
 
             var decompDisplay by remember { mutableStateOf<MatrixDecompDisplay?>(null) }
+            var lastDecompDisplay by remember { mutableStateOf<MatrixDecompDisplay?>(null) }
+            if (decompDisplay != null) {
+                lastDecompDisplay = decompDisplay
+            }
 
             fun currentNumericData(): List<Double> {
                 val out = ArrayList<Double>(rows * cols)
@@ -630,10 +634,16 @@ fun MatrixWorkspaceScreen(
 
             androidx.compose.animation.AnimatedVisibility(
                 visible = decompDisplay != null,
-                enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(clip = true),
-                exit = fadeOut(tween(130)) + androidx.compose.animation.shrinkVertically(clip = true),
+                enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    clip = true,
+                ),
+                exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    clip = true,
+                ),
             ) {
-                decompDisplay?.let { display ->
+                lastDecompDisplay?.let { display ->
                     MatrixDecompositionCard(
                         display = display,
                         numberFormatStyle = prefs.numberFormatStyle,
@@ -1010,27 +1020,69 @@ private fun MatrixDecompositionCard(
         return DisplayNumberFormatter.formatForDisplay(raw, numberFormatStyle)
     }
 
+    fun decompOrder(d: MatrixDecompDisplay): Int = when (d) {
+        is MatrixDecompDisplay.Lu -> 0
+        is MatrixDecompDisplay.Qr -> 1
+        is MatrixDecompDisplay.Svd -> 2
+    }
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp),
+            .padding(top = 6.dp)
+            .animateContentSize(animationSpec = expressiveSpringSpec(dampingRatio = 0.82f)),
     ) {
+        AnimatedContent(
+            targetState = display,
+            transitionSpec = {
+                val forward = decompOrder(targetState) >= decompOrder(initialState)
+                val dir = if (forward) 1 else -1
+                (
+                    slideInHorizontally(
+                        animationSpec = tween(210, easing = FastOutSlowInEasing),
+                        initialOffsetX = { fullWidth -> (fullWidth * 0.18f * dir).toInt() },
+                    ) + fadeIn(tween(180))
+                    ) togetherWith (
+                    slideOutHorizontally(
+                        animationSpec = tween(160, easing = FastOutSlowInEasing),
+                        targetOffsetX = { fullWidth -> (-fullWidth * 0.18f * dir).toInt() },
+                    ) + fadeOut(tween(120))
+                    )
+            },
+            label = "matrix_decomp_mode_transition",
+        ) { activeDisplay ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (display) {
+            when (activeDisplay) {
                 is MatrixDecompDisplay.Lu -> {
-                    if (!display.result.ok) {
-                        Text(
-                            text = stringResource(R.string.error_invalid_matrix_dimensions),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    if (!activeDisplay.result.ok) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.error_invalid_matrix_dimensions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1052,18 +1104,34 @@ private fun MatrixDecompositionCard(
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        display.result.p?.let { MatrixGridPreview("P", it, ::fmt) }
-                        display.result.l?.let { MatrixGridPreview("L", it, ::fmt) }
-                        display.result.u?.let { MatrixGridPreview("U", it, ::fmt) }
+                        activeDisplay.result.p?.let { MatrixGridPreview("P", it, ::fmt) }
+                        activeDisplay.result.l?.let { MatrixGridPreview("L", it, ::fmt) }
+                        activeDisplay.result.u?.let { MatrixGridPreview("U", it, ::fmt) }
                     }
                 }
                 is MatrixDecompDisplay.Qr -> {
-                    if (!display.result.ok) {
-                        Text(
-                            text = stringResource(R.string.error_invalid_matrix_dimensions),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    if (!activeDisplay.result.ok) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.error_invalid_matrix_dimensions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1085,17 +1153,33 @@ private fun MatrixDecompositionCard(
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        display.result.q?.let { MatrixGridPreview("Q", it, ::fmt) }
-                        display.result.r?.let { MatrixGridPreview("R", it, ::fmt) }
+                        activeDisplay.result.q?.let { MatrixGridPreview("Q", it, ::fmt) }
+                        activeDisplay.result.r?.let { MatrixGridPreview("R", it, ::fmt) }
                     }
                 }
                 is MatrixDecompDisplay.Svd -> {
-                    if (!display.result.ok) {
-                        Text(
-                            text = stringResource(R.string.error_invalid_matrix_dimensions),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                    if (!activeDisplay.result.ok) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.error_invalid_matrix_dimensions),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1117,16 +1201,17 @@ private fun MatrixDecompositionCard(
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        val svText = display.result.singularValues.joinToString(", ") { fmt(it) }
+                        val svText = activeDisplay.result.singularValues.joinToString(", ") { fmt(it) }
                         MatrixMetricRow(stringResource(R.string.matrix_svd_singular_values), svText)
-                        MatrixMetricRow(stringResource(R.string.matrix_svd_frobenius), fmt(display.result.frobeniusNorm))
-                        MatrixMetricRow(stringResource(R.string.matrix_svd_spectral), fmt(display.result.spectralNorm))
-                        val condText = display.result.conditionNumber?.let(::fmt)
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_frobenius), fmt(activeDisplay.result.frobeniusNorm))
+                        MatrixMetricRow(stringResource(R.string.matrix_svd_spectral), fmt(activeDisplay.result.spectralNorm))
+                        val condText = activeDisplay.result.conditionNumber?.let(::fmt)
                             ?: stringResource(R.string.matrix_svd_singular)
                         MatrixMetricRow(stringResource(R.string.matrix_svd_cond), condText)
                     }
                 }
             }
+        }
         }
     }
 }
