@@ -241,6 +241,10 @@ fun GraphingWorkspaceScreen(
     onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
     onTogglePlotDomainEditor: (Int) -> Unit = {},
     onUpdatePlotDomain: (Int, Double, Double) -> Unit = { _, _, _ -> },
+    onSetPlotCurveColor: (Int, Int) -> Unit = { _, _ -> },
+    onSetPlotCurveLineStyle: (Int, Int) -> Unit = { _, _ -> },
+    onShiftPlotRowMetadataAfterRemoval: (Int) -> Unit = {},
+    onSelectAngleUnit: (AngleUnit) -> Unit = {},
     onEvaluateFunctionTable: (String, Double, Double, Int, (com.geekulator.app.domain.model.FunctionTableResult) -> Unit) -> Unit = { _, _, _, _, _ -> },
     onSendGraphValueToInput: (String) -> Unit = {},
     angleUnit: AngleUnit = AngleUnit.RAD,
@@ -266,7 +270,12 @@ fun GraphingWorkspaceScreen(
     var deletingCurveIndex by remember { mutableStateOf<Int?>(null) }
     var pendingRemovedCurveIndex by remember { mutableStateOf<Int?>(null) }
     var pendingRemovedFromRevision by remember { mutableStateOf<Long?>(null) }
-    var curveColorOverrides by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    val curveColorOverrides = state.curveColorOverrides
+    val curveLineStyles = remember(state.curveLineStyleOrdinals) {
+        state.curveLineStyleOrdinals.mapValues { (_, ord) ->
+            CurveLineStyle.entries.getOrElse(ord) { CurveLineStyle.SOLID }
+        }
+    }
     var playingParam by remember { mutableStateOf<String?>(null) }
 
     // Smooth Play/Pause oscillation for interactive parameter sliders
@@ -301,7 +310,6 @@ fun GraphingWorkspaceScreen(
             pendingRemovedFromRevision = null
         }
     }
-    var curveLineStyles by remember { mutableStateOf<Map<Int, CurveLineStyle>>(emptyMap()) }
     var traceSample by remember { mutableStateOf<GraphTraceSample?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
@@ -334,11 +342,17 @@ fun GraphingWorkspaceScreen(
         animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
         label = "curve_alpha_3",
     )
+    val curveAlpha4 by animateFloatAsState(
+        targetValue = if (4 in hiddenCurves || deletingCurveIndex == 4) 0f else 1f,
+        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        label = "curve_alpha_4",
+    )
     val curveAlphas = listOf(
         if (pendingRemovedCurveIndex == 0) 0f else curveAlpha0,
         if (pendingRemovedCurveIndex == 1) 0f else curveAlpha1,
         if (pendingRemovedCurveIndex == 2) 0f else curveAlpha2,
         if (pendingRemovedCurveIndex == 3) 0f else curveAlpha3,
+        if (pendingRemovedCurveIndex == 4) 0f else curveAlpha4,
     )
 
     // Keep editing index & cursor valid if function list changes
@@ -1895,12 +1909,29 @@ fun GraphingWorkspaceScreen(
                                 }.coerceAtLeast(1)
                                 stringResource(R.string.graph_region_prefix, regionOrdinal)
                             }
+                            plottedCurve != null && plottedCurve.kind == PlotCurveKind.POLAR -> {
+                                val polarOrdinal = (0..activeEditIdx).count { rIdx ->
+                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                    c != null && c.error == null && c.kind == PlotCurveKind.POLAR
+                                }.coerceAtLeast(1)
+                                stringResource(R.string.graph_polar_prefix, polarOrdinal)
+                            }
+                            plottedCurve != null && plottedCurve.kind == PlotCurveKind.PARAMETRIC -> {
+                                val paramOrdinal = (0..activeEditIdx).count { rIdx ->
+                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                    c != null && c.error == null && c.kind == PlotCurveKind.PARAMETRIC
+                                }.coerceAtLeast(1)
+                                stringResource(R.string.graph_parametric_prefix, paramOrdinal)
+                            }
                             plottedCurve != null -> {
                                 val fnOrdinal = (0..activeEditIdx).count { rIdx ->
                                     val cIdx = state.curveRowMapping.indexOf(rIdx)
                                     val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
                                     c != null && c.error == null &&
-                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE &&
+                                        c.kind == PlotCurveKind.CARTESIAN
                                 }.coerceAtLeast(1)
                                 stringResource(R.string.graph_fn_prefix, fnOrdinal)
                             }
@@ -1944,46 +1975,90 @@ fun GraphingWorkspaceScreen(
                             ) {
                                 val editIsValidPoint = isPointRow && plottedPoint != null && curveError == null
                                 val editIsValidIneq = !isPointRow && isEditInequality && curveError == null
-                                val editIsIdentified = editIsValidPoint || editIsValidIneq || (!isPointRow && plottedCurve != null && curveError == null)
-                                val editMarkerShape = when {
-                                    editIsValidPoint -> RoundedCornerShape(3.dp)
-                                    editIsValidIneq -> RoundedCornerShape(4.dp)
-                                    else -> CircleShape
+                                val editIsValidFunc = !isPointRow && plottedCurve != null && curveError == null && !isEditInequality
+                                val editIsValidPolar = editIsValidFunc && plottedCurve?.kind == PlotCurveKind.POLAR
+                                val editIsValidParametric = editIsValidFunc && plottedCurve?.kind == PlotCurveKind.PARAMETRIC
+                                val editKindKey = when {
+                                    editIsValidPoint -> "point"
+                                    editIsValidIneq -> "ineq"
+                                    editIsValidPolar -> "polar"
+                                    editIsValidParametric -> "param"
+                                    editIsValidFunc -> "cart"
+                                    else -> "unknown"
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .graphicsLayer { rotationZ = if (editIsValidPoint) 45f else 0f }
-                                        .clip(editMarkerShape)
-                                        .then(
-                                            when {
-                                                !editIsIdentified -> Modifier.border(
-                                                    width = 1.5.dp,
-                                                    color = colors.outlineVariant.copy(alpha = 0.55f),
-                                                    shape = editMarkerShape,
-                                                )
-                                                editIsValidIneq -> Modifier
-                                                    .background(swatch.copy(alpha = 0.30f))
-                                                    .border(
-                                                        width = 1.8.dp,
-                                                        color = swatch,
-                                                        shape = editMarkerShape,
+                                AnimatedContent(
+                                    targetState = editKindKey,
+                                    transitionSpec = {
+                                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.72f, animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium))) togetherWith
+                                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.72f, animationSpec = tween(120)))
+                                    },
+                                    label = "graph_active_marker_kind",
+                                ) { kind ->
+                                    val shape = when (kind) {
+                                        "point" -> RoundedCornerShape(3.dp)
+                                        "ineq" -> RoundedCornerShape(4.dp)
+                                        "param" -> PillShape
+                                        else -> CircleShape
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .then(
+                                                if (kind == "param") {
+                                                    Modifier.size(width = 16.dp, height = 9.dp)
+                                                } else {
+                                                    Modifier.size(13.dp)
+                                                },
+                                            )
+                                            .graphicsLayer { rotationZ = if (kind == "point") 45f else 0f }
+                                            .clip(shape)
+                                            .then(
+                                                when (kind) {
+                                                    "unknown" -> Modifier.border(
+                                                        width = 1.5.dp,
+                                                        color = colors.outlineVariant.copy(alpha = 0.55f),
+                                                        shape = shape,
                                                     )
-                                                else -> Modifier.background(swatch)
-                                            },
-                                        ),
-                                )
+                                                    "polar" -> Modifier.border(
+                                                        width = 2.dp,
+                                                        color = swatch,
+                                                        shape = CircleShape,
+                                                    )
+                                                    "ineq" -> Modifier
+                                                        .background(swatch.copy(alpha = 0.30f))
+                                                        .border(
+                                                            width = 1.8.dp,
+                                                            color = swatch,
+                                                            shape = shape,
+                                                        )
+                                                    else -> Modifier.background(swatch)
+                                                },
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (kind == "polar") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(swatch),
+                                            )
+                                        }
+                                    }
+                                }
                                 val formattedEditTag = when {
                                     rowTag.isEmpty() -> ""
                                     editIsValidIneq -> rowTag
                                     else -> "$rowTag ="
                                 }
-                                if (formattedEditTag.isNotEmpty()) {
-                                    AnimatedContent(
-                                        targetState = formattedEditTag,
-                                        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
-                                        label = "graph_active_row_tag",
-                                    ) { tag ->
+                                AnimatedContent(
+                                    targetState = formattedEditTag,
+                                    transitionSpec = {
+                                        (fadeIn(tween(180)) + scaleIn(initialScale = 0.85f, animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium))) togetherWith
+                                            (fadeOut(tween(120)) + scaleOut(targetScale = 0.85f, animationSpec = tween(120)))
+                                    },
+                                    label = "graph_active_row_tag",
+                                ) { tag ->
+                                    if (tag.isNotEmpty()) {
                                         Text(
                                             text = tag,
                                             style = MaterialTheme.typography.labelLarge.copy(
@@ -2100,7 +2175,7 @@ fun GraphingWorkspaceScreen(
                                         .padding(bottom = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    val totalRows = if (state.functions.size < 4) {
+                                    val totalRows = if (state.functions.size < 5) {
                                         state.functions.size + 1
                                     } else {
                                         state.functions.size
@@ -2494,12 +2569,7 @@ fun GraphingWorkspaceScreen(
                                                                             .filter { it != idx }
                                                                             .map { if (it > idx) it - 1 else it }
                                                                             .toSet()
-                                                                        curveColorOverrides = curveColorOverrides
-                                                                            .filterKeys { it != idx }
-                                                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
-                                                                        curveLineStyles = curveLineStyles
-                                                                            .filterKeys { it != idx }
-                                                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
+                                                                        onShiftPlotRowMetadataAfterRemoval(idx)
                                                                         onFunctionsChanged(next)
                                                                     }
                                                                     deletingCurveIndex = null
@@ -2518,8 +2588,8 @@ fun GraphingWorkspaceScreen(
                                         }
                                     }
 
-                                    // Generic Add expression button row (auto-classifies as f(x) or P(x, y))
-                                    if (state.functions.size < 4) {
+                                    // Generic Add expression button row (auto-classifies as f(x), r(θ), C(t), R, or P)
+                                    if (state.functions.size < 5) {
                                         val addShape = ExpressiveShapeDefaults.byIndex(
                                             index = state.functions.size,
                                             size = totalRows,
@@ -2884,10 +2954,12 @@ fun GraphingWorkspaceScreen(
         ViewportSettingsBottomSheet(
             viewport = state.viewport,
             gridMode = gridMode,
+            angleUnit = angleUnit,
             canvasSize = canvasSize,
             batch = state.batch,
             hiddenCurves = hiddenCurves,
             onSelectGridMode = { gridMode = it },
+            onSelectAngleUnit = onSelectAngleUnit,
             onApplyViewport = { targetVp, targetGridMode ->
                 gridMode = targetGridMode
                 traceSample = null
@@ -2985,10 +3057,10 @@ fun GraphingWorkspaceScreen(
             showDerivativeOption = !isStylingPoint && !isStylingInequality && styledKind == PlotCurveKind.CARTESIAN,
             showDerivative = styleIdx in state.derivativeOverlayIndices,
             onSelectColorIndex = { colorIdx ->
-                curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)
+                onSetPlotCurveColor(styleIdx, colorIdx)
             },
             onSelectLineStyle = { lineStyle ->
-                curveLineStyles = curveLineStyles + (styleIdx to lineStyle)
+                onSetPlotCurveLineStyle(styleIdx, lineStyle.ordinal)
             },
             onToggleDerivative = {
                 onToggleDerivativeOverlay(styleIdx)

@@ -64,6 +64,8 @@ data class GraphingUiState(
     val areaValue: Double? = null,
     val curveDomains: Map<Int, PlotDomainRange> = emptyMap(),
     val editingDomainRowIndex: Int? = null,
+    val curveColorOverrides: Map<Int, Int> = emptyMap(),
+    val curveLineStyleOrdinals: Map<Int, Int> = emptyMap(),
 )
 
 data class StatisticsUiState(

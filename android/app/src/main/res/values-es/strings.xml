@@ -1108,6 +1108,7 @@
     <string name="graph_grid_cartesian">Cartesiana</string>
     <string name="graph_grid_trig">Trig (π)</string>
     <string name="graph_grid_polar">Polar</string>
+    <string name="graph_angle_mode_title">Unidad angular</string>
     <string name="cd_graph_domain_range">Dominio del parámetro para %1$s</string>
     <string name="settings_prefill_graph_examples_title">Rellenar ejemplos en gráficos</string>
     <string name="settings_prefill_graph_examples_subtitle">Insertar funciones o puntos de ejemplo al añadir en Gráficos 2D</string>

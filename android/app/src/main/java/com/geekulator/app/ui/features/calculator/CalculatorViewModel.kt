@@ -10,6 +10,7 @@ import com.geekulator.app.data.repository.InMemorySessionPersistenceRepository
 import com.geekulator.app.data.repository.SessionBackupCodec
 import com.geekulator.app.data.repository.SessionPersistenceRepository
 import com.geekulator.app.domain.gateway.CalcEngineGateway
+import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.AppFontFamily
 import com.geekulator.app.domain.model.AppLanguageMode
 import com.geekulator.app.domain.model.CalcError
@@ -314,13 +315,17 @@ class CalculatorViewModel(
     }
 
     fun onCycleAngleUnit() {
-        val nextUnit = _uiState.value.angleUnit.next()
+        onSelectAngleUnit(_uiState.value.angleUnit.next())
+    }
+
+    fun onSelectAngleUnit(unit: AngleUnit) {
+        if (_uiState.value.angleUnit == unit) return
         _uiState.update { state ->
-            state.copy(angleUnit = nextUnit)
+            state.copy(angleUnit = unit)
         }
         viewModelScope.launch {
             withContext(evalDispatcher) {
-                engine.setAngleMode(nextUnit)
+                engine.setAngleMode(unit)
                 sessionPersistenceRepository.persistEngineScope(engine)
             }
             val currentExpr = _uiState.value.expression
@@ -330,6 +335,10 @@ class CalculatorViewModel(
                     newCursor = _uiState.value.cursorPosition,
                     newActiveSlot = _uiState.value.activeSlotRange,
                 )
+            }
+            if (_uiState.value.graphing.functions.any { it.isNotBlank() }) {
+                cancelInteractivePlotSample()
+                schedulePlotSample(debounceMs = 0L, allowRevealFallback = false)
             }
         }
     }
@@ -1267,12 +1276,18 @@ class CalculatorViewModel(
                 .filterKeys { it in functions.indices }
             val prunedEditDomain = state.graphing.editingDomainRowIndex
                 ?.takeIf { it in functions.indices }
+            val prunedColors = state.graphing.curveColorOverrides
+                .filterKeys { it in functions.indices }
+            val prunedStyles = state.graphing.curveLineStyleOrdinals
+                .filterKeys { it in functions.indices }
             state.copy(
                 graphing = state.graphing.copy(
                     functions = functions,
                     derivativeOverlayIndices = prunedDerivs,
                     curveDomains = prunedDomains,
                     editingDomainRowIndex = prunedEditDomain,
+                    curveColorOverrides = prunedColors,
+                    curveLineStyleOrdinals = prunedStyles,
                     selectedFeature = null,
                     previousCoveredXRange = null,
                 ),
@@ -1283,6 +1298,49 @@ class CalculatorViewModel(
         }
         cancelInteractivePlotSample()
         schedulePlotSample(debounceMs = 120L, allowRevealFallback = false)
+    }
+
+    fun onSetPlotCurveColor(rowIndex: Int, colorIndex: Int) {
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    curveColorOverrides = state.graphing.curveColorOverrides + (rowIndex to colorIndex),
+                ),
+            )
+        }
+    }
+
+    fun onSetPlotCurveLineStyle(rowIndex: Int, styleOrdinal: Int) {
+        _uiState.update { state ->
+            state.copy(
+                graphing = state.graphing.copy(
+                    curveLineStyleOrdinals = state.graphing.curveLineStyleOrdinals + (rowIndex to styleOrdinal),
+                ),
+            )
+        }
+    }
+
+    fun onShiftPlotRowMetadataAfterRemoval(removedIndex: Int) {
+        _uiState.update { state ->
+            val g = state.graphing
+            state.copy(
+                graphing = g.copy(
+                    curveColorOverrides = g.curveColorOverrides
+                        .filterKeys { it != removedIndex }
+                        .mapKeys { (k, _) -> if (k > removedIndex) k - 1 else k },
+                    curveLineStyleOrdinals = g.curveLineStyleOrdinals
+                        .filterKeys { it != removedIndex }
+                        .mapKeys { (k, _) -> if (k > removedIndex) k - 1 else k },
+                    curveDomains = g.curveDomains
+                        .filterKeys { it != removedIndex }
+                        .mapKeys { (k, _) -> if (k > removedIndex) k - 1 else k },
+                    derivativeOverlayIndices = g.derivativeOverlayIndices
+                        .filter { it != removedIndex }
+                        .map { if (it > removedIndex) it - 1 else it }
+                        .toSet(),
+                ),
+            )
+        }
     }
 
     fun onTogglePlotDomainEditor(rowIndex: Int) {

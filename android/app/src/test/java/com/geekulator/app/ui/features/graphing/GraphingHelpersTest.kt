@@ -137,13 +137,15 @@ class GraphingHelpersTest {
         assertEquals("(pi/2; 1)", first)
 
         val second = pickNextDefaultFunction(listOf("sin(x)", "(PI/2; 1)"))
-        assertEquals("cos(x)", second)
+        assertEquals("2*cos(3*θ)", second)
 
-        val third = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "COS( x )"))
-        assertEquals("0.25*x^2 - 1", third)
+        val third = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "2*COS( 3*θ )"))
+        assertEquals("(2*cos(t); sin(2*t))", third)
 
-        val fourth = pickNextDefaultFunction(listOf("sin(x)", "(pi/2; 1)", "cos(x)", "0.25*x^2-1"))
-        assertEquals("x^3/8 - x", fourth)
+        val fourth = pickNextDefaultFunction(
+            listOf("sin(x)", "(pi/2; 1)", "2*cos(3*θ)", "(2*cos(t); sin(2*t))"),
+        )
+        assertEquals("cos(x)", fourth)
     }
 
     @Test

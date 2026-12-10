@@ -1108,6 +1108,7 @@
     <string name="graph_grid_cartesian">Kartesisch</string>
     <string name="graph_grid_trig">Trig (π)</string>
     <string name="graph_grid_polar">Polar</string>
+    <string name="graph_angle_mode_title">Winkeleinheit</string>
     <string name="cd_graph_domain_range">Parameterbereich für %1$s</string>
     <string name="settings_prefill_graph_examples_title">Diagramm-Beispiele vorausfüllen</string>
     <string name="settings_prefill_graph_examples_subtitle">Beispielfunktionen oder -punkte beim Hinzufügen in 2D-Graph einfügen</string>

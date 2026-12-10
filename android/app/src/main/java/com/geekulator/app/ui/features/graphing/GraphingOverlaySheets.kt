@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.geekulator.app.R
+import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.PlotBatchResult
 import com.geekulator.app.domain.model.PlotCurveKind
 import com.geekulator.app.domain.model.PlotFeaturePoint
@@ -99,8 +100,34 @@ data class GraphTraceSample(
 
 private val standaloneParamTRegex = Regex("""(?<![\p{L}\p{N}_])t(?![\p{L}\p{N}_])""")
 
+private fun horizontalSegmentedShape(
+    index: Int,
+    size: Int,
+    outerCorner: androidx.compose.ui.unit.Dp = 16.dp,
+    innerCorner: androidx.compose.ui.unit.Dp = 6.dp,
+): RoundedCornerShape {
+    if (size <= 1) return RoundedCornerShape(outerCorner)
+    return when (index) {
+        0 -> RoundedCornerShape(
+            topStart = outerCorner,
+            bottomStart = outerCorner,
+            topEnd = innerCorner,
+            bottomEnd = innerCorner,
+        )
+        size - 1 -> RoundedCornerShape(
+            topStart = innerCorner,
+            bottomStart = innerCorner,
+            topEnd = outerCorner,
+            bottomEnd = outerCorner,
+        )
+        else -> RoundedCornerShape(innerCorner)
+    }
+}
+
 private val defaultGraphFunctionCandidates = listOf(
     "(pi/2; 1)",
+    "2*cos(3*θ)",
+    "(2*cos(t); sin(2*t))",
     "cos(x)",
     "0.25*x^2 - 1",
     "x^3/8 - x",
@@ -473,10 +500,12 @@ internal fun sampleTraceOnBatch(
 internal fun ViewportSettingsBottomSheet(
     viewport: Viewport2D,
     gridMode: GraphGridMode,
+    angleUnit: AngleUnit = AngleUnit.RAD,
     canvasSize: IntSize,
     batch: PlotBatchResult?,
     hiddenCurves: Set<Int>,
     onSelectGridMode: (GraphGridMode) -> Unit,
+    onSelectAngleUnit: (AngleUnit) -> Unit = {},
     onApplyViewport: (Viewport2D, GraphGridMode) -> Unit,
     onExportPng: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -637,11 +666,11 @@ internal fun ViewportSettingsBottomSheet(
                 ) {
                     gridOptions.forEachIndexed { idx, (mode, label) ->
                         val isSelected = mode == gridMode
-                        val shape = ExpressiveShapeDefaults.byIndex(
+                        val shape = horizontalSegmentedShape(
                             index = idx,
                             size = gridOptions.size,
                             outerCorner = 16.dp,
-                            innerCorner = 8.dp,
+                            innerCorner = 6.dp,
                         )
                         val bg by animateColorAsState(
                             targetValue = if (isSelected) colors.primaryContainer else colors.surfaceContainer,
@@ -686,6 +715,79 @@ internal fun ViewportSettingsBottomSheet(
                                 color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Angle mode selector (RAD / DEG / GRAD) — affects trig & polar curves
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.graph_angle_mode_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                )
+                val angleOptions = listOf(
+                    AngleUnit.RAD to "RAD",
+                    AngleUnit.DEG to "DEG",
+                    AngleUnit.GRAD to "GRAD",
+                )
+                val bounce = prefs.motionBounceMode
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    angleOptions.forEachIndexed { idx, (unit, label) ->
+                        val isSelected = unit == angleUnit
+                        val shape = horizontalSegmentedShape(
+                            index = idx,
+                            size = angleOptions.size,
+                            outerCorner = 16.dp,
+                            innerCorner = 6.dp,
+                        )
+                        val bg by animateColorAsState(
+                            targetValue = if (isSelected) colors.primaryContainer else colors.surfaceContainer,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "angle_mode_bg_$idx",
+                        )
+                        val fg by animateColorAsState(
+                            targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "angle_mode_fg_$idx",
+                        )
+                        val interaction = remember { MutableInteractionSource() }
+                        val pressed by interaction.collectIsPressedAsState()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .expressivePressScale(
+                                    isPressed = pressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
+                                .clip(shape)
+                                .background(bg)
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelectAngleUnit(unit)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = fg,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -936,11 +1038,11 @@ internal fun CurveStyleDialog(
                     ) {
                         options.forEachIndexed { i, (style, label) ->
                             val isSelected = style == selectedLineStyle
-                            val shape = ExpressiveShapeDefaults.byIndex(
+                            val shape = horizontalSegmentedShape(
                                 index = i,
                                 size = options.size,
                                 outerCorner = 16.dp,
-                                innerCorner = 8.dp,
+                                innerCorner = 6.dp,
                             )
                             val bg by animateColorAsState(
                                 targetValue = if (isSelected) {
@@ -1497,11 +1599,36 @@ internal fun FunctionTableBottomSheet(
                             color = colors.onSurfaceVariant.copy(alpha = 0.7f),
                         )
                     }
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = Triple(xStart, selectedStep, tableRows),
+                        transitionSpec = {
+                            val startChanged = targetState.first != initialState.first
+                            if (startChanged) {
+                                val increasing = targetState.first > initialState.first
+                                val enter = androidx.compose.animation.slideInVertically(
+                                    animationSpec = androidx.compose.animation.core.tween(170),
+                                ) { if (increasing) it / 8 else -it / 8 } +
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150))
+                                val exit = androidx.compose.animation.slideOutVertically(
+                                    animationSpec = androidx.compose.animation.core.tween(130),
+                                ) { if (increasing) -it / 8 else it / 8 } +
+                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110))
+                                androidx.compose.animation.ContentTransform(enter, exit)
+                            } else {
+                                androidx.compose.animation.ContentTransform(
+                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)),
+                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110)),
+                                )
+                            }
+                        },
+                        label = "table_rows_animated_content",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { (_, _, animatedRows) ->
                     androidx.compose.foundation.lazy.LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(tableRows.size) { idx ->
-                            val row = tableRows[idx]
+                        items(animatedRows.size) { idx ->
+                            val row = animatedRows[idx]
                             val yVal = row.y
                             val paramVal = row.param ?: row.x
                             val isParametric = resolvedKind == PlotCurveKind.PARAMETRIC
@@ -1595,6 +1722,7 @@ internal fun FunctionTableBottomSheet(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
