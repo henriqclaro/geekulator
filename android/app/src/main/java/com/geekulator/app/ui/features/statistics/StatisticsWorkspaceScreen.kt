@@ -8,12 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -59,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -172,177 +176,50 @@ fun StatisticsWorkspaceScreen(
                     text = stringResource(R.string.stats_dataset_heading),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.onSurfaceVariant,
+                    maxLines = 1,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // Add Row Pill (sole action in header for clean spacing)
+                val addRowInteraction = remember { MutableInteractionSource() }
+                val addRowPressed by addRowInteraction.collectIsPressedAsState()
+                var addRowPulse by remember { mutableStateOf(false) }
+                LaunchedEffect(addRowPulse) {
+                    if (addRowPulse) {
+                        delay(85L)
+                        addRowPulse = false
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .expressivePressScale(
+                            isPressed = addRowPressed || addRowPulse,
+                            pressedScale = prefs.motionBounceMode.pressedScale,
+                            dampingRatio = prefs.motionBounceMode.dampingRatio,
+                            stiffness = prefs.motionBounceMode.stiffness,
+                        )
+                        .clip(PillShape)
+                        .background(colors.primaryContainer)
+                        .clickable(
+                            interactionSource = addRowInteraction,
+                            indication = null,
+                        ) {
+                            addRowPulse = true
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            val nextIdx = state.rows.size + 1
+                            onUpdateRows(state.rows + ("$nextIdx" to "0"))
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // Import Dataset Pill
-                    Row(
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .background(colors.secondaryContainer)
-                            .clickable {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                importError = false
-                                showImportDialog = true
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = GeekulatorIcons.ImportBackup,
-                            contentDescription = null,
-                            tint = colors.onSecondaryContainer,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_import_button),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.onSecondaryContainer,
-                        )
-                    }
-
-                    // Export CSV Pill
-                    val exportInteraction = remember { MutableInteractionSource() }
-                    val exportPressed by exportInteraction.collectIsPressedAsState()
-                    var exportPulse by remember { mutableStateOf(false) }
-                    LaunchedEffect(exportPulse) {
-                        if (exportPulse) {
-                            delay(85L)
-                            exportPulse = false
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .expressivePressScale(
-                                isPressed = exportPressed || exportPulse,
-                                pressedScale = prefs.motionBounceMode.pressedScale,
-                                dampingRatio = prefs.motionBounceMode.dampingRatio,
-                                stiffness = prefs.motionBounceMode.stiffness,
-                            )
-                            .clip(PillShape)
-                            .background(colors.surfaceContainerHigh)
-                            .clickable(
-                                interactionSource = exportInteraction,
-                                indication = null,
-                            ) {
-                                exportPulse = true
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                val csv = buildStatsCsv(
-                                    rows = state.rows,
-                                    statsX = state.statsX,
-                                    statsY = state.statsY,
-                                    regressionKind = state.regressionKind,
-                                    regressionResult = state.regressionResult,
-                                )
-                                exportStatsToCsvAndShare(context, csv, exportCsvTitle)
-                            }
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = GeekulatorIcons.ExportBackup,
-                            contentDescription = exportCsvTitle,
-                            tint = colors.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_export_csv_short),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-
-                    // Copy Formatted Summary Pill
-                    val hasSummary = state.statsX != null || state.statsY != null
-                    Row(
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .background(
-                                if (summaryCopied) {
-                                    colors.primaryContainer
-                                } else {
-                                    colors.surfaceContainerHigh
-                                },
-                            )
-                            .clickable(enabled = hasSummary) {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                val formattedSummary = buildFormattedStatsSummary(
-                                    heading = summaryHeading,
-                                    statsX = state.statsX,
-                                    statsY = state.statsY,
-                                    regressionEquation = state.regressionResult?.takeIf { it.ok }?.equation,
-                                    regressionR2 = state.regressionResult?.takeIf { it.ok }?.rSquared,
-                                    meanLabel = summaryMeanLabel,
-                                    medianLabel = summaryMedianLabel,
-                                    stdDevLabel = summaryStdDevLabel,
-                                    minMaxLabel = summaryMinMaxLabel,
-                                    numberFormatStyle = prefs.numberFormatStyle,
-                                )
-                                val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                manager?.setPrimaryClip(ClipData.newPlainText(copiedLabel, formattedSummary))
-                                summaryCopied = true
-                                scope.launch {
-                                    delay(1400L)
-                                    summaryCopied = false
-                                }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AnimatedContent(
-                            targetState = summaryCopied,
-                            transitionSpec = {
-                                (fadeIn(tween(140)) + scaleIn(initialScale = 0.75f)) togetherWith
-                                    (fadeOut(tween(110)) + scaleOut(targetScale = 0.75f))
-                            },
-                            label = "stats_copy_icon_swap",
-                        ) { copied ->
-                            Icon(
-                                imageVector = if (copied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
-                                contentDescription = stringResource(R.string.stats_copy_summary),
-                                tint = if (copied) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-
-                    // Add Row Pill
-                    Box(
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .background(colors.primaryContainer)
-                            .clickable {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                val nextIdx = state.rows.size + 1
-                                onUpdateRows(state.rows + ("$nextIdx" to "0"))
-                            }
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stats_add_row),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = colors.onPrimaryContainer,
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.stats_add_row),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = colors.onPrimaryContainer,
+                        maxLines = 1,
+                    )
                 }
             }
 
@@ -425,6 +302,200 @@ fun StatisticsWorkspaceScreen(
                     }
                 }
             }
+
+            // Dataset footer action bar: Import, Export CSV, Copy Summary (expressive bounce + haptics)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val importInteraction = remember { MutableInteractionSource() }
+                val importPressed by importInteraction.collectIsPressedAsState()
+                var importPulse by remember { mutableStateOf(false) }
+                LaunchedEffect(importPulse) {
+                    if (importPulse) {
+                        delay(85L)
+                        importPulse = false
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .expressivePressScale(
+                            isPressed = importPressed || importPulse,
+                            pressedScale = prefs.motionBounceMode.pressedScale,
+                            dampingRatio = prefs.motionBounceMode.dampingRatio,
+                            stiffness = prefs.motionBounceMode.stiffness,
+                        )
+                        .clip(PillShape)
+                        .background(colors.secondaryContainer)
+                        .clickable(
+                            interactionSource = importInteraction,
+                            indication = null,
+                        ) {
+                            importPulse = true
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            importError = false
+                            showImportDialog = true
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = GeekulatorIcons.ImportBackup,
+                        contentDescription = null,
+                        tint = colors.onSecondaryContainer,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.stats_import_button),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = colors.onSecondaryContainer,
+                        maxLines = 1,
+                    )
+                }
+
+                val exportInteraction = remember { MutableInteractionSource() }
+                val exportPressed by exportInteraction.collectIsPressedAsState()
+                var exportPulse by remember { mutableStateOf(false) }
+                LaunchedEffect(exportPulse) {
+                    if (exportPulse) {
+                        delay(85L)
+                        exportPulse = false
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .expressivePressScale(
+                            isPressed = exportPressed || exportPulse,
+                            pressedScale = prefs.motionBounceMode.pressedScale,
+                            dampingRatio = prefs.motionBounceMode.dampingRatio,
+                            stiffness = prefs.motionBounceMode.stiffness,
+                        )
+                        .clip(PillShape)
+                        .background(colors.surfaceContainerHigh)
+                        .clickable(
+                            interactionSource = exportInteraction,
+                            indication = null,
+                        ) {
+                            exportPulse = true
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            val csv = buildStatsCsv(
+                                rows = state.rows,
+                                statsX = state.statsX,
+                                statsY = state.statsY,
+                                regressionKind = state.regressionKind,
+                                regressionResult = state.regressionResult,
+                            )
+                            exportStatsToCsvAndShare(context, csv, exportCsvTitle)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = GeekulatorIcons.ExportBackup,
+                        contentDescription = exportCsvTitle,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = stringResource(R.string.stats_export_csv_short),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+
+                val hasSummary = state.statsX != null || state.statsY != null
+                val copyInteraction = remember { MutableInteractionSource() }
+                val copyPressed by copyInteraction.collectIsPressedAsState()
+                var copyPulse by remember { mutableStateOf(false) }
+                LaunchedEffect(copyPulse) {
+                    if (copyPulse) {
+                        delay(85L)
+                        copyPulse = false
+                    }
+                }
+                val copyBg by animateColorAsState(
+                    targetValue = if (summaryCopied) colors.primaryContainer else colors.surfaceContainerHigh,
+                    animationSpec = tween(180),
+                    label = "stats_copy_bg",
+                )
+                Row(
+                    modifier = Modifier
+                        .expressivePressScale(
+                            isPressed = (copyPressed || copyPulse) && hasSummary,
+                            pressedScale = prefs.motionBounceMode.pressedScale,
+                            dampingRatio = prefs.motionBounceMode.dampingRatio,
+                            stiffness = prefs.motionBounceMode.stiffness,
+                        )
+                        .clip(PillShape)
+                        .background(copyBg)
+                        .clickable(
+                            enabled = hasSummary,
+                            interactionSource = copyInteraction,
+                            indication = null,
+                        ) {
+                            copyPulse = true
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            val formattedSummary = buildFormattedStatsSummary(
+                                heading = summaryHeading,
+                                statsX = state.statsX,
+                                statsY = state.statsY,
+                                regressionEquation = state.regressionResult?.takeIf { it.ok }?.equation,
+                                regressionR2 = state.regressionResult?.takeIf { it.ok }?.rSquared,
+                                meanLabel = summaryMeanLabel,
+                                medianLabel = summaryMedianLabel,
+                                stdDevLabel = summaryStdDevLabel,
+                                minMaxLabel = summaryMinMaxLabel,
+                                numberFormatStyle = prefs.numberFormatStyle,
+                            )
+                            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            manager?.setPrimaryClip(ClipData.newPlainText(copiedLabel, formattedSummary))
+                            summaryCopied = true
+                            scope.launch {
+                                delay(1400L)
+                                summaryCopied = false
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AnimatedContent(
+                        targetState = summaryCopied,
+                        transitionSpec = {
+                            (fadeIn(tween(140)) + scaleIn(initialScale = 0.75f)) togetherWith
+                                (fadeOut(tween(110)) + scaleOut(targetScale = 0.75f))
+                        },
+                        label = "stats_copy_icon_swap",
+                    ) { copied ->
+                        Icon(
+                            imageVector = if (copied) GeekulatorIcons.Check else GeekulatorIcons.ContentCopy,
+                            contentDescription = stringResource(R.string.stats_copy_summary),
+                            tint = if (copied) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
         }
 
         // 2. Descriptive Summary Cards (for Y column when available, else X column)
@@ -476,17 +547,24 @@ fun StatisticsWorkspaceScreen(
                     color = colors.onSurfaceVariant,
                 )
                 val bestKind = state.bestFitKind
+                val bestDegree = state.bestFitDegree
                 AnimatedVisibility(
                     visible = bestKind != null,
                     enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f),
                     exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.85f),
                 ) {
                     if (bestKind != null) {
-                        val isAlreadyBest = bestKind == state.regressionKind
+                        val isAlreadyBest = bestKind == state.regressionKind &&
+                            (bestKind != RegressionKind.POLYNOMIAL || bestDegree == null || state.regressionDegree == bestDegree)
+                        val bestModelName = if (bestKind == RegressionKind.POLYNOMIAL && bestDegree != null) {
+                            "${regLabelFor(bestKind)} ($bestDegree)"
+                        } else {
+                            regLabelFor(bestKind)
+                        }
                         val bestLabel = if (isAlreadyBest) {
                             stringResource(R.string.stats_best_fit_badge)
                         } else {
-                            stringResource(R.string.stats_best_fit_suggest, regLabelFor(bestKind))
+                            stringResource(R.string.stats_best_fit_suggest, bestModelName)
                         }
                         val bestBg by animateColorAsState(
                             targetValue = if (isAlreadyBest) {
@@ -516,6 +594,9 @@ fun StatisticsWorkspaceScreen(
                                     }
                                     regScope.launch { regCarouselViewport.centerItem(regScrollState, bestKind) }
                                     onSelectRegressionKind(bestKind)
+                                    if (bestKind == RegressionKind.POLYNOMIAL && bestDegree != null) {
+                                        onSetRegressionDegree(bestDegree)
+                                    }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         ) {
@@ -590,8 +671,10 @@ fun StatisticsWorkspaceScreen(
                             color = colors.onSurfaceVariant,
                         )
                         for (deg in 2..4) {
+                            val isBestDeg = state.bestFitKind == RegressionKind.POLYNOMIAL &&
+                                state.bestFitDegree == deg
                             StatsFilterPill(
-                                label = "$deg",
+                                label = if (isBestDeg) "★ $deg" else "$deg",
                                 selected = state.regressionDegree == deg,
                                 onClick = { onSetRegressionDegree(deg) },
                             )
@@ -803,9 +886,28 @@ fun StatisticsWorkspaceScreen(
                 )
             }
 
+            var lastLblP2 by remember { mutableStateOf(lblP2 ?: "") }
+            if (lblP2 != null) {
+                lastLblP2 = lblP2
+            }
+            val p2Weight by animateFloatAsState(
+                targetValue = if (lblP2 != null) 1f else 0.0001f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                label = "stats_dist_p2_weight",
+            )
+            val p2Alpha by animateFloatAsState(
+                targetValue = if (lblP2 != null) 1f else 0f,
+                animationSpec = tween(durationMillis = if (lblP2 != null) 200 else 130),
+                label = "stats_dist_p2_alpha",
+            )
+            val p2Gap by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (lblP2 != null) 8.dp else 0.dp,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                label = "stats_dist_p2_gap",
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 LabeledDistInput(
                     label = lblX,
@@ -820,6 +922,7 @@ fun StatisticsWorkspaceScreen(
                     },
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 LabeledDistInput(
                     label = lblP1,
                     value = state.distParam1,
@@ -833,20 +936,31 @@ fun StatisticsWorkspaceScreen(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                if (lblP2 != null) {
-                    LabeledDistInput(
-                        label = lblP2,
-                        value = state.distParam2,
-                        onValueChange = {
-                            onUpdateDistribution(
-                                state.distributionKind,
-                                state.distX,
-                                state.distParam1,
-                                it,
-                            )
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
+                if (p2Weight > 0.01f) {
+                    Spacer(modifier = Modifier.width(p2Gap))
+                    Box(
+                        modifier = Modifier
+                            .weight(p2Weight)
+                            .graphicsLayer {
+                                alpha = p2Alpha
+                                scaleX = 0.92f + 0.08f * p2Alpha
+                                scaleY = 0.92f + 0.08f * p2Alpha
+                            },
+                    ) {
+                        LabeledDistInput(
+                            label = lastLblP2,
+                            value = state.distParam2,
+                            onValueChange = {
+                                onUpdateDistribution(
+                                    state.distributionKind,
+                                    state.distX,
+                                    state.distParam1,
+                                    it,
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
 
@@ -1073,12 +1187,20 @@ private fun LabeledDistInput(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                fadeIn(tween(150)) togetherWith fadeOut(tween(100))
+            },
+            label = "stats_dist_param_label",
+        ) { targetLabel ->
+            Text(
+                text = targetLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         StatsCellField(
             value = value,
             onValueChange = onValueChange,

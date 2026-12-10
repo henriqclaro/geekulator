@@ -82,6 +82,7 @@ data class StatisticsUiState(
     val regressionDegree: Int = 2,
     val regressionResult: RegressionResult? = null,
     val bestFitKind: RegressionKind? = null,
+    val bestFitDegree: Int? = null,
     val bestFitRSquared: Double? = null,
     val distributionKind: DistributionKind = DistributionKind.NORMAL_CDF,
     val distX: String = "1.96",

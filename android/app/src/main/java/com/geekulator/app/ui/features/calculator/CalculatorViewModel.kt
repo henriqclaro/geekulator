@@ -2184,7 +2184,21 @@ class CalculatorViewModel(
 
     fun onSelectRegressionKind(kind: RegressionKind) {
         _uiState.update { state ->
-            state.copy(statistics = state.statistics.copy(regressionKind = kind))
+            val targetDegree = if (
+                kind == RegressionKind.POLYNOMIAL &&
+                state.statistics.bestFitKind == RegressionKind.POLYNOMIAL &&
+                state.statistics.bestFitDegree != null
+            ) {
+                state.statistics.bestFitDegree
+            } else {
+                state.statistics.regressionDegree
+            }
+            state.copy(
+                statistics = state.statistics.copy(
+                    regressionKind = kind,
+                    regressionDegree = targetDegree,
+                ),
+            )
         }
         recomputeStatistics()
     }
@@ -2238,6 +2252,7 @@ class CalculatorViewModel(
             val statsY: DescriptiveStats?,
             val reg: RegressionResult?,
             val bestKind: RegressionKind?,
+            val bestDegree: Int?,
             val bestR2: Double?,
         )
 
@@ -2272,20 +2287,25 @@ class CalculatorViewModel(
                     null
                 }
                 var bestKind: RegressionKind? = null
+                var bestDeg: Int? = null
                 var bestR2 = Double.NEGATIVE_INFINITY
                 if (paired.size >= 2 && !token.isCancelled()) {
-                    // Evaluate candidates in simplicity order; require > 1e-4 R² improvement
-                    // so simpler models win ties (e.g., Linear over Quadratic on collinear data).
+                    // Evaluate all models including polynomial degrees 2, 3, and 4 in simplicity order;
+                    // require > 1e-4 R² improvement so simpler models win ties.
                     val candidates = listOf(
                         RegressionKind.LINEAR to 1,
                         RegressionKind.EXPONENTIAL to 1,
                         RegressionKind.LOGARITHMIC to 1,
                         RegressionKind.POWER to 1,
-                        RegressionKind.POLYNOMIAL to snap.regressionDegree.coerceIn(2, 4),
+                        RegressionKind.POLYNOMIAL to 2,
+                        RegressionKind.POLYNOMIAL to 3,
+                        RegressionKind.POLYNOMIAL to 4,
                     )
                     for ((candKind, candDeg) in candidates) {
                         if (token.isCancelled()) break
-                        val r = if (candKind == snap.regressionKind && regRes != null) {
+                        val matchesCurrent = candKind == snap.regressionKind &&
+                            (candKind != RegressionKind.POLYNOMIAL || candDeg == snap.regressionDegree)
+                        val r = if (matchesCurrent && regRes != null) {
                             regRes
                         } else {
                             engine.computeRegression(
@@ -2299,6 +2319,7 @@ class CalculatorViewModel(
                         if (r.ok && r.rSquared.isFinite() && r.rSquared > bestR2 + 1e-4) {
                             bestR2 = r.rSquared
                             bestKind = candKind
+                            bestDeg = if (candKind == RegressionKind.POLYNOMIAL) candDeg else null
                         }
                     }
                 }
@@ -2307,6 +2328,7 @@ class CalculatorViewModel(
                     statsY = statsY,
                     reg = regRes,
                     bestKind = bestKind,
+                    bestDegree = bestDeg,
                     bestR2 = if (bestKind != null) bestR2 else null,
                 )
             }
@@ -2321,6 +2343,7 @@ class CalculatorViewModel(
                         statsY = outcome.statsY,
                         regressionResult = outcome.reg,
                         bestFitKind = outcome.bestKind,
+                        bestFitDegree = outcome.bestDegree,
                         bestFitRSquared = outcome.bestR2,
                     ),
                 )
