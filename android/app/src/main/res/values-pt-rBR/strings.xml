@@ -219,6 +219,16 @@
     <string name="stats_reg_linear">Linear</string>
     <string name="stats_reg_poly">Polinomial</string>
     <string name="stats_reg_exp">Exponencial</string>
+    <string name="stats_reg_log">Logarítmica</string>
+    <string name="stats_reg_power">Potência</string>
+    <string name="stats_best_fit_badge">Melhor ajuste</string>
+    <string name="stats_best_fit_suggest">Melhor: %1$s</string>
+    <string name="stats_reg_domain_hint">Este modelo requer valores positivos (x &gt; 0 ou y &gt; 0) no conjunto de dados.</string>
+    <string name="stats_chart_heading">Distribuição</string>
+    <string name="stats_chart_boxplot">Boxplot</string>
+    <string name="stats_chart_histogram">Histograma</string>
+    <string name="stats_export_csv">Exportar CSV</string>
+    <string name="stats_export_csv_short">CSV</string>
     <string name="stats_poly_degree">Grau</string>
     <string name="stats_r_squared">R² = %1$s</string>
     <string name="stats_distributions_heading">Distribuições de Probabilidade</string>

@@ -21,9 +21,11 @@ import com.geekulator.app.domain.model.DisplayPrecisionConfig
 import com.geekulator.app.domain.model.HapticStyle
 import com.geekulator.app.domain.model.KeyColorLayout
 import com.geekulator.app.domain.model.PaletteStyle
+import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaCategory
+import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.FormulaVarInput
 import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.MotionBounceMode
@@ -2220,19 +2222,27 @@ class CalculatorViewModel(
 
         val gen = statsGeneration.incrementAndGet()
         val snap = _uiState.value.statistics
-        val xsAll = snap.rows.mapNotNull { it.first.trim().toDoubleOrNull() }
-        val ysAll = snap.rows.mapNotNull { it.second.trim().toDoubleOrNull() }
+        val xsAll = snap.rows.mapNotNull { it.first.trim().replace(',', '.').toDoubleOrNull() }
+        val ysAll = snap.rows.mapNotNull { it.second.trim().replace(',', '.').toDoubleOrNull() }
         val paired = snap.rows.mapNotNull { (xStr, yStr) ->
-            val x = xStr.trim().toDoubleOrNull()
-            val y = yStr.trim().toDoubleOrNull()
+            val x = xStr.trim().replace(',', '.').toDoubleOrNull()
+            val y = yStr.trim().replace(',', '.').toDoubleOrNull()
             if (x != null && y != null) x to y else null
         }
 
         val token = engine.createCancelToken()
         activeStatsCancelToken = token
 
+        data class StatsOutcome(
+            val statsX: DescriptiveStats?,
+            val statsY: DescriptiveStats?,
+            val reg: RegressionResult?,
+            val bestKind: RegressionKind?,
+            val bestR2: Double?,
+        )
+
         statsJob = viewModelScope.launch {
-            val (sx, sy, reg) = withContext(evalDispatcher) {
+            val outcome = withContext(evalDispatcher) {
                 val statsX = if (xsAll.isNotEmpty()) {
                     engine.computeDescriptiveStats(xsAll, token)
                 } else {
@@ -2243,6 +2253,8 @@ class CalculatorViewModel(
                 } else {
                     null
                 }
+                val pairedXs = paired.map { it.first }
+                val pairedYs = paired.map { it.second }
                 val regRes = if (paired.size >= 2) {
                     val deg = if (snap.regressionKind == RegressionKind.POLYNOMIAL) {
                         snap.regressionDegree
@@ -2250,8 +2262,8 @@ class CalculatorViewModel(
                         1
                     }
                     engine.computeRegression(
-                        xs = paired.map { it.first },
-                        ys = paired.map { it.second },
+                        xs = pairedXs,
+                        ys = pairedYs,
                         kind = snap.regressionKind,
                         degree = deg,
                         cancelToken = token,
@@ -2259,7 +2271,44 @@ class CalculatorViewModel(
                 } else {
                     null
                 }
-                Triple(statsX, statsY, regRes)
+                var bestKind: RegressionKind? = null
+                var bestR2 = Double.NEGATIVE_INFINITY
+                if (paired.size >= 2 && !token.isCancelled()) {
+                    // Evaluate candidates in simplicity order; require > 1e-4 R² improvement
+                    // so simpler models win ties (e.g., Linear over Quadratic on collinear data).
+                    val candidates = listOf(
+                        RegressionKind.LINEAR to 1,
+                        RegressionKind.EXPONENTIAL to 1,
+                        RegressionKind.LOGARITHMIC to 1,
+                        RegressionKind.POWER to 1,
+                        RegressionKind.POLYNOMIAL to snap.regressionDegree.coerceIn(2, 4),
+                    )
+                    for ((candKind, candDeg) in candidates) {
+                        if (token.isCancelled()) break
+                        val r = if (candKind == snap.regressionKind && regRes != null) {
+                            regRes
+                        } else {
+                            engine.computeRegression(
+                                xs = pairedXs,
+                                ys = pairedYs,
+                                kind = candKind,
+                                degree = candDeg,
+                                cancelToken = token,
+                            )
+                        }
+                        if (r.ok && r.rSquared.isFinite() && r.rSquared > bestR2 + 1e-4) {
+                            bestR2 = r.rSquared
+                            bestKind = candKind
+                        }
+                    }
+                }
+                StatsOutcome(
+                    statsX = statsX,
+                    statsY = statsY,
+                    reg = regRes,
+                    bestKind = bestKind,
+                    bestR2 = if (bestKind != null) bestR2 else null,
+                )
             }
             if (!isActive || gen != statsGeneration.get()) return@launch
             if (activeStatsCancelToken === token) {
@@ -2268,9 +2317,11 @@ class CalculatorViewModel(
             _uiState.update { state ->
                 state.copy(
                     statistics = state.statistics.copy(
-                        statsX = sx,
-                        statsY = sy,
-                        regressionResult = reg,
+                        statsX = outcome.statsX,
+                        statsY = outcome.statsY,
+                        regressionResult = outcome.reg,
+                        bestFitKind = outcome.bestKind,
+                        bestFitRSquared = outcome.bestR2,
                     ),
                 )
             }

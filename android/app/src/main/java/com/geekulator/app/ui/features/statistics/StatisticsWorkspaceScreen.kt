@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,6 +116,7 @@ fun StatisticsWorkspaceScreen(
     var importInput by remember { mutableStateOf("") }
     var importError by remember { mutableStateOf(false) }
     var summaryCopied by remember { mutableStateOf(false) }
+    val exportCsvTitle = stringResource(R.string.stats_export_csv)
 
     val bottomRoundedShape = remember { RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp) }
     val copiedLabel = stringResource(R.string.history_copied_feedback)
@@ -203,6 +205,62 @@ fun StatisticsWorkspaceScreen(
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = colors.onSecondaryContainer,
+                        )
+                    }
+
+                    // Export CSV Pill
+                    val exportInteraction = remember { MutableInteractionSource() }
+                    val exportPressed by exportInteraction.collectIsPressedAsState()
+                    var exportPulse by remember { mutableStateOf(false) }
+                    LaunchedEffect(exportPulse) {
+                        if (exportPulse) {
+                            delay(85L)
+                            exportPulse = false
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .expressivePressScale(
+                                isPressed = exportPressed || exportPulse,
+                                pressedScale = prefs.motionBounceMode.pressedScale,
+                                dampingRatio = prefs.motionBounceMode.dampingRatio,
+                                stiffness = prefs.motionBounceMode.stiffness,
+                            )
+                            .clip(PillShape)
+                            .background(colors.surfaceContainerHigh)
+                            .clickable(
+                                interactionSource = exportInteraction,
+                                indication = null,
+                            ) {
+                                exportPulse = true
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                val csv = buildStatsCsv(
+                                    rows = state.rows,
+                                    statsX = state.statsX,
+                                    statsY = state.statsY,
+                                    regressionKind = state.regressionKind,
+                                    regressionResult = state.regressionResult,
+                                )
+                                exportStatsToCsvAndShare(context, csv, exportCsvTitle)
+                            }
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.ExportBackup,
+                            contentDescription = exportCsvTitle,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.stats_export_csv_short),
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = colors.onSurfaceVariant,
                         )
                     }
 
@@ -373,6 +431,11 @@ fun StatisticsWorkspaceScreen(
         val summaryStats = state.statsY ?: state.statsX
         if (summaryStats != null) {
             DescriptiveSummarySection(stats = summaryStats)
+            StatsDistributionChartCard(
+                rows = state.rows,
+                statsX = state.statsX,
+                statsY = state.statsY,
+            )
         }
 
         // 3. Regression Card
@@ -389,15 +452,84 @@ fun StatisticsWorkspaceScreen(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(R.string.stats_regression_heading),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.onSurfaceVariant,
-            )
-
+            val regLabelFor: @Composable (RegressionKind) -> String = { kind ->
+                when (kind) {
+                    RegressionKind.LINEAR -> stringResource(R.string.stats_reg_linear)
+                    RegressionKind.POLYNOMIAL -> stringResource(R.string.stats_reg_poly)
+                    RegressionKind.EXPONENTIAL -> stringResource(R.string.stats_reg_exp)
+                    RegressionKind.LOGARITHMIC -> stringResource(R.string.stats_reg_log)
+                    RegressionKind.POWER -> stringResource(R.string.stats_reg_power)
+                }
+            }
             val regScrollState = rememberScrollState()
             val regCarouselViewport = rememberCarouselViewportState()
             val regScope = rememberCoroutineScope()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_regression_heading),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurfaceVariant,
+                )
+                val bestKind = state.bestFitKind
+                AnimatedVisibility(
+                    visible = bestKind != null,
+                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f),
+                    exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.85f),
+                ) {
+                    if (bestKind != null) {
+                        val isAlreadyBest = bestKind == state.regressionKind
+                        val bestLabel = if (isAlreadyBest) {
+                            stringResource(R.string.stats_best_fit_badge)
+                        } else {
+                            stringResource(R.string.stats_best_fit_suggest, regLabelFor(bestKind))
+                        }
+                        val bestBg by animateColorAsState(
+                            targetValue = if (isAlreadyBest) {
+                                colors.primaryContainer
+                            } else {
+                                colors.tertiaryContainer
+                            },
+                            animationSpec = tween(180),
+                            label = "stats_best_fit_bg",
+                        )
+                        val bestFg by animateColorAsState(
+                            targetValue = if (isAlreadyBest) {
+                                colors.onPrimaryContainer
+                            } else {
+                                colors.onTertiaryContainer
+                            },
+                            animationSpec = tween(180),
+                            label = "stats_best_fit_fg",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(PillShape)
+                                .background(bestBg)
+                                .clickable(enabled = !isAlreadyBest) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    regScope.launch { regCarouselViewport.centerItem(regScrollState, bestKind) }
+                                    onSelectRegressionKind(bestKind)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "★ $bestLabel",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = bestFg,
+                            )
+                        }
+                    }
+                }
+            }
 
             // Tight wrapper around Regression Mode pills + Polynomial Degree strip so AnimatedVisibility
             // owns its own top padding and shrinks smoothly to 0px without end-of-animation gap snap.
@@ -410,45 +542,30 @@ fun StatisticsWorkspaceScreen(
                         .horizontalScroll(regScrollState),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    StatsFilterPill(
-                        label = stringResource(R.string.stats_reg_linear),
-                        selected = state.regressionKind == RegressionKind.LINEAR,
-                        onClick = {
-                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.LINEAR) }
-                            onSelectRegressionKind(RegressionKind.LINEAR)
-                        },
-                        modifier = Modifier.carouselEdgeItem(
-                            regScrollState,
-                            regCarouselViewport,
-                            itemKey = RegressionKind.LINEAR,
-                        ),
+                    val regModes = listOf(
+                        RegressionKind.LINEAR,
+                        RegressionKind.POLYNOMIAL,
+                        RegressionKind.EXPONENTIAL,
+                        RegressionKind.LOGARITHMIC,
+                        RegressionKind.POWER,
                     )
-                    StatsFilterPill(
-                        label = stringResource(R.string.stats_reg_poly),
-                        selected = state.regressionKind == RegressionKind.POLYNOMIAL,
-                        onClick = {
-                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.POLYNOMIAL) }
-                            onSelectRegressionKind(RegressionKind.POLYNOMIAL)
-                        },
-                        modifier = Modifier.carouselEdgeItem(
-                            regScrollState,
-                            regCarouselViewport,
-                            itemKey = RegressionKind.POLYNOMIAL,
-                        ),
-                    )
-                    StatsFilterPill(
-                        label = stringResource(R.string.stats_reg_exp),
-                        selected = state.regressionKind == RegressionKind.EXPONENTIAL,
-                        onClick = {
-                            regScope.launch { regCarouselViewport.centerItem(regScrollState, RegressionKind.EXPONENTIAL) }
-                            onSelectRegressionKind(RegressionKind.EXPONENTIAL)
-                        },
-                        modifier = Modifier.carouselEdgeItem(
-                            regScrollState,
-                            regCarouselViewport,
-                            itemKey = RegressionKind.EXPONENTIAL,
-                        ),
-                    )
+                    regModes.forEach { kind ->
+                        val baseLabel = regLabelFor(kind)
+                        val pillLabel = if (state.bestFitKind == kind) "★ $baseLabel" else baseLabel
+                        StatsFilterPill(
+                            label = pillLabel,
+                            selected = state.regressionKind == kind,
+                            onClick = {
+                                regScope.launch { regCarouselViewport.centerItem(regScrollState, kind) }
+                                onSelectRegressionKind(kind)
+                            },
+                            modifier = Modifier.carouselEdgeItem(
+                                regScrollState,
+                                regCarouselViewport,
+                                itemKey = kind,
+                            ),
+                        )
+                    }
                 }
 
                 AnimatedVisibility(
@@ -484,7 +601,21 @@ fun StatisticsWorkspaceScreen(
             }
 
             val reg = state.regressionResult
-            if (reg != null && reg.ok) {
+            if (reg != null && !reg.ok) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceContainerLowest)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_reg_domain_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                    )
+                }
+            } else if (reg != null && reg.ok) {
                 val formattedEq = DisplayNumberFormatter.formatForDisplay(
                     reg.equation,
                     prefs.numberFormatStyle,
@@ -970,6 +1101,13 @@ private fun StatsFilterPill(
     val bounce = prefs.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    var tapPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(tapPulse) {
+        if (tapPulse) {
+            delay(85L)
+            tapPulse = false
+        }
+    }
     val bg by animateColorAsState(
         targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
         animationSpec = tween(durationMillis = 170),
@@ -983,7 +1121,7 @@ private fun StatsFilterPill(
     Box(
         modifier = modifier
             .expressivePressScale(
-                isPressed = isPressed,
+                isPressed = isPressed || tapPulse,
                 pressedScale = bounce.pressedScale,
                 dampingRatio = bounce.dampingRatio,
                 stiffness = bounce.stiffness,
@@ -994,6 +1132,7 @@ private fun StatsFilterPill(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
+                    tapPulse = true
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }

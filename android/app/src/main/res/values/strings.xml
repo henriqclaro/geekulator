@@ -219,6 +219,16 @@
     <string name="stats_reg_linear">Linear</string>
     <string name="stats_reg_poly">Polynomial</string>
     <string name="stats_reg_exp">Exponential</string>
+    <string name="stats_reg_log">Logarithmic</string>
+    <string name="stats_reg_power">Power</string>
+    <string name="stats_best_fit_badge">Best fit</string>
+    <string name="stats_best_fit_suggest">Best: %1$s</string>
+    <string name="stats_reg_domain_hint">Model requires positive values (x &gt; 0 or y &gt; 0) for this dataset.</string>
+    <string name="stats_chart_heading">Distribution</string>
+    <string name="stats_chart_boxplot">Boxplot</string>
+    <string name="stats_chart_histogram">Histogram</string>
+    <string name="stats_export_csv">Export CSV</string>
+    <string name="stats_export_csv_short">CSV</string>
     <string name="stats_poly_degree">Degree</string>
     <string name="stats_r_squared">R² = %1$s</string>
     <string name="stats_distributions_heading">Probability Distributions</string>

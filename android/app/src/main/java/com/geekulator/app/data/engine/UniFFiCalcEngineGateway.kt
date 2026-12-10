@@ -653,6 +653,8 @@ class UniFFiCalcEngineGateway(
                 RegressionKind.LINEAR -> FfiRegressionKind.LINEAR
                 RegressionKind.POLYNOMIAL -> FfiRegressionKind.POLYNOMIAL
                 RegressionKind.EXPONENTIAL -> FfiRegressionKind.EXPONENTIAL
+                RegressionKind.LOGARITHMIC -> FfiRegressionKind.LOGARITHMIC
+                RegressionKind.POWER -> FfiRegressionKind.POWER
             }
             val res = engineLazy.value.computeRegression(
                 xs = xs,

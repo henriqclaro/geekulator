@@ -144,6 +144,8 @@ enum class RegressionKind {
     LINEAR,
     POLYNOMIAL,
     EXPONENTIAL,
+    LOGARITHMIC,
+    POWER,
 }
 
 data class RegressionResult(
