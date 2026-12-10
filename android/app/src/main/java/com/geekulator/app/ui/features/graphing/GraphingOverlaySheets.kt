@@ -1004,6 +1004,8 @@ internal fun FunctionTableBottomSheet(
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val bounce = prefs.motionBounceMode
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetScope = rememberCoroutineScope()
     val dismissAnimated: () -> Unit = {
@@ -1025,7 +1027,7 @@ internal fun FunctionTableBottomSheet(
     }
     var selectedStep by remember { mutableStateOf(1.0) }
     var xStart by remember(initialStart) {
-        mutableStateOf((kotlin.math.floor(initialStart)).coerceIn(-1000.0, 1000.0))
+        mutableStateOf(kotlin.math.floor(initialStart).coerceIn(-10000.0, 10000.0))
     }
     val rowCount = 21
     var tableRows by remember { mutableStateOf<List<com.geekulator.app.domain.model.FunctionTableRow>>(emptyList()) }
@@ -1058,6 +1060,51 @@ internal fun FunctionTableBottomSheet(
         }
     }
 
+    // Press-and-hold accelerated stepper matching Settings Display Precision stepper
+    val latestXStart by androidx.compose.runtime.rememberUpdatedState(xStart)
+    val minusInteraction = remember { MutableInteractionSource() }
+    val minusPressed by minusInteraction.collectIsPressedAsState()
+    val plusInteraction = remember { MutableInteractionSource() }
+    val plusPressed by plusInteraction.collectIsPressedAsState()
+
+    androidx.compose.runtime.LaunchedEffect(minusPressed) {
+        if (!minusPressed) return@LaunchedEffect
+        kotlinx.coroutines.delay(340L)
+        var step = 0
+        while (true) {
+            val next = (latestXStart - 1.0).coerceAtLeast(-10000.0)
+            com.geekulator.app.ui.theme.ExpressiveHaptics.perform(
+                hostView,
+                prefs.hapticsEnabled,
+                prefs.hapticStyle,
+                com.geekulator.app.ui.theme.ExpressiveHaptics.Event.SELECTION,
+            )
+            xStart = next
+            step++
+            val delayMs = (220L - step * 26L).coerceAtLeast(65L)
+            kotlinx.coroutines.delay(delayMs)
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(plusPressed) {
+        if (!plusPressed) return@LaunchedEffect
+        kotlinx.coroutines.delay(340L)
+        var step = 0
+        while (true) {
+            val next = (latestXStart + 1.0).coerceAtMost(10000.0)
+            com.geekulator.app.ui.theme.ExpressiveHaptics.perform(
+                hostView,
+                prefs.hapticsEnabled,
+                prefs.hapticStyle,
+                com.geekulator.app.ui.theme.ExpressiveHaptics.Event.SELECTION,
+            )
+            xStart = next
+            step++
+            val delayMs = (220L - step * 26L).coerceAtLeast(65L)
+            kotlinx.coroutines.delay(delayMs)
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1072,68 +1119,146 @@ internal fun FunctionTableBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.graph_table_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = "$fnLabel = $expression",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // Expressive x0 Start Stepper (- 1 / + 1 on tap, accelerates when held)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surfaceContainer)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.graph_table_title),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.onSurface,
-                    )
-                    Text(
-                        text = "$fnLabel = $expression",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = accentColor,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        shape = PillShape,
-                        color = colors.surfaceContainerHigh,
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .clickable {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                xStart -= selectedStep * 10.0
-                            },
-                    ) {
-                        Text(
-                            text = "−",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .expressivePressScale(
+                            isPressed = minusPressed,
+                            pressedScale = bounce.pressedScale,
+                            dampingRatio = bounce.dampingRatio,
+                            stiffness = bounce.stiffness,
+                        )
+                        .clip(CircleShape)
+                        .background(colors.secondaryContainer)
+                        .clickable(
+                            interactionSource = minusInteraction,
+                            indication = null,
+                        ) {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            xStart = (xStart - 1.0).coerceAtLeast(-10000.0)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val iconColor = colors.onSecondaryContainer
+                    Canvas(modifier = Modifier.size(14.dp)) {
+                        val strokePx = 2.2.dp.toPx()
+                        val cy = size.height / 2f
+                        drawLine(
+                            color = iconColor,
+                            start = Offset(1.dp.toPx(), cy),
+                            end = Offset(size.width - 1.dp.toPx(), cy),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
                         )
                     }
-                    Surface(
-                        shape = PillShape,
-                        color = colors.surfaceContainerHigh,
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .clickable {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                xStart += selectedStep * 10.0
-                            },
-                    ) {
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "x₀ =",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                    )
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = xStart,
+                        transitionSpec = {
+                            val increasing = targetState > initialState
+                            val enter = androidx.compose.animation.slideInVertically(
+                                animationSpec = androidx.compose.animation.core.tween(160),
+                            ) { if (increasing) it / 2 else -it / 2 } +
+                                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140))
+                            val exit = androidx.compose.animation.slideOutVertically(
+                                animationSpec = androidx.compose.animation.core.tween(140),
+                            ) { if (increasing) -it / 2 else it / 2 } +
+                                androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))
+                            androidx.compose.animation.ContentTransform(enter, exit)
+                        },
+                        label = "table_x0_stepper_value",
+                    ) { targetX0 ->
                         Text(
-                            text = "+",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            text = formatCell(targetX0),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.onSurface,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .expressivePressScale(
+                            isPressed = plusPressed,
+                            pressedScale = bounce.pressedScale,
+                            dampingRatio = bounce.dampingRatio,
+                            stiffness = bounce.stiffness,
+                        )
+                        .clip(CircleShape)
+                        .background(colors.secondaryContainer)
+                        .clickable(
+                            interactionSource = plusInteraction,
+                            indication = null,
+                        ) {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            xStart = (xStart + 1.0).coerceAtMost(10000.0)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val iconColor = colors.onSecondaryContainer
+                    Canvas(modifier = Modifier.size(14.dp)) {
+                        val strokePx = 2.2.dp.toPx()
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        drawLine(
+                            color = iconColor,
+                            start = Offset(1.dp.toPx(), cy),
+                            end = Offset(size.width - 1.dp.toPx(), cy),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = iconColor,
+                            start = Offset(cx, 1.dp.toPx()),
+                            end = Offset(cx, size.height - 1.dp.toPx()),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round,
                         )
                     }
                 }
             }
 
-            // Configurable Step Δx selector
+            // Configurable Step Δx selector with expressive spring bounce & color morph
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.graph_table_step_label),
@@ -1146,13 +1271,34 @@ internal fun FunctionTableBottomSheet(
                 ) {
                     stepPresets.forEach { (label, stepVal) ->
                         val isSelected = abs(selectedStep - stepVal) < 1e-6
+                        val chipInteraction = remember { MutableInteractionSource() }
+                        val chipPressed by chipInteraction.collectIsPressedAsState()
+                        val chipBg by animateColorAsState(
+                            targetValue = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "table_step_bg_$label",
+                        )
+                        val chipFg by animateColorAsState(
+                            targetValue = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "table_step_fg_$label",
+                        )
                         Surface(
                             shape = PillShape,
-                            color = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                            color = chipBg,
                             modifier = Modifier
                                 .weight(1f)
+                                .expressivePressScale(
+                                    isPressed = chipPressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
                                 .clip(PillShape)
-                                .clickable {
+                                .clickable(
+                                    interactionSource = chipInteraction,
+                                    indication = null,
+                                ) {
                                     if (prefs.hapticsEnabled) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -1168,7 +1314,7 @@ internal fun FunctionTableBottomSheet(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
-                                    color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                                    color = chipFg,
                                     maxLines = 1,
                                 )
                             }
@@ -1177,7 +1323,7 @@ internal fun FunctionTableBottomSheet(
                 }
             }
 
-            // Table header + scrollable rows
+            // Table header + animated scrollable rows
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = colors.surfaceContainer,
@@ -1217,13 +1363,30 @@ internal fun FunctionTableBottomSheet(
                         items(tableRows.size) { idx ->
                             val row = tableRows[idx]
                             val yVal = row.y
+                            val isOriginX = abs(row.x) < 1e-9
+                            val rowInteraction = remember { MutableInteractionSource() }
+                            val rowPressed by rowInteraction.collectIsPressedAsState()
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        if (idx % 2 == 0) Color.Transparent else colors.surfaceContainerLow.copy(alpha = 0.45f),
+                                    .expressivePressScale(
+                                        isPressed = rowPressed && yVal != null,
+                                        pressedScale = 0.985f,
+                                        dampingRatio = bounce.dampingRatio,
+                                        stiffness = bounce.stiffness,
                                     )
-                                    .clickable(enabled = yVal != null) {
+                                    .background(
+                                        when {
+                                            isOriginX -> accentColor.copy(alpha = 0.10f)
+                                            idx % 2 == 0 -> Color.Transparent
+                                            else -> colors.surfaceContainerLow.copy(alpha = 0.45f)
+                                        },
+                                    )
+                                    .clickable(
+                                        enabled = yVal != null,
+                                        interactionSource = rowInteraction,
+                                        indication = null,
+                                    ) {
                                         if (yVal != null) {
                                             if (prefs.hapticsEnabled) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -1241,8 +1404,10 @@ internal fun FunctionTableBottomSheet(
                             ) {
                                 Text(
                                     text = formatCell(row.x),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isOriginX) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = if (isOriginX) accentColor else colors.onSurfaceVariant,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
@@ -1270,10 +1435,25 @@ internal fun FunctionTableBottomSheet(
                 color = colors.onSurfaceVariant,
             )
 
+            val doneInteraction = remember { MutableInteractionSource() }
+            val donePressed by doneInteraction.collectIsPressedAsState()
             FilledTonalButton(
-                onClick = dismissAnimated,
+                interactionSource = doneInteraction,
+                onClick = {
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    dismissAnimated()
+                },
                 shape = PillShape,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .expressivePressScale(
+                        isPressed = donePressed,
+                        pressedScale = bounce.pressedScale,
+                        dampingRatio = bounce.dampingRatio,
+                        stiffness = bounce.stiffness,
+                    ),
             ) {
                 Text(text = stringResource(R.string.graph_done_editing))
             }
