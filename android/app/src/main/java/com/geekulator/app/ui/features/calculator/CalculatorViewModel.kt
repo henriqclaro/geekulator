@@ -586,6 +586,34 @@ class CalculatorViewModel(
         schedulePlotSample(debounceMs = 40L)
     }
 
+    fun onEvaluateFunctionTable(
+        rawExpression: String,
+        xStart: Double,
+        xStep: Double,
+        count: Int,
+        onResult: (com.geekulator.app.domain.model.FunctionTableResult) -> Unit,
+    ) {
+        val useCommaDec = _themePreferences.value.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+        val missing = com.geekulator.app.ui.components.computeMissingClosingParens(rawExpression.trim())
+        val balanced = if (missing > 0) rawExpression.trim() + ")".repeat(missing) else rawExpression.trim()
+        val normalized = com.geekulator.app.ui.features.graphing.normalizeGraphExprForRust(balanced, useCommaDec)
+        val params = _uiState.value.graphing.parameterValues
+        viewModelScope.launch(evalDispatcher) {
+            val token = engine.createCancelToken()
+            val res = engine.evaluateFunctionTable(normalized, xStart, xStep, count, params, token)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onResult(res)
+            }
+        }
+    }
+
+    fun onSendGraphValueToInput(valueText: String) {
+        val clean = valueText.trim()
+        if (clean.isBlank()) return
+        onSelectFeature(CalculatorFeature.EXPRESSION)
+        onExpressionChanged(clean)
+    }
+
     fun onDecomposeMatrixLu(
         rows: Int,
         cols: Int,

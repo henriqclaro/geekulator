@@ -1193,4 +1193,8 @@
     <string name="dev_clear_session_btn">Variablen löschen</string>
     <string name="dev_hide_menu_btn">Entwickleroptionen ausblenden</string>
     <string name="dev_copied_toast">%1$s kopiert</string>
+    <string name="graph_table_title">Wertetabelle</string>
+    <string name="graph_table_step_label">Schrittweite (Δx)</string>
+    <string name="graph_table_tap_hint">Zeile antippen, um f(x) an den Rechner zu senden</string>
+    <string name="cd_graph_table_values">Wertetabelle für %1$s</string>
 </resources>

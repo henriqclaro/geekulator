@@ -237,6 +237,8 @@ fun GraphingWorkspaceScreen(
     onPlotParameterChanged: (String, Double, Boolean) -> Unit = { _, _, _ -> },
     onTogglePlotArea: (Int) -> Unit = {},
     onUpdatePlotAreaBounds: (Double, Double) -> Unit = { _, _ -> },
+    onEvaluateFunctionTable: (String, Double, Double, Int, (com.geekulator.app.domain.model.FunctionTableResult) -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onSendGraphValueToInput: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -253,6 +255,7 @@ fun GraphingWorkspaceScreen(
     var showCatalogSheet by rememberSaveable { mutableStateOf(false) }
     var showViewportSheet by rememberSaveable { mutableStateOf(false) }
     var stylingCurveIndex by remember { mutableStateOf<Int?>(null) }
+    var tableFunctionIndex by remember { mutableStateOf<Int?>(null) }
     var trigPiGrid by rememberSaveable { mutableStateOf(false) }
     var hiddenCurves by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var deletingCurveIndex by remember { mutableStateOf<Int?>(null) }
@@ -599,7 +602,7 @@ fun GraphingWorkspaceScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val functionsSectionHeight = 212.dp
+            val functionsSectionHeight = 244.dp
             val editGraphHeight = (maxHeight * 0.46f).coerceIn(160.dp, 360.dp)
             val editPanelHeight = (maxHeight - editGraphHeight).coerceAtLeast(240.dp)
             val targetGraphHeight = when {
@@ -2243,6 +2246,32 @@ fun GraphingWorkspaceScreen(
                                                     modifier = Modifier.weight(1f),
                                                 )
                                                 if (isValidFunction && expr.isNotBlank()) {
+                                                    val tableDesc = stringResource(R.string.cd_graph_table_values, fnTag)
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(PillShape)
+                                                            .background(colors.surfaceContainerHigh)
+                                                            .semantics {
+                                                                role = Role.Button
+                                                                contentDescription = tableDesc
+                                                            }
+                                                            .clickable {
+                                                                if (prefs.hapticsEnabled) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                }
+                                                                tableFunctionIndex = idx
+                                                            }
+                                                            .padding(horizontal = 7.dp, vertical = 4.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Text(
+                                                            text = "x|y",
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                            color = colors.onSurfaceVariant,
+                                                        )
+                                                    }
                                                     val isAreaActive = state.areaRowIndex == idx
                                                     val areaBg by animateColorAsState(
                                                         targetValue = if (isAreaActive) {
@@ -2659,6 +2688,28 @@ fun GraphingWorkspaceScreen(
                 onToggleDerivativeOverlay(styleIdx)
             },
             onDismiss = { stylingCurveIndex = null },
+        )
+    }
+
+    val tableIdx = tableFunctionIndex
+    if (tableIdx != null && tableIdx < state.functions.size) {
+        val tableExpr = state.functions[tableIdx]
+        val tableColor = resolveCurveColor(tableIdx)
+        val fnOrd = (0..tableIdx).count { rIdx ->
+            val cIdx = state.curveRowMapping.indexOf(rIdx)
+            val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+            c != null && c.error == null &&
+                c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+        }.coerceAtLeast(1)
+        val tableLabel = stringResource(R.string.graph_fn_prefix, fnOrd)
+        FunctionTableBottomSheet(
+            fnLabel = tableLabel,
+            expression = tableExpr,
+            accentColor = tableColor,
+            initialStart = ((state.viewport.xMin + state.viewport.xMax) * 0.5) - 5.0,
+            onEvaluateTable = onEvaluateFunctionTable,
+            onSendValueToInput = onSendGraphValueToInput,
+            onDismiss = { tableFunctionIndex = null },
         )
     }
 }

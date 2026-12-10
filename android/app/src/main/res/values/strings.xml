@@ -1193,4 +1193,8 @@
     <string name="dev_clear_session_btn">Clear Variables</string>
     <string name="dev_hide_menu_btn">Hide Developer Options</string>
     <string name="dev_copied_toast">Copied %1$s</string>
+    <string name="graph_table_title">Table of Values</string>
+    <string name="graph_table_step_label">Step (Δx)</string>
+    <string name="graph_table_tap_hint">Tap any row to send f(x) to the calculator input</string>
+    <string name="cd_graph_table_values">Table of values for %1$s</string>
 </resources>

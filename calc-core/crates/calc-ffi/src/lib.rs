@@ -413,6 +413,19 @@ pub struct FfiPlotIntegralResult {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiFunctionTableRow {
+    pub x: f64,
+    pub y: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiFunctionTableResult {
+    pub ok: bool,
+    pub rows: Vec<FfiFunctionTableRow>,
+    pub error: Option<FfiCalcError>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiMatrixGrid {
     pub rows: u32,
     pub cols: u32,
@@ -1025,6 +1038,48 @@ impl CalcEngine {
             Err(err) => FfiPlotIntegralResult {
                 ok: false,
                 area: 0.0,
+                error: Some(err.into()),
+            },
+        }
+    }
+
+    pub fn evaluate_function_table(
+        &self,
+        expression: String,
+        x_start: f64,
+        x_step: f64,
+        count: u32,
+        params: Vec<FfiPlotParam>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiFunctionTableResult {
+        let Ok(session) = self.session.read() else {
+            return FfiFunctionTableResult {
+                ok: false,
+                rows: Vec::new(),
+                error: Some(FfiCalcError::InternalError),
+            };
+        };
+        let param_map: BTreeMap<String, f64> =
+            params.into_iter().map(|p| (p.name, p.value)).collect();
+        match session.evaluate_function_table(
+            &expression,
+            x_start,
+            x_step,
+            count as usize,
+            &param_map,
+            &cancel.token,
+        ) {
+            Ok(rows) => FfiFunctionTableResult {
+                ok: true,
+                rows: rows
+                    .into_iter()
+                    .map(|r| FfiFunctionTableRow { x: r.x, y: r.y })
+                    .collect(),
+                error: None,
+            },
+            Err(err) => FfiFunctionTableResult {
+                ok: false,
+                rows: Vec::new(),
                 error: Some(err.into()),
             },
         }

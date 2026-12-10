@@ -703,6 +703,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_function_table(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
@@ -806,6 +808,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_detect_plot_parameters(`ptr`: Long,`functions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_formula(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_function_table(`ptr`: Long,`expression`: RustBuffer.ByValue,`xStart`: Double,`xStep`: Double,`count`: Int,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1017,6 +1021,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula() and 0xFFFF) != 63764) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_function_table() and 0xFFFF) != 16344) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview() and 0xFFFF) != 2120) {
@@ -1504,6 +1511,8 @@ public interface CalcEngineInterface {
     
     fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult
     
+    fun `evaluateFunctionTable`(`expression`: kotlin.String, `xStart`: kotlin.Double, `xStep`: kotlin.Double, `count`: kotlin.UInt, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiFunctionTableResult
+    
     fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult
     
     fun `exportSessionJson`(): kotlin.String?
@@ -1859,6 +1868,25 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         FfiConverterString.lower(`formulaId`),
         FfiConverterString.lower(`targetVar`),
         FfiConverterSequenceTypeFfiFormulaVarInput.lower(`knownInputs`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `evaluateFunctionTable`(`expression`: kotlin.String, `xStart`: kotlin.Double, `xStep`: kotlin.Double, `count`: kotlin.UInt, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiFunctionTableResult {
+            return FfiConverterTypeFfiFunctionTableResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_evaluate_function_table(
+        it,
+        
+        FfiConverterString.lower(`expression`),
+        FfiConverterDouble.lower(`xStart`),
+        FfiConverterDouble.lower(`xStep`),
+        FfiConverterUInt.lower(`count`),
+        FfiConverterSequenceTypeFfiPlotParam.lower(`params`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
@@ -3047,6 +3075,87 @@ public object FfiConverterTypeFfiFormulaVarSpec: FfiConverterRustBuffer<FfiFormu
             FfiConverterSequenceString.write(value.`unitChoices`, buf)
             FfiConverterOptionalString.write(value.`defaultValue`, buf)
             FfiConverterBoolean.write(value.`solvable`, buf)
+    }
+}
+
+
+
+data class FfiFunctionTableResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `rows`: List<FfiFunctionTableRow>
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFunctionTableResult: FfiConverterRustBuffer<FfiFunctionTableResult> {
+    override fun read(buf: ByteBuffer): FfiFunctionTableResult {
+        return FfiFunctionTableResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiFunctionTableRow.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFunctionTableResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceTypeFfiFunctionTableRow.allocationSize(value.`rows`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiFunctionTableResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceTypeFfiFunctionTableRow.write(value.`rows`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiFunctionTableRow (
+    val `x`: kotlin.Double
+    , 
+    val `y`: kotlin.Double?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiFunctionTableRow: FfiConverterRustBuffer<FfiFunctionTableRow> {
+    override fun read(buf: ByteBuffer): FfiFunctionTableRow {
+        return FfiFunctionTableRow(
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiFunctionTableRow) = (
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterOptionalDouble.allocationSize(value.`y`)
+    )
+
+    override fun write(value: FfiFunctionTableRow, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterOptionalDouble.write(value.`y`, buf)
     }
 }
 
@@ -5580,6 +5689,34 @@ public object FfiConverterSequenceTypeFfiFormulaVarSpec: FfiConverterRustBuffer<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiFormulaVarSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiFunctionTableRow: FfiConverterRustBuffer<List<FfiFunctionTableRow>> {
+    override fun read(buf: ByteBuffer): List<FfiFunctionTableRow> {
+        val len = buf.getInt()
+        return List<FfiFunctionTableRow>(len) {
+            FfiConverterTypeFfiFunctionTableRow.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiFunctionTableRow>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiFunctionTableRow.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiFunctionTableRow>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiFunctionTableRow.write(it, buf)
         }
     }
 }

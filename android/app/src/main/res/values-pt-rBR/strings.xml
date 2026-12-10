@@ -1193,4 +1193,8 @@
     <string name="dev_clear_session_btn">Limpar Variáveis</string>
     <string name="dev_hide_menu_btn">Ocultar Opções de Desenvolvedor</string>
     <string name="dev_copied_toast">%1$s copiado</string>
+    <string name="graph_table_title">Tabela de Valores</string>
+    <string name="graph_table_step_label">Passo (Δx)</string>
+    <string name="graph_table_tap_hint">Toque em qualquer linha para enviar f(x) ao visor da calculadora</string>
+    <string name="cd_graph_table_values">Tabela de valores de %1$s</string>
 </resources>

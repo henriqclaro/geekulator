@@ -61,6 +61,17 @@ data class PlotIntegralResult(
     val error: CalcError? = null,
 )
 
+data class FunctionTableRow(
+    val x: Double,
+    val y: Double?,
+)
+
+data class FunctionTableResult(
+    val ok: Boolean,
+    val rows: List<FunctionTableRow> = emptyList(),
+    val error: CalcError? = null,
+)
+
 data class MatrixGridData(
     val rows: Int,
     val cols: Int,

@@ -1193,4 +1193,8 @@
     <string name="dev_clear_session_btn">Effacer Variables</string>
     <string name="dev_hide_menu_btn">Masquer les Options développeur</string>
     <string name="dev_copied_toast">%1$s copié</string>
+    <string name="graph_table_title">Tableau de Valeurs</string>
+    <string name="graph_table_step_label">Pas (Δx)</string>
+    <string name="graph_table_tap_hint">Appuyez sur une ligne pour envoyer f(x) dans la calculatrice</string>
+    <string name="cd_graph_table_values">Tableau de valeurs de %1$s</string>
 </resources>

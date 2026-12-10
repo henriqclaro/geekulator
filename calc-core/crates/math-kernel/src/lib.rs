@@ -40,8 +40,8 @@ pub use math_visual::{format_expression_latex, MathVisualNode, MathVisualTree};
 pub use number_theory::{format_engineering_str, format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
 pub use plot::{
-    FeaturePointKind, PlotBatch, PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline,
-    PlottedCurve, Viewport2D,
+    FeaturePointKind, FunctionTableRow, PlotBatch, PlotFeaturePoint, PlotInequalityKind, PlotPoint,
+    PlotPolyline, PlottedCurve, Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
 pub use units::{
@@ -251,6 +251,37 @@ impl CalcSession {
             expression,
             a,
             b,
+            self.angle_mode,
+            &merged,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
+    }
+
+    pub fn evaluate_function_table(
+        &self,
+        expression: &str,
+        x_start: f64,
+        x_step: f64,
+        count: usize,
+        params: &BTreeMap<String, f64>,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<FunctionTableRow>, CalcError> {
+        let mut merged = self.variables.clone();
+        for (name, &val) in params {
+            if val.is_finite() {
+                if let Ok(db) = format!("{val:.12}").parse::<dashu_float::DBig>() {
+                    merged.insert(name.clone(), NumericValue::Approx(db));
+                }
+            }
+        }
+        plot::evaluate_function_table(
+            expression,
+            x_start,
+            x_step,
+            count,
             self.angle_mode,
             &merged,
             &self.functions,

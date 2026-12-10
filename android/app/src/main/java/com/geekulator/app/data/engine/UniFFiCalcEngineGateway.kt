@@ -327,6 +327,49 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun evaluateFunctionTable(
+        expression: String,
+        xStart: Double,
+        xStep: Double,
+        count: Int,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.FunctionTableResult {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.FunctionTableResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.FunctionTableResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.FunctionTableResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiParams = params.entries.map { (k, v) -> com.geekulator.app.ffi.FfiPlotParam(k, v) }
+            val res = engineLazy.value.evaluateFunctionTable(
+                expression,
+                xStart,
+                xStep,
+                count.coerceIn(1, 201).toUInt(),
+                ffiParams,
+                ffiHandle,
+            )
+            com.geekulator.app.domain.model.FunctionTableResult(
+                ok = res.ok,
+                rows = res.rows.map { com.geekulator.app.domain.model.FunctionTableRow(it.x, it.y) },
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.FunctionTableResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
     override fun decomposeMatrixLu(
         rows: Int,
         cols: Int,

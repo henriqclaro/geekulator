@@ -10,6 +10,7 @@ import com.geekulator.app.domain.model.EvalOutcome
 import com.geekulator.app.domain.model.FormulaEvalResult
 import com.geekulator.app.domain.model.FormulaSummary
 import com.geekulator.app.domain.model.FormulaVarInput
+import com.geekulator.app.domain.model.FunctionTableResult
 import com.geekulator.app.domain.model.IsolatedFormula
 import com.geekulator.app.domain.model.MatrixLuDecomposition
 import com.geekulator.app.domain.model.MatrixQrDecomposition
@@ -96,6 +97,15 @@ interface CalcEngineGateway {
         params: Map<String, Double>,
         cancelToken: CancelToken,
     ): PlotIntegralResult = PlotIntegralResult(ok = false)
+
+    fun evaluateFunctionTable(
+        expression: String,
+        xStart: Double,
+        xStep: Double,
+        count: Int,
+        params: Map<String, Double>,
+        cancelToken: CancelToken,
+    ): FunctionTableResult = FunctionTableResult(ok = false)
 
     fun decomposeMatrixLu(
         rows: Int,

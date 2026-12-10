@@ -1145,6 +1145,53 @@ pub(crate) fn integrate_plot_curve(
     )
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FunctionTableRow {
+    pub x: f64,
+    pub y: Option<f64>,
+}
+
+/// Evaluates `count` evenly spaced `(x, f(x))` table rows starting at `x_start` with step `x_step`,
+/// respecting `EvalLimits` and cooperative `CancellationToken`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn evaluate_function_table(
+    raw_expr: &str,
+    x_start: f64,
+    x_step: f64,
+    count: usize,
+    angle_mode: AngleMode,
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    last_value: Option<&NumericValue>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<Vec<FunctionTableRow>, CalcError> {
+    if !x_start.is_finite() || !x_step.is_finite() || x_step.abs() < 1e-12 {
+        return Err(CalcError::DomainError);
+    }
+    let clamped_count = count.clamp(1, 201);
+    let compiled = compile_curve(raw_expr, limits, cancel)?;
+    let eval_ctx = EvalContext {
+        angle_mode,
+        percentage_mode: crate::value::PercentageMode::Literal,
+        variables,
+        functions: user_functions,
+        extensions: None,
+        last_value,
+        limits,
+        cancel,
+    };
+    let mut rows = Vec::with_capacity(clamped_count);
+    for i in 0..clamped_count {
+        cancel.check()?;
+        let x_raw = x_start + (i as f64) * x_step;
+        let x = if x_raw.abs() < 1e-12 { 0.0 } else { x_raw };
+        let y = eval_curve_at(&compiled, x, &eval_ctx, limits, cancel)?;
+        rows.push(FunctionTableRow { x, y });
+    }
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod plot_feature_tests {
     use super::*;
@@ -1249,5 +1296,30 @@ mod plot_feature_tests {
         )
         .expect("integration should succeed");
         assert!((area - 9.0).abs() < 1e-6, "expected 9.0, got {area}");
+    }
+
+    #[test]
+    fn evaluate_function_table_returns_values_and_handles_singularities() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let rows = evaluate_function_table(
+            "1/x",
+            -1.0,
+            1.0,
+            3,
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("table should succeed");
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].y, Some(-1.0));
+        assert_eq!(rows[1].y, None);
+        assert_eq!(rows[2].y, Some(1.0));
     }
 }

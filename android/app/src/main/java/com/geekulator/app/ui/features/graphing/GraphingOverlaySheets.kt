@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -986,5 +987,296 @@ private fun formatBoundForInput(v: Double): String {
         rounded.roundToInt().toString()
     } else {
         String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FunctionTableBottomSheet(
+    fnLabel: String,
+    expression: String,
+    accentColor: Color,
+    initialStart: Double,
+    onEvaluateTable: (String, Double, Double, Int, (com.geekulator.app.domain.model.FunctionTableResult) -> Unit) -> Unit,
+    onSendValueToInput: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetScope = rememberCoroutineScope()
+    val dismissAnimated: () -> Unit = {
+        sheetScope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+
+    val stepPresets = remember {
+        listOf(
+            "0.1" to 0.1,
+            "0.25" to 0.25,
+            "0.5" to 0.5,
+            "1" to 1.0,
+            "2" to 2.0,
+            "π/4" to (kotlin.math.PI / 4.0),
+        )
+    }
+    var selectedStep by remember { mutableStateOf(1.0) }
+    var xStart by remember(initialStart) {
+        mutableStateOf((kotlin.math.floor(initialStart)).coerceIn(-1000.0, 1000.0))
+    }
+    val rowCount = 21
+    var tableRows by remember { mutableStateOf<List<com.geekulator.app.domain.model.FunctionTableRow>>(emptyList()) }
+
+    androidx.compose.runtime.LaunchedEffect(expression, xStart, selectedStep) {
+        onEvaluateTable(expression, xStart, selectedStep, rowCount) { res ->
+            tableRows = if (res.ok) res.rows else emptyList()
+        }
+    }
+
+    fun formatCell(v: Double): String {
+        val cleaned = if (abs(v) < 1e-11) 0.0 else v
+        val raw = if (abs(cleaned - kotlin.math.round(cleaned)) < 1e-7 && abs(cleaned) < 1e12) {
+            kotlin.math.round(cleaned).toLong().toString()
+        } else {
+            String.format(Locale.US, "%.5f", cleaned).trimEnd('0').trimEnd('.')
+        }
+        return com.geekulator.app.ui.features.calculator.DisplayNumberFormatter.formatForDisplay(
+            raw,
+            prefs.numberFormatStyle,
+        )
+    }
+
+    fun rawForInput(v: Double): String {
+        val cleaned = if (abs(v) < 1e-11) 0.0 else v
+        return if (abs(cleaned - kotlin.math.round(cleaned)) < 1e-7 && abs(cleaned) < 1e12) {
+            kotlin.math.round(cleaned).toLong().toString()
+        } else {
+            String.format(Locale.US, "%.6f", cleaned).trimEnd('0').trimEnd('.')
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.graph_table_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onSurface,
+                    )
+                    Text(
+                        text = "$fnLabel = $expression",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accentColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        shape = PillShape,
+                        color = colors.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                xStart -= selectedStep * 10.0
+                            },
+                    ) {
+                        Text(
+                            text = "−",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                    Surface(
+                        shape = PillShape,
+                        color = colors.surfaceContainerHigh,
+                        modifier = Modifier
+                            .clip(PillShape)
+                            .clickable {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                xStart += selectedStep * 10.0
+                            },
+                    ) {
+                        Text(
+                            text = "+",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            // Configurable Step Δx selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.graph_table_step_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    stepPresets.forEach { (label, stepVal) ->
+                        val isSelected = abs(selectedStep - stepVal) < 1e-6
+                        Surface(
+                            shape = PillShape,
+                            color = if (isSelected) colors.primaryContainer else colors.surfaceContainerHigh,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(PillShape)
+                                .clickable {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    selectedStep = stepVal
+                                },
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Table header + scrollable rows
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = colors.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(290.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.surfaceContainerHigh)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "x",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = fnLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = accentColor,
+                            modifier = Modifier.weight(1.3f),
+                        )
+                        Text(
+                            text = "→",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(tableRows.size) { idx ->
+                            val row = tableRows[idx]
+                            val yVal = row.y
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        if (idx % 2 == 0) Color.Transparent else colors.surfaceContainerLow.copy(alpha = 0.45f),
+                                    )
+                                    .clickable(enabled = yVal != null) {
+                                        if (yVal != null) {
+                                            if (prefs.hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                            val sendText = rawForInput(yVal)
+                                            sheetScope.launch {
+                                                sheetState.hide()
+                                                onDismiss()
+                                                onSendValueToInput(sendText)
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = formatCell(row.x),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = yVal?.let(::formatCell) ?: "—",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = if (yVal != null) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.weight(1.3f),
+                                )
+                                if (yVal != null) {
+                                    Text(
+                                        text = "↗",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(R.string.graph_table_tap_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+
+            FilledTonalButton(
+                onClick = dismissAnimated,
+                shape = PillShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(text = stringResource(R.string.graph_done_editing))
+            }
+        }
     }
 }
