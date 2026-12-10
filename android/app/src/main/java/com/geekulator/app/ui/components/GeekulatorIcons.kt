@@ -1015,6 +1015,58 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val Gear: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Gear",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Center ring
+                moveTo(12f, 8.8f)
+                curveTo(13.77f, 8.8f, 15.2f, 10.23f, 15.2f, 12f)
+                curveTo(15.2f, 13.77f, 13.77f, 15.2f, 12f, 15.2f)
+                curveTo(10.23f, 15.2f, 8.8f, 13.77f, 8.8f, 12f)
+                curveTo(8.8f, 10.23f, 10.23f, 8.8f, 12f, 8.8f)
+                // Outer gear outline (8 smooth teeth)
+                moveTo(19.4f, 15f)
+                lineTo(20.9f, 16.2f)
+                lineTo(19.2f, 19.2f)
+                lineTo(17.3f, 18.6f)
+                curveTo(16.6f, 19.1f, 15.8f, 19.6f, 14.9f, 19.9f)
+                lineTo(14.5f, 21.8f)
+                lineTo(11f, 21.8f)
+                lineTo(10.6f, 19.9f)
+                curveTo(9.7f, 19.6f, 8.9f, 19.1f, 8.2f, 18.6f)
+                lineTo(6.3f, 19.2f)
+                lineTo(4.6f, 16.2f)
+                lineTo(6.1f, 15f)
+                curveTo(5.9f, 14.1f, 5.9f, 13.2f, 6.1f, 12.3f)
+                lineTo(4.6f, 11.1f)
+                lineTo(6.3f, 8.1f)
+                lineTo(8.2f, 8.7f)
+                curveTo(8.9f, 8.2f, 9.7f, 7.7f, 10.6f, 7.4f)
+                lineTo(11f, 5.5f)
+                lineTo(14.5f, 5.5f)
+                lineTo(14.9f, 7.4f)
+                curveTo(15.8f, 7.7f, 16.6f, 8.2f, 17.3f, 8.7f)
+                lineTo(19.2f, 8.1f)
+                lineTo(20.9f, 11.1f)
+                lineTo(19.4f, 12.3f)
+                curveTo(19.6f, 13.2f, 19.6f, 14.1f, 19.4f, 15f)
+                close()
+            }
+        }.build()
+    }
 }
 
 /**

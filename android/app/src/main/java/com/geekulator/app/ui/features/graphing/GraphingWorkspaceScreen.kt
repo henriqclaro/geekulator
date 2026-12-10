@@ -1113,8 +1113,8 @@ fun GraphingWorkspaceScreen(
                                     val zeroY = toScreenY(0.0)
                                     val tickOffsetPx = 4.dp.toPx()
                                     val labelPadX = 14.dp.toPx()
-                                    val topPillAvoidX = 216.dp.toPx()
-                                    val topPillAvoidY = 38.dp.toPx()
+                                    val topPillAvoidX = 244.dp.toPx()
+                                    val topPillAvoidY = 44.dp.toPx()
                                     val xLabelY = (zeroY + tickPaint.textSize + tickOffsetPx)
                                         .coerceIn(topPillAvoidY + tickPaint.textSize, h - 8.dp.toPx())
                                     val yLabelAnchorX = (zeroX + tickOffsetPx)
@@ -1700,13 +1700,20 @@ fun GraphingWorkspaceScreen(
                             state.viewport.yMax,
                         )
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            Icon(
+                                imageVector = GeekulatorIcons.Gear,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
                             Text(
                                 text = rangeText,
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 11.5.sp,
                                     fontFeatureSettings = "tnum",
                                 ),
                                 color = colors.onSurfaceVariant,
@@ -1715,6 +1722,7 @@ fun GraphingWorkspaceScreen(
                                 Text(
                                     text = if (gridMode == GraphGridMode.POLAR) "θ" else "π",
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                     ),
                                     color = colors.primary,
@@ -2905,7 +2913,7 @@ fun GraphingWorkspaceScreen(
                                                             color = colors.onSurface,
                                                             modifier = Modifier.width(74.dp),
                                                         )
-                                                        androidx.compose.material3.Slider(
+                                                        com.geekulator.app.ui.components.ExpressiveHapticSlider(
                                                             value = value.toFloat(),
                                                             onValueChange = { v ->
                                                                 if (isPlaying) playingParam = null
@@ -2915,6 +2923,8 @@ fun GraphingWorkspaceScreen(
                                                                 onPlotParameterChanged(paramName, value, false)
                                                             },
                                                             valueRange = -10f..10f,
+                                                            hapticsEnabled = prefs.hapticsEnabled && !isPlaying,
+                                                            hapticStyle = prefs.hapticStyle,
                                                             modifier = Modifier.weight(1f),
                                                         )
                                                     }

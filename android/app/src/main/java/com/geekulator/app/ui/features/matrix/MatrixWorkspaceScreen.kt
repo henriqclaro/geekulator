@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -101,7 +102,7 @@ fun formatMatrixLiteral(
 ): String {
     val rowStrings = (0 until rows).map { r ->
         val colsText = (0 until cols).joinToString(", ") { c ->
-            cellProvider(r, c).trim().ifEmpty { "0" }
+            cellProvider(r, c).trim().replace(',', '.').ifEmpty { "0" }
         }
         "[$colsText]"
     }
@@ -177,34 +178,29 @@ fun MatrixWorkspaceScreen(
 
     fun currentLiteral(): String = formatMatrixLiteral(rows, cols, ::getCell)
 
+    var showResultCard by remember { mutableStateOf(false) }
+
     fun fillActiveIdentity() {
-        if (prefs.hapticsEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
         for (r in 0 until rows) {
             for (c in 0 until cols) {
                 setCell(r, c, if (r == c) "1" else "0")
             }
         }
+        showResultCard = false
         onExecuteExpression("$activeSlot = ${currentLiteral()}")
     }
 
     fun fillActiveZero() {
-        if (prefs.hapticsEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
         for (r in 0 until rows) {
             for (c in 0 until cols) {
                 setCell(r, c, "0")
             }
         }
+        showResultCard = false
         onExecuteExpression("$activeSlot = ${currentLiteral()}")
     }
 
     fun swapSlotsAB() {
-        if (prefs.hapticsEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
         val dimA = slotDims["A"] ?: (2 to 2)
         val dimB = slotDims["B"] ?: (2 to 2)
         val snapshotA = mutableMapOf<Pair<Int, Int>, String>()
@@ -225,14 +221,12 @@ fun MatrixWorkspaceScreen(
                 if (fromA != null) cellValues["B:$r:$c"] = fromA else cellValues.remove("B:$r:$c")
             }
         }
+        showResultCard = false
         onExecuteExpression("A = ${literalForSlot("A")}")
         onExecuteExpression("B = ${literalForSlot("B")}")
     }
 
     fun loadMatrixIntoActiveSlot(matrix: CalcValue.Matrix) {
-        if (prefs.hapticsEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
         val targetR = matrix.rows.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM)
         val targetC = matrix.cols.coerceIn(MIN_MATRIX_DIM, MAX_MATRIX_DIM)
         slotDims[activeSlot] = targetR to targetC
@@ -242,16 +236,22 @@ fun MatrixWorkspaceScreen(
                 cellValues["$activeSlot:$r:$c"] = cell
             }
         }
+        showResultCard = false
         onExecuteExpression("$activeSlot = ${literalForSlot(activeSlot)}")
     }
 
     fun saveAndRun(exprBuilder: (String) -> String) {
-        if (prefs.hapticsEnabled) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
         val literal = currentLiteral()
+        showResultCard = true
         onExecuteExpression("$activeSlot = $literal")
         onExecuteExpression(exprBuilder(activeSlot))
+    }
+
+    fun syncABAndRun(expr: String) {
+        showResultCard = true
+        onExecuteExpression("A = ${literalForSlot("A")}")
+        onExecuteExpression("B = ${literalForSlot("B")}")
+        onExecuteExpression(expr)
     }
 
     val titleText = stringResource(R.string.matrix_workspace_title)
@@ -476,19 +476,28 @@ fun MatrixWorkspaceScreen(
                     val saveInteraction = remember { MutableInteractionSource() }
                     val savePressed by saveInteraction.collectIsPressedAsState()
                     val saveBounce = prefs.motionBounceMode
+                    var saveTapPulse by remember { mutableStateOf(false) }
+                    LaunchedEffect(saveTapPulse) {
+                        if (saveTapPulse) {
+                            kotlinx.coroutines.delay(95L)
+                            saveTapPulse = false
+                        }
+                    }
                     FilledTonalButton(
                         interactionSource = saveInteraction,
                         onClick = {
+                            saveTapPulse = true
                             if (prefs.hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
+                            showResultCard = false
                             onExecuteExpression("$activeSlot = ${currentLiteral()}")
                         },
                         shape = PillShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .expressivePressScale(
-                                isPressed = savePressed,
+                                isPressed = savePressed || saveTapPulse,
                                 pressedScale = saveBounce.pressedScale,
                                 dampingRatio = saveBounce.dampingRatio,
                                 stiffness = saveBounce.stiffness,
@@ -567,6 +576,7 @@ fun MatrixWorkspaceScreen(
                 MatrixActionPill(
                     label = stringResource(R.string.matrix_op_lu),
                     onClick = {
+                        showResultCard = false
                         onDecomposeLu(rows, cols, currentNumericData()) { res ->
                             decompDisplay = MatrixDecompDisplay.Lu(res)
                         }
@@ -576,6 +586,7 @@ fun MatrixWorkspaceScreen(
                 MatrixActionPill(
                     label = stringResource(R.string.matrix_op_qr),
                     onClick = {
+                        showResultCard = false
                         onDecomposeQr(rows, cols, currentNumericData()) { res ->
                             decompDisplay = MatrixDecompDisplay.Qr(res)
                         }
@@ -585,6 +596,7 @@ fun MatrixWorkspaceScreen(
                 MatrixActionPill(
                     label = stringResource(R.string.matrix_op_svd),
                     onClick = {
+                        showResultCard = false
                         onDecomposeSvd(rows, cols, currentNumericData()) { res ->
                             decompDisplay = MatrixDecompDisplay.Svd(res)
                         }
@@ -601,7 +613,7 @@ fun MatrixWorkspaceScreen(
                     emphasized = true,
                     onClick = {
                         decompDisplay = null
-                        saveAndRun { "A * B" }
+                        syncABAndRun("A * B")
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -610,7 +622,7 @@ fun MatrixWorkspaceScreen(
                     emphasized = true,
                     onClick = {
                         decompDisplay = null
-                        saveAndRun { "linsolve(A; B)" }
+                        syncABAndRun("linsolve(A; B)")
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -625,19 +637,31 @@ fun MatrixWorkspaceScreen(
                     MatrixDecompositionCard(
                         display = display,
                         numberFormatStyle = prefs.numberFormatStyle,
+                        onDismiss = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            decompDisplay = null
+                        },
                     )
                 }
             }
         }
 
-        // Matrix / Scalar Result Card
+        // Matrix / Scalar Result Card (dismisses smoothly after "Send to A/B/C" or decomposition ops)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = showResultCard && (error != null || resultValue != null || resultDisplay != null),
+            enter = fadeIn(tween(180)) + androidx.compose.animation.expandVertically(clip = true),
+            exit = fadeOut(tween(140)) + androidx.compose.animation.shrinkVertically(clip = true),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
         AnimatedContent(
             targetState = Triple(resultValue, resultDisplay, error),
             transitionSpec = { expressiveContentTransform() },
             label = "matrix_result_anim",
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) { (resVal, resText, resErr) ->
             if (resErr != null || resVal != null || resText != null) {
                 Surface(
@@ -758,6 +782,7 @@ fun MatrixWorkspaceScreen(
                     }
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
@@ -913,6 +938,8 @@ private fun MatrixActionPill(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
+    val prefs = LocalUserThemePreferences.current
+    val haptic = LocalHapticFeedback.current
     val bg = if (emphasized) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -923,15 +950,22 @@ private fun MatrixActionPill(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val bounce = prefs.motionBounceMode
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    var tapPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(tapPulse) {
+        if (tapPulse) {
+            kotlinx.coroutines.delay(95L)
+            tapPulse = false
+        }
+    }
     Box(
         modifier = modifier
             .expressivePressScale(
-                isPressed = isPressed,
-                pressedScale = bounce.pressedScale,
-                dampingRatio = bounce.dampingRatio,
+                isPressed = isPressed || tapPulse,
+                pressedScale = (bounce.pressedScale - 0.02f).coerceAtLeast(0.86f),
+                dampingRatio = (bounce.dampingRatio - 0.06f).coerceAtLeast(0.45f),
                 stiffness = bounce.stiffness,
             )
             .clip(PillShape)
@@ -939,7 +973,13 @@ private fun MatrixActionPill(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    tapPulse = true
+                    if (prefs.hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onClick()
+                },
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
@@ -958,6 +998,7 @@ private fun MatrixActionPill(
 private fun MatrixDecompositionCard(
     display: MatrixDecompDisplay,
     numberFormatStyle: com.geekulator.app.domain.model.NumberFormatStyle,
+    onDismiss: () -> Unit = {},
 ) {
     fun fmt(v: Double): String {
         val cleaned = if (kotlin.math.abs(v) < 1e-10) 0.0 else v
@@ -991,11 +1032,26 @@ private fun MatrixDecompositionCard(
                             color = MaterialTheme.colorScheme.error,
                         )
                     } else {
-                        Text(
-                            text = "P · A = L · U",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "P · A = L · U",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                         display.result.p?.let { MatrixGridPreview("P", it, ::fmt) }
                         display.result.l?.let { MatrixGridPreview("L", it, ::fmt) }
                         display.result.u?.let { MatrixGridPreview("U", it, ::fmt) }
@@ -1009,11 +1065,26 @@ private fun MatrixDecompositionCard(
                             color = MaterialTheme.colorScheme.error,
                         )
                     } else {
-                        Text(
-                            text = "A = Q · R",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "A = Q · R",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                         display.result.q?.let { MatrixGridPreview("Q", it, ::fmt) }
                         display.result.r?.let { MatrixGridPreview("R", it, ::fmt) }
                     }
@@ -1026,11 +1097,26 @@ private fun MatrixDecompositionCard(
                             color = MaterialTheme.colorScheme.error,
                         )
                     } else {
-                        Text(
-                            text = stringResource(R.string.matrix_op_svd),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.matrix_op_svd),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "×",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                         val svText = display.result.singularValues.joinToString(", ") { fmt(it) }
                         MatrixMetricRow(stringResource(R.string.matrix_svd_singular_values), svText)
                         MatrixMetricRow(stringResource(R.string.matrix_svd_frobenius), fmt(display.result.frobeniusNorm))

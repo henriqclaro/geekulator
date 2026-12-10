@@ -268,6 +268,7 @@ fun Modifier.expressiveContainer(
 
 - **Zero Final-Frame Layout Jumps on `AnimatedVisibility`:** Never apply spacing for a collapsible child via the parent container's `Arrangement.spacedBy(...)`. Place the `Spacer` or `padding` **inside** the `AnimatedVisibility` content block so spacing collapses smoothly to `0.dp` alongside the child instead of snapping abruptly on the final frame.
 - **Rounded Container Clipping on Scrollable Containers:** Apply `Modifier.clip(RoundedCornerShape(20.dp..24.dp))` (matching the outer corner radius of inner `ExpressiveShapeDefaults` cards) to scrollable lists and workspace containers above the floating bottom dock so scrolled cards are framed cleanly by rounded corners instead of harsh straight edges or fade gradients.
+- **Mandatory Shared `ExpressiveHapticSlider` Reuse:** Always use the shared `ExpressiveHapticSlider` (`ui/components/ExpressiveHapticSlider.kt`) for all continuous sliders across the application (settings, parameter sliders, customizers) instead of raw `Slider(...)`, ensuring consistent spring-animated pill thumbs and range-normalized tactile haptics. Never fire haptics on programmatic/auto-play slider animations (`hapticsEnabled = prefs.hapticsEnabled && !isPlaying`).
 
 ### Reusable Snippet 6: Tactile `ExpressiveToggle` (`Aperture`)
 
