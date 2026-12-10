@@ -40,8 +40,9 @@ pub use math_visual::{format_expression_latex, MathVisualNode, MathVisualTree};
 pub use number_theory::{format_engineering_str, format_scientific_str, prime_factorize_str};
 pub use parser::ParseMode;
 pub use plot::{
-    FeaturePointKind, FunctionTableRow, PlotBatch, PlotFeaturePoint, PlotInequalityKind, PlotPoint,
-    PlotPolyline, PlottedCurve, Viewport2D,
+    FeaturePointKind, FunctionTableResult, FunctionTableRow, PlotBatch, PlotCurveKind,
+    PlotDomainOverride, PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline,
+    PlottedCurve, Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
 pub use units::{
@@ -193,11 +194,31 @@ impl CalcSession {
         params: &BTreeMap<String, f64>,
         cancel: &CancellationToken,
     ) -> Result<PlotBatch, CalcError> {
+        self.sample_plots_with_params_and_domains(
+            functions,
+            viewport,
+            include_features,
+            params,
+            &[],
+            cancel,
+        )
+    }
+
+    pub fn sample_plots_with_params_and_domains(
+        &self,
+        functions: &[String],
+        viewport: Viewport2D,
+        include_features: bool,
+        params: &BTreeMap<String, f64>,
+        domains: &[PlotDomainOverride],
+        cancel: &CancellationToken,
+    ) -> Result<PlotBatch, CalcError> {
         if params.is_empty() {
-            return plot::sample_plots_with_options(
+            return plot::sample_plots_with_domains(
                 functions,
                 viewport,
                 include_features,
+                domains,
                 self.angle_mode,
                 &self.variables,
                 &self.functions,
@@ -214,10 +235,11 @@ impl CalcSession {
                 }
             }
         }
-        plot::sample_plots_with_options(
+        plot::sample_plots_with_domains(
             functions,
             viewport,
             include_features,
+            domains,
             self.angle_mode,
             &merged,
             &self.functions,
@@ -268,7 +290,7 @@ impl CalcSession {
         count: usize,
         params: &BTreeMap<String, f64>,
         cancel: &CancellationToken,
-    ) -> Result<Vec<FunctionTableRow>, CalcError> {
+    ) -> Result<FunctionTableResult, CalcError> {
         let mut merged = self.variables.clone();
         for (name, &val) in params {
             if val.is_finite() {

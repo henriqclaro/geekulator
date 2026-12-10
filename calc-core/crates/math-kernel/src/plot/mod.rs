@@ -80,9 +80,24 @@ impl PlotInequalityKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlotCurveKind {
+    Cartesian,
+    Polar,
+    Parametric,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlotDomainOverride {
+    pub curve_index: usize,
+    pub t_min: f64,
+    pub t_max: f64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlottedCurve {
     pub expression: String,
+    pub kind: PlotCurveKind,
     pub inequality: PlotInequalityKind,
     pub vertical_x: Option<f64>,
     pub segments: Vec<PlotPolyline>,
@@ -98,10 +113,138 @@ pub struct PlotBatch {
     pub intersections: Vec<PlotFeaturePoint>,
 }
 
-struct CompiledCurve {
-    src: String,
-    expr: Expr,
-    inequality: PlotInequalityKind,
+enum CompiledCurve {
+    Cartesian {
+        src: String,
+        expr: Expr,
+        inequality: PlotInequalityKind,
+    },
+    Polar {
+        src: String,
+        expr: Expr,
+        var_name: &'static str,
+    },
+    Parametric {
+        x_src: String,
+        x_expr: Expr,
+        y_src: String,
+        y_expr: Expr,
+    },
+}
+
+impl CompiledCurve {
+    fn kind(&self) -> PlotCurveKind {
+        match self {
+            Self::Cartesian { .. } => PlotCurveKind::Cartesian,
+            Self::Polar { .. } => PlotCurveKind::Polar,
+            Self::Parametric { .. } => PlotCurveKind::Parametric,
+        }
+    }
+}
+
+fn expr_contains_ident(expr: &Expr, src: &str, target: &str) -> bool {
+    match expr {
+        Expr::Ident {
+            byte_start,
+            byte_len,
+        } => &src[*byte_start..(*byte_start + *byte_len)] == target,
+        Expr::Number { .. } => false,
+        Expr::Unary { rhs, .. } => expr_contains_ident(rhs, src, target),
+        Expr::Postfix { lhs, .. } => expr_contains_ident(lhs, src, target),
+        Expr::Binary { lhs, rhs, .. } | Expr::Logical { lhs, rhs, .. } => {
+            expr_contains_ident(lhs, src, target) || expr_contains_ident(rhs, src, target)
+        }
+        Expr::ChainedComparison { operands, .. } | Expr::List(operands) => operands
+            .iter()
+            .any(|op| expr_contains_ident(op, src, target)),
+        Expr::Convert { lhs, .. } => expr_contains_ident(lhs, src, target),
+        Expr::Call { args, .. } => args.iter().any(|arg| expr_contains_ident(arg, src, target)),
+        Expr::InlineCalculus(_) => false,
+    }
+}
+
+/// If `raw` is enclosed in a single outer pair of parentheses `(...)` containing a single top-level `;`,
+/// returns `Some((x_part, y_part))`.
+fn split_parametric_pair(raw: &str) -> Option<(&str, &str)> {
+    let trimmed = raw.trim();
+    if !trimmed.starts_with('(') || !trimmed.ends_with(')') {
+        return None;
+    }
+    let bytes = trimmed.as_bytes();
+    let mut depth = 0i32;
+    for (idx, &b) in bytes.iter().enumerate() {
+        match b {
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 && idx + 1 < bytes.len() {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 {
+        return None;
+    }
+    let inner = &trimmed[1..trimmed.len() - 1];
+    let mut paren_depth = 0i32;
+    let mut bracket_depth = 0i32;
+    let mut semi_pos: Option<usize> = None;
+    for (idx, ch) in inner.char_indices() {
+        match ch {
+            '(' => paren_depth += 1,
+            ')' => paren_depth -= 1,
+            '[' => bracket_depth += 1,
+            ']' => bracket_depth -= 1,
+            ';' if paren_depth == 0 && bracket_depth == 0 => {
+                if semi_pos.is_some() {
+                    return None;
+                }
+                semi_pos = Some(idx);
+            }
+            _ => {}
+        }
+    }
+    let pos = semi_pos?;
+    let x_part = inner[..pos].trim();
+    let y_part = inner[pos + 1..].trim();
+    if x_part.is_empty() || y_part.is_empty() {
+        return None;
+    }
+    Some((x_part, y_part))
+}
+
+fn strip_polar_prefix(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    // Do not strip if it's a comparison/inequality
+    for op in ["<=", ">=", "≤", "≥", "<", ">", "==", "!="] {
+        if trimmed.contains(op) {
+            return None;
+        }
+    }
+    let (lhs, rhs) = trimmed.split_once('=')?;
+    let lhs_t = lhs.trim();
+    if lhs_t == "r" || lhs_t == "r(θ)" || lhs_t == "r(theta)" {
+        Some(rhs.trim())
+    } else {
+        None
+    }
+}
+
+fn parse_single_expr(
+    src: &str,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<Expr, CalcError> {
+    let mut steps = 0usize;
+    let tokens = lexer::tokenize(src, limits, cancel, &mut steps)?;
+    let stmt = parser::parse_stmt(src, &tokens, ParseMode::Strict, limits, cancel, &mut steps)?;
+    Ok(match stmt {
+        Stmt::Expr(e) => e,
+        Stmt::AssignVar { value, .. } => value,
+        Stmt::DefineFunc { body, .. } => body,
+    })
 }
 
 /// Strip optional `y = ...`, `f(x) = ...`, `y < ...`, or `x < ...` / `c < x` inequality prefixes.
@@ -179,24 +322,96 @@ fn compile_curve(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<CompiledCurve, CalcError> {
-    let (inequality, normalized) = parse_plot_expression(raw);
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CalcError::EmptyInput);
+    }
+
+    // 1. Check Parametric: `(x(t); y(t))` where at least one coordinate references `t`
+    if let Some((x_part, y_part)) = split_parametric_pair(trimmed) {
+        let x_expr = parse_single_expr(x_part, limits, cancel)?;
+        let y_expr = parse_single_expr(y_part, limits, cancel)?;
+        if expr_contains_ident(&x_expr, x_part, "t") || expr_contains_ident(&y_expr, y_part, "t") {
+            return Ok(CompiledCurve::Parametric {
+                x_src: x_part.to_string(),
+                x_expr,
+                y_src: y_part.to_string(),
+                y_expr,
+            });
+        }
+    }
+
+    // 2. Check explicit Polar prefix: `r = ...`, `r(θ) = ...`, `r(theta) = ...`
+    if let Some(polar_rhs) = strip_polar_prefix(trimmed) {
+        if polar_rhs.is_empty() {
+            return Err(CalcError::EmptyInput);
+        }
+        let expr = parse_single_expr(polar_rhs, limits, cancel)?;
+        let var_name = if expr_contains_ident(&expr, polar_rhs, "theta")
+            && !expr_contains_ident(&expr, polar_rhs, "θ")
+        {
+            "theta"
+        } else {
+            "θ"
+        };
+        return Ok(CompiledCurve::Polar {
+            src: polar_rhs.to_string(),
+            expr,
+            var_name,
+        });
+    }
+
+    // 3. Standard Cartesian (or implicit Polar if expression uses `θ` / `theta` without inequality)
+    let (inequality, normalized) = parse_plot_expression(trimmed);
     let src = normalized.to_string();
     if src.is_empty() {
         return Err(CalcError::EmptyInput);
     }
-    let mut steps = 0usize;
-    let tokens = lexer::tokenize(&src, limits, cancel, &mut steps)?;
-    let stmt = parser::parse_stmt(&src, &tokens, ParseMode::Strict, limits, cancel, &mut steps)?;
-    let expr = match stmt {
-        Stmt::Expr(e) => e,
-        Stmt::AssignVar { value, .. } => value,
-        Stmt::DefineFunc { body, .. } => body,
-    };
-    Ok(CompiledCurve {
+    let expr = parse_single_expr(&src, limits, cancel)?;
+    if inequality == PlotInequalityKind::None {
+        let has_theta_sym = expr_contains_ident(&expr, &src, "θ");
+        let has_theta_word = expr_contains_ident(&expr, &src, "theta");
+        if has_theta_sym || has_theta_word {
+            let var_name = if has_theta_word && !has_theta_sym {
+                "theta"
+            } else {
+                "θ"
+            };
+            return Ok(CompiledCurve::Polar {
+                src,
+                expr,
+                var_name,
+            });
+        }
+    }
+
+    Ok(CompiledCurve::Cartesian {
         src,
         expr,
         inequality,
     })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_expr_var_at(
+    expr: &Expr,
+    src: &str,
+    var_name: &str,
+    val: f64,
+    ctx: &EvalContext<'_>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<Option<f64>, CalcError> {
+    cancel.check()?;
+    let mut steps = 0usize;
+    match eval_ast_f64(
+        expr, src, ctx, var_name, val, None, limits, cancel, &mut steps,
+    ) {
+        Ok(y) if y.is_finite() => Ok(Some(y)),
+        Ok(_) => Ok(None),
+        Err(CalcError::Cancelled) => Err(CalcError::Cancelled),
+        Err(_) => Ok(None),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -207,23 +422,16 @@ fn eval_curve_at(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<Option<f64>, CalcError> {
-    cancel.check()?;
-    let mut steps = 0usize;
-    match eval_ast_f64(
-        &compiled.expr,
-        &compiled.src,
-        ctx,
-        "x",
-        x,
-        None,
-        limits,
-        cancel,
-        &mut steps,
-    ) {
-        Ok(y) if y.is_finite() => Ok(Some(y)),
-        Ok(_) => Ok(None),
-        Err(CalcError::Cancelled) => Err(CalcError::Cancelled),
-        Err(_) => Ok(None),
+    match compiled {
+        CompiledCurve::Cartesian { src, expr, .. } => {
+            eval_expr_var_at(expr, src, "x", x, ctx, limits, cancel)
+        }
+        CompiledCurve::Polar {
+            src,
+            expr,
+            var_name,
+        } => eval_expr_var_at(expr, src, var_name, x, ctx, limits, cancel),
+        CompiledCurve::Parametric { .. } => Ok(None),
     }
 }
 
@@ -267,6 +475,35 @@ pub(crate) fn sample_plots_with_options(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<PlotBatch, CalcError> {
+    sample_plots_with_domains(
+        functions,
+        viewport,
+        include_features,
+        &[],
+        angle_mode,
+        variables,
+        user_functions,
+        last_value,
+        limits,
+        cancel,
+    )
+}
+
+/// Batch-sample multiple 2D functions (Cartesian, Polar, or Parametric) across `viewport`
+/// with optional per-curve domain overrides `[t_min, t_max]` for polar/parametric curves.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sample_plots_with_domains(
+    functions: &[String],
+    viewport: Viewport2D,
+    include_features: bool,
+    domains: &[PlotDomainOverride],
+    angle_mode: AngleMode,
+    variables: &BTreeMap<String, NumericValue>,
+    user_functions: &BTreeMap<String, UserFunction>,
+    last_value: Option<&NumericValue>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<PlotBatch, CalcError> {
     cancel.check()?;
 
     if !viewport.x_min.is_finite()
@@ -299,12 +536,17 @@ pub(crate) fn sample_plots_with_options(
 
     for (curve_idx, raw_expr) in functions.iter().enumerate() {
         cancel.check()?;
+        let domain_override = domains
+            .iter()
+            .find(|d| d.curve_index == curve_idx)
+            .map(|d| (d.t_min, d.t_max));
         match compile_curve(raw_expr, limits, cancel) {
             Err(CalcError::Cancelled) => return Err(CalcError::Cancelled),
             Err(err) => {
                 compiled_curves.push(None);
                 plotted_curves.push(PlottedCurve {
                     expression: raw_expr.clone(),
+                    kind: PlotCurveKind::Cartesian,
                     inequality: parse_plot_expression(raw_expr).0,
                     vertical_x: None,
                     segments: Vec::new(),
@@ -314,15 +556,17 @@ pub(crate) fn sample_plots_with_options(
                     error: Some(err),
                 });
             }
-            Ok(compiled) => {
-                if compiled.inequality.is_vertical() {
+            Ok(compiled) => match &compiled {
+                CompiledCurve::Cartesian { inequality, .. } if inequality.is_vertical() => {
+                    let ineq = *inequality;
                     let x0 = eval_curve_at(&compiled, 0.0, &eval_ctx, limits, cancel)?;
                     compiled_curves.push(None);
                     match x0 {
                         Some(bound) if bound.is_finite() => {
                             plotted_curves.push(PlottedCurve {
                                 expression: raw_expr.clone(),
-                                inequality: compiled.inequality,
+                                kind: PlotCurveKind::Cartesian,
+                                inequality: ineq,
                                 vertical_x: Some(bound),
                                 segments: Vec::new(),
                                 roots: Vec::new(),
@@ -334,7 +578,8 @@ pub(crate) fn sample_plots_with_options(
                         _ => {
                             plotted_curves.push(PlottedCurve {
                                 expression: raw_expr.clone(),
-                                inequality: compiled.inequality,
+                                kind: PlotCurveKind::Cartesian,
+                                inequality: ineq,
                                 vertical_x: None,
                                 segments: Vec::new(),
                                 roots: Vec::new(),
@@ -344,24 +589,75 @@ pub(crate) fn sample_plots_with_options(
                             });
                         }
                     }
-                    continue;
                 }
-                let sampled = sample_single_curve(
-                    raw_expr,
-                    curve_idx,
-                    &compiled,
-                    viewport,
-                    budget,
-                    include_features,
-                    x_span,
-                    y_span,
-                    &eval_ctx,
-                    limits,
-                    cancel,
-                )?;
-                compiled_curves.push(Some(compiled));
-                plotted_curves.push(sampled);
-            }
+                CompiledCurve::Cartesian { .. } => {
+                    let sampled = sample_single_curve(
+                        raw_expr,
+                        curve_idx,
+                        &compiled,
+                        viewport,
+                        budget,
+                        include_features,
+                        x_span,
+                        y_span,
+                        &eval_ctx,
+                        limits,
+                        cancel,
+                    )?;
+                    compiled_curves.push(Some(compiled));
+                    plotted_curves.push(sampled);
+                }
+                CompiledCurve::Polar { .. } => {
+                    let (t_min, t_max) = domain_override.unwrap_or(match angle_mode {
+                        AngleMode::Radians => (0.0, std::f64::consts::TAU),
+                        AngleMode::Degrees => (0.0, 360.0),
+                        AngleMode::Gradians => (0.0, 400.0),
+                    });
+                    let sampled = sample_polar_curve(
+                        raw_expr,
+                        &compiled,
+                        t_min,
+                        t_max,
+                        viewport,
+                        budget,
+                        include_features,
+                        x_span,
+                        y_span,
+                        &eval_ctx,
+                        limits,
+                        cancel,
+                    )?;
+                    compiled_curves.push(None);
+                    plotted_curves.push(sampled);
+                }
+                CompiledCurve::Parametric {
+                    x_src,
+                    x_expr,
+                    y_src,
+                    y_expr,
+                } => {
+                    let (t_min, t_max) = domain_override.unwrap_or((0.0, std::f64::consts::TAU));
+                    let sampled = sample_parametric_curve(
+                        raw_expr,
+                        x_src,
+                        x_expr,
+                        y_src,
+                        y_expr,
+                        t_min,
+                        t_max,
+                        viewport,
+                        budget,
+                        include_features,
+                        x_span,
+                        y_span,
+                        &eval_ctx,
+                        limits,
+                        cancel,
+                    )?;
+                    compiled_curves.push(None);
+                    plotted_curves.push(sampled);
+                }
+            },
         }
     }
 
@@ -397,6 +693,181 @@ pub(crate) fn sample_plots_with_options(
     Ok(PlotBatch {
         curves: plotted_curves,
         intersections,
+    })
+}
+
+fn split_2d_curve_segments(
+    samples: &[Option<PlotPoint>],
+    viewport: Viewport2D,
+    x_span: f64,
+    y_span: f64,
+) -> Vec<PlotPolyline> {
+    let mut segments: Vec<PlotPolyline> = Vec::new();
+    let mut current: Vec<PlotPoint> = Vec::new();
+    let x_lo = viewport.x_min - x_span * 20.0;
+    let x_hi = viewport.x_max + x_span * 20.0;
+    let y_lo = viewport.y_min - y_span * 20.0;
+    let y_hi = viewport.y_max + y_span * 20.0;
+    let jump_limit = x_span.hypot(y_span) * 1.5;
+
+    for pt_opt in samples {
+        match *pt_opt {
+            Some(pt)
+                if pt.x.is_finite()
+                    && pt.y.is_finite()
+                    && pt.x >= x_lo
+                    && pt.x <= x_hi
+                    && pt.y >= y_lo
+                    && pt.y <= y_hi =>
+            {
+                if let Some(prev) = current.last().copied() {
+                    if (pt.x - prev.x).hypot(pt.y - prev.y) > jump_limit {
+                        if current.len() >= 2 {
+                            segments.push(PlotPolyline { points: current });
+                        }
+                        current = vec![pt];
+                        continue;
+                    }
+                }
+                current.push(pt);
+            }
+            _ => {
+                if current.len() >= 2 {
+                    segments.push(PlotPolyline { points: current });
+                }
+                current = Vec::new();
+            }
+        }
+    }
+    if current.len() >= 2 {
+        segments.push(PlotPolyline { points: current });
+    }
+    segments
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sample_polar_curve(
+    raw_expr: &str,
+    compiled: &CompiledCurve,
+    t_min: f64,
+    t_max: f64,
+    viewport: Viewport2D,
+    budget: usize,
+    include_features: bool,
+    x_span: f64,
+    y_span: f64,
+    eval_ctx: &EvalContext<'_>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<PlottedCurve, CalcError> {
+    if !t_min.is_finite() || !t_max.is_finite() || t_max <= t_min {
+        return Ok(PlottedCurve {
+            expression: raw_expr.to_string(),
+            kind: PlotCurveKind::Polar,
+            inequality: PlotInequalityKind::None,
+            vertical_x: None,
+            segments: Vec::new(),
+            roots: Vec::new(),
+            extrema: Vec::new(),
+            total_points: 0,
+            error: Some(CalcError::DomainError),
+        });
+    }
+    let n_steps = budget.clamp(128, if include_features { 1024 } else { 512 });
+    let mut samples: Vec<Option<PlotPoint>> = Vec::with_capacity(n_steps + 1);
+    let span = t_max - t_min;
+    for i in 0..=n_steps {
+        cancel.check()?;
+        let theta = t_min + (i as f64 / n_steps as f64) * span;
+        let r_opt = eval_curve_at(compiled, theta, eval_ctx, limits, cancel)?;
+        let pt = r_opt.and_then(|r| {
+            let theta_rad = match eval_ctx.angle_mode {
+                AngleMode::Radians => theta,
+                AngleMode::Degrees => theta.to_radians(),
+                AngleMode::Gradians => theta * std::f64::consts::PI / 200.0,
+            };
+            let x = r * theta_rad.cos();
+            let y = r * theta_rad.sin();
+            if x.is_finite() && y.is_finite() {
+                Some(PlotPoint { x, y })
+            } else {
+                None
+            }
+        });
+        samples.push(pt);
+    }
+    let segments = split_2d_curve_segments(&samples, viewport, x_span, y_span);
+    let total_points: usize = segments.iter().map(|s| s.points.len()).sum();
+    Ok(PlottedCurve {
+        expression: raw_expr.to_string(),
+        kind: PlotCurveKind::Polar,
+        inequality: PlotInequalityKind::None,
+        vertical_x: None,
+        segments,
+        roots: Vec::new(),
+        extrema: Vec::new(),
+        total_points,
+        error: None,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sample_parametric_curve(
+    raw_expr: &str,
+    x_src: &str,
+    x_expr: &Expr,
+    y_src: &str,
+    y_expr: &Expr,
+    t_min: f64,
+    t_max: f64,
+    viewport: Viewport2D,
+    budget: usize,
+    include_features: bool,
+    x_span: f64,
+    y_span: f64,
+    eval_ctx: &EvalContext<'_>,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<PlottedCurve, CalcError> {
+    if !t_min.is_finite() || !t_max.is_finite() || t_max <= t_min {
+        return Ok(PlottedCurve {
+            expression: raw_expr.to_string(),
+            kind: PlotCurveKind::Parametric,
+            inequality: PlotInequalityKind::None,
+            vertical_x: None,
+            segments: Vec::new(),
+            roots: Vec::new(),
+            extrema: Vec::new(),
+            total_points: 0,
+            error: Some(CalcError::DomainError),
+        });
+    }
+    let n_steps = budget.clamp(128, if include_features { 1024 } else { 512 });
+    let mut samples: Vec<Option<PlotPoint>> = Vec::with_capacity(n_steps + 1);
+    let span = t_max - t_min;
+    for i in 0..=n_steps {
+        cancel.check()?;
+        let t = t_min + (i as f64 / n_steps as f64) * span;
+        let x_opt = eval_expr_var_at(x_expr, x_src, "t", t, eval_ctx, limits, cancel)?;
+        let y_opt = eval_expr_var_at(y_expr, y_src, "t", t, eval_ctx, limits, cancel)?;
+        let pt = match (x_opt, y_opt) {
+            (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Some(PlotPoint { x, y }),
+            _ => None,
+        };
+        samples.push(pt);
+    }
+    let segments = split_2d_curve_segments(&samples, viewport, x_span, y_span);
+    let total_points: usize = segments.iter().map(|s| s.points.len()).sum();
+    Ok(PlottedCurve {
+        expression: raw_expr.to_string(),
+        kind: PlotCurveKind::Parametric,
+        inequality: PlotInequalityKind::None,
+        vertical_x: None,
+        segments,
+        roots: Vec::new(),
+        extrema: Vec::new(),
+        total_points,
+        error: None,
     })
 }
 
@@ -490,9 +961,15 @@ fn sample_single_curve(
         (Vec::new(), Vec::new())
     };
 
+    let inequality = match compiled {
+        CompiledCurve::Cartesian { inequality, .. } => *inequality,
+        _ => PlotInequalityKind::None,
+    };
+
     Ok(PlottedCurve {
         expression: raw_expr.to_string(),
-        inequality: compiled.inequality,
+        kind: PlotCurveKind::Cartesian,
+        inequality,
         vertical_x: None,
         segments,
         roots,
@@ -1024,13 +1501,44 @@ pub(crate) fn detect_plot_parameters(
     let mut found = std::collections::BTreeSet::new();
     for raw in functions {
         if let Ok(compiled) = compile_curve(raw, limits, &cancel) {
-            collect_free_idents(
-                &compiled.expr,
-                &compiled.src,
-                variables,
-                user_functions,
-                &mut found,
-            );
+            match &compiled {
+                CompiledCurve::Cartesian { expr, src, .. } => {
+                    collect_free_idents(expr, src, &[], variables, user_functions, &mut found);
+                }
+                CompiledCurve::Polar { expr, src, .. } => {
+                    collect_free_idents(
+                        expr,
+                        src,
+                        &["θ", "theta", "r"],
+                        variables,
+                        user_functions,
+                        &mut found,
+                    );
+                }
+                CompiledCurve::Parametric {
+                    x_expr,
+                    x_src,
+                    y_expr,
+                    y_src,
+                } => {
+                    collect_free_idents(
+                        x_expr,
+                        x_src,
+                        &["t"],
+                        variables,
+                        user_functions,
+                        &mut found,
+                    );
+                    collect_free_idents(
+                        y_expr,
+                        y_src,
+                        &["t"],
+                        variables,
+                        user_functions,
+                        &mut found,
+                    );
+                }
+            }
         }
     }
     found.into_iter().take(6).collect()
@@ -1039,6 +1547,7 @@ pub(crate) fn detect_plot_parameters(
 fn collect_free_idents(
     expr: &Expr,
     src: &str,
+    extra_excluded: &[&str],
     variables: &BTreeMap<String, NumericValue>,
     user_functions: &BTreeMap<String, UserFunction>,
     out: &mut std::collections::BTreeSet<String>,
@@ -1065,6 +1574,7 @@ fn collect_free_idents(
                     | "ans"
             );
             if !is_builtin_const
+                && !extra_excluded.contains(&name)
                 && !variables.contains_key(name)
                 && !user_functions.contains_key(name)
                 && !crate::eval::is_reserved_name(name)
@@ -1073,21 +1583,27 @@ fn collect_free_idents(
             }
         }
         Expr::Number { .. } => {}
-        Expr::Unary { rhs, .. } => collect_free_idents(rhs, src, variables, user_functions, out),
-        Expr::Postfix { lhs, .. } => collect_free_idents(lhs, src, variables, user_functions, out),
+        Expr::Unary { rhs, .. } => {
+            collect_free_idents(rhs, src, extra_excluded, variables, user_functions, out)
+        }
+        Expr::Postfix { lhs, .. } => {
+            collect_free_idents(lhs, src, extra_excluded, variables, user_functions, out)
+        }
         Expr::Binary { lhs, rhs, .. } | Expr::Logical { lhs, rhs, .. } => {
-            collect_free_idents(lhs, src, variables, user_functions, out);
-            collect_free_idents(rhs, src, variables, user_functions, out);
+            collect_free_idents(lhs, src, extra_excluded, variables, user_functions, out);
+            collect_free_idents(rhs, src, extra_excluded, variables, user_functions, out);
         }
         Expr::ChainedComparison { operands, .. } | Expr::List(operands) => {
             for op in operands {
-                collect_free_idents(op, src, variables, user_functions, out);
+                collect_free_idents(op, src, extra_excluded, variables, user_functions, out);
             }
         }
-        Expr::Convert { lhs, .. } => collect_free_idents(lhs, src, variables, user_functions, out),
+        Expr::Convert { lhs, .. } => {
+            collect_free_idents(lhs, src, extra_excluded, variables, user_functions, out)
+        }
         Expr::Call { args, .. } => {
             for arg in args {
-                collect_free_idents(arg, src, variables, user_functions, out);
+                collect_free_idents(arg, src, extra_excluded, variables, user_functions, out);
             }
         }
         Expr::InlineCalculus(_) => {}
@@ -1112,6 +1628,10 @@ pub(crate) fn integrate_plot_curve(
         return Err(CalcError::DomainError);
     }
     let compiled = compile_curve(raw_expr, limits, cancel)?;
+    let (expr, src) = match &compiled {
+        CompiledCurve::Cartesian { expr, src, .. } => (expr, src),
+        _ => return Err(CalcError::DomainError),
+    };
     let eval_ctx = EvalContext {
         angle_mode,
         percentage_mode: crate::value::PercentageMode::Literal,
@@ -1124,19 +1644,7 @@ pub(crate) fn integrate_plot_curve(
     };
     let mut steps = 0usize;
     crate::calculus::adaptive_gauss_kronrod(
-        |x, st| {
-            eval_ast_f64(
-                &compiled.expr,
-                &compiled.src,
-                &eval_ctx,
-                "x",
-                x,
-                None,
-                limits,
-                cancel,
-                st,
-            )
-        },
+        |x, st| eval_ast_f64(expr, src, &eval_ctx, "x", x, None, limits, cancel, st),
         a,
         b,
         limits,
@@ -1147,11 +1655,19 @@ pub(crate) fn integrate_plot_curve(
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FunctionTableRow {
+    pub param: Option<f64>,
     pub x: f64,
     pub y: Option<f64>,
 }
 
-/// Evaluates `count` evenly spaced `(x, f(x))` table rows starting at `x_start` with step `x_step`,
+#[derive(Debug, Clone, PartialEq)]
+pub struct FunctionTableResult {
+    pub kind: PlotCurveKind,
+    pub rows: Vec<FunctionTableRow>,
+}
+
+/// Evaluates `count` evenly spaced table rows starting at `x_start` with step `x_step`,
+/// adapting automatically to Cartesian `x -> f(x)`, Polar `θ -> r(θ)`, and Parametric `t -> (x(t), y(t))`,
 /// respecting `EvalLimits` and cooperative `CancellationToken`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn evaluate_function_table(
@@ -1165,12 +1681,13 @@ pub(crate) fn evaluate_function_table(
     last_value: Option<&NumericValue>,
     limits: &EvalLimits,
     cancel: &CancellationToken,
-) -> Result<Vec<FunctionTableRow>, CalcError> {
+) -> Result<FunctionTableResult, CalcError> {
     if !x_start.is_finite() || !x_step.is_finite() || x_step.abs() < 1e-12 {
         return Err(CalcError::DomainError);
     }
     let clamped_count = count.clamp(1, 201);
     let compiled = compile_curve(raw_expr, limits, cancel)?;
+    let kind = compiled.kind();
     let eval_ctx = EvalContext {
         angle_mode,
         percentage_mode: crate::value::PercentageMode::Literal,
@@ -1184,12 +1701,43 @@ pub(crate) fn evaluate_function_table(
     let mut rows = Vec::with_capacity(clamped_count);
     for i in 0..clamped_count {
         cancel.check()?;
-        let x_raw = x_start + (i as f64) * x_step;
-        let x = if x_raw.abs() < 1e-12 { 0.0 } else { x_raw };
-        let y = eval_curve_at(&compiled, x, &eval_ctx, limits, cancel)?;
-        rows.push(FunctionTableRow { x, y });
+        let t_raw = x_start + (i as f64) * x_step;
+        let t = if t_raw.abs() < 1e-12 { 0.0 } else { t_raw };
+        match &compiled {
+            CompiledCurve::Cartesian { .. } => {
+                let y = eval_curve_at(&compiled, t, &eval_ctx, limits, cancel)?;
+                rows.push(FunctionTableRow {
+                    param: None,
+                    x: t,
+                    y,
+                });
+            }
+            CompiledCurve::Polar { .. } => {
+                let r = eval_curve_at(&compiled, t, &eval_ctx, limits, cancel)?;
+                rows.push(FunctionTableRow {
+                    param: Some(t),
+                    x: t,
+                    y: r,
+                });
+            }
+            CompiledCurve::Parametric {
+                x_src,
+                x_expr,
+                y_src,
+                y_expr,
+            } => {
+                let x_val = eval_expr_var_at(x_expr, x_src, "t", t, &eval_ctx, limits, cancel)?
+                    .unwrap_or(f64::NAN);
+                let y_val = eval_expr_var_at(y_expr, y_src, "t", t, &eval_ctx, limits, cancel)?;
+                rows.push(FunctionTableRow {
+                    param: Some(t),
+                    x: x_val,
+                    y: y_val,
+                });
+            }
+        }
     }
-    Ok(rows)
+    Ok(FunctionTableResult { kind, rows })
 }
 
 #[cfg(test)]
@@ -1304,7 +1852,7 @@ mod plot_feature_tests {
         let cancel = CancellationToken::new();
         let vars = BTreeMap::new();
         let funcs = BTreeMap::new();
-        let rows = evaluate_function_table(
+        let table = evaluate_function_table(
             "1/x",
             -1.0,
             1.0,
@@ -1317,9 +1865,155 @@ mod plot_feature_tests {
             &cancel,
         )
         .expect("table should succeed");
-        assert_eq!(rows.len(), 3);
-        assert_eq!(rows[0].y, Some(-1.0));
-        assert_eq!(rows[1].y, None);
-        assert_eq!(rows[2].y, Some(1.0));
+        assert_eq!(table.kind, PlotCurveKind::Cartesian);
+        assert_eq!(table.rows.len(), 3);
+        assert_eq!(table.rows[0].y, Some(-1.0));
+        assert_eq!(table.rows[1].y, None);
+        assert_eq!(table.rows[2].y, Some(1.0));
+    }
+
+    #[test]
+    fn polar_curves_auto_detect_and_sample_correctly() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec![
+            "r = 2".to_string(),
+            "2*cos(3*θ)".to_string(),
+            "1 + cos(theta)".to_string(),
+            "r(θ) = 3*sin(2*θ)".to_string(),
+        ];
+        let batch = sample_plots(
+            &exprs,
+            Viewport2D::default(),
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("polar plot batch should succeed");
+
+        assert_eq!(batch.curves.len(), 4);
+        for curve in &batch.curves {
+            assert_eq!(curve.kind, PlotCurveKind::Polar);
+            assert!(curve.error.is_none());
+            assert!(curve.total_points > 100);
+        }
+        // Check r = 2 produces points at distance 2 from origin
+        for pt in &batch.curves[0].segments[0].points {
+            let dist = pt.x.hypot(pt.y);
+            assert!((dist - 2.0).abs() < 1e-9, "expected radius 2, got {dist}");
+        }
+    }
+
+    #[test]
+    fn parametric_curves_auto_detect_and_respect_custom_domain() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec![
+            "(cos(t); sin(t))".to_string(),
+            "(2*cos(t); sin(3*t))".to_string(),
+            "(t; t^2)".to_string(),
+        ];
+        let domains = vec![PlotDomainOverride {
+            curve_index: 2,
+            t_min: -2.0,
+            t_max: 2.0,
+        }];
+        let batch = sample_plots_with_domains(
+            &exprs,
+            Viewport2D::default(),
+            true,
+            &domains,
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("parametric plot batch should succeed");
+
+        assert_eq!(batch.curves.len(), 3);
+        for curve in &batch.curves {
+            assert_eq!(curve.kind, PlotCurveKind::Parametric);
+            assert!(curve.error.is_none());
+            assert!(curve.total_points > 100);
+        }
+        // Unit circle check
+        for pt in &batch.curves[0].segments[0].points {
+            assert!((pt.x.hypot(pt.y) - 1.0).abs() < 1e-9);
+        }
+        // Custom domain [-2, 2] for (t; t^2)
+        let parabola_pts = &batch.curves[2].segments[0].points;
+        assert!((parabola_pts.first().unwrap().x - (-2.0)).abs() < 1e-9);
+        assert!((parabola_pts.last().unwrap().x - 2.0).abs() < 1e-9);
+        assert!((parabola_pts.last().unwrap().y - 4.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn detect_plot_parameters_excludes_polar_and_parametric_vars() {
+        let limits = EvalLimits::default();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+        let exprs = vec![
+            "r = a * cos(k * θ)".to_string(),
+            "(b * cos(t); c * sin(t))".to_string(),
+        ];
+        let params = detect_plot_parameters(&exprs, &vars, &funcs, &limits);
+        assert_eq!(params, vec!["a", "b", "c", "k"]);
+    }
+
+    #[test]
+    fn evaluate_function_table_supports_polar_and_parametric() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let vars = BTreeMap::new();
+        let funcs = BTreeMap::new();
+
+        let polar_table = evaluate_function_table(
+            "2*cos(θ)",
+            0.0,
+            std::f64::consts::FRAC_PI_2,
+            3,
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("polar table should succeed");
+        assert_eq!(polar_table.kind, PlotCurveKind::Polar);
+        assert_eq!(polar_table.rows.len(), 3);
+        assert!((polar_table.rows[0].y.unwrap() - 2.0).abs() < 1e-9);
+        assert!(polar_table.rows[1].y.unwrap().abs() < 1e-9);
+        assert!((polar_table.rows[2].y.unwrap() - (-2.0)).abs() < 1e-9);
+
+        let param_table = evaluate_function_table(
+            "(cos(t); sin(t))",
+            0.0,
+            std::f64::consts::FRAC_PI_2,
+            3,
+            AngleMode::Radians,
+            &vars,
+            &funcs,
+            None,
+            &limits,
+            &cancel,
+        )
+        .expect("parametric table should succeed");
+        assert_eq!(param_table.kind, PlotCurveKind::Parametric);
+        assert_eq!(param_table.rows.len(), 3);
+        assert_eq!(param_table.rows[0].param, Some(0.0));
+        assert!((param_table.rows[0].x - 1.0).abs() < 1e-9);
+        assert!(param_table.rows[0].y.unwrap().abs() < 1e-9);
+        assert!(param_table.rows[1].x.abs() < 1e-9);
+        assert!((param_table.rows[1].y.unwrap() - 1.0).abs() < 1e-9);
     }
 }

@@ -9,9 +9,9 @@ use math_kernel::{
     CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
     DistributionKind, EvalValue, FeaturePointKind, FormulaCategory, FormulaDefinition,
     FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, MathVisualNode,
-    MathVisualTree, MatrixGrid, PercentageMode, PlotBatch, PlotFeaturePoint, PlotInequalityKind,
-    PlotPoint, PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind,
-    SyntaxErrorKind, UnitCategory, Viewport2D,
+    MathVisualTree, MatrixGrid, PercentageMode, PlotBatch, PlotCurveKind, PlotDomainOverride,
+    PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind,
+    RegressionResult, ResourceLimitKind, SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -399,6 +399,40 @@ impl From<PlotInequalityKind> for FfiPlotInequalityKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiPlotCurveKind {
+    Cartesian,
+    Polar,
+    Parametric,
+}
+
+impl From<PlotCurveKind> for FfiPlotCurveKind {
+    fn from(k: PlotCurveKind) -> Self {
+        match k {
+            PlotCurveKind::Cartesian => Self::Cartesian,
+            PlotCurveKind::Polar => Self::Polar,
+            PlotCurveKind::Parametric => Self::Parametric,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct FfiPlotDomainOverride {
+    pub curve_index: u32,
+    pub t_min: f64,
+    pub t_max: f64,
+}
+
+impl From<FfiPlotDomainOverride> for PlotDomainOverride {
+    fn from(d: FfiPlotDomainOverride) -> Self {
+        Self {
+            curve_index: d.curve_index as usize,
+            t_min: d.t_min,
+            t_max: d.t_max,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiPlotParam {
     pub name: String,
@@ -414,6 +448,7 @@ pub struct FfiPlotIntegralResult {
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiFunctionTableRow {
+    pub param: Option<f64>,
     pub x: f64,
     pub y: Option<f64>,
 }
@@ -421,6 +456,7 @@ pub struct FfiFunctionTableRow {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiFunctionTableResult {
     pub ok: bool,
+    pub kind: FfiPlotCurveKind,
     pub rows: Vec<FfiFunctionTableRow>,
     pub error: Option<FfiCalcError>,
 }
@@ -472,6 +508,7 @@ pub struct FfiMatrixSvdResult {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiPlottedCurve {
     pub expression: String,
+    pub kind: FfiPlotCurveKind,
     pub inequality: FfiPlotInequalityKind,
     pub vertical_x: Option<f64>,
     pub segments: Vec<FfiPlotPolyline>,
@@ -485,6 +522,7 @@ impl From<PlottedCurve> for FfiPlottedCurve {
     fn from(c: PlottedCurve) -> Self {
         Self {
             expression: c.expression,
+            kind: c.kind.into(),
             inequality: c.inequality.into(),
             vertical_x: c.vertical_x,
             segments: c.segments.into_iter().map(Into::into).collect(),
@@ -984,6 +1022,25 @@ impl CalcEngine {
         params: Vec<FfiPlotParam>,
         cancel: Arc<CancelHandle>,
     ) -> FfiPlotBatch {
+        self.sample_plots_with_domains(
+            functions,
+            viewport,
+            include_features,
+            params,
+            Vec::new(),
+            cancel,
+        )
+    }
+
+    pub fn sample_plots_with_domains(
+        &self,
+        functions: Vec<String>,
+        viewport: FfiViewport2D,
+        include_features: bool,
+        params: Vec<FfiPlotParam>,
+        domains: Vec<FfiPlotDomainOverride>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiPlotBatch {
         let Ok(session) = self.session.read() else {
             return FfiPlotBatch {
                 ok: false,
@@ -994,12 +1051,15 @@ impl CalcEngine {
         };
         let param_map: BTreeMap<String, f64> =
             params.into_iter().map(|p| (p.name, p.value)).collect();
+        let domain_overrides: Vec<PlotDomainOverride> =
+            domains.into_iter().map(Into::into).collect();
         session
-            .sample_plots_with_params(
+            .sample_plots_with_params_and_domains(
                 &functions,
                 viewport.into(),
                 include_features,
                 &param_map,
+                &domain_overrides,
                 &cancel.token,
             )
             .into()
@@ -1055,6 +1115,7 @@ impl CalcEngine {
         let Ok(session) = self.session.read() else {
             return FfiFunctionTableResult {
                 ok: false,
+                kind: FfiPlotCurveKind::Cartesian,
                 rows: Vec::new(),
                 error: Some(FfiCalcError::InternalError),
             };
@@ -1069,16 +1130,23 @@ impl CalcEngine {
             &param_map,
             &cancel.token,
         ) {
-            Ok(rows) => FfiFunctionTableResult {
+            Ok(table) => FfiFunctionTableResult {
                 ok: true,
-                rows: rows
+                kind: table.kind.into(),
+                rows: table
+                    .rows
                     .into_iter()
-                    .map(|r| FfiFunctionTableRow { x: r.x, y: r.y })
+                    .map(|r| FfiFunctionTableRow {
+                        param: r.param,
+                        x: r.x,
+                        y: r.y,
+                    })
                     .collect(),
                 error: None,
             },
             Err(err) => FfiFunctionTableResult {
                 ok: false,
+                kind: FfiPlotCurveKind::Cartesian,
                 rows: Vec::new(),
                 error: Some(err.into()),
             },
