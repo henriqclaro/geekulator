@@ -2222,7 +2222,7 @@ class CalculatorViewModel(
     }
 
     fun onSetCornerRoundness(roundness: Float) {
-        val clamped = roundness.coerceIn(0.20f, 1.00f)
+        val clamped = roundness.coerceIn(0.01f, 1.00f)
         _themePreferences.update { it.copy(cornerRoundness = clamped) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setCornerRoundness(clamped)
@@ -2378,6 +2378,75 @@ class CalculatorViewModel(
         _themePreferences.update { it.copy(adaptAppIconToTheme = enabled) }
         viewModelScope.launch(evalDispatcher) {
             themePreferencesRepository.setAdaptAppIconToTheme(enabled)
+        }
+    }
+
+    fun onSetManualAppIconAlias(aliasName: String?) {
+        val clean = aliasName?.takeIf { it.isNotBlank() }
+        _themePreferences.update { it.copy(manualAppIconAlias = clean) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setManualAppIconAlias(clean)
+        }
+    }
+
+    fun onSetDeveloperMenuUnlocked(unlocked: Boolean) {
+        _themePreferences.update { it.copy(developerMenuUnlocked = unlocked) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setDeveloperMenuUnlocked(unlocked)
+        }
+    }
+
+    fun onSetShowGraphDebugOverlay(enabled: Boolean) {
+        _themePreferences.update { it.copy(showGraphDebugOverlay = enabled) }
+        viewModelScope.launch(evalDispatcher) {
+            themePreferencesRepository.setShowGraphDebugOverlay(enabled)
+        }
+    }
+
+    fun runDeveloperStressTest(
+        expression: String,
+        onCompleted: (elapsedMs: Long, summary: String) -> Unit,
+    ) {
+        viewModelScope.launch(evalDispatcher) {
+            val token = engine.createCancelToken()
+            val startNs = System.nanoTime()
+            val outcome = engine.evaluatePreview(expression, token)
+            val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(0L)
+            val summary = when (outcome) {
+                is EvalOutcome.Success -> when (val v = outcome.value) {
+                    is CalcValue.Scalar -> v.formatted
+                    is CalcValue.Symbolic -> v.pretty
+                    is CalcValue.Quantity -> "${v.formatted} ${v.unit}"
+                    is CalcValue.Complex -> v.formattedRect
+                    is CalcValue.Matrix -> "${v.rows}×${v.cols}"
+                    is CalcValue.Boolean -> v.value.toString()
+                }
+                is EvalOutcome.Failure -> outcome.error::class.simpleName ?: "Error"
+            }
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onCompleted(elapsedMs, summary)
+            }
+        }
+    }
+
+    fun formatExpressionAsLatex(expression: String, onFormatted: (String) -> Unit) {
+        if (expression.isBlank()) {
+            onFormatted("")
+            return
+        }
+        viewModelScope.launch(evalDispatcher) {
+            val latex = engine.formatLatex(expression)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                onFormatted(latex)
+            }
+        }
+    }
+
+    fun onClearSessionVariablesAndFunctions() {
+        viewModelScope.launch(evalDispatcher) {
+            engine.listVariables().forEach { engine.deleteVariable(it.name) }
+            engine.listFunctions().forEach { engine.deleteFunction(it.name) }
+            syncSessionFromStorage()
         }
     }
 

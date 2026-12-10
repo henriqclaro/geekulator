@@ -195,7 +195,7 @@ object SessionBackupCodec {
             contrastLevel = enumOrDefault("contrastLevel", ThemeContrastLevel.entries, defaults.contrastLevel),
             surfaceTintStrength = floatOrDefault("surfaceTintStrength", defaults.surfaceTintStrength).coerceIn(0f, 1f),
             classicDestructiveColors = boolOrDefault("classicDestructiveColors", defaults.classicDestructiveColors),
-            cornerRoundness = floatOrDefault("cornerRoundness", defaults.cornerRoundness).coerceIn(0.20f, 1.00f),
+            cornerRoundness = floatOrDefault("cornerRoundness", defaults.cornerRoundness).coerceIn(0.01f, 1.00f),
             motionBounceMode = enumOrDefault("motionBounceMode", MotionBounceMode.entries, defaults.motionBounceMode),
             showKeyBorders = boolOrDefault("showKeyBorders", defaults.showKeyBorders),
             hapticsEnabled = boolOrDefault("hapticsEnabled", defaults.hapticsEnabled),

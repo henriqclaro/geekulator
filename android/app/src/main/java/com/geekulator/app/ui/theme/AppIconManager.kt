@@ -3,6 +3,8 @@ package com.geekulator.app.ui.theme
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.annotation.DrawableRes
+import com.geekulator.app.R
 import com.geekulator.app.domain.model.PaletteStyle
 import com.geekulator.app.domain.model.ThemePaletteMode
 import com.geekulator.app.domain.model.UserThemePreferences
@@ -13,32 +15,36 @@ import kotlin.math.roundToInt
  * Every adaptive icon shares `@drawable/ic_launcher_monochrome` so Android's system
  * Themed Icons (Material You) ALWAYS take priority when enabled on the device.
  */
-enum class AppIconAlias(val aliasClassName: String) {
-    DEFAULT("com.geekulator.app.IconDefault"),
-    DYNAMIC("com.geekulator.app.IconDynamic"),
-    MONOCHROME("com.geekulator.app.IconMonoWhite"),
-    CARBON_ORANGE("com.geekulator.app.IconCarbonOrange"),
-    EMERALD("com.geekulator.app.IconEmerald"),
-    SUNSET_ORANGE("com.geekulator.app.IconSunsetOrange"),
-    ROYAL_INDIGO("com.geekulator.app.IconRoyalIndigo"),
-    HUE_000("com.geekulator.app.IconHue000"),
-    HUE_020("com.geekulator.app.IconHue020"),
-    HUE_040("com.geekulator.app.IconHue040"),
-    HUE_060("com.geekulator.app.IconHue060"),
-    HUE_080("com.geekulator.app.IconHue080"),
-    HUE_100("com.geekulator.app.IconHue100"),
-    HUE_120("com.geekulator.app.IconHue120"),
-    HUE_140("com.geekulator.app.IconHue140"),
-    HUE_160("com.geekulator.app.IconHue160"),
-    HUE_180("com.geekulator.app.IconHue180"),
-    HUE_200("com.geekulator.app.IconHue200"),
-    HUE_220("com.geekulator.app.IconHue220"),
-    HUE_240("com.geekulator.app.IconHue240"),
-    HUE_260("com.geekulator.app.IconHue260"),
-    HUE_280("com.geekulator.app.IconHue280"),
-    HUE_300("com.geekulator.app.IconHue300"),
-    HUE_320("com.geekulator.app.IconHue320"),
-    HUE_340("com.geekulator.app.IconHue340"),
+enum class AppIconAlias(
+    val aliasClassName: String,
+    @DrawableRes val mipmapRes: Int,
+    val label: String,
+) {
+    DEFAULT("com.geekulator.app.IconDefault", R.mipmap.ic_launcher, "Classic Cobalt"),
+    DYNAMIC("com.geekulator.app.IconDynamic", R.mipmap.ic_launcher_dynamic, "Material You"),
+    MONOCHROME("com.geekulator.app.IconMonoWhite", R.mipmap.ic_launcher_monochrome, "Mono White"),
+    CARBON_ORANGE("com.geekulator.app.IconCarbonOrange", R.mipmap.ic_launcher_carbon_orange, "Carbon Orange"),
+    EMERALD("com.geekulator.app.IconEmerald", R.mipmap.ic_launcher_emerald, "Emerald"),
+    SUNSET_ORANGE("com.geekulator.app.IconSunsetOrange", R.mipmap.ic_launcher_sunset_orange, "Sunset Orange"),
+    ROYAL_INDIGO("com.geekulator.app.IconRoyalIndigo", R.mipmap.ic_launcher_royal_indigo, "Royal Indigo"),
+    HUE_000("com.geekulator.app.IconHue000", R.mipmap.ic_launcher_hue_000, "Hue 0°"),
+    HUE_020("com.geekulator.app.IconHue020", R.mipmap.ic_launcher_hue_020, "Hue 20°"),
+    HUE_040("com.geekulator.app.IconHue040", R.mipmap.ic_launcher_hue_040, "Hue 40°"),
+    HUE_060("com.geekulator.app.IconHue060", R.mipmap.ic_launcher_hue_060, "Hue 60°"),
+    HUE_080("com.geekulator.app.IconHue080", R.mipmap.ic_launcher_hue_080, "Hue 80°"),
+    HUE_100("com.geekulator.app.IconHue100", R.mipmap.ic_launcher_hue_100, "Hue 100°"),
+    HUE_120("com.geekulator.app.IconHue120", R.mipmap.ic_launcher_hue_120, "Hue 120°"),
+    HUE_140("com.geekulator.app.IconHue140", R.mipmap.ic_launcher_hue_140, "Hue 140°"),
+    HUE_160("com.geekulator.app.IconHue160", R.mipmap.ic_launcher_hue_160, "Hue 160°"),
+    HUE_180("com.geekulator.app.IconHue180", R.mipmap.ic_launcher_hue_180, "Hue 180°"),
+    HUE_200("com.geekulator.app.IconHue200", R.mipmap.ic_launcher_hue_200, "Hue 200°"),
+    HUE_220("com.geekulator.app.IconHue220", R.mipmap.ic_launcher_hue_220, "Hue 220°"),
+    HUE_240("com.geekulator.app.IconHue240", R.mipmap.ic_launcher_hue_240, "Hue 240°"),
+    HUE_260("com.geekulator.app.IconHue260", R.mipmap.ic_launcher_hue_260, "Hue 260°"),
+    HUE_280("com.geekulator.app.IconHue280", R.mipmap.ic_launcher_hue_280, "Hue 280°"),
+    HUE_300("com.geekulator.app.IconHue300", R.mipmap.ic_launcher_hue_300, "Hue 300°"),
+    HUE_320("com.geekulator.app.IconHue320", R.mipmap.ic_launcher_hue_320, "Hue 320°"),
+    HUE_340("com.geekulator.app.IconHue340", R.mipmap.ic_launcher_hue_340, "Hue 340°"),
 }
 
 object AppIconManager {
@@ -51,6 +57,9 @@ object AppIconManager {
      *   and Classic Blue (Default).
      */
     fun resolveTargetAlias(prefs: UserThemePreferences): AppIconAlias {
+        prefs.manualAppIconAlias?.let { overrideName ->
+            AppIconAlias.entries.firstOrNull { it.name == overrideName }?.let { return it }
+        }
         if (!prefs.adaptAppIconToTheme) return AppIconAlias.DEFAULT
 
         if (prefs.paletteMode == ThemePaletteMode.DYNAMIC) {
@@ -120,6 +129,19 @@ object AppIconManager {
     }
 
     private val legacyAliases = listOf("com.geekulator.app.IconMonochrome")
+
+    fun getCurrentlyEnabledAlias(context: Context): AppIconAlias? {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        return AppIconAlias.entries.firstOrNull { alias ->
+            val state = pm.getComponentEnabledSetting(ComponentName(pkg, alias.aliasClassName))
+            when (state) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+                else -> alias == AppIconAlias.DEFAULT
+            }
+        }
+    }
 
     /**
      * Safely switches the active launcher `<activity-alias>` ONLY if it differs from the

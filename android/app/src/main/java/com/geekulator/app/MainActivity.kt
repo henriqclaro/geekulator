@@ -182,6 +182,7 @@ class MainActivity : AppCompatActivity() {
                 mutableStateOf<AppTransitionOverlayReason?>(null)
             }
             var transitionTargetLocaleTag by remember { mutableStateOf<String?>(null) }
+            var showDeveloperOptions by remember { mutableStateOf(false) }
 
             val installPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult(),
@@ -452,6 +453,12 @@ class MainActivity : AppCompatActivity() {
                         )
                     },
                     onCancelUpdateDownload = appUpdateViewModel::cancelDownload,
+                    onUnlockDeveloperMenu = {
+                        calculatorViewModel.onSetDeveloperMenuUnlocked(true)
+                    },
+                    onOpenDeveloperOptions = {
+                        showDeveloperOptions = true
+                    },
                     onSelectDisclosureMode = calculatorViewModel::onSelectDisclosureMode,
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
                     onSymbolicAction = calculatorViewModel::onSymbolicAction,
@@ -542,6 +549,30 @@ class MainActivity : AppCompatActivity() {
                         onRetryCheck = appUpdateViewModel::checkForUpdates,
                         onDismissForSession = appUpdateViewModel::dismissStartupPromptForSession,
                         onSkipVersion = appUpdateViewModel::skipVersionAndDismissPrompt,
+                    )
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showDeveloperOptions,
+                    enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it / 4 } +
+                        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+                    exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(200)) { it / 4 } +
+                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)),
+                ) {
+                    com.geekulator.app.ui.components.DeveloperOptionsScreen(
+                        themePreferences = themePreferences,
+                        currentExpression = uiState.expression,
+                        onBack = { showDeveloperOptions = false },
+                        onSelectManualAppIcon = calculatorViewModel::onSetManualAppIconAlias,
+                        onToggleGraphDebugOverlay = calculatorViewModel::onSetShowGraphDebugOverlay,
+                        onRunStressTest = calculatorViewModel::runDeveloperStressTest,
+                        onFormatExpressionLatex = calculatorViewModel::formatExpressionAsLatex,
+                        onClearSkippedUpdateAndCache = appUpdateViewModel::clearSkippedVersionAndApkCache,
+                        onClearHistoryOnly = calculatorViewModel::onClearHistory,
+                        onClearSessionOnly = calculatorViewModel::onClearSessionVariablesAndFunctions,
+                        onHideDeveloperMenu = {
+                            calculatorViewModel.onSetDeveloperMenuUnlocked(false)
+                        },
                     )
                 }
 

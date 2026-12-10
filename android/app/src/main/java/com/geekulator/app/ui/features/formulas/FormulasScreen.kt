@@ -1939,7 +1939,7 @@ private fun FormulaCompactKeypad(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val keyCorner = (10f + prefs.cornerRoundness * 10f).dp
+        val keyCorner = (prefs.cornerRoundness * 20f).coerceIn(0.5f, 20f).dp
         val keyShape = RoundedCornerShape(keyCorner)
         // Constants + Done bar (slightly larger tactile pills with carousel edge & press animation)
         Row(

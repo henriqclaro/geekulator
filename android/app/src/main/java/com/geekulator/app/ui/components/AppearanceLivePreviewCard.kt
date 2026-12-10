@@ -336,8 +336,8 @@ private fun PreviewMorphingMiniKey(
         label = "preview_key_fg",
     )
 
-    val restRadiusFraction = (roundness * 0.46f).coerceIn(0.14f, 0.46f)
-    val targetPressedRadius = if (isCommit) 0.50f else (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+    val restRadiusFraction = (roundness * 0.46f).coerceIn(0.0046f, 0.46f)
+    val targetPressedRadius = if (isCommit) 0.50f else (restRadiusFraction + 0.14f).coerceIn(0.08f, 0.50f)
     val outlineColor = scheme.outlineVariant.copy(alpha = 0.28f)
     val activeOutlineColor = scheme.primary.copy(alpha = 0.55f)
 

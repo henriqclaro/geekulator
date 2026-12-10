@@ -96,6 +96,12 @@ interface ThemePreferencesRepository {
 
     suspend fun setAdaptAppIconToTheme(enabled: Boolean)
 
+    suspend fun setManualAppIconAlias(aliasName: String?)
+
+    suspend fun setDeveloperMenuUnlocked(unlocked: Boolean)
+
+    suspend fun setShowGraphDebugOverlay(enabled: Boolean)
+
     suspend fun setUseLatexFontForFormulas(enabled: Boolean)
 
     suspend fun setDisplayPrecision(config: DisplayPrecisionConfig)
@@ -190,7 +196,7 @@ class DataStoreThemePreferencesRepository(
                     ?: ThemeContrastLevel.STANDARD
                 val surfaceTint = (prefs[KEY_SURFACE_TINT_STRENGTH] ?: 0.55f).coerceIn(0f, 1f)
                 val classicDestructive = prefs[KEY_CLASSIC_DESTRUCTIVE_COLORS] ?: false
-                val roundness = (prefs[KEY_CORNER_ROUNDNESS] ?: 0.56f).coerceIn(0.20f, 1.00f)
+                val roundness = (prefs[KEY_CORNER_ROUNDNESS] ?: 0.56f).coerceIn(0.01f, 1.00f)
                 val bounce = prefs[KEY_MOTION_BOUNCE]
                     ?.let { raw -> MotionBounceMode.entries.firstOrNull { it.name == raw } }
                     ?: MotionBounceMode.EXPRESSIVE
@@ -301,6 +307,9 @@ class DataStoreThemePreferencesRepository(
                     showFormulaLatexCopyButton = showFormulaLatexCopyButton,
                     prefillGraphExamples = prefillGraphExamples,
                     adaptAppIconToTheme = adaptAppIconToTheme,
+                    manualAppIconAlias = prefs[KEY_MANUAL_APP_ICON_ALIAS]?.takeIf { it.isNotBlank() },
+                    developerMenuUnlocked = prefs[KEY_DEVELOPER_MENU_UNLOCKED] ?: false,
+                    showGraphDebugOverlay = prefs[KEY_SHOW_GRAPH_DEBUG_OVERLAY] ?: false,
                     useLatexFontForFormulas = useLatexFontForFormulas,
                 )
             }
@@ -354,7 +363,7 @@ class DataStoreThemePreferencesRepository(
 
     override suspend fun setCornerRoundness(roundness: Float) {
         dataStore.edit { prefs ->
-            prefs[KEY_CORNER_ROUNDNESS] = roundness.coerceIn(0.20f, 1.00f)
+            prefs[KEY_CORNER_ROUNDNESS] = roundness.coerceIn(0.01f, 1.00f)
         }
     }
 
@@ -436,6 +445,24 @@ class DataStoreThemePreferencesRepository(
         dataStore.edit { prefs -> prefs[KEY_ADAPT_APP_ICON] = enabled }
     }
 
+    override suspend fun setManualAppIconAlias(aliasName: String?) {
+        dataStore.edit { prefs ->
+            if (aliasName.isNullOrBlank()) {
+                prefs.remove(KEY_MANUAL_APP_ICON_ALIAS)
+            } else {
+                prefs[KEY_MANUAL_APP_ICON_ALIAS] = aliasName
+            }
+        }
+    }
+
+    override suspend fun setDeveloperMenuUnlocked(unlocked: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_DEVELOPER_MENU_UNLOCKED] = unlocked }
+    }
+
+    override suspend fun setShowGraphDebugOverlay(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_SHOW_GRAPH_DEBUG_OVERLAY] = enabled }
+    }
+
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_USE_LATEX_FONT_FOR_FORMULAS] = enabled }
     }
@@ -500,6 +527,9 @@ class DataStoreThemePreferencesRepository(
         val KEY_SHOW_FORMULA_LATEX_COPY = booleanPreferencesKey("show_formula_latex_copy_button")
         val KEY_PREFILL_GRAPH_EXAMPLES = booleanPreferencesKey("prefill_graph_examples")
         val KEY_ADAPT_APP_ICON = booleanPreferencesKey("adapt_app_icon_to_theme")
+        val KEY_MANUAL_APP_ICON_ALIAS = stringPreferencesKey("manual_app_icon_alias")
+        val KEY_DEVELOPER_MENU_UNLOCKED = booleanPreferencesKey("developer_menu_unlocked")
+        val KEY_SHOW_GRAPH_DEBUG_OVERLAY = booleanPreferencesKey("show_graph_debug_overlay")
         val KEY_USE_LATEX_FONT_FOR_FORMULAS = booleanPreferencesKey("use_latex_font_for_formulas")
         val KEY_PALETTE_STYLE = stringPreferencesKey("palette_style")
         val KEY_CUSTOM_SEED_HUE = floatPreferencesKey("custom_seed_hue")
@@ -573,7 +603,7 @@ class InMemoryThemePreferencesRepository(
     }
 
     override suspend fun setCornerRoundness(roundness: Float) {
-        state.update { it.copy(cornerRoundness = roundness.coerceIn(0.20f, 1.00f)) }
+        state.update { it.copy(cornerRoundness = roundness.coerceIn(0.01f, 1.00f)) }
     }
 
     override suspend fun setMotionBounceMode(mode: MotionBounceMode) {
@@ -646,6 +676,18 @@ class InMemoryThemePreferencesRepository(
 
     override suspend fun setAdaptAppIconToTheme(enabled: Boolean) {
         state.update { it.copy(adaptAppIconToTheme = enabled) }
+    }
+
+    override suspend fun setManualAppIconAlias(aliasName: String?) {
+        state.update { it.copy(manualAppIconAlias = aliasName?.takeIf { s -> s.isNotBlank() }) }
+    }
+
+    override suspend fun setDeveloperMenuUnlocked(unlocked: Boolean) {
+        state.update { it.copy(developerMenuUnlocked = unlocked) }
+    }
+
+    override suspend fun setShowGraphDebugOverlay(enabled: Boolean) {
+        state.update { it.copy(showGraphDebugOverlay = enabled) }
     }
 
     override suspend fun setUseLatexFontForFormulas(enabled: Boolean) {

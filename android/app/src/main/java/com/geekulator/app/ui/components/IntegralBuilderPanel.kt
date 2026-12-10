@@ -834,6 +834,8 @@ internal fun IntegralCompactKeypad(
                         if (isModeToggle) (if (secondaryMode) "123" else "abc") else label,
                     )
 
+                    val composerKeyShape = RoundedCornerShape((prefs.cornerRoundness * 22f).coerceIn(0.5f, 22f).dp)
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -844,14 +846,14 @@ internal fun IntegralCompactKeypad(
                                 dampingRatio = bounce.dampingRatio,
                                 stiffness = bounce.stiffness,
                             )
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(composerKeyShape)
                             .background(bg)
                             .then(
                                 if (prefs.showKeyBorders) {
                                     Modifier.border(
                                         width = 1.dp,
                                         color = colors.outlineVariant.copy(alpha = 0.28f),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = composerKeyShape,
                                     )
                                 } else {
                                     Modifier

@@ -811,6 +811,7 @@ fun GraphingWorkspaceScreen(
                     val areaUpperState = rememberUpdatedState(state.areaUpper)
                     val curveRowMappingState = rememberUpdatedState(state.curveRowMapping)
                     val liveBatchState = rememberUpdatedState(batch)
+                    val showDebugOverlayState = rememberUpdatedState(prefs.showGraphDebugOverlay)
 
                     val canvasA11ySummary = stringResource(
                         R.string.a11y_graph_canvas_summary,
@@ -1412,6 +1413,50 @@ fun GraphingWorkspaceScreen(
                                                 )
                                             }
                                         }
+                                    }
+
+                                    // Optional Developer Debug Overlay: draw real sampled vertices + telemetry summary
+                                    if (showDebugOverlayState.value && liveBatch != null) {
+                                        val dotR = 2.dp.toPx()
+                                        var totalVerts = 0
+                                        var totalSegs = 0
+                                        liveBatch.curves.forEachIndexed { cIdx, curve ->
+                                            val rowIdx = curveRowMappingState.value.getOrElse(cIdx) { cIdx }
+                                            val cAlpha = liveAlphas.getOrElse(rowIdx) { 1f }
+                                            if (cAlpha <= 0.01f) return@forEachIndexed
+                                            val colIdx = (liveColorOverrides[rowIdx] ?: rowIdx)
+                                                .coerceIn(0, swatchPalette.lastIndex)
+                                            val vCol = swatchPalette[colIdx].copy(alpha = 0.78f * cAlpha)
+                                            totalVerts += curve.totalPoints
+                                            totalSegs += curve.segments.size
+                                            for (seg in curve.segments) {
+                                                val step = (seg.points.size / 120).coerceAtLeast(1)
+                                                var pIdx = 0
+                                                while (pIdx < seg.points.size) {
+                                                    val pt = seg.points[pIdx]
+                                                    val sx = toScreenX(pt.x)
+                                                    val sy = toScreenY(pt.y)
+                                                    if (sx in 0f..w && sy in 0f..h) {
+                                                        drawCircle(color = vCol, radius = dotR, center = Offset(sx, sy))
+                                                    }
+                                                    pIdx += step
+                                                }
+                                            }
+                                        }
+                                        val hud = String.format(
+                                            java.util.Locale.US,
+                                            "DBG pts:%d seg:%d x:[%.2f,%.2f]",
+                                            totalVerts,
+                                            totalSegs,
+                                            vp.xMin,
+                                            vp.xMax,
+                                        )
+                                        drawContext.canvas.nativeCanvas.drawText(
+                                            hud,
+                                            10.dp.toPx(),
+                                            h - 10.dp.toPx(),
+                                            tickPaint,
+                                        )
                                     }
 
                                     // User-plotted points P_i = (x, y)
@@ -2565,24 +2610,51 @@ fun GraphingWorkspaceScreen(
     val styleIdx = stylingCurveIndex
     if (styleIdx != null && styleIdx < state.functions.size) {
         val styleExpr = state.functions[styleIdx]
-        val isStylingPoint = parseGraphPointSyntax(styleExpr) != null
-        val styleTag = if (isStylingPoint) {
-            val ptOrd = state.functions.take(styleIdx + 1)
-                .count { parseGraphPointSyntax(it) != null }
-                .coerceAtLeast(1)
-            stringResource(R.string.graph_point_prefix, ptOrd)
+        val useCommaDec = prefs.numberFormatStyle == NumberFormatStyle.COMMA_DECIMAL
+        val isStylingPoint = parseGraphPointSyntax(styleExpr, useCommaDec) != null
+        val mappedStyleCurveIdx = state.curveRowMapping.indexOf(styleIdx)
+        val styledCurve = if (!isStylingPoint && mappedStyleCurveIdx >= 0) {
+            state.batch?.curves?.getOrNull(mappedStyleCurveIdx)
         } else {
-            val fnOrd = state.functions.take(styleIdx + 1)
-                .count { parseGraphPointSyntax(it) == null }
-                .coerceAtLeast(1)
-            stringResource(R.string.graph_fn_prefix, fnOrd)
+            null
+        }
+        val styledIneqSym = when (styledCurve?.inequality) {
+            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
+            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
+            -> "<"
+            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
+            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
+            -> "≤"
+            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
+            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
+            -> ">"
+            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
+            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
+            -> "≥"
+            else -> null
+        }
+        val isStylingInequality = styledIneqSym != null
+        val styleTag = when {
+            isStylingPoint -> {
+                val ptOrd = state.functions.take(styleIdx + 1)
+                    .count { parseGraphPointSyntax(it, useCommaDec) != null }
+                    .coerceAtLeast(1)
+                stringResource(R.string.graph_point_prefix, ptOrd)
+            }
+            isStylingInequality -> styledIneqSym!!
+            else -> {
+                val fnOrd = state.functions.take(styleIdx + 1)
+                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
+                    .coerceAtLeast(1)
+                stringResource(R.string.graph_fn_prefix, fnOrd)
+            }
         }
         CurveStyleDialog(
             fnLabel = styleTag,
             swatches = swatchPalette,
             selectedColorIndex = resolveColorIndex(styleIdx),
             selectedLineStyle = resolveLineStyle(styleIdx),
-            isPoint = isStylingPoint,
+            isPoint = isStylingPoint || isStylingInequality,
             showDerivative = styleIdx in state.derivativeOverlayIndices,
             onSelectColorIndex = { colorIdx ->
                 curveColorOverrides = curveColorOverrides + (styleIdx to colorIdx)

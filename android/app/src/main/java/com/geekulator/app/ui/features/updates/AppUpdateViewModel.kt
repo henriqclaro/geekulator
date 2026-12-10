@@ -110,6 +110,14 @@ class AppUpdateViewModel(
         }
     }
 
+    fun clearSkippedVersionAndApkCache() {
+        dismissedForSession = false
+        viewModelScope.launch(ioDispatcher) {
+            repository.setSkippedVersion("")
+            repository.cleanupInstalledOrStaleApks("999.999.999")
+        }
+    }
+
     fun checkForUpdates() {
         if (_uiState.value is AppUpdateUiState.Checking ||
             _uiState.value is AppUpdateUiState.Downloading

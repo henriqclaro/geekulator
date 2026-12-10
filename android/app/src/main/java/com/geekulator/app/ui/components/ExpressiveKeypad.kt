@@ -880,8 +880,8 @@ private fun ContextualModeCycleKey(
         label = "mode_cycle_outline_color",
     )
 
-    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
-    val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.0046f, 0.46f)
+    val pressedRadiusFraction = (restRadiusFraction + 0.14f).coerceIn(0.08f, 0.50f)
     val showBorder = prefs.showKeyBorders
     val density = LocalDensity.current
     val modeSwipeThresholdPx = remember(density) { with(density) { 44.dp.toPx() } }
@@ -1488,8 +1488,8 @@ fun MorphingExpressiveKey(
         label = "key_content_color",
     )
 
-    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.14f, 0.46f)
-    val pressedRadiusFraction = (restRadiusFraction + 0.18f).coerceIn(0.32f, 0.50f)
+    val restRadiusFraction = (prefs.cornerRoundness * 0.46f).coerceIn(0.0046f, 0.46f)
+    val pressedRadiusFraction = (restRadiusFraction + 0.14f).coerceIn(0.08f, 0.50f)
     val showBorder = prefs.showKeyBorders
     val outlineColor = scheme.outlineVariant.copy(alpha = 0.22f)
     val activeOutlineColor = scheme.primary.copy(alpha = 0.50f)

@@ -208,6 +208,8 @@ fun SettingsBottomSheet(
     onCheckForUpdates: () -> Unit = {},
     onDownloadOrInstallUpdate: () -> Unit = {},
     onCancelUpdateDownload: () -> Unit = {},
+    onUnlockDeveloperMenu: () -> Unit = {},
+    onOpenDeveloperOptions: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val sheetScope = rememberCoroutineScope()
@@ -1056,7 +1058,7 @@ fun SettingsBottomSheet(
                             onValueChangeFinished = {
                                 onChangeCornerRoundness(localCornerRoundness)
                             },
-                            valueRange = 0.20f..1.00f,
+                            valueRange = 0.01f..1.00f,
                             hapticsEnabled = themePreferences.hapticsEnabled,
                             hapticStyle = themePreferences.hapticStyle,
                             modifier = Modifier.fillMaxWidth(),
@@ -2407,6 +2409,58 @@ fun SettingsBottomSheet(
                         }
                     }
                 }
+
+                // Card 3 of 4 (Animated unlock): Developer Options entry
+                AnimatedVisibility(
+                    visible = themePreferences.developerMenuUnlocked,
+                    enter = fadeIn(tween(200)) + expandVertically(clip = true),
+                    exit = fadeOut(tween(150)) + shrinkVertically(clip = true),
+                ) {
+                    val devCardShape = ExpressiveShapeDefaults.byIndex(index = 3, size = 4)
+                    Surface(
+                        shape = devCardShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(devCardShape)
+                            .clickable {
+                                if (themePreferences.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                dismissWithAnimation()
+                                onOpenDeveloperOptions()
+                            },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.dev_menu_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.dev_menu_settings_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = GeekulatorIcons.ChevronDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer { rotationZ = -90f },
+                            )
+                        }
+                    }
+                }
             }
 
             // Section 6: About & Updates (GitHub + Self-Updater)
@@ -2482,12 +2536,22 @@ fun SettingsBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            val logoContext = androidx.compose.ui.platform.LocalContext.current
+                            val devSteps3 = stringResource(R.string.dev_unlock_steps_remaining, 3)
+                            val devSteps2 = stringResource(R.string.dev_unlock_steps_remaining, 2)
+                            val devSteps1 = stringResource(R.string.dev_unlock_steps_remaining, 1)
+                            val devActivatedMsg = stringResource(R.string.dev_unlock_activated)
                             val logoInteraction = remember { MutableInteractionSource() }
                             val logoPressed by logoInteraction.collectIsPressedAsState()
                             val logoBounce = themePreferences.motionBounceMode
                             val logoScope = rememberCoroutineScope()
                             val logoTilt = remember { Animatable(0f) }
                             val logoPulse = remember { Animatable(1f) }
+                            var logoTapCount by remember { mutableIntStateOf(0) }
+                            var activeToast by remember { mutableStateOf<android.widget.Toast?>(null) }
+                            val resolvedAppIconAlias = remember(themePreferences) {
+                                com.geekulator.app.ui.theme.AppIconManager.resolveTargetAlias(themePreferences)
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
@@ -2503,7 +2567,6 @@ fun SettingsBottomSheet(
                                         scaleY = logoPulse.value
                                     }
                                     .clip(RoundedCornerShape(13.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
                                     .clickable(
                                         interactionSource = logoInteraction,
                                         indication = null,
@@ -2538,15 +2601,38 @@ fun SettingsBottomSheet(
                                                 ),
                                             )
                                         }
+                                        if (!themePreferences.developerMenuUnlocked) {
+                                            logoTapCount += 1
+                                            val remaining = 5 - logoTapCount
+                                            if (logoTapCount in 2..4) {
+                                                val msg = when (remaining) {
+                                                    3 -> devSteps3
+                                                    2 -> devSteps2
+                                                    else -> devSteps1
+                                                }
+                                                activeToast?.cancel()
+                                                activeToast = android.widget.Toast.makeText(
+                                                    logoContext,
+                                                    msg,
+                                                    android.widget.Toast.LENGTH_SHORT,
+                                                ).also { it.show() }
+                                            } else if (logoTapCount >= 5) {
+                                                activeToast?.cancel()
+                                                activeToast = android.widget.Toast.makeText(
+                                                    logoContext,
+                                                    devActivatedMsg,
+                                                    android.widget.Toast.LENGTH_SHORT,
+                                                ).also { it.show() }
+                                                onUnlockDeveloperMenu()
+                                            }
+                                        }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // Native 56dp vector rendering clipped to 42dp squircle (crisp resolution, balanced proportion)
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_launcher_monochrome),
-                                    contentDescription = stringResource(R.string.app_name),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.requiredSize(56.dp),
+                                AdaptiveLauncherIconPreview(
+                                    alias = resolvedAppIconAlias,
+                                    size = 42.dp,
+                                    cornerRadius = 13.dp,
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {

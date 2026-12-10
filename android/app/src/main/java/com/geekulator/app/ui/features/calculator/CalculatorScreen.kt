@@ -212,6 +212,8 @@ fun CalculatorScreen(
     onCheckForUpdates: () -> Unit = {},
     onDownloadOrInstallUpdate: () -> Unit = {},
     onCancelUpdateDownload: () -> Unit = {},
+    onUnlockDeveloperMenu: () -> Unit = {},
+    onOpenDeveloperOptions: () -> Unit = {},
     onSelectDisclosureMode: (ResultDisclosureMode) -> Unit = {},
     onConvertUnit: (String) -> Unit = {},
     onSymbolicAction: (SymbolicAction) -> Unit = {},
@@ -577,6 +579,8 @@ fun CalculatorScreen(
             onCheckForUpdates = onCheckForUpdates,
             onDownloadOrInstallUpdate = onDownloadOrInstallUpdate,
             onCancelUpdateDownload = onCancelUpdateDownload,
+            onUnlockDeveloperMenu = onUnlockDeveloperMenu,
+            onOpenDeveloperOptions = onOpenDeveloperOptions,
             onDismiss = { showSettingsSheet = false },
         )
     }
