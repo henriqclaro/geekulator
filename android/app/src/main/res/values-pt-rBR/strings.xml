@@ -1101,6 +1101,7 @@
     <string name="settings_backup_include_theme">Incluir aparência e preferências</string>
     <string name="graph_add_expression">+ Adicionar expressão</string>
     <string name="graph_point_prefix">P%1$d</string>
+    <string name="graph_region_prefix">R%1$d</string>
     <string name="settings_prefill_graph_examples_title">Preencher exemplos nos gráficos</string>
     <string name="settings_prefill_graph_examples_subtitle">Inserir funções ou pontos de exemplo ao adicionar em Gráficos 2D</string>
     <string name="settings_adapt_app_icon_title">Adaptar ícone ao tema</string>

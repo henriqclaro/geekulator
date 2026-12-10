@@ -2320,9 +2320,22 @@ fun SettingsBottomSheet(
                     },
                 )
 
-                // Card 2 of 3: Session Backup (Export / Import JSON)
+                // Card 2 of 3/4: Session Backup (Export / Import JSON) — bottom corners morph smoothly when Developer Options appears
+                val backupBottomCorner by animateDpAsState(
+                    targetValue = if (themePreferences.developerMenuUnlocked) 6.dp else 24.dp,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
+                    ),
+                    label = "backup_card_bottom_corner",
+                )
                 Surface(
-                    shape = ExpressiveShapeDefaults.byIndex(index = 2, size = 3),
+                    shape = RoundedCornerShape(
+                        topStart = 6.dp,
+                        topEnd = 6.dp,
+                        bottomStart = backupBottomCorner,
+                        bottomEnd = backupBottomCorner,
+                    ),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {

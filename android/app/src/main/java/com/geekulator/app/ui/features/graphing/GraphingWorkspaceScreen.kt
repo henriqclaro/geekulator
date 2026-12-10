@@ -1815,21 +1815,8 @@ fun GraphingWorkspaceScreen(
                         }
                         val plottedPoint = if (isPointRow) state.plottedPoints[activeEditIdx] else null
                         val curveError = if (isPointRow) plottedPoint?.error else plottedCurve?.error
-                        val editInequalitySym = when (plottedCurve?.inequality) {
-                            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
-                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
-                            -> "<"
-                            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
-                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
-                            -> "≤"
-                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
-                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
-                            -> ">"
-                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
-                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
-                            -> "≥"
-                            else -> null
-                        }
+                        val isEditInequality = plottedCurve != null &&
+                            plottedCurve.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
                         val rowTag = when {
                             expr.isBlank() || curveError != null -> ""
                             isPointRow && plottedPoint != null -> {
@@ -1838,11 +1825,22 @@ fun GraphingWorkspaceScreen(
                                     .coerceAtLeast(1)
                                 stringResource(R.string.graph_point_prefix, ptOrdinal)
                             }
-                            editInequalitySym != null -> editInequalitySym
+                            isEditInequality -> {
+                                val regionOrdinal = (0..activeEditIdx).count { rIdx ->
+                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                    c != null && c.error == null &&
+                                        c.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                }.coerceAtLeast(1)
+                                stringResource(R.string.graph_region_prefix, regionOrdinal)
+                            }
                             plottedCurve != null -> {
-                                val fnOrdinal = state.functions.take(activeEditIdx + 1)
-                                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
-                                    .coerceAtLeast(1)
+                                val fnOrdinal = (0..activeEditIdx).count { rIdx ->
+                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                    c != null && c.error == null &&
+                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                }.coerceAtLeast(1)
                                 stringResource(R.string.graph_fn_prefix, fnOrdinal)
                             }
                             else -> ""
@@ -1884,7 +1882,7 @@ fun GraphingWorkspaceScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 val editIsValidPoint = isPointRow && plottedPoint != null && curveError == null
-                                val editIsValidIneq = !isPointRow && plottedCurve != null && curveError == null && editInequalitySym != null
+                                val editIsValidIneq = !isPointRow && isEditInequality && curveError == null
                                 val editIsIdentified = editIsValidPoint || editIsValidIneq || (!isPointRow && plottedCurve != null && curveError == null)
                                 val editMarkerShape = when {
                                     editIsValidPoint -> RoundedCornerShape(3.dp)
@@ -2078,24 +2076,11 @@ fun GraphingWorkspaceScreen(
                                         }
                                         val plottedPoint = if (isPointRow) state.plottedPoints[idx] else null
                                         val curveError = if (isPointRow) plottedPoint?.error else plottedCurve?.error
-                                        val inequalitySym = when (plottedCurve?.inequality) {
-                                            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
-                                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
-                                            -> "<"
-                                            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
-                                            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
-                                            -> "≤"
-                                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
-                                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
-                                            -> ">"
-                                            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
-                                            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
-                                            -> "≥"
-                                            else -> null
-                                        }
+                                        val isRowInequality = plottedCurve != null &&
+                                            plottedCurve.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
                                         val isValidPoint = isPointRow && plottedPoint != null && curveError == null
-                                        val isValidInequality = !isPointRow && plottedCurve != null && curveError == null && inequalitySym != null
-                                        val isValidFunction = !isPointRow && plottedCurve != null && curveError == null && inequalitySym == null
+                                        val isValidInequality = !isPointRow && isRowInequality && curveError == null
+                                        val isValidFunction = !isPointRow && plottedCurve != null && curveError == null && !isRowInequality
                                         val isIdentified = isValidPoint || isValidInequality || isValidFunction
                                         val fnTag = when {
                                             expr.isBlank() || !isIdentified -> ""
@@ -2105,11 +2090,22 @@ fun GraphingWorkspaceScreen(
                                                     .coerceAtLeast(1)
                                                 stringResource(R.string.graph_point_prefix, ptOrdinal)
                                             }
-                                            isValidInequality -> inequalitySym ?: ""
+                                            isValidInequality -> {
+                                                val regionOrdinal = (0..idx).count { rIdx ->
+                                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                                    c != null && c.error == null &&
+                                                        c.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                                }.coerceAtLeast(1)
+                                                stringResource(R.string.graph_region_prefix, regionOrdinal)
+                                            }
                                             else -> {
-                                                val fnOrdinal = state.functions.take(idx + 1)
-                                                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
-                                                    .coerceAtLeast(1)
+                                                val fnOrdinal = (0..idx).count { rIdx ->
+                                                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                                                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                                                    c != null && c.error == null &&
+                                                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                                                }.coerceAtLeast(1)
                                                 stringResource(R.string.graph_fn_prefix, fnOrdinal)
                                             }
                                         }
@@ -2618,22 +2614,8 @@ fun GraphingWorkspaceScreen(
         } else {
             null
         }
-        val styledIneqSym = when (styledCurve?.inequality) {
-            com.geekulator.app.domain.model.PlotInequalityKind.LESS,
-            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS,
-            -> "<"
-            com.geekulator.app.domain.model.PlotInequalityKind.LESS_EQUAL,
-            com.geekulator.app.domain.model.PlotInequalityKind.X_LESS_EQUAL,
-            -> "≤"
-            com.geekulator.app.domain.model.PlotInequalityKind.GREATER,
-            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER,
-            -> ">"
-            com.geekulator.app.domain.model.PlotInequalityKind.GREATER_EQUAL,
-            com.geekulator.app.domain.model.PlotInequalityKind.X_GREATER_EQUAL,
-            -> "≥"
-            else -> null
-        }
-        val isStylingInequality = styledIneqSym != null
+        val isStylingInequality = styledCurve != null &&
+            styledCurve.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
         val styleTag = when {
             isStylingPoint -> {
                 val ptOrd = state.functions.take(styleIdx + 1)
@@ -2641,11 +2623,22 @@ fun GraphingWorkspaceScreen(
                     .coerceAtLeast(1)
                 stringResource(R.string.graph_point_prefix, ptOrd)
             }
-            isStylingInequality -> styledIneqSym!!
+            isStylingInequality -> {
+                val regOrd = (0..styleIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null &&
+                        c.inequality != com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                }.coerceAtLeast(1)
+                stringResource(R.string.graph_region_prefix, regOrd)
+            }
             else -> {
-                val fnOrd = state.functions.take(styleIdx + 1)
-                    .count { parseGraphPointSyntax(it, useCommaDec) == null }
-                    .coerceAtLeast(1)
+                val fnOrd = (0..styleIdx).count { rIdx ->
+                    val cIdx = state.curveRowMapping.indexOf(rIdx)
+                    val c = if (cIdx >= 0) state.batch?.curves?.getOrNull(cIdx) else null
+                    c != null && c.error == null &&
+                        c.inequality == com.geekulator.app.domain.model.PlotInequalityKind.NONE
+                }.coerceAtLeast(1)
                 stringResource(R.string.graph_fn_prefix, fnOrd)
             }
         }

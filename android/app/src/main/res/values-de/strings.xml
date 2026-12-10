@@ -1101,6 +1101,7 @@
     <string name="settings_backup_include_theme">Aussehen &amp; Einstellungen einschließen</string>
     <string name="graph_add_expression">+ Ausdruck hinzufügen</string>
     <string name="graph_point_prefix">P%1$d</string>
+    <string name="graph_region_prefix">R%1$d</string>
     <string name="settings_prefill_graph_examples_title">Diagramm-Beispiele vorausfüllen</string>
     <string name="settings_prefill_graph_examples_subtitle">Beispielfunktionen oder -punkte beim Hinzufügen in 2D-Graph einfügen</string>
     <string name="settings_adapt_app_icon_title">App-Symbol an Thema anpassen</string>
