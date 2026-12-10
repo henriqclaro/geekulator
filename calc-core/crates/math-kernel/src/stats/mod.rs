@@ -26,6 +26,8 @@ pub enum RegressionKind {
     Linear,
     Polynomial,
     Exponential,
+    Logarithmic,
+    Power,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -33,6 +35,8 @@ pub struct RegressionResult {
     /// For Linear: `[intercept, slope]` (`y = intercept + slope*x`).
     /// For Polynomial(d): `[c0, c1, ..., cd]` (`y = c0 + c1*x + ... + cd*x^d`).
     /// For Exponential: `[a, b]` (`y = a * exp(b*x)`).
+    /// For Logarithmic: `[a, b]` (`y = a + b * ln(x)`).
+    /// For Power: `[a, b]` (`y = a * x^b`).
     pub coefficients: Vec<f64>,
     pub r_squared: f64,
     pub equation: String,
@@ -400,6 +404,96 @@ pub fn expreg(
     })
 }
 
+/// Logarithmic regression `y = a + b * ln(x)` via linear regression on `u = ln(x)`
+/// (requires all `x > 0`).
+pub fn logreg(
+    xs: &[f64],
+    ys: &[f64],
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<RegressionResult, CalcError> {
+    if xs.len() != ys.len() || xs.len() < 2 {
+        return Err(CalcError::DomainError);
+    }
+    validate_finite_slice(xs)?;
+    validate_finite_slice(ys)?;
+    if xs.iter().any(|&x| x <= 0.0) {
+        return Err(CalcError::DomainError);
+    }
+
+    let ln_xs: Vec<f64> = xs.iter().map(|&x| x.ln()).collect();
+    let lin = linreg(&ln_xs, ys, limits, cancel, steps)?;
+    let a = lin.coefficients[0];
+    let b = lin.coefficients[1];
+
+    let equation = if b >= 0.0 {
+        format!("y = {:.4} + {:.4}·ln(x)", a, b)
+    } else {
+        format!("y = {:.4} - {:.4}·ln(x)", a, b.abs())
+    };
+    Ok(RegressionResult {
+        coefficients: vec![a, b],
+        r_squared: lin.r_squared,
+        equation,
+    })
+}
+
+/// Power regression `y = a * x^b` via log-log linearization `ln(y) = ln(a) + b * ln(x)`
+/// (requires all `x > 0` and `y > 0`).
+pub fn powreg(
+    xs: &[f64],
+    ys: &[f64],
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+    steps: &mut usize,
+) -> Result<RegressionResult, CalcError> {
+    if xs.len() != ys.len() || xs.len() < 2 {
+        return Err(CalcError::DomainError);
+    }
+    validate_finite_slice(xs)?;
+    validate_finite_slice(ys)?;
+    if xs.iter().any(|&x| x <= 0.0) || ys.iter().any(|&y| y <= 0.0) {
+        return Err(CalcError::DomainError);
+    }
+
+    let ln_xs: Vec<f64> = xs.iter().map(|&x| x.ln()).collect();
+    let ln_ys: Vec<f64> = ys.iter().map(|&y| y.ln()).collect();
+    let lin = linreg(&ln_xs, &ln_ys, limits, cancel, steps)?;
+    let a = lin.coefficients[0].exp();
+    let b = lin.coefficients[1];
+
+    // Compute R^2 in original y-space
+    let n = ys.len();
+    let y_mean = ys.iter().sum::<f64>() / n as f64;
+    let mut ss_tot = 0.0;
+    let mut ss_res = 0.0;
+    for i in 0..n {
+        tick_step(steps, limits, cancel)?;
+        let pred = a * xs[i].powf(b);
+        let res = ys[i] - pred;
+        ss_res += res * res;
+        let diff = ys[i] - y_mean;
+        ss_tot += diff * diff;
+    }
+    let r_squared = if ss_tot == 0.0 {
+        if ss_res == 0.0 {
+            1.0
+        } else {
+            0.0
+        }
+    } else {
+        (1.0 - ss_res / ss_tot).clamp(0.0, 1.0)
+    };
+
+    let equation = format!("y = {:.4}·x^({:.4})", a, b);
+    Ok(RegressionResult {
+        coefficients: vec![a, b],
+        r_squared,
+        equation,
+    })
+}
+
 fn solve_linear_f64(
     a: &mut [Vec<f64>],
     b: &mut [f64],
@@ -612,5 +706,67 @@ pub fn compute_distribution(
             }
             poisson_pmf(x as u64, param1)
         }
+    }
+}
+
+#[cfg(test)]
+mod regression_extension_tests {
+    use super::*;
+
+    #[test]
+    fn logreg_fits_exact_logarithmic_data_and_rejects_nonpositive_x() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let mut steps = 0usize;
+        // y = 2 + 3*ln(x)
+        let xs: [f64; 5] = [1.0, 2.0, 4.0, 8.0, 16.0];
+        let ys: Vec<f64> = xs.iter().map(|&x| 2.0 + 3.0 * x.ln()).collect();
+        let res = logreg(&xs, &ys, &limits, &cancel, &mut steps).expect("logreg should succeed");
+        assert!((res.coefficients[0] - 2.0).abs() < 1e-9);
+        assert!((res.coefficients[1] - 3.0).abs() < 1e-9);
+        assert!((res.r_squared - 1.0).abs() < 1e-9);
+        assert!(res.equation.contains("ln(x)"));
+
+        // Non-positive x must fail with DomainError
+        let bad = logreg(
+            &[0.0, 1.0, 2.0],
+            &[1.0, 2.0, 3.0],
+            &limits,
+            &cancel,
+            &mut steps,
+        );
+        assert_eq!(bad, Err(CalcError::DomainError));
+    }
+
+    #[test]
+    fn powreg_fits_exact_power_law_data_and_rejects_nonpositive_inputs() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+        let mut steps = 0usize;
+        // y = 2.5 * x^1.8
+        let xs: [f64; 5] = [1.0, 2.0, 3.0, 4.0, 5.0];
+        let ys: Vec<f64> = xs.iter().map(|&x| 2.5 * x.powf(1.8)).collect();
+        let res = powreg(&xs, &ys, &limits, &cancel, &mut steps).expect("powreg should succeed");
+        assert!((res.coefficients[0] - 2.5).abs() < 1e-9);
+        assert!((res.coefficients[1] - 1.8).abs() < 1e-9);
+        assert!((res.r_squared - 1.0).abs() < 1e-9);
+        assert!(res.equation.contains("x^("));
+
+        let bad_x = powreg(
+            &[-1.0, 2.0, 3.0],
+            &[1.0, 2.0, 3.0],
+            &limits,
+            &cancel,
+            &mut steps,
+        );
+        assert_eq!(bad_x, Err(CalcError::DomainError));
+        let bad_y = powreg(
+            &[1.0, 2.0, 3.0],
+            &[0.0, 2.0, 3.0],
+            &limits,
+            &cancel,
+            &mut steps,
+        );
+        assert_eq!(bad_y, Err(CalcError::DomainError));
     }
 }

@@ -336,6 +336,8 @@ impl CalcSession {
                 stats::polyreg(xs, ys, degree, &self.limits, cancel, &mut steps)
             }
             RegressionKind::Exponential => stats::expreg(xs, ys, &self.limits, cancel, &mut steps),
+            RegressionKind::Logarithmic => stats::logreg(xs, ys, &self.limits, cancel, &mut steps),
+            RegressionKind::Power => stats::powreg(xs, ys, &self.limits, cancel, &mut steps),
         }
     }
 

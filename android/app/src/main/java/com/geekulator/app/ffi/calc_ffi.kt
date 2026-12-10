@@ -5236,7 +5236,9 @@ enum class FfiRegressionKind {
     
     LINEAR,
     POLYNOMIAL,
-    EXPONENTIAL;
+    EXPONENTIAL,
+    LOGARITHMIC,
+    POWER;
 
     
 

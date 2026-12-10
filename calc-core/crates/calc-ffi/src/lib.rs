@@ -612,6 +612,8 @@ pub enum FfiRegressionKind {
     Linear,
     Polynomial,
     Exponential,
+    Logarithmic,
+    Power,
 }
 
 impl From<FfiRegressionKind> for RegressionKind {
@@ -620,6 +622,8 @@ impl From<FfiRegressionKind> for RegressionKind {
             FfiRegressionKind::Linear => Self::Linear,
             FfiRegressionKind::Polynomial => Self::Polynomial,
             FfiRegressionKind::Exponential => Self::Exponential,
+            FfiRegressionKind::Logarithmic => Self::Logarithmic,
+            FfiRegressionKind::Power => Self::Power,
         }
     }
 }
