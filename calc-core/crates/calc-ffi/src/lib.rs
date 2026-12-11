@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    analyze_custom_formula, build_formula_canonical_representations, convert_unit_batch,
+    analyze_custom_formula_with_units, build_formula_canonical_representations, convert_unit_batch,
     evaluate_custom_formula, evaluate_formula, explain_custom_formula, explain_formula,
     format_engineering_str, format_expression_latex, format_scientific_str,
     formula_has_standard_form, isolate_custom_formula_variable, isolate_formula_variable,
@@ -1489,12 +1489,18 @@ impl CalcEngine {
     pub fn analyze_custom_formula(
         &self,
         equation: String,
+        assigned_units: Vec<FfiCustomFormulaUnitAssignment>,
         cancel: Arc<CancelHandle>,
     ) -> FfiCustomFormulaAnalysis {
         let Ok(session) = self.session.read() else {
             return FfiCustomFormulaAnalysis::err(FfiCalcError::InternalError);
         };
-        analyze_custom_formula(&equation, session.limits(), &cancel.token).into()
+        let unit_pairs: Vec<(String, String)> = assigned_units
+            .into_iter()
+            .map(|u| (u.symbol, u.unit))
+            .collect();
+        analyze_custom_formula_with_units(&equation, &unit_pairs, session.limits(), &cancel.token)
+            .into()
     }
 
     pub fn isolate_custom_formula_variable(
@@ -1514,16 +1520,22 @@ impl CalcEngine {
         equation: String,
         target_var: String,
         known_inputs: Vec<FfiFormulaVarInput>,
+        assigned_units: Vec<FfiCustomFormulaUnitAssignment>,
         cancel: Arc<CancelHandle>,
     ) -> FfiFormulaEvalResult {
         let Ok(session) = self.session.read() else {
             return FfiFormulaEvalResult::err(FfiCalcError::InternalError);
         };
         let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        let unit_pairs: Vec<(String, String)> = assigned_units
+            .into_iter()
+            .map(|u| (u.symbol, u.unit))
+            .collect();
         evaluate_custom_formula(
             &equation,
             &target_var,
             &mapped,
+            &unit_pairs,
             session.angle_mode(),
             session.limits(),
             &cancel.token,
@@ -1536,16 +1548,22 @@ impl CalcEngine {
         equation: String,
         target_var: String,
         known_inputs: Vec<FfiFormulaVarInput>,
+        assigned_units: Vec<FfiCustomFormulaUnitAssignment>,
         cancel: Arc<CancelHandle>,
     ) -> FfiStepTraceResult {
         let Ok(session) = self.session.read() else {
             return FfiStepTraceResult::err(FfiCalcError::InternalError);
         };
         let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        let unit_pairs: Vec<(String, String)> = assigned_units
+            .into_iter()
+            .map(|u| (u.symbol, u.unit))
+            .collect();
         explain_custom_formula(
             &equation,
             &target_var,
             &mapped,
+            &unit_pairs,
             session.angle_mode(),
             session.limits(),
             &cancel.token,
@@ -1555,9 +1573,18 @@ impl CalcEngine {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiCustomFormulaUnitAssignment {
+    pub symbol: String,
+    pub unit: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiCustomFormulaVarInfo {
     pub symbol: String,
     pub solvable: bool,
+    pub resolved_unit: Option<String>,
+    pub unit_inferred: bool,
+    pub unit_choices: Vec<String>,
 }
 
 impl From<CustomFormulaVarInfo> for FfiCustomFormulaVarInfo {
@@ -1565,6 +1592,9 @@ impl From<CustomFormulaVarInfo> for FfiCustomFormulaVarInfo {
         Self {
             symbol: v.symbol,
             solvable: v.solvable,
+            resolved_unit: v.resolved_unit,
+            unit_inferred: v.unit_inferred,
+            unit_choices: v.unit_choices,
         }
     }
 }

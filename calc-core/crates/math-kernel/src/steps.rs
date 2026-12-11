@@ -4,9 +4,9 @@ use crate::cas::{self, SymExpr};
 use crate::error::CalcError;
 use crate::eval::{self, EvalContext, NumericValue, UserFunction};
 use crate::formulas::{
-    analyze_custom_formula, build_formula_canonical_representations, evaluate_custom_formula,
-    evaluate_formula, find_formula, isolate_custom_formula_variable, isolate_formula_variable,
-    FormulaVarInput,
+    analyze_custom_formula_with_units, build_formula_canonical_representations,
+    evaluate_custom_formula, evaluate_formula, find_formula, isolate_custom_formula_variable,
+    isolate_formula_variable, FormulaVarInput,
 };
 use crate::lexer;
 use crate::limits::{CancellationToken, EvalLimits};
@@ -1063,17 +1063,19 @@ pub fn explain_custom_formula(
     equation: &str,
     target_var: &str,
     known_inputs: &[FormulaVarInput],
+    assigned_units: &[(String, String)],
     angle_mode: AngleMode,
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<Vec<SolutionStep>, CalcError> {
     cancel.check()?;
-    let analysis = analyze_custom_formula(equation, limits, cancel)?;
+    let analysis = analyze_custom_formula_with_units(equation, assigned_units, limits, cancel)?;
     let isolated = isolate_custom_formula_variable(equation, target_var, limits, cancel)?;
     let eval_out = evaluate_custom_formula(
         equation,
         target_var,
         known_inputs,
+        assigned_units,
         angle_mode,
         limits,
         cancel,
@@ -1121,11 +1123,17 @@ pub fn explain_custom_formula(
     }
 
     let primary_str = format_eval_value(&eval_out.value);
-    let final_expr = format!("{target_var} = {primary_str}");
+    let unit_suffix = eval_out
+        .target_unit
+        .as_deref()
+        .filter(|u| !u.is_empty())
+        .map(|u| format!(" {u}"))
+        .unwrap_or_default();
+    let final_expr = format!("{target_var} = {primary_str}{unit_suffix}");
     let secondary_detail = eval_out
         .secondary_value
         .as_ref()
-        .map(|sv| format!("{target_var}₂ = {}", format_eval_value(sv)));
+        .map(|sv| format!("{target_var}₂ = {}{unit_suffix}", format_eval_value(sv)));
 
     steps_out.push(SolutionStep {
         rule: StepRuleCode::FinalResult,

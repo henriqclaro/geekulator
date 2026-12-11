@@ -27,8 +27,9 @@ pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
 pub use formulas::{
-    analyze_custom_formula, build_formula_canonical_representations, evaluate_custom_formula,
-    evaluate_formula, find_formula, formula_has_standard_form, is_formula_variable_solvable,
+    analyze_custom_formula, analyze_custom_formula_with_units,
+    build_formula_canonical_representations, evaluate_custom_formula, evaluate_formula,
+    find_formula, formula_has_standard_form, is_formula_variable_solvable,
     isolate_custom_formula_variable, isolate_formula_variable, list_formulas,
     CustomFormulaAnalysis, CustomFormulaVarInfo, FormulaCategory, FormulaDefinition,
     FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula,

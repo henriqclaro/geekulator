@@ -1,6 +1,6 @@
 pub mod catalog;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::cas::{isolate_variable, SymExpr};
 use crate::error::CalcError;
@@ -8,6 +8,8 @@ use crate::lexer;
 use crate::limits::{CancellationToken, EvalLimits};
 use crate::math_visual::{sym_equation_to_latex, sym_equation_to_visual, MathVisualTree};
 use crate::parser::{self, ParseMode, Stmt};
+use crate::units::dimension::Dimension;
+use crate::units::registry::{compatible_units_for, lookup_unit};
 use crate::value::{AngleMode, EvalValue};
 use crate::CalcSession;
 
@@ -349,6 +351,9 @@ fn convert_input_to_canonical_unit(
 pub struct CustomFormulaVarInfo {
     pub symbol: String,
     pub solvable: bool,
+    pub resolved_unit: Option<String>,
+    pub unit_inferred: bool,
+    pub unit_choices: Vec<String>,
 }
 
 /// Complete symbolic analysis of a user-defined custom formula (`lhs = rhs`).
@@ -362,6 +367,250 @@ pub struct CustomFormulaAnalysis {
     pub canonical_visual: MathVisualTree,
     pub has_standard_form: bool,
     pub variables: Vec<CustomFormulaVarInfo>,
+}
+
+fn parse_unit_factor_dim(factor: &str) -> Option<Dimension> {
+    let trimmed = factor.trim();
+    if trimmed.is_empty() || trimmed == "1" {
+        return Some(Dimension::DIMENSIONLESS);
+    }
+    if let Some(u) = lookup_unit(trimmed) {
+        return Some(u.dim);
+    }
+    // Support trailing superscripts `²`/`³` or `^exp`
+    let normalized = trimmed
+        .replace('²', "^2")
+        .replace('³', "^3")
+        .replace('⁴', "^4");
+    if let Some((base, exp_str)) = normalized.split_once('^') {
+        let base_def = lookup_unit(base.trim())?;
+        let exp: i32 = exp_str.trim().parse().ok()?;
+        return base_def.dim.pow_int(exp);
+    }
+    None
+}
+
+fn parse_unit_product_dim(expr: &str) -> Option<Dimension> {
+    let mut acc = Dimension::DIMENSIONLESS;
+    for part in expr.split(['*', '·']) {
+        let d = parse_unit_factor_dim(part)?;
+        acc = acc.checked_mul(d)?;
+    }
+    Some(acc)
+}
+
+/// Resolves a single or compound unit string (e.g. `kg`, `m/s`, `m/s^2`, `kg/m^3`) into its `Dimension`.
+pub fn resolve_unit_dimension(unit_str: &str) -> Option<Dimension> {
+    let trimmed = unit_str.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(u) = lookup_unit(trimmed) {
+        return Some(u.dim);
+    }
+    if let Some((num, den)) = trimmed.split_once('/') {
+        let num_dim = parse_unit_product_dim(num)?;
+        let den_dim = parse_unit_product_dim(den)?;
+        return num_dim.checked_div(den_dim);
+    }
+    parse_unit_product_dim(trimmed)
+}
+
+fn dim_display_tag(dim: &Dimension) -> String {
+    let si = dim.format_si_unit();
+    if si.is_empty() {
+        "1".to_string()
+    } else {
+        si
+    }
+}
+
+/// Evaluates the physical `Dimension` of a symbolic expression given known variable dimensions.
+/// Returns `Err(CalcError::DimensionMismatch)` whenever an operation is dimensionally invalid
+/// (e.g. adding length + time, taking sin(mass), or raising to a dimensional exponent).
+fn eval_sym_dimension(
+    sym: &SymExpr,
+    known_dims: &BTreeMap<String, Dimension>,
+) -> Result<Option<Dimension>, CalcError> {
+    match sym {
+        SymExpr::Const(_) => Ok(Some(Dimension::DIMENSIONLESS)),
+        SymExpr::Var(name) => {
+            if is_builtin_formula_constant(name) {
+                Ok(Some(Dimension::DIMENSIONLESS))
+            } else {
+                Ok(known_dims.get(name).copied())
+            }
+        }
+        SymExpr::Neg(inner) => eval_sym_dimension(inner, known_dims),
+        SymExpr::Add(terms) => {
+            let mut agreed: Option<Dimension> = None;
+            let mut all_known = true;
+            for t in terms {
+                match eval_sym_dimension(t, known_dims)? {
+                    Some(d) => {
+                        if let Some(prev) = agreed {
+                            if prev != d {
+                                return Err(CalcError::DimensionMismatch {
+                                    expected: dim_display_tag(&prev),
+                                    found: dim_display_tag(&d),
+                                });
+                            }
+                        } else {
+                            agreed = Some(d);
+                        }
+                    }
+                    None => {
+                        all_known = false;
+                    }
+                }
+            }
+            if all_known {
+                Ok(agreed.or(Some(Dimension::DIMENSIONLESS)))
+            } else {
+                Ok(None)
+            }
+        }
+        SymExpr::Mul(factors) => {
+            let mut acc = Dimension::DIMENSIONLESS;
+            let mut all_known = true;
+            for f in factors {
+                match eval_sym_dimension(f, known_dims)? {
+                    Some(d) => {
+                        acc = acc.checked_mul(d).ok_or(CalcError::DomainError)?;
+                    }
+                    None => {
+                        all_known = false;
+                    }
+                }
+            }
+            if all_known {
+                Ok(Some(acc))
+            } else {
+                Ok(None)
+            }
+        }
+        SymExpr::Pow(base, exp) => {
+            let exp_dim = eval_sym_dimension(exp, known_dims)?;
+            if let Some(ed) = exp_dim {
+                if !ed.is_dimensionless() {
+                    return Err(CalcError::DimensionMismatch {
+                        expected: "1".to_string(),
+                        found: dim_display_tag(&ed),
+                    });
+                }
+            }
+            let Some(base_dim) = eval_sym_dimension(base, known_dims)? else {
+                return Ok(None);
+            };
+            if base_dim.is_dimensionless() {
+                return Ok(Some(Dimension::DIMENSIONLESS));
+            }
+            // Non-dimensionless base requires a constant rational exponent
+            if let SymExpr::Const(r) = exp.as_ref() {
+                let (numer, denom) = r.clone().into_parts();
+                let n_i32 = i32::try_from(&numer).map_err(|_| CalcError::DomainError)?;
+                let d_i32 = i32::try_from(&denom).map_err(|_| CalcError::DomainError)?;
+                let powered = base_dim.pow_int(n_i32).ok_or(CalcError::DomainError)?;
+                let rooted = powered
+                    .root_int(d_i32)
+                    .ok_or(CalcError::DimensionMismatch {
+                        expected: dim_display_tag(&base_dim),
+                        found: format!("({})^({}/{})", dim_display_tag(&base_dim), n_i32, d_i32),
+                    })?;
+                Ok(Some(rooted))
+            } else {
+                Err(CalcError::DimensionMismatch {
+                    expected: "1".to_string(),
+                    found: dim_display_tag(&base_dim),
+                })
+            }
+        }
+        SymExpr::Call(name, args) => {
+            let lower = name.to_ascii_lowercase();
+            match lower.as_str() {
+                "abs" => {
+                    if let Some(arg) = args.first() {
+                        eval_sym_dimension(arg, known_dims)
+                    } else {
+                        Ok(None)
+                    }
+                }
+                "sqrt" => {
+                    let Some(arg) = args.first() else {
+                        return Ok(None);
+                    };
+                    let Some(d) = eval_sym_dimension(arg, known_dims)? else {
+                        return Ok(None);
+                    };
+                    if d.is_dimensionless() {
+                        return Ok(Some(Dimension::DIMENSIONLESS));
+                    }
+                    d.root_int(2)
+                        .map(Some)
+                        .ok_or_else(|| CalcError::DimensionMismatch {
+                            expected: "x²".to_string(),
+                            found: dim_display_tag(&d),
+                        })
+                }
+                "cbrt" => {
+                    let Some(arg) = args.first() else {
+                        return Ok(None);
+                    };
+                    let Some(d) = eval_sym_dimension(arg, known_dims)? else {
+                        return Ok(None);
+                    };
+                    if d.is_dimensionless() {
+                        return Ok(Some(Dimension::DIMENSIONLESS));
+                    }
+                    d.root_int(3)
+                        .map(Some)
+                        .ok_or_else(|| CalcError::DimensionMismatch {
+                            expected: "x³".to_string(),
+                            found: dim_display_tag(&d),
+                        })
+                }
+                "sin" | "cos" | "tan" | "cot" | "sec" | "csc" => {
+                    if let Some(arg) = args.first() {
+                        if let Some(d) = eval_sym_dimension(arg, known_dims)? {
+                            if !d.is_dimensionless() && d != Dimension::ANGLE {
+                                return Err(CalcError::DimensionMismatch {
+                                    expected: "rad".to_string(),
+                                    found: dim_display_tag(&d),
+                                });
+                            }
+                        }
+                    }
+                    Ok(Some(Dimension::DIMENSIONLESS))
+                }
+                "asin" | "acos" | "atan" => {
+                    if let Some(arg) = args.first() {
+                        if let Some(d) = eval_sym_dimension(arg, known_dims)? {
+                            if !d.is_dimensionless() {
+                                return Err(CalcError::DimensionMismatch {
+                                    expected: "1".to_string(),
+                                    found: dim_display_tag(&d),
+                                });
+                            }
+                        }
+                    }
+                    Ok(Some(Dimension::ANGLE))
+                }
+                _ => {
+                    for arg in args {
+                        if let Some(d) = eval_sym_dimension(arg, known_dims)? {
+                            if !d.is_dimensionless() {
+                                return Err(CalcError::DimensionMismatch {
+                                    expected: "1".to_string(),
+                                    found: dim_display_tag(&d),
+                                });
+                            }
+                        }
+                    }
+                    Ok(Some(Dimension::DIMENSIONLESS))
+                }
+            }
+        }
+    }
 }
 
 fn is_builtin_formula_constant(name: &str) -> bool {
@@ -450,6 +699,17 @@ pub fn analyze_custom_formula(
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<CustomFormulaAnalysis, CalcError> {
+    analyze_custom_formula_with_units(equation, &[], limits, cancel)
+}
+
+/// Parses, analyzes, and performs bounded dimensional inference & consistency checking
+/// on a user-defined custom formula (`lhs = rhs`) given optional user-assigned variable units.
+pub fn analyze_custom_formula_with_units(
+    equation: &str,
+    assigned_units: &[(String, String)],
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<CustomFormulaAnalysis, CalcError> {
     cancel.check()?;
     let (lhs, rhs) = split_custom_equation(equation)?;
     let lhs_sym = parse_sym_expr(lhs, limits, cancel)?;
@@ -467,13 +727,99 @@ pub fn analyze_custom_formula(
         });
     }
 
-    let mut var_infos = Vec::with_capacity(vars.len());
+    // Seed known dimensions from user-assigned units
+    let mut user_units: BTreeMap<String, String> = BTreeMap::new();
+    let mut known_dims: BTreeMap<String, Dimension> = BTreeMap::new();
+    for (sym, unit_str) in assigned_units {
+        let u_trim = unit_str.trim();
+        if u_trim.is_empty() || !vars.iter().any(|v| v == sym) {
+            continue;
+        }
+        let dim = resolve_unit_dimension(u_trim).ok_or_else(|| CalcError::DimensionMismatch {
+            expected: "SI".to_string(),
+            found: u_trim.to_string(),
+        })?;
+        user_units.insert(sym.clone(), u_trim.to_string());
+        known_dims.insert(sym.clone(), dim);
+    }
+
+    // Precompute symbolic isolations for all variables
+    let mut isolated_map: BTreeMap<String, SymExpr> = BTreeMap::new();
     for v in &vars {
         cancel.check()?;
-        let solvable = isolate_variable(&lhs_sym, &rhs_sym, v, &[], limits, cancel).is_ok();
+        if let Ok(sol) = isolate_variable(&lhs_sym, &rhs_sym, v, &[], limits, cancel) {
+            isolated_map.insert(v.clone(), sol.primary);
+        }
+    }
+
+    // Fixed-point dimensional propagation (bounded by vars.len() passes)
+    let mut inferred_vars: BTreeSet<String> = BTreeSet::new();
+    if !known_dims.is_empty() {
+        for _ in 0..vars.len() {
+            cancel.check()?;
+            let mut changed = false;
+            for v in &vars {
+                if known_dims.contains_key(v) {
+                    continue;
+                }
+                if let Some(rhs_isolated) = isolated_map.get(v) {
+                    if let Some(inferred_dim) = eval_sym_dimension(rhs_isolated, &known_dims)? {
+                        known_dims.insert(v.clone(), inferred_dim);
+                        inferred_vars.insert(v.clone());
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+
+        // Strict consistency check across LHS and RHS (rejects absurd unit assignments)
+        let lhs_dim = eval_sym_dimension(&lhs_sym, &known_dims)?;
+        let rhs_dim = eval_sym_dimension(&rhs_sym, &known_dims)?;
+        if let (Some(ld), Some(rd)) = (lhs_dim, rhs_dim) {
+            if ld != rd {
+                return Err(CalcError::DimensionMismatch {
+                    expected: dim_display_tag(&ld),
+                    found: dim_display_tag(&rd),
+                });
+            }
+        }
+    }
+
+    let mut var_infos = Vec::with_capacity(vars.len());
+    for v in &vars {
+        let solvable = isolated_map.contains_key(v);
+        let dim_opt = known_dims.get(v).copied();
+        let resolved_unit = if let Some(u) = user_units.get(v) {
+            Some(u.clone())
+        } else if let Some(dim) = dim_opt {
+            let si = dim.format_si_unit();
+            if si.is_empty() {
+                None
+            } else {
+                Some(si)
+            }
+        } else {
+            None
+        };
+        let unit_inferred = inferred_vars.contains(v) && resolved_unit.is_some();
+        let mut unit_choices = match dim_opt {
+            Some(dim) if !dim.is_dimensionless() => compatible_units_for(&dim),
+            _ => Vec::new(),
+        };
+        if let Some(ref ru) = resolved_unit {
+            if !unit_choices.iter().any(|c| c == ru) {
+                unit_choices.insert(0, ru.clone());
+            }
+        }
         var_infos.push(CustomFormulaVarInfo {
             symbol: v.clone(),
             solvable,
+            resolved_unit,
+            unit_inferred,
+            unit_choices,
         });
     }
 
@@ -550,17 +896,19 @@ pub fn isolate_custom_formula_variable(
     })
 }
 
-/// Evaluates `target_var` in a user-defined custom formula (`lhs = rhs`) given `known_inputs`.
+/// Evaluates `target_var` in a user-defined custom formula (`lhs = rhs`) given `known_inputs`,
+/// automatically converting inputs to canonical SI units when variable units are defined.
 pub fn evaluate_custom_formula(
     equation: &str,
     target_var: &str,
     known_inputs: &[FormulaVarInput],
+    assigned_units: &[(String, String)],
     angle_mode: AngleMode,
     limits: &EvalLimits,
     cancel: &CancellationToken,
 ) -> Result<FormulaEvalOutput, CalcError> {
     cancel.check()?;
-    let analysis = analyze_custom_formula(equation, limits, cancel)?;
+    let analysis = analyze_custom_formula_with_units(equation, assigned_units, limits, cancel)?;
     let isolated = isolate_custom_formula_variable(equation, target_var, limits, cancel)?;
 
     let mut session = CalcSession::with_limits(*limits);
@@ -576,13 +924,13 @@ pub fn evaluate_custom_formula(
         if var.symbol == target_var {
             continue;
         }
-        let raw_expr = match input_map.get(var.symbol.as_str()) {
+        let (raw_expr, chosen_unit) = match input_map.get(var.symbol.as_str()) {
             Some(inp) => {
                 let t = inp.value_expr.trim();
                 if t.is_empty() {
                     return Err(CalcError::EmptyInput);
                 }
-                t
+                (t, inp.unit_id.as_deref().or(var.resolved_unit.as_deref()))
             }
             None => {
                 return Err(CalcError::UndefinedIdentifier {
@@ -590,7 +938,21 @@ pub fn evaluate_custom_formula(
                 });
             }
         };
-        let assign_stmt = format!("{} = ({})", var.symbol, raw_expr);
+        let si_unit = var
+            .resolved_unit
+            .as_deref()
+            .and_then(resolve_unit_dimension)
+            .map(|d| d.format_si_unit())
+            .filter(|s| !s.is_empty());
+
+        let converted_scalar_expr = convert_input_to_canonical_unit(
+            raw_expr,
+            chosen_unit,
+            si_unit.as_deref(),
+            limits,
+            cancel,
+        )?;
+        let assign_stmt = format!("{} = {}", var.symbol, converted_scalar_expr);
         session.commit_expression(&assign_stmt)?;
     }
 
@@ -601,13 +963,54 @@ pub fn evaluate_custom_formula(
         None
     };
 
+    let target_info = analysis.variables.iter().find(|v| v.symbol == target_var);
+    let target_si_unit = target_info
+        .and_then(|v| v.resolved_unit.as_deref())
+        .and_then(resolve_unit_dimension)
+        .map(|d| d.format_si_unit())
+        .filter(|s| !s.is_empty());
+    let target_preferred_unit = target_info.and_then(|v| v.resolved_unit.clone());
+
+    // If the user explicitly assigned a non-SI preferred unit (e.g. `km`) to the target variable,
+    // convert the SI result into that preferred unit cleanly.
+    let (final_val, final_secondary, final_unit) = match (&target_si_unit, &target_preferred_unit) {
+        (Some(si), Some(pref)) if si != pref => {
+            let conv_primary = convert_eval_scalar_unit(&primary_val, si, pref, limits, cancel)
+                .unwrap_or(primary_val);
+            let conv_sec = secondary_val
+                .map(|sv| convert_eval_scalar_unit(&sv, si, pref, limits, cancel).unwrap_or(sv));
+            (conv_primary, conv_sec, Some(pref.clone()))
+        }
+        _ => (primary_val, secondary_val, target_si_unit),
+    };
+
     Ok(FormulaEvalOutput {
-        value: primary_val,
-        target_unit: None,
+        value: final_val,
+        target_unit: final_unit,
         isolated_pretty: isolated.isolated_pretty,
         isolated_plain: isolated.isolated_plain,
-        secondary_value: secondary_val,
+        secondary_value: final_secondary,
     })
+}
+
+fn convert_eval_scalar_unit(
+    val: &EvalValue,
+    from_unit: &str,
+    to_unit: &str,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Option<EvalValue> {
+    let raw = match val {
+        EvalValue::Scalar { formatted, .. } => formatted.as_str(),
+        _ => return None,
+    };
+    let mut conv_session = CalcSession::with_limits(*limits);
+    conv_session.set_angle_mode(AngleMode::Radians);
+    let expr = format!("({raw}) {from_unit} to {to_unit}");
+    match conv_session.evaluate_preview(&expr, cancel).ok()? {
+        EvalValue::Quantity { value, .. } => conv_session.evaluate_preview(&value, cancel).ok(),
+        other => Some(other),
+    }
 }
 
 #[cfg(test)]
@@ -893,6 +1296,7 @@ mod tests {
                     unit_id: None,
                 },
             ],
+            &[],
             AngleMode::Radians,
             &limits,
             &cancel,
@@ -907,5 +1311,97 @@ mod tests {
         // Reject equations without `=` or without free variables
         assert!(analyze_custom_formula("2 + 2", &limits, &cancel).is_err());
         assert!(analyze_custom_formula("2 = 1 + 1", &limits, &cancel).is_err());
+    }
+
+    #[test]
+    fn custom_formula_infers_units_and_rejects_dimensional_absurdities() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+
+        // F = m * a with m = kg, a = m/s^2 -> infers F = N
+        let newton = analyze_custom_formula_with_units(
+            "F = m * a",
+            &[("m".into(), "kg".into()), ("a".into(), "m/s^2".into())],
+            &limits,
+            &cancel,
+        )
+        .expect("F = m * a should infer F = N");
+        let f_info = newton.variables.iter().find(|v| v.symbol == "F").unwrap();
+        assert_eq!(f_info.resolved_unit.as_deref(), Some("N"));
+        assert!(f_info.unit_inferred);
+        assert!(f_info.unit_choices.iter().any(|u| u == "N"));
+
+        // Evaluate v = d / t with d = 72 km, t = 2 h -> v = 10 m/s
+        let speed_units = vec![("d".into(), "km".into()), ("t".into(), "h".into())];
+        let speed_eval = evaluate_custom_formula(
+            "v = d / t",
+            "v",
+            &[
+                FormulaVarInput {
+                    symbol: "d".into(),
+                    value_expr: "72".into(),
+                    unit_id: Some("km".into()),
+                },
+                FormulaVarInput {
+                    symbol: "t".into(),
+                    value_expr: "2".into(),
+                    unit_id: Some("h".into()),
+                },
+            ],
+            &speed_units,
+            AngleMode::Radians,
+            &limits,
+            &cancel,
+        )
+        .expect("v = d / t should convert km and h to m/s");
+        assert_eq!(speed_eval.target_unit.as_deref(), Some("m/s"));
+        let v_val: f64 = match speed_eval.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!(
+            (v_val - 10.0).abs() < 1e-6,
+            "expected 10.0 m/s, got {v_val}"
+        );
+
+        // Reject dimensional mismatch: F = m * a with F = m, m = kg, a = s
+        let absurd_eq = analyze_custom_formula_with_units(
+            "F = m * a",
+            &[
+                ("F".into(), "m".into()),
+                ("m".into(), "kg".into()),
+                ("a".into(), "s".into()),
+            ],
+            &limits,
+            &cancel,
+        );
+        assert!(matches!(
+            absurd_eq,
+            Err(CalcError::DimensionMismatch { .. })
+        ));
+
+        // Reject adding incompatible units: a + b = c with a = m, b = s
+        let absurd_sum = analyze_custom_formula_with_units(
+            "a + b = c",
+            &[("a".into(), "m".into()), ("b".into(), "s".into())],
+            &limits,
+            &cancel,
+        );
+        assert!(matches!(
+            absurd_sum,
+            Err(CalcError::DimensionMismatch { .. })
+        ));
+
+        // Reject dimensional argument in transcendental: y = sin(x) with x = kg
+        let absurd_trig = analyze_custom_formula_with_units(
+            "y = sin(x)",
+            &[("x".into(), "kg".into())],
+            &limits,
+            &cancel,
+        );
+        assert!(matches!(
+            absurd_trig,
+            Err(CalcError::DimensionMismatch { .. })
+        ));
     }
 }
