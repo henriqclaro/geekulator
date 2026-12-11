@@ -1063,9 +1063,9 @@ object GeekulatorIcons {
         }.build()
     }
 
-    val CustomFormulaAdd: ImageVector by lazy {
+    val Plus: ImageVector by lazy {
         ImageVector.Builder(
-            name = "CustomFormulaAdd",
+            name = "Plus",
             defaultWidth = 22.dp,
             defaultHeight = 22.dp,
             viewportWidth = 24f,
@@ -1074,22 +1074,15 @@ object GeekulatorIcons {
             path(
                 fill = null,
                 stroke = SolidColor(Color.White),
-                strokeLineWidth = 2.0f,
+                strokeLineWidth = 2.2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                // Clean diagonal pencil (shifted slightly lower-left)
-                moveTo(13.8f, 6.2f)
-                lineTo(17.3f, 9.7f)
-                lineTo(8.1f, 18.9f)
-                lineTo(4.2f, 19.5f)
-                lineTo(4.8f, 15.6f)
-                close()
-                // Crisp plus badge in top-right corner
-                moveTo(18.5f, 3.8f)
-                lineTo(18.5f, 7.8f)
-                moveTo(16.5f, 5.8f)
-                lineTo(20.5f, 5.8f)
+                // Geometrically centered plus sign
+                moveTo(12f, 5.5f)
+                lineTo(12f, 18.5f)
+                moveTo(5.5f, 12f)
+                lineTo(18.5f, 12f)
             }
         }.build()
     }

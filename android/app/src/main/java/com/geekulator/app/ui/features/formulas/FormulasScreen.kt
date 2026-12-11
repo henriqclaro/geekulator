@@ -510,7 +510,7 @@ private fun FormulasCatalogView(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = GeekulatorIcons.CustomFormulaAdd,
+                        imageVector = GeekulatorIcons.Plus,
                         contentDescription = null,
                         tint = colors.onPrimaryContainer,
                         modifier = Modifier.size(20.dp),
@@ -889,6 +889,14 @@ private fun FormulasCatalogView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .animateItem(
+                                        fadeInSpec = tween(200, easing = FastOutSlowInEasing),
+                                        fadeOutSpec = tween(140),
+                                        placementSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = 420f,
+                                        ),
+                                    )
                                     .padding(top = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -2639,22 +2647,30 @@ private fun AddFormulaFooterButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = GeekulatorIcons.CustomFormulaAdd,
+            imageVector = GeekulatorIcons.Plus,
             contentDescription = null,
             tint = colors.onSecondaryContainer,
             modifier = Modifier.size(18.dp),
         )
-        Text(
-            text = stringResource(
-                if (isSpecificList) {
-                    R.string.custom_formula_add_to_list
-                } else {
-                    R.string.custom_formula_add_action
-                },
-            ),
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.onSecondaryContainer,
-        )
+        AnimatedContent(
+            targetState = isSpecificList,
+            transitionSpec = {
+                fadeIn(tween(160, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(110))
+            },
+            label = "add_formula_footer_label",
+        ) { specific ->
+            Text(
+                text = stringResource(
+                    if (specific) {
+                        R.string.custom_formula_add_to_list
+                    } else {
+                        R.string.custom_formula_add_action
+                    },
+                ),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.onSecondaryContainer,
+            )
+        }
     }
 }
 

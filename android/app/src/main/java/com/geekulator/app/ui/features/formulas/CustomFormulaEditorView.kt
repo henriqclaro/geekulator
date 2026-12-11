@@ -2,8 +2,8 @@ package com.geekulator.app.ui.features.formulas
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -678,15 +678,11 @@ internal fun CustomFormulaEditorView(
                 }
             }
 
-            // Section 4: Discipline & Optional Single Topic (zero-jump collapse + animated Physics <-> Math transition)
+            // Section 4: Discipline & Optional Single Topic (unified SizeTransform for None <-> Physics <-> Math)
             EditorSectionCard(
                 title = stringResource(R.string.custom_formula_category_section),
                 useSpacedContent = false,
-                modifier = Modifier
-                    .padding(bottom = 12.dp)
-                    .animateContentSize(
-                        animationSpec = tween(220, easing = FastOutSlowInEasing),
-                    ),
+                modifier = Modifier.padding(bottom = 12.dp),
             ) {
                 // 3-way Discipline Segmented Row (None / Physics / Mathematics)
                 Row(
@@ -719,67 +715,68 @@ internal fun CustomFormulaEditorView(
                     }
                 }
 
-                // Optional Single Topic Picker: top padding is INSIDE AnimatedVisibility so collapsing
-                // to "None" shrinks smoothly to 0dp without a final-frame jump.
-                AnimatedVisibility(
-                    visible = editorState.discipline != CustomFormulaDiscipline.NONE,
-                    enter = fadeIn(tween(200)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(140)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing)),
-                ) {
-                    AnimatedContent(
-                        targetState = editorState.discipline,
-                        transitionSpec = {
-                            (fadeIn(tween(200, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.96f)) togetherWith
-                                (fadeOut(tween(130)) + scaleOut(targetScale = 0.96f))
-                        },
-                        label = "custom_formula_discipline_topics_anim",
-                    ) { activeDisc ->
-                        val topicsForDisc = remember(activeDisc) {
-                            when (activeDisc) {
-                                CustomFormulaDiscipline.NONE -> emptyList()
-                                CustomFormulaDiscipline.PHYSICS -> FormulaCategory.entries.filter { it.isPhysics }
-                                CustomFormulaDiscipline.MATHEMATICS -> FormulaCategory.entries.filter { !it.isPhysics }
-                            }
+                // Single AnimatedContent with SizeTransform handles None <-> Physics <-> Math
+                // with one unified, smooth container height animation and zero snap/jump.
+                AnimatedContent(
+                    targetState = editorState.discipline,
+                    transitionSpec = {
+                        ((fadeIn(tween(200, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.96f)) togetherWith
+                            (fadeOut(tween(140)) + scaleOut(targetScale = 0.96f)))
+                            .using(
+                                SizeTransform(clip = true) { _, _ ->
+                                    tween(220, easing = FastOutSlowInEasing)
+                                },
+                            )
+                    },
+                    label = "custom_formula_discipline_topics_anim",
+                ) { activeDisc ->
+                    val topicsForDisc = remember(activeDisc) {
+                        when (activeDisc) {
+                            CustomFormulaDiscipline.NONE -> emptyList()
+                            CustomFormulaDiscipline.PHYSICS -> FormulaCategory.entries.filter { it.isPhysics }
+                            CustomFormulaDiscipline.MATHEMATICS -> FormulaCategory.entries.filter { !it.isPhysics }
                         }
-                        if (topicsForDisc.isNotEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                    }
+                    if (topicsForDisc.isEmpty()) {
+                        Spacer(modifier = Modifier.fillMaxWidth().height(0.dp))
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.custom_formula_topic_optional),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.custom_formula_topic_optional),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.onSurfaceVariant,
+                                EditorChoicePill(
+                                    label = stringResource(R.string.custom_formula_topic_none),
+                                    selected = editorState.category == null,
+                                    onClick = {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onSelectCategory(null)
+                                    },
                                 )
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
+                                topicsForDisc.forEach { topic ->
                                     EditorChoicePill(
-                                        label = stringResource(R.string.custom_formula_topic_none),
-                                        selected = editorState.category == null,
+                                        label = stringResource(topic.titleRes),
+                                        selected = editorState.category == topic,
                                         onClick = {
                                             if (prefs.hapticsEnabled) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             }
-                                            onSelectCategory(null)
+                                            onSelectCategory(topic)
                                         },
                                     )
-                                    topicsForDisc.forEach { topic ->
-                                        EditorChoicePill(
-                                            label = stringResource(topic.titleRes),
-                                            selected = editorState.category == topic,
-                                            onClick = {
-                                                if (prefs.hapticsEnabled) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                                onSelectCategory(topic)
-                                            },
-                                        )
-                                    }
                                 }
                             }
                         }
