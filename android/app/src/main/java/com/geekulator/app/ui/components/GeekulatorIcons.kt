@@ -1063,11 +1063,11 @@ object GeekulatorIcons {
         }.build()
     }
 
-    val CustomFormulas: ImageVector by lazy {
+    val CustomFormulaAdd: ImageVector by lazy {
         ImageVector.Builder(
-            name = "CustomFormulas",
-            defaultWidth = 20.dp,
-            defaultHeight = 20.dp,
+            name = "CustomFormulaAdd",
+            defaultWidth = 22.dp,
+            defaultHeight = 22.dp,
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
@@ -1078,16 +1078,18 @@ object GeekulatorIcons {
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                // Clean user silhouette (head + shoulders) for user-created formulas filter
-                moveTo(12f, 4.5f)
-                curveTo(14.07f, 4.5f, 15.75f, 6.18f, 15.75f, 8.25f)
-                curveTo(15.75f, 10.32f, 14.07f, 12f, 12f, 12f)
-                curveTo(9.93f, 12f, 8.25f, 10.32f, 8.25f, 8.25f)
-                curveTo(8.25f, 6.18f, 9.93f, 4.5f, 12f, 4.5f)
+                // Clean diagonal pencil (shifted slightly lower-left)
+                moveTo(13.8f, 6.2f)
+                lineTo(17.3f, 9.7f)
+                lineTo(8.1f, 18.9f)
+                lineTo(4.2f, 19.5f)
+                lineTo(4.8f, 15.6f)
                 close()
-                moveTo(5.25f, 19.5f)
-                curveTo(5.25f, 16.05f, 8.27f, 14.25f, 12f, 14.25f)
-                curveTo(15.73f, 14.25f, 18.75f, 16.05f, 18.75f, 19.5f)
+                // Crisp plus badge in top-right corner
+                moveTo(18.5f, 3.8f)
+                lineTo(18.5f, 7.8f)
+                moveTo(16.5f, 5.8f)
+                lineTo(20.5f, 5.8f)
             }
         }.build()
     }

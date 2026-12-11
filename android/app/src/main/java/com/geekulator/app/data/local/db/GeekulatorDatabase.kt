@@ -67,6 +67,7 @@ data class CustomFormulaEntity(
     val discipline: String,
     val categoryName: String?,
     val varLabelsJson: String,
+    val varUnitsJson: String = "{}",
     val updatedAtMs: Long,
 )
 
@@ -161,7 +162,7 @@ interface CustomFormulaDao {
         StatDatasetRowEntity::class,
         CustomFormulaEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class GeekulatorDatabase : RoomDatabase() {
@@ -198,6 +199,14 @@ abstract class GeekulatorDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE custom_formulas ADD COLUMN varUnitsJson TEXT NOT NULL DEFAULT '{}'",
+                )
+            }
+        }
+
         @Volatile
         private var instance: GeekulatorDatabase? = null
 
@@ -207,7 +216,7 @@ abstract class GeekulatorDatabase : RoomDatabase() {
                     context.applicationContext,
                     GeekulatorDatabase::class.java,
                     "geekulator.db",
-                ).addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                ).addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }

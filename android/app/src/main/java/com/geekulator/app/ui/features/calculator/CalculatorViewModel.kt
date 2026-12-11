@@ -1435,13 +1435,15 @@ class CalculatorViewModel(
         record: com.geekulator.app.domain.model.CustomFormulaRecord,
     ): com.geekulator.app.domain.model.FormulaSummary {
         val token = engine.createCancelToken()
-        val analysis = engine.analyzeCustomFormula(record.expression, token)
+        val analysis = engine.analyzeCustomFormula(record.expression, record.varUnits, token)
         val vars = if (analysis.ok && analysis.variables.isNotEmpty()) {
             analysis.variables.map { v ->
                 com.geekulator.app.domain.model.FormulaVarSpec(
                     symbol = v.symbol,
                     displaySymbol = v.symbol,
                     labelKey = record.varLabels[v.symbol].orEmpty(),
+                    defaultUnit = v.resolvedUnit,
+                    unitChoices = v.unitChoices,
                     solvable = v.solvable,
                 )
             }
@@ -1470,6 +1472,7 @@ class CalculatorViewModel(
             customExpression = record.expression,
             customDiscipline = record.discipline,
             customVarLabels = record.varLabels,
+            customVarUnits = record.varUnits,
         )
     }
 
@@ -1535,13 +1538,15 @@ class CalculatorViewModel(
                         discipline = disc,
                         category = summary.category,
                         varLabels = summary.customVarLabels,
+                        varUnits = summary.customVarUnits,
                         analysis = null,
+                        lastValidVariables = emptyList(),
                         isAnalyzing = expr.isNotBlank(),
                     ),
                 ),
             )
         }
-        analyzeCustomFormulaEditorExpression(expr)
+        analyzeCustomFormulaEditorExpression(expr, summary.customVarUnits)
     }
 
     fun onCloseCustomFormulaEditor() {
@@ -1561,6 +1566,7 @@ class CalculatorViewModel(
     }
 
     fun onCustomFormulaExpressionChanged(expression: String) {
+        val currentUnits = _uiState.value.formulas.editorState?.varUnits.orEmpty()
         _uiState.update { state ->
             val ed = state.formulas.editorState ?: return@update state
             state.copy(
@@ -1569,11 +1575,12 @@ class CalculatorViewModel(
                         expression = expression,
                         isAnalyzing = expression.isNotBlank(),
                         analysis = if (expression.isBlank()) null else ed.analysis,
+                        lastValidVariables = if (expression.isBlank()) emptyList() else ed.lastValidVariables,
                     ),
                 ),
             )
         }
-        analyzeCustomFormulaEditorExpression(expression)
+        analyzeCustomFormulaEditorExpression(expression, currentUnits)
     }
 
     fun onCustomFormulaDisciplineSelected(
@@ -1630,7 +1637,28 @@ class CalculatorViewModel(
         }
     }
 
-    private fun analyzeCustomFormulaEditorExpression(expression: String) {
+    fun onCustomFormulaVarUnitChanged(symbol: String, unit: String?) {
+        val ed = _uiState.value.formulas.editorState ?: return
+        val updated = if (unit.isNullOrBlank()) {
+            ed.varUnits - symbol
+        } else {
+            ed.varUnits + (symbol to unit.trim())
+        }
+        _uiState.update { state ->
+            val cur = state.formulas.editorState ?: return@update state
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = cur.copy(varUnits = updated, isAnalyzing = cur.expression.isNotBlank()),
+                ),
+            )
+        }
+        analyzeCustomFormulaEditorExpression(ed.expression, updated)
+    }
+
+    private fun analyzeCustomFormulaEditorExpression(
+        expression: String,
+        assignedUnits: Map<String, String> = emptyMap(),
+    ) {
         activeCustomFormulaCancelToken?.cancel()
         activeCustomFormulaCancelToken = null
         customFormulaAnalyzeJob?.cancel()
@@ -1641,7 +1669,11 @@ class CalculatorViewModel(
                 val ed = state.formulas.editorState ?: return@update state
                 state.copy(
                     formulas = state.formulas.copy(
-                        editorState = ed.copy(analysis = null, isAnalyzing = false),
+                        editorState = ed.copy(
+                            analysis = null,
+                            lastValidVariables = emptyList(),
+                            isAnalyzing = false,
+                        ),
                     ),
                 )
             }
@@ -1651,7 +1683,7 @@ class CalculatorViewModel(
         activeCustomFormulaCancelToken = token
         customFormulaAnalyzeJob = viewModelScope.launch {
             val res = withContext(evalDispatcher) {
-                engine.analyzeCustomFormula(trimmed, token)
+                engine.analyzeCustomFormula(trimmed, assignedUnits, token)
             }
             if (!isActive || gen != customFormulaAnalyzeGeneration.get()) return@launch
             if (activeCustomFormulaCancelToken === token) {
@@ -1659,9 +1691,18 @@ class CalculatorViewModel(
             }
             _uiState.update { state ->
                 val ed = state.formulas.editorState ?: return@update state
+                val nextValidVars = when {
+                    res.ok && res.variables.isNotEmpty() -> res.variables
+                    res.error is CalcError.DimensionMismatch -> ed.lastValidVariables
+                    else -> emptyList()
+                }
                 state.copy(
                     formulas = state.formulas.copy(
-                        editorState = ed.copy(analysis = res, isAnalyzing = false),
+                        editorState = ed.copy(
+                            analysis = res,
+                            lastValidVariables = nextValidVars,
+                            isAnalyzing = false,
+                        ),
                     ),
                 )
             }
@@ -1681,6 +1722,10 @@ class CalculatorViewModel(
             .filterKeys { it in validSymbols }
             .mapValues { it.value.trim() }
             .filterValues { it.isNotEmpty() }
+        val cleanedUnits = ed.varUnits
+            .filterKeys { it in validSymbols }
+            .mapValues { it.value.trim() }
+            .filterValues { it.isNotEmpty() }
         val recordId = ed.editingId ?: "custom_${java.util.UUID.randomUUID()}"
         val record = com.geekulator.app.domain.model.CustomFormulaRecord(
             id = recordId,
@@ -1689,6 +1734,7 @@ class CalculatorViewModel(
             discipline = ed.discipline,
             category = if (ed.discipline == com.geekulator.app.domain.model.CustomFormulaDiscipline.NONE) null else ed.category,
             varLabels = cleanedLabels,
+            varUnits = cleanedUnits,
         )
         viewModelScope.launch {
             val updatedAll = withContext(evalDispatcher) {
@@ -2002,7 +2048,13 @@ class CalculatorViewModel(
             val token = engine.createCancelToken()
             val res = withContext(evalDispatcher) {
                 if (summary.isCustom && !summary.customExpression.isNullOrBlank()) {
-                    engine.explainCustomFormula(summary.customExpression, targetVar, knownInputs, token)
+                    engine.explainCustomFormula(
+                        summary.customExpression,
+                        targetVar,
+                        knownInputs,
+                        summary.customVarUnits,
+                        token,
+                    )
                 } else {
                     engine.explainFormula(formulaId, targetVar, knownInputs, token)
                 }
@@ -2061,7 +2113,13 @@ class CalculatorViewModel(
                 }
                 val res = if (iso.ok && allKnownFilled) {
                     if (summary.isCustom && !summary.customExpression.isNullOrBlank()) {
-                        engine.evaluateCustomFormula(summary.customExpression, targetVar, knownInputs, token)
+                        engine.evaluateCustomFormula(
+                            summary.customExpression,
+                            targetVar,
+                            knownInputs,
+                            summary.customVarUnits,
+                            token,
+                        )
                     } else {
                         engine.evaluateFormula(formulaId, targetVar, knownInputs, token)
                     }

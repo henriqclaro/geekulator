@@ -224,17 +224,8 @@ class RoomSessionPersistenceRepository(
         val parsedCategory = categoryName?.let { name ->
             runCatching { FormulaCategory.valueOf(name) }.getOrNull()
         }
-        val labels = buildMap {
-            runCatching {
-                val obj = JSONObject(varLabelsJson)
-                val keys = obj.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    val v = obj.optString(k, "").trim()
-                    if (v.isNotEmpty()) put(k, v)
-                }
-            }
-        }
+        val labels = parseStringMapJson(varLabelsJson)
+        val units = parseStringMapJson(varUnitsJson)
         return CustomFormulaRecord(
             id = id,
             name = name,
@@ -242,23 +233,41 @@ class RoomSessionPersistenceRepository(
             discipline = parsedDiscipline,
             category = parsedCategory,
             varLabels = labels,
+            varUnits = units,
             updatedAtMs = updatedAtMs,
         )
     }
 
-    private fun CustomFormulaRecord.toEntity(): CustomFormulaEntity {
+    private fun parseStringMapJson(rawJson: String): Map<String, String> = buildMap {
+        runCatching {
+            val obj = JSONObject(rawJson)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optString(k, "").trim()
+                if (v.isNotEmpty()) put(k, v)
+            }
+        }
+    }
+
+    private fun encodeStringMapJson(map: Map<String, String>): String {
         val obj = JSONObject()
-        varLabels.forEach { (k, v) ->
+        map.forEach { (k, v) ->
             val trimmed = v.trim()
             if (trimmed.isNotEmpty()) obj.put(k, trimmed)
         }
+        return obj.toString()
+    }
+
+    private fun CustomFormulaRecord.toEntity(): CustomFormulaEntity {
         return CustomFormulaEntity(
             id = id,
             name = name.trim(),
             expression = expression.trim(),
             discipline = discipline.name,
             categoryName = category?.name,
-            varLabelsJson = obj.toString(),
+            varLabelsJson = encodeStringMapJson(varLabels),
+            varUnitsJson = encodeStringMapJson(varUnits),
             updatedAtMs = updatedAtMs,
         )
     }

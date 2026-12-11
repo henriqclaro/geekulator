@@ -541,6 +541,7 @@ class MainActivity : AppCompatActivity() {
                         onCustomFormulaDisciplineSelected = calculatorViewModel::onCustomFormulaDisciplineSelected,
                         onCustomFormulaCategorySelected = calculatorViewModel::onCustomFormulaCategorySelected,
                         onCustomFormulaVarLabelChanged = calculatorViewModel::onCustomFormulaVarLabelChanged,
+                        onCustomFormulaVarUnitChanged = calculatorViewModel::onCustomFormulaVarUnitChanged,
                         onSaveCustomFormula = calculatorViewModel::onSaveCustomFormula,
                         onDeleteCustomFormula = calculatorViewModel::onDeleteCustomFormula,
                     ),

@@ -1248,6 +1248,11 @@
     <string name="formulas_cat_custom">Mis Fórmulas</string>
     <string name="formulas_custom_badge">Personalizada</string>
     <string name="custom_formula_add_action">Añadir fórmula</string>
+    <string name="custom_formula_add_to_list">Añadir fórmula a esta lista</string>
+    <string name="custom_formula_var_unit_label">Unidad</string>
+    <string name="custom_formula_unit_none">Sin unidad</string>
+    <string name="custom_formula_unit_auto">Auto: %1$s</string>
+    <string name="custom_formula_unit_conflict">Incompatibilidad dimensional: %1$s es incompatible con %2$s</string>
     <string name="custom_formula_new_title">Nueva fórmula</string>
     <string name="custom_formula_edit_title">Editar fórmula</string>
     <string name="custom_formula_name_label">Nombre de la fórmula</string>

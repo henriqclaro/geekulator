@@ -149,6 +149,7 @@ data class FormulasCallbacks(
     val onCustomFormulaDisciplineSelected: (CustomFormulaDiscipline) -> Unit = {},
     val onCustomFormulaCategorySelected: (FormulaCategory?) -> Unit = {},
     val onCustomFormulaVarLabelChanged: (String, String) -> Unit = { _, _ -> },
+    val onCustomFormulaVarUnitChanged: (String, String?) -> Unit = { _, _ -> },
     val onSaveCustomFormula: () -> Unit = {},
     val onDeleteCustomFormula: (String) -> Unit = {},
 )
@@ -188,6 +189,7 @@ fun FormulasScreen(
     onCustomFormulaDisciplineSelected: (CustomFormulaDiscipline) -> Unit = {},
     onCustomFormulaCategorySelected: (FormulaCategory?) -> Unit = {},
     onCustomFormulaVarLabelChanged: (String, String) -> Unit = { _, _ -> },
+    onCustomFormulaVarUnitChanged: (String, String?) -> Unit = { _, _ -> },
     onSaveCustomFormula: () -> Unit = {},
     onDeleteCustomFormula: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -255,6 +257,7 @@ fun FormulasScreen(
                             onSelectDiscipline = onCustomFormulaDisciplineSelected,
                             onSelectCategory = onCustomFormulaCategorySelected,
                             onVarLabelChanged = onCustomFormulaVarLabelChanged,
+                            onVarUnitChanged = onCustomFormulaVarUnitChanged,
                             onSave = onSaveCustomFormula,
                             onDelete = onDeleteCustomFormula,
                         )
@@ -478,15 +481,19 @@ private fun FormulasCatalogView(
                 val addDesc = stringResource(R.string.custom_formula_add_action)
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .expressivePressScale(
                             isPressed = addPressed,
                             pressedScale = bounce.pressedScale,
                             dampingRatio = bounce.dampingRatio,
                             stiffness = bounce.stiffness,
                         )
-                        .clip(CircleShape)
-                        .background(colors.primaryContainer)
+                        .expressiveContainer(
+                            shape = PillShape,
+                            containerColor = colors.primaryContainer,
+                            drawBorder = prefs.showKeyBorders,
+                            borderAlpha = 0.22f,
+                        )
                         .semantics {
                             role = Role.Button
                             contentDescription = addDesc
@@ -502,13 +509,11 @@ private fun FormulasCatalogView(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "+",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 24.sp,
-                        ),
-                        color = colors.onPrimaryContainer,
+                    Icon(
+                        imageVector = GeekulatorIcons.CustomFormulaAdd,
+                        contentDescription = null,
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
@@ -699,191 +704,204 @@ private fun FormulasCatalogView(
             }
         }
 
-        // Recently Used Formulas Strip (top 5, shown in default browse view)
-        AnimatedVisibility(
-            visible = recentFormulas.isNotEmpty() &&
-                !favoritesOnly &&
-                !customOnly &&
-                state.selectedCategory == null &&
-                state.searchQuery.isBlank(),
-            enter = fadeIn(tween(180)) + expandVertically(),
-            exit = fadeOut(tween(130)) + shrinkVertically(),
+        // Wrap Recents + Formula List in a non-spaced Column so collapsing Recents absorbs its own
+        // bottom gap smoothly without causing a final-frame jump.
+        val isSpecificList = state.selectedCategory != null || selectedDomain != FormulaDomainFilter.ALL
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            // Recently Used Formulas Strip (top 5, shown in default browse view)
+            AnimatedVisibility(
+                visible = recentFormulas.isNotEmpty() &&
+                    !favoritesOnly &&
+                    !customOnly &&
+                    state.selectedCategory == null &&
+                    state.searchQuery.isBlank(),
+                enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(130)) + shrinkVertically(tween(200, easing = FastOutSlowInEasing)),
             ) {
-                Text(
-                    text = stringResource(R.string.formulas_recents_heading),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.primary,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    recentFormulas.forEach { recent ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = colors.secondaryContainer.copy(alpha = 0.72f),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    if (prefs.hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                    onOpenFormula(recent.id)
-                                },
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                    Text(
+                        text = stringResource(R.string.formulas_recents_heading),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.primary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        recentFormulas.forEach { recent ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.secondaryContainer.copy(alpha = 0.72f),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onOpenFormula(recent.id)
+                                    },
                             ) {
-                                Text(
-                                    text = localizedTitles[recent.id].orEmpty(),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = colors.onSecondaryContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = recent.canonicalPretty,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.onSecondaryContainer.copy(alpha = 0.80f),
-                                    maxLines = 1,
-                                )
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = localizedTitles[recent.id].orEmpty(),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = colors.onSecondaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = recent.canonicalPretty,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.onSecondaryContainer.copy(alpha = 0.80f),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Positional Grouped Formula Cards with vertical carousel edge transition, rounded clip, and item animation
-        AnimatedContent(
-            targetState = filtered.isEmpty(),
-            transitionSpec = {
-                fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(120))
-            },
-            label = "formulas_catalog_list_state",
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) { isEmpty ->
-            if (isEmpty) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = 76.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (favoritesOnly) {
-                                R.string.formulas_favorites_empty
-                            } else {
-                                R.string.formulas_no_results
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                    )
-                    AddFormulaFooterButton(
-                        onClick = {
-                            if (prefs.hapticsEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
-                        },
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = catalogListState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(20.dp)),
-                    contentPadding = PaddingValues(bottom = 76.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    itemsIndexed(filtered, key = { _, item -> item.id }) { index, formula ->
-                        val shape = ExpressiveShapeDefaults.byIndex(
-                            index = index,
-                            size = filtered.size,
-                            outerCorner = 20.dp,
-                            innerCorner = 6.dp,
-                        )
-                        val itemLayout = catalogListState.layoutInfo.visibleItemsInfo
-                            .firstOrNull { it.key == formula.id }
-                        val listBottomSafePx = catalogListState.layoutInfo.viewportEndOffset -
-                            catalogListState.layoutInfo.afterContentPadding
-                        val isFullyVisibleInList = itemLayout != null &&
-                            itemLayout.offset >= 0 &&
-                            itemLayout.offset + itemLayout.size <= listBottomSafePx
-                        val cardSharedModifier = with(sharedTransitionScope) {
-                            Modifier.sharedBounds(
-                                sharedContentState = rememberSharedContentState(key = "formula_card_${formula.id}"),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                                renderInOverlayDuringTransition = isFullyVisibleInList,
-                                boundsTransform = { _, _ ->
-                                    spring(
-                                        dampingRatio = 0.84f,
-                                        stiffness = 380f,
-                                    )
+            // Positional Grouped Formula Cards with vertical carousel edge transition, rounded clip, and item animation
+            AnimatedContent(
+                targetState = filtered.isEmpty(),
+                transitionSpec = {
+                    fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(120))
+                },
+                label = "formulas_catalog_list_state",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { isEmpty ->
+                if (isEmpty) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 76.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (favoritesOnly) {
+                                    R.string.formulas_favorites_empty
+                                } else {
+                                    R.string.formulas_no_results
                                 },
-                                clipInOverlayDuringTransition = OverlayClip(shape),
-                            )
-                        }
-                        FormulaCatalogCard(
-                            formula = formula,
-                            title = localizedTitles[formula.id].orEmpty(),
-                            isFavorite = formula.id in prefs.favoriteFormulaIds,
-                            shape = shape,
-                            onToggleFavorite = {
-                                if (prefs.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onToggleFavoriteFormula(formula.id)
-                            },
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurfaceVariant,
+                        )
+                        AddFormulaFooterButton(
+                            isSpecificList = isSpecificList,
                             onClick = {
                                 if (prefs.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                onOpenFormula(formula.id)
+                                onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
                             },
-                            modifier = cardSharedModifier
-                                .animateItem(
-                                    fadeInSpec = tween(200, easing = FastOutSlowInEasing),
-                                    fadeOutSpec = tween(140),
-                                    placementSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 420f,
-                                    ),
-                                )
-                                .verticalCarouselEdgeItem(catalogListState, index),
                         )
                     }
-                    item(key = "add_formula_footer") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            AddFormulaFooterButton(
+                } else {
+                    LazyColumn(
+                        state = catalogListState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(20.dp)),
+                        contentPadding = PaddingValues(bottom = 76.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(filtered, key = { _, item -> item.id }) { index, formula ->
+                            val shape = ExpressiveShapeDefaults.byIndex(
+                                index = index,
+                                size = filtered.size,
+                                outerCorner = 20.dp,
+                                innerCorner = 6.dp,
+                            )
+                            val itemLayout = catalogListState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.key == formula.id }
+                            val listBottomSafePx = catalogListState.layoutInfo.viewportEndOffset -
+                                catalogListState.layoutInfo.afterContentPadding
+                            val isFullyVisibleInList = itemLayout != null &&
+                                itemLayout.offset >= 0 &&
+                                itemLayout.offset + itemLayout.size <= listBottomSafePx
+                            val cardSharedModifier = with(sharedTransitionScope) {
+                                Modifier.sharedBounds(
+                                    sharedContentState = rememberSharedContentState(key = "formula_card_${formula.id}"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    renderInOverlayDuringTransition = isFullyVisibleInList,
+                                    boundsTransform = { _, _ ->
+                                        spring(
+                                            dampingRatio = 0.84f,
+                                            stiffness = 380f,
+                                        )
+                                    },
+                                    clipInOverlayDuringTransition = OverlayClip(shape),
+                                )
+                            }
+                            FormulaCatalogCard(
+                                formula = formula,
+                                title = localizedTitles[formula.id].orEmpty(),
+                                isFavorite = formula.id in prefs.favoriteFormulaIds,
+                                shape = shape,
+                                onToggleFavorite = {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onToggleFavoriteFormula(formula.id)
+                                },
                                 onClick = {
                                     if (prefs.hapticsEnabled) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
-                                    onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
+                                    onOpenFormula(formula.id)
                                 },
+                                modifier = cardSharedModifier
+                                    .animateItem(
+                                        fadeInSpec = tween(200, easing = FastOutSlowInEasing),
+                                        fadeOutSpec = tween(140),
+                                        placementSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = 420f,
+                                        ),
+                                    )
+                                    .verticalCarouselEdgeItem(catalogListState, index),
                             )
+                        }
+                        item(key = "add_formula_footer") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AddFormulaFooterButton(
+                                    isSpecificList = isSpecificList,
+                                    onClick = {
+                                        if (prefs.hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -2576,7 +2594,7 @@ private fun CustomFormulasPillChip(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = GeekulatorIcons.CustomFormulas,
+            imageVector = GeekulatorIcons.Edit,
             contentDescription = null,
             tint = iconColor,
             modifier = Modifier
@@ -2591,6 +2609,7 @@ private fun CustomFormulasPillChip(
 
 @Composable
 private fun AddFormulaFooterButton(
+    isSpecificList: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2619,13 +2638,20 @@ private fun AddFormulaFooterButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = "+",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = colors.onSecondaryContainer,
+        Icon(
+            imageVector = GeekulatorIcons.CustomFormulaAdd,
+            contentDescription = null,
+            tint = colors.onSecondaryContainer,
+            modifier = Modifier.size(18.dp),
         )
         Text(
-            text = stringResource(R.string.custom_formula_add_action),
+            text = stringResource(
+                if (isSpecificList) {
+                    R.string.custom_formula_add_to_list
+                } else {
+                    R.string.custom_formula_add_action
+                },
+            ),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = colors.onSecondaryContainer,
         )

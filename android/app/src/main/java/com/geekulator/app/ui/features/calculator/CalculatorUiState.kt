@@ -7,6 +7,7 @@ import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.ConvertedUnitItem
 import com.geekulator.app.domain.model.CustomFormulaAnalysis
 import com.geekulator.app.domain.model.CustomFormulaDiscipline
+import com.geekulator.app.domain.model.CustomFormulaVarInfo
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.FavoriteConversionPair
@@ -102,7 +103,9 @@ data class CustomFormulaEditorState(
     val discipline: CustomFormulaDiscipline = CustomFormulaDiscipline.NONE,
     val category: FormulaCategory? = null,
     val varLabels: Map<String, String> = emptyMap(),
+    val varUnits: Map<String, String> = emptyMap(),
     val analysis: CustomFormulaAnalysis? = null,
+    val lastValidVariables: List<CustomFormulaVarInfo> = emptyList(),
     val isAnalyzing: Boolean = false,
 )
 

@@ -947,6 +947,7 @@ class UniFFiCalcEngineGateway(
 
     override fun analyzeCustomFormula(
         equation: String,
+        assignedUnits: Map<String, String>,
         cancelToken: CancelToken,
     ): com.geekulator.app.domain.model.CustomFormulaAnalysis {
         if (cancelToken.isCancelled()) {
@@ -962,7 +963,12 @@ class UniFFiCalcEngineGateway(
             return com.geekulator.app.domain.model.CustomFormulaAnalysis(ok = false, error = CalcError.Cancelled)
         }
         return try {
-            val res = engineLazy.value.analyzeCustomFormula(equation, ffiHandle)
+            val ffiUnits = assignedUnits.entries
+                .filter { it.value.isNotBlank() }
+                .map { (sym, u) ->
+                    com.geekulator.app.ffi.FfiCustomFormulaUnitAssignment(symbol = sym, unit = u)
+                }
+            val res = engineLazy.value.analyzeCustomFormula(equation, ffiUnits, ffiHandle)
             com.geekulator.app.domain.model.CustomFormulaAnalysis(
                 ok = res.ok,
                 lhs = res.lhs,
@@ -976,6 +982,9 @@ class UniFFiCalcEngineGateway(
                     com.geekulator.app.domain.model.CustomFormulaVarInfo(
                         symbol = it.symbol,
                         solvable = it.solvable,
+                        resolvedUnit = it.resolvedUnit,
+                        unitInferred = it.unitInferred,
+                        unitChoices = it.unitChoices,
                     )
                 },
                 error = res.error?.let(::mapError),
@@ -1016,6 +1025,7 @@ class UniFFiCalcEngineGateway(
         equation: String,
         targetVar: String,
         knownInputs: List<FormulaVarInput>,
+        assignedUnits: Map<String, String>,
         cancelToken: CancelToken,
     ): FormulaEvalResult {
         if (cancelToken.isCancelled()) {
@@ -1038,7 +1048,12 @@ class UniFFiCalcEngineGateway(
                     unitId = inp.unitId,
                 )
             }
-            val res = engineLazy.value.evaluateCustomFormula(equation, targetVar, ffiInputs, ffiHandle)
+            val ffiUnits = assignedUnits.entries
+                .filter { it.value.isNotBlank() }
+                .map { (sym, u) ->
+                    com.geekulator.app.ffi.FfiCustomFormulaUnitAssignment(symbol = sym, unit = u)
+                }
+            val res = engineLazy.value.evaluateCustomFormula(equation, targetVar, ffiInputs, ffiUnits, ffiHandle)
             FormulaEvalResult(
                 ok = res.ok,
                 value = res.value?.let(::mapValue),
@@ -1060,6 +1075,7 @@ class UniFFiCalcEngineGateway(
         equation: String,
         targetVar: String,
         knownInputs: List<FormulaVarInput>,
+        assignedUnits: Map<String, String>,
         cancelToken: CancelToken,
     ): com.geekulator.app.domain.model.StepTraceResult {
         if (cancelToken.isCancelled()) {
@@ -1082,7 +1098,12 @@ class UniFFiCalcEngineGateway(
                     unitId = inp.unitId,
                 )
             }
-            val res = engineLazy.value.explainCustomFormula(equation, targetVar, ffiInputs, ffiHandle)
+            val ffiUnits = assignedUnits.entries
+                .filter { it.value.isNotBlank() }
+                .map { (sym, u) ->
+                    com.geekulator.app.ffi.FfiCustomFormulaUnitAssignment(symbol = sym, unit = u)
+                }
+            val res = engineLazy.value.explainCustomFormula(equation, targetVar, ffiInputs, ffiUnits, ffiHandle)
             mapStepTraceResult(res)
         } catch (_: InternalException) {
             com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)

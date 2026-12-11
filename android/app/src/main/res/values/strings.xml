@@ -1248,6 +1248,11 @@
     <string name="formulas_cat_custom">My Formulas</string>
     <string name="formulas_custom_badge">Custom</string>
     <string name="custom_formula_add_action">Add formula</string>
+    <string name="custom_formula_add_to_list">Add formula to this list</string>
+    <string name="custom_formula_var_unit_label">Unit</string>
+    <string name="custom_formula_unit_none">No unit</string>
+    <string name="custom_formula_unit_auto">Auto: %1$s</string>
+    <string name="custom_formula_unit_conflict">Dimensional mismatch: %1$s is incompatible with %2$s</string>
     <string name="custom_formula_new_title">New formula</string>
     <string name="custom_formula_edit_title">Edit formula</string>
     <string name="custom_formula_name_label">Formula name</string>

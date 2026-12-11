@@ -184,6 +184,7 @@ interface CalcEngineGateway {
 
     fun analyzeCustomFormula(
         equation: String,
+        assignedUnits: Map<String, String> = emptyMap(),
         cancelToken: CancelToken,
     ): CustomFormulaAnalysis = CustomFormulaAnalysis(ok = false)
 
@@ -196,6 +197,7 @@ interface CalcEngineGateway {
         equation: String,
         targetVar: String,
         knownInputs: List<FormulaVarInput>,
+        assignedUnits: Map<String, String> = emptyMap(),
         cancelToken: CancelToken,
     ): FormulaEvalResult = FormulaEvalResult(ok = false)
 
@@ -203,6 +205,7 @@ interface CalcEngineGateway {
         equation: String,
         targetVar: String,
         knownInputs: List<FormulaVarInput>,
+        assignedUnits: Map<String, String> = emptyMap(),
         cancelToken: CancelToken,
     ): StepTraceResult = StepTraceResult(ok = false)
 }

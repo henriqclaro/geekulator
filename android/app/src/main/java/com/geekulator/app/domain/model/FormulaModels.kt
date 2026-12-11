@@ -22,12 +22,16 @@ data class CustomFormulaRecord(
     val discipline: CustomFormulaDiscipline = CustomFormulaDiscipline.NONE,
     val category: FormulaCategory? = null,
     val varLabels: Map<String, String> = emptyMap(),
+    val varUnits: Map<String, String> = emptyMap(),
     val updatedAtMs: Long = 0L,
 )
 
 data class CustomFormulaVarInfo(
     val symbol: String,
     val solvable: Boolean,
+    val resolvedUnit: String? = null,
+    val unitInferred: Boolean = false,
+    val unitChoices: List<String> = emptyList(),
 )
 
 data class CustomFormulaAnalysis(
@@ -110,6 +114,7 @@ data class FormulaSummary(
     val customExpression: String? = null,
     val customDiscipline: CustomFormulaDiscipline? = null,
     val customVarLabels: Map<String, String> = emptyMap(),
+    val customVarUnits: Map<String, String> = emptyMap(),
 ) {
     val isPhysics: Boolean
         get() = category?.isPhysics ?: (customDiscipline == CustomFormulaDiscipline.PHYSICS)
