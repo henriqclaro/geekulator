@@ -84,6 +84,153 @@ fn format_eval_value(val: &EvalValue) -> String {
     }
 }
 
+fn superscript_to_ascii(c: char) -> Option<char> {
+    match c {
+        '⁰' => Some('0'),
+        '¹' => Some('1'),
+        '²' => Some('2'),
+        '³' => Some('3'),
+        '⁴' => Some('4'),
+        '⁵' => Some('5'),
+        '⁶' => Some('6'),
+        '⁷' => Some('7'),
+        '⁸' => Some('8'),
+        '⁹' => Some('9'),
+        '⁻' => Some('-'),
+        _ => None,
+    }
+}
+
+/// Normalizes purely cosmetic formatting differences (`x^2` vs `x²`, `57 * x` vs `57x`,
+/// `·`/`×` vs `*`, `−` vs `-`, whitespace) so cosmetic-only rewrites are never shown as steps.
+fn normalize_for_equiv(s: &str) -> String {
+    let mut raw = String::with_capacity(s.len());
+    let mut in_sup = false;
+    for ch in s.chars() {
+        if ch.is_whitespace() {
+            continue;
+        }
+        if let Some(d) = superscript_to_ascii(ch) {
+            if !in_sup {
+                raw.push('^');
+                in_sup = true;
+            }
+            raw.push(d);
+        } else {
+            in_sup = false;
+            match ch {
+                '·' | '×' => raw.push('*'),
+                '−' => raw.push('-'),
+                '÷' => raw.push('/'),
+                _ => raw.push(ch),
+            }
+        }
+    }
+    let chars: Vec<char> = raw.chars().collect();
+    let mut out = String::with_capacity(raw.len());
+    for i in 0..chars.len() {
+        let c = chars[i];
+        if c == '*' && i > 0 && i + 1 < chars.len() {
+            let prev = chars[i - 1];
+            let next = chars[i + 1];
+            if (prev.is_ascii_digit() || prev == ')') && (next.is_alphabetic() || next == '(') {
+                continue;
+            }
+        }
+        out.push(c);
+    }
+    out
+}
+
+fn is_blackbox_call(name: &str) -> bool {
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "solve"
+            | "nsolve"
+            | "lim"
+            | "limit"
+            | "taylor"
+            | "maclaurin"
+            | "integrate"
+            | "nderiv"
+            | "sum"
+            | "prod"
+            | "det"
+            | "inv"
+            | "transpose"
+            | "rref"
+            | "rank"
+            | "trace"
+            | "eigenvals"
+            | "linsolve"
+            | "norm"
+            | "cond"
+            | "lu"
+            | "qr"
+            | "cholesky"
+            | "svd"
+            | "linreg"
+            | "polyreg"
+            | "expreg"
+            | "logreg"
+            | "powreg"
+    )
+}
+
+fn expr_contains_blackbox(expr: &Expr, src: &str) -> bool {
+    match expr {
+        Expr::Number { .. } | Expr::Ident { .. } => false,
+        Expr::Unary { rhs, .. } => expr_contains_blackbox(rhs, src),
+        Expr::Postfix { lhs, .. } => expr_contains_blackbox(lhs, src),
+        Expr::Binary { lhs, rhs, .. } | Expr::Logical { lhs, rhs, .. } => {
+            expr_contains_blackbox(lhs, src) || expr_contains_blackbox(rhs, src)
+        }
+        Expr::ChainedComparison { operands, .. } | Expr::List(operands) => {
+            operands.iter().any(|e| expr_contains_blackbox(e, src))
+        }
+        Expr::Convert { lhs, rhs, .. } => {
+            expr_contains_blackbox(lhs, src) || expr_contains_blackbox(rhs, src)
+        }
+        Expr::Call {
+            name_start,
+            name_len,
+            args,
+        } => {
+            let name = &src[*name_start..(*name_start + *name_len)];
+            is_blackbox_call(name) || args.iter().any(|a| expr_contains_blackbox(a, src))
+        }
+        Expr::InlineCalculus(calc) => !matches!(
+            calc.as_ref(),
+            InlineCalculusExpr::SymDiff { .. } | InlineCalculusExpr::IndefiniteIntegral { .. }
+        ),
+    }
+}
+
+fn deduplicate_steps(steps: Vec<SolutionStep>) -> Vec<SolutionStep> {
+    let mut cleaned: Vec<SolutionStep> = Vec::with_capacity(steps.len());
+    for step in steps {
+        if let Some(last) = cleaned.last_mut() {
+            if normalize_for_equiv(&last.expression) == normalize_for_equiv(&step.expression) {
+                if step.rule == StepRuleCode::FinalResult {
+                    if last.rule == StepRuleCode::AddIntegrationConstant {
+                        continue;
+                    }
+                    last.rule = StepRuleCode::FinalResult;
+                    if step.visual.is_some() {
+                        last.visual = step.visual;
+                    }
+                    if step.detail.is_some() {
+                        last.detail = step.detail;
+                    }
+                }
+                continue;
+            }
+        }
+        cleaned.push(step);
+    }
+    cleaned
+}
+
 /// Generates a bounded, deterministic step-by-step explanation for an expression
 /// (symbolic derivatives, indefinite integrals, or multi-step arithmetic/scientific expressions).
 #[allow(clippy::too_many_arguments)]
@@ -134,6 +281,12 @@ pub(crate) fn explain_expression(
         {
             return explain_indefinite_integral(trimmed, integrand, var, variables, limits, cancel);
         }
+    }
+
+    // Reject black-box solvers / numerical calculus / matrix / regression calls
+    // that cannot provide meaningful intermediate steps.
+    if expr_contains_blackbox(&expr, trimmed) {
+        return Ok(Vec::new());
     }
 
     // 3. Arithmetic / Scientific multi-step reduction
@@ -313,7 +466,7 @@ fn explain_symbolic_diff(
         visual: try_visual_for_sym(&final_deriv),
     });
 
-    Ok(steps_out)
+    Ok(deduplicate_steps(steps_out))
 }
 
 fn explain_indefinite_integral(
@@ -379,7 +532,7 @@ fn explain_indefinite_integral(
         visual: None,
     });
 
-    Ok(steps_out)
+    Ok(deduplicate_steps(steps_out))
 }
 
 /// Owned arithmetic/scientific tree used solely for innermost-first step reduction.
@@ -591,6 +744,10 @@ fn reduce_one_innermost(
             let before = node.format_expr();
             let pretty_before = node.format_pretty();
             let evaluated = eval_subexpr_str(&before, eval_ctx, limits, cancel)?;
+            if normalize_for_equiv(&before) == normalize_for_equiv(&evaluated) {
+                *node = StepNode::Atom(evaluated);
+                return Ok(None);
+            }
             let rule = match op_val {
                 UnaryOp::Sqrt | UnaryOp::Cbrt => StepRuleCode::ApplyFunction,
                 _ => StepRuleCode::Simplify,
@@ -609,6 +766,10 @@ fn reduce_one_innermost(
             let before = node.format_expr();
             let pretty_before = node.format_pretty();
             let evaluated = eval_subexpr_str(&before, eval_ctx, limits, cancel)?;
+            if normalize_for_equiv(&before) == normalize_for_equiv(&evaluated) {
+                *node = StepNode::Atom(evaluated);
+                return Ok(None);
+            }
             let rule = match op_val {
                 PostfixOp::PowInt(_) => StepRuleCode::ApplyPower,
                 _ => StepRuleCode::ApplyFunction,
@@ -628,6 +789,10 @@ fn reduce_one_innermost(
             let before = node.format_expr();
             let pretty_before = node.format_pretty();
             let evaluated = eval_subexpr_str(&before, eval_ctx, limits, cancel)?;
+            if normalize_for_equiv(&before) == normalize_for_equiv(&evaluated) {
+                *node = StepNode::Atom(evaluated);
+                return Ok(None);
+            }
             let detail = format!("{pretty_before} = {evaluated}");
             *node = StepNode::Atom(evaluated);
             Ok(Some((StepRuleCode::ApplyFunction, detail)))
@@ -664,6 +829,10 @@ fn reduce_one_innermost(
             let before = node.format_expr();
             let pretty_before = node.format_pretty();
             let evaluated = eval_subexpr_str(&before, eval_ctx, limits, cancel)?;
+            if normalize_for_equiv(&before) == normalize_for_equiv(&evaluated) {
+                *node = StepNode::Atom(evaluated);
+                return Ok(None);
+            }
             let rule = match op_val {
                 BinOp::Pow => StepRuleCode::ApplyPower,
                 BinOp::Mul | BinOp::Div => StepRuleCode::MultiplyDivide,
@@ -710,7 +879,7 @@ fn explain_arithmetic(
                 Ok(Some((rule, detail))) => {
                     let expr_str = tree.format_pretty();
                     if tree.is_atom() {
-                        // Last reduction reached final scalar — emit it cleanly as FinalResult below
+                        // Last reduction reached final value — emit it cleanly as FinalResult
                         if steps_out.len() == 1 {
                             steps_out.push(SolutionStep {
                                 rule,
@@ -725,7 +894,12 @@ fn explain_arithmetic(
                                 detail: Some(detail),
                                 visual: None,
                             });
-                            return Ok(steps_out);
+                            let cleaned = deduplicate_steps(steps_out);
+                            return if cleaned.len() >= 3 {
+                                Ok(cleaned)
+                            } else {
+                                Ok(Vec::new())
+                            };
                         }
                         break;
                     }
@@ -756,7 +930,12 @@ fn explain_arithmetic(
         });
     }
 
-    Ok(steps_out)
+    let cleaned = deduplicate_steps(steps_out);
+    if cleaned.len() >= 3 {
+        Ok(cleaned)
+    } else {
+        Ok(Vec::new())
+    }
 }
 
 /// Generates a step-by-step trace for a Math & Physics Formula calculation:
@@ -962,5 +1141,47 @@ mod tests {
             .any(|s| s.rule == StepRuleCode::SubstituteValues));
         assert_eq!(steps.last().unwrap().rule, StepRuleCode::FinalResult);
         assert!(steps.last().unwrap().expression.contains("10"));
+    }
+
+    #[test]
+    fn explain_returns_empty_for_blackbox_or_cosmetic_only_expressions() {
+        let session = CalcSession::new();
+        let cancel = CancellationToken::new();
+
+        // Black-box equation solver: should return empty (no useful intermediate steps)
+        let solve_steps = session
+            .explain_expression("solve(5*x^2 + 3*x - 5 = 0; x)", &cancel)
+            .expect("solve explain should not error");
+        assert!(
+            solve_steps.is_empty(),
+            "expected empty steps for solve(), got {solve_steps:?}"
+        );
+
+        // Numerical definite integral: should return empty
+        let def_int_steps = session
+            .explain_expression("∫(0; pi) e^(x^2) dx", &cancel)
+            .expect("definite integral explain should not error");
+        assert!(
+            def_int_steps.is_empty(),
+            "expected empty steps for definite integral, got {def_int_steps:?}"
+        );
+
+        // Purely cosmetic symbolic rewrites (57*x -> 57x, x^2 -> x²): should return empty
+        let cosmetic_steps = session
+            .explain_expression("57*x + x^2", &cancel)
+            .expect("cosmetic explain should not error");
+        assert!(
+            cosmetic_steps.is_empty(),
+            "expected empty steps for cosmetic-only symbolic expr, got {cosmetic_steps:?}"
+        );
+
+        // Trivial single binary op (no intermediate steps): should return empty
+        let trivial_steps = session
+            .explain_expression("2 + 2", &cancel)
+            .expect("trivial explain should not error");
+        assert!(
+            trivial_steps.is_empty(),
+            "expected empty steps for 2 + 2, got {trivial_steps:?}"
+        );
     }
 }
