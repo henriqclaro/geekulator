@@ -1063,11 +1063,11 @@ object GeekulatorIcons {
         }.build()
     }
 
-    val Steps: ImageVector by lazy {
+    val CustomFormulas: ImageVector by lazy {
         ImageVector.Builder(
-            name = "Steps",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
+            name = "CustomFormulas",
+            defaultWidth = 20.dp,
+            defaultHeight = 20.dp,
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
@@ -1078,21 +1078,16 @@ object GeekulatorIcons {
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                // Three stepped lines with subtle progression dots on the left
-                moveTo(4.5f, 6.5f)
-                lineTo(5.5f, 6.5f)
-                moveTo(9.5f, 6.5f)
-                lineTo(19.5f, 6.5f)
-
-                moveTo(4.5f, 12f)
-                lineTo(5.5f, 12f)
-                moveTo(9.5f, 12f)
-                lineTo(17.5f, 12f)
-
-                moveTo(4.5f, 17.5f)
-                lineTo(5.5f, 17.5f)
-                moveTo(9.5f, 17.5f)
-                lineTo(15.5f, 17.5f)
+                // Clean user silhouette (head + shoulders) for user-created formulas filter
+                moveTo(12f, 4.5f)
+                curveTo(14.07f, 4.5f, 15.75f, 6.18f, 15.75f, 8.25f)
+                curveTo(15.75f, 10.32f, 14.07f, 12f, 12f, 12f)
+                curveTo(9.93f, 12f, 8.25f, 10.32f, 8.25f, 8.25f)
+                curveTo(8.25f, 6.18f, 9.93f, 4.5f, 12f, 4.5f)
+                close()
+                moveTo(5.25f, 19.5f)
+                curveTo(5.25f, 16.05f, 8.27f, 14.25f, 12f, 14.25f)
+                curveTo(15.73f, 14.25f, 18.75f, 16.05f, 18.75f, 19.5f)
             }
         }.build()
     }

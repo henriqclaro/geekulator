@@ -2,6 +2,8 @@ package com.geekulator.app.data.repository
 
 import com.geekulator.app.data.local.db.CalculationHistoryDao
 import com.geekulator.app.data.local.db.CalculationHistoryEntity
+import com.geekulator.app.data.local.db.CustomFormulaDao
+import com.geekulator.app.data.local.db.CustomFormulaEntity
 import com.geekulator.app.data.local.db.PlottedFunctionEntity
 import com.geekulator.app.data.local.db.SavedFunctionEntity
 import com.geekulator.app.data.local.db.SavedVariableEntity
@@ -11,9 +13,13 @@ import com.geekulator.app.data.local.db.StatDatasetRowEntity
 import com.geekulator.app.data.local.db.WorkspaceDataDao
 import com.geekulator.app.domain.gateway.CalcEngineGateway
 import com.geekulator.app.domain.model.AngleUnit
+import com.geekulator.app.domain.model.CustomFormulaDiscipline
+import com.geekulator.app.domain.model.CustomFormulaRecord
+import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.HistoryRecord
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import org.json.JSONObject
 
 data class RestoredSessionState(
     val angleUnit: AngleUnit,
@@ -42,12 +48,19 @@ interface SessionPersistenceRepository {
     suspend fun persistPlottedFunctions(functions: List<String>) {}
 
     suspend fun persistStatRows(rows: List<Pair<String, String>>) {}
+
+    suspend fun getCustomFormulas(): List<CustomFormulaRecord> = emptyList()
+
+    suspend fun upsertCustomFormula(record: CustomFormulaRecord): List<CustomFormulaRecord> = emptyList()
+
+    suspend fun deleteCustomFormula(id: String): List<CustomFormulaRecord> = emptyList()
 }
 
 class RoomSessionPersistenceRepository(
     private val historyDao: CalculationHistoryDao,
     private val scopeDao: SessionScopeDao,
     private val workspaceDao: WorkspaceDataDao,
+    private val customFormulaDao: CustomFormulaDao,
 ) : SessionPersistenceRepository {
 
     override suspend fun restoreIntoEngine(engine: CalcEngineGateway): RestoredSessionState {
@@ -189,10 +202,71 @@ class RoomSessionPersistenceRepository(
             )
         }
     }
+
+    override suspend fun getCustomFormulas(): List<CustomFormulaRecord> =
+        customFormulaDao.getAll().map { it.toDomain() }
+
+    override suspend fun upsertCustomFormula(record: CustomFormulaRecord): List<CustomFormulaRecord> {
+        val now = System.currentTimeMillis()
+        customFormulaDao.upsert(record.copy(updatedAtMs = now).toEntity())
+        return customFormulaDao.getAll().map { it.toDomain() }
+    }
+
+    override suspend fun deleteCustomFormula(id: String): List<CustomFormulaRecord> {
+        customFormulaDao.deleteById(id)
+        return customFormulaDao.getAll().map { it.toDomain() }
+    }
+
+    private fun CustomFormulaEntity.toDomain(): CustomFormulaRecord {
+        val parsedDiscipline = runCatching {
+            CustomFormulaDiscipline.valueOf(discipline)
+        }.getOrDefault(CustomFormulaDiscipline.NONE)
+        val parsedCategory = categoryName?.let { name ->
+            runCatching { FormulaCategory.valueOf(name) }.getOrNull()
+        }
+        val labels = buildMap {
+            runCatching {
+                val obj = JSONObject(varLabelsJson)
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.optString(k, "").trim()
+                    if (v.isNotEmpty()) put(k, v)
+                }
+            }
+        }
+        return CustomFormulaRecord(
+            id = id,
+            name = name,
+            expression = expression,
+            discipline = parsedDiscipline,
+            category = parsedCategory,
+            varLabels = labels,
+            updatedAtMs = updatedAtMs,
+        )
+    }
+
+    private fun CustomFormulaRecord.toEntity(): CustomFormulaEntity {
+        val obj = JSONObject()
+        varLabels.forEach { (k, v) ->
+            val trimmed = v.trim()
+            if (trimmed.isNotEmpty()) obj.put(k, trimmed)
+        }
+        return CustomFormulaEntity(
+            id = id,
+            name = name.trim(),
+            expression = expression.trim(),
+            discipline = discipline.name,
+            categoryName = category?.name,
+            varLabelsJson = obj.toString(),
+            updatedAtMs = updatedAtMs,
+        )
+    }
 }
 
 class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
     private val history = mutableListOf<HistoryRecord>()
+    private val customFormulas = mutableListOf<CustomFormulaRecord>()
     private var snapshotJson: String? = null
     private var plottedFunctions: List<String> = emptyList()
     private var statRows: List<Pair<String, String>> = emptyList()
@@ -282,5 +356,20 @@ class InMemorySessionPersistenceRepository : SessionPersistenceRepository {
 
     override suspend fun persistStatRows(rows: List<Pair<String, String>>) {
         statRows = rows.toList()
+    }
+
+    override suspend fun getCustomFormulas(): List<CustomFormulaRecord> =
+        customFormulas.sortedByDescending { it.updatedAtMs }
+
+    override suspend fun upsertCustomFormula(record: CustomFormulaRecord): List<CustomFormulaRecord> {
+        val stamped = record.copy(updatedAtMs = System.currentTimeMillis())
+        customFormulas.removeAll { it.id == stamped.id }
+        customFormulas.add(0, stamped)
+        return getCustomFormulas()
+    }
+
+    override suspend fun deleteCustomFormula(id: String): List<CustomFormulaRecord> {
+        customFormulas.removeAll { it.id == id }
+        return getCustomFormulas()
     }
 }

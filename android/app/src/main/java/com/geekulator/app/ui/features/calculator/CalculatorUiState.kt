@@ -5,6 +5,8 @@ import com.geekulator.app.domain.model.CalcError
 import com.geekulator.app.domain.model.CalcValue
 import com.geekulator.app.domain.model.CalculatorFeature
 import com.geekulator.app.domain.model.ConvertedUnitItem
+import com.geekulator.app.domain.model.CustomFormulaAnalysis
+import com.geekulator.app.domain.model.CustomFormulaDiscipline
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.FavoriteConversionPair
@@ -93,6 +95,17 @@ data class StatisticsUiState(
     val distributionHasError: Boolean = false,
 )
 
+data class CustomFormulaEditorState(
+    val editingId: String? = null,
+    val name: String = "",
+    val expression: String = "",
+    val discipline: CustomFormulaDiscipline = CustomFormulaDiscipline.NONE,
+    val category: FormulaCategory? = null,
+    val varLabels: Map<String, String> = emptyMap(),
+    val analysis: CustomFormulaAnalysis? = null,
+    val isAnalyzing: Boolean = false,
+)
+
 data class FormulasUiState(
     val allFormulas: List<FormulaSummary> = emptyList(),
     val selectedCategory: FormulaCategory? = null,
@@ -108,6 +121,7 @@ data class FormulasUiState(
     val evalResult: FormulaEvalResult? = null,
     val isEvaluating: Boolean = false,
     val isolationTransitionForward: Boolean = true,
+    val editorState: CustomFormulaEditorState? = null,
 )
 
 data class CalculatorUiState(

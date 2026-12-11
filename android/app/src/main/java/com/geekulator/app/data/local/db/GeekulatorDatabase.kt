@@ -59,6 +59,17 @@ data class StatDatasetRowEntity(
     val updatedAtMs: Long,
 )
 
+@Entity(tableName = "custom_formulas")
+data class CustomFormulaEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val expression: String,
+    val discipline: String,
+    val categoryName: String?,
+    val varLabelsJson: String,
+    val updatedAtMs: Long,
+)
+
 @Dao
 interface CalculationHistoryDao {
     @Query("SELECT * FROM calculation_history ORDER BY isPinned DESC, timestampMs DESC, id DESC LIMIT :limit")
@@ -128,6 +139,18 @@ interface WorkspaceDataDao {
     suspend fun clearStatRows()
 }
 
+@Dao
+interface CustomFormulaDao {
+    @Query("SELECT * FROM custom_formulas ORDER BY updatedAtMs DESC, name ASC")
+    suspend fun getAll(): List<CustomFormulaEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CustomFormulaEntity)
+
+    @Query("DELETE FROM custom_formulas WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
 @Database(
     entities = [
         CalculationHistoryEntity::class,
@@ -136,20 +159,41 @@ interface WorkspaceDataDao {
         SessionSnapshotEntity::class,
         PlottedFunctionEntity::class,
         StatDatasetRowEntity::class,
+        CustomFormulaEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class GeekulatorDatabase : RoomDatabase() {
     abstract fun calculationHistoryDao(): CalculationHistoryDao
     abstract fun sessionScopeDao(): SessionScopeDao
     abstract fun workspaceDataDao(): WorkspaceDataDao
+    abstract fun customFormulaDao(): CustomFormulaDao
 
     companion object {
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE calculation_history ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `custom_formulas` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `expression` TEXT NOT NULL,
+                        `discipline` TEXT NOT NULL,
+                        `categoryName` TEXT,
+                        `varLabelsJson` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
                 )
             }
         }
@@ -163,7 +207,7 @@ abstract class GeekulatorDatabase : RoomDatabase() {
                     context.applicationContext,
                     GeekulatorDatabase::class.java,
                     "geekulator.db",
-                ).addMigrations(MIGRATION_2_3)
+                ).addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }

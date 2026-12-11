@@ -1243,4 +1243,30 @@
     <string name="step_rule_convert_units">Converter unidades para o SI</string>
     <string name="step_rule_substitute">Substituir valores conhecidos</string>
     <string name="step_rule_final">Resultado final</string>
+    <!-- Fórmulas Personalizadas -->
+    <string name="action_cancel">Cancelar</string>
+    <string name="formulas_cat_custom">Minhas Fórmulas</string>
+    <string name="formulas_custom_badge">Personalizada</string>
+    <string name="custom_formula_add_action">Adicionar fórmula</string>
+    <string name="custom_formula_new_title">Nova fórmula</string>
+    <string name="custom_formula_edit_title">Editar fórmula</string>
+    <string name="custom_formula_name_label">Nome da fórmula</string>
+    <string name="custom_formula_name_placeholder">ex.: Equivalência Massa-Energia</string>
+    <string name="custom_formula_expr_label">Equação (lado esq. = lado dir.)</string>
+    <string name="custom_formula_expr_placeholder">ex.: E = m * c^2</string>
+    <string name="custom_formula_expr_hint">Informe uma equação com "=" e ao menos uma variável (ex.: A = pi * r^2)</string>
+    <string name="custom_formula_preview_label">Prévia</string>
+    <string name="custom_formula_vars_label">Variáveis</string>
+    <string name="custom_formula_vars_subtitle">Detectadas automaticamente. Opcionalmente dê um nome para cada variável.</string>
+    <string name="custom_formula_var_name_hint">Nome opcional…</string>
+    <string name="custom_formula_var_solvable">Isolável</string>
+    <string name="custom_formula_var_readonly">Somente entrada</string>
+    <string name="custom_formula_category_section">Área e Tópico</string>
+    <string name="custom_formula_discipline_none">Nenhuma</string>
+    <string name="custom_formula_topic_optional">Tópico opcional (no máximo um)</string>
+    <string name="custom_formula_topic_none">Sem tópico específico</string>
+    <string name="custom_formula_save">Salvar fórmula</string>
+    <string name="custom_formula_delete_title">Excluir fórmula?</string>
+    <string name="custom_formula_delete_message">Esta fórmula personalizada será removida permanentemente.</string>
+    <string name="custom_formula_delete_confirm">Excluir</string>
 </resources>

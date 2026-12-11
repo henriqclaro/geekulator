@@ -945,6 +945,153 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun analyzeCustomFormula(
+        equation: String,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.CustomFormulaAnalysis {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.CustomFormulaAnalysis(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.CustomFormulaAnalysis(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.CustomFormulaAnalysis(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val res = engineLazy.value.analyzeCustomFormula(equation, ffiHandle)
+            com.geekulator.app.domain.model.CustomFormulaAnalysis(
+                ok = res.ok,
+                lhs = res.lhs,
+                rhs = res.rhs,
+                canonicalPretty = res.canonicalPretty,
+                canonicalAscii = res.canonicalAscii,
+                canonicalLatex = res.canonicalLatex,
+                canonicalVisual = mapMathVisualTree(res.canonicalVisual),
+                hasStandardForm = res.hasStandardForm,
+                variables = res.variables.map {
+                    com.geekulator.app.domain.model.CustomFormulaVarInfo(
+                        symbol = it.symbol,
+                        solvable = it.solvable,
+                    )
+                },
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.CustomFormulaAnalysis(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun isolateCustomFormulaVariable(
+        equation: String,
+        targetVar: String,
+    ): IsolatedFormula = try {
+        val iso = engineLazy.value.isolateCustomFormulaVariable(equation, targetVar)
+        IsolatedFormula(
+            ok = iso.ok,
+            formulaId = iso.formulaId,
+            targetVar = iso.targetVar,
+            targetDisplaySymbol = iso.targetDisplaySymbol,
+            targetUnit = iso.targetUnit,
+            isolatedPlain = iso.isolatedPlain,
+            isolatedPretty = iso.isolatedPretty,
+            isolatedAscii = iso.isolatedAscii,
+            isolatedLatex = iso.isolatedLatex,
+            isolatedVisual = mapMathVisualTree(iso.isolatedVisual),
+            secondaryPlain = iso.secondaryPlain,
+            secondaryPretty = iso.secondaryPretty,
+            error = iso.error?.let(::mapError),
+        )
+    } catch (_: InternalException) {
+        IsolatedFormula(ok = false, error = CalcError.InternalError)
+    }
+
+    override fun evaluateCustomFormula(
+        equation: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): FormulaEvalResult {
+        if (cancelToken.isCancelled()) {
+            return FormulaEvalResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return FormulaEvalResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return FormulaEvalResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiInputs = knownInputs.map { inp ->
+                FfiFormulaVarInput(
+                    symbol = inp.symbol,
+                    valueExpr = inp.valueExpr,
+                    unitId = inp.unitId,
+                )
+            }
+            val res = engineLazy.value.evaluateCustomFormula(equation, targetVar, ffiInputs, ffiHandle)
+            FormulaEvalResult(
+                ok = res.ok,
+                value = res.value?.let(::mapValue),
+                targetUnit = res.targetUnit,
+                isolatedPretty = res.isolatedPretty,
+                isolatedPlain = res.isolatedPlain,
+                secondaryValue = res.secondaryValue?.let(::mapValue),
+                error = res.error?.let(::mapError),
+            )
+        } catch (_: InternalException) {
+            FormulaEvalResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun explainCustomFormula(
+        equation: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.StepTraceResult {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiInputs = knownInputs.map { inp ->
+                FfiFormulaVarInput(
+                    symbol = inp.symbol,
+                    valueExpr = inp.valueExpr,
+                    unitId = inp.unitId,
+                )
+            }
+            val res = engineLazy.value.explainCustomFormula(equation, targetVar, ffiInputs, ffiHandle)
+            mapStepTraceResult(res)
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
     private fun mapStepTraceResult(
         res: com.geekulator.app.ffi.FfiStepTraceResult,
     ): com.geekulator.app.domain.model.StepTraceResult =

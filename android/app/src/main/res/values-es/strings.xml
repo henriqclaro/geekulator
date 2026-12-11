@@ -1243,4 +1243,30 @@
     <string name="step_rule_convert_units">Convertir unidades al SI</string>
     <string name="step_rule_substitute">Sustituir valores conocidos</string>
     <string name="step_rule_final">Resultado final</string>
+    <!-- Fórmulas Personalizadas -->
+    <string name="action_cancel">Cancelar</string>
+    <string name="formulas_cat_custom">Mis Fórmulas</string>
+    <string name="formulas_custom_badge">Personalizada</string>
+    <string name="custom_formula_add_action">Añadir fórmula</string>
+    <string name="custom_formula_new_title">Nueva fórmula</string>
+    <string name="custom_formula_edit_title">Editar fórmula</string>
+    <string name="custom_formula_name_label">Nombre de la fórmula</string>
+    <string name="custom_formula_name_placeholder">ej. Equivalencia Masa-Energía</string>
+    <string name="custom_formula_expr_label">Ecuación (izq. = der.)</string>
+    <string name="custom_formula_expr_placeholder">ej. E = m * c^2</string>
+    <string name="custom_formula_expr_hint">Introduce una ecuación con "=" y al menos una variable (ej. A = pi * r^2)</string>
+    <string name="custom_formula_preview_label">Vista previa</string>
+    <string name="custom_formula_vars_label">Variables</string>
+    <string name="custom_formula_vars_subtitle">Detectadas automáticamente. Opcionalmente añade un nombre a cada variable.</string>
+    <string name="custom_formula_var_name_hint">Nombre opcional…</string>
+    <string name="custom_formula_var_solvable">Despejable</string>
+    <string name="custom_formula_var_readonly">Solo entrada</string>
+    <string name="custom_formula_category_section">Área y Tema</string>
+    <string name="custom_formula_discipline_none">Ninguna</string>
+    <string name="custom_formula_topic_optional">Tema opcional (como máximo uno)</string>
+    <string name="custom_formula_topic_none">Sin tema específico</string>
+    <string name="custom_formula_save">Guardar fórmula</string>
+    <string name="custom_formula_delete_title">¿Eliminar fórmula?</string>
+    <string name="custom_formula_delete_message">Esta fórmula personalizada se eliminará permanentemente.</string>
+    <string name="custom_formula_delete_confirm">Eliminar</string>
 </resources>

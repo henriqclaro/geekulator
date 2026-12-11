@@ -9,6 +9,40 @@ enum class FormulaDomainFilter {
     MATHEMATICS,
 }
 
+enum class CustomFormulaDiscipline {
+    NONE,
+    PHYSICS,
+    MATHEMATICS,
+}
+
+data class CustomFormulaRecord(
+    val id: String,
+    val name: String,
+    val expression: String,
+    val discipline: CustomFormulaDiscipline = CustomFormulaDiscipline.NONE,
+    val category: FormulaCategory? = null,
+    val varLabels: Map<String, String> = emptyMap(),
+    val updatedAtMs: Long = 0L,
+)
+
+data class CustomFormulaVarInfo(
+    val symbol: String,
+    val solvable: Boolean,
+)
+
+data class CustomFormulaAnalysis(
+    val ok: Boolean,
+    val lhs: String = "",
+    val rhs: String = "",
+    val canonicalPretty: String = "",
+    val canonicalAscii: String = "",
+    val canonicalLatex: String = "",
+    val canonicalVisual: MathVisualTree = MathVisualTree(),
+    val hasStandardForm: Boolean = false,
+    val variables: List<CustomFormulaVarInfo> = emptyList(),
+    val error: CalcError? = null,
+)
+
 enum class FormulaCategory(@StringRes val titleRes: Int, val isPhysics: Boolean) {
     KINEMATICS(R.string.formula_cat_kinematics, true),
     DYNAMICS(R.string.formula_cat_dynamics, true),
@@ -64,14 +98,25 @@ data class MathVisualTree(
 
 data class FormulaSummary(
     val id: String,
-    val category: FormulaCategory,
+    val category: FormulaCategory?,
     val canonicalPretty: String,
     val canonicalAscii: String = "",
     val canonicalLatex: String = "",
     val canonicalVisual: MathVisualTree = MathVisualTree(),
     val hasStandardForm: Boolean = false,
     val variables: List<FormulaVarSpec>,
-)
+    val customTitle: String? = null,
+    val isCustom: Boolean = false,
+    val customExpression: String? = null,
+    val customDiscipline: CustomFormulaDiscipline? = null,
+    val customVarLabels: Map<String, String> = emptyMap(),
+) {
+    val isPhysics: Boolean
+        get() = category?.isPhysics ?: (customDiscipline == CustomFormulaDiscipline.PHYSICS)
+
+    val isMathematics: Boolean
+        get() = category?.let { !it.isPhysics } ?: (customDiscipline == CustomFormulaDiscipline.MATHEMATICS)
+}
 
 data class IsolatedFormula(
     val ok: Boolean,

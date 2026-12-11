@@ -3,6 +3,7 @@ package com.geekulator.app.domain.gateway
 import com.geekulator.app.domain.model.AngleUnit
 import com.geekulator.app.domain.model.CancelToken
 import com.geekulator.app.domain.model.ConversionBatchResult
+import com.geekulator.app.domain.model.CustomFormulaAnalysis
 import com.geekulator.app.domain.model.DescriptiveStats
 import com.geekulator.app.domain.model.DistributionKind
 import com.geekulator.app.domain.model.DistributionResult
@@ -180,4 +181,28 @@ interface CalcEngineGateway {
         knownInputs: List<FormulaVarInput>,
         cancelToken: CancelToken,
     ): FormulaEvalResult = FormulaEvalResult(ok = false)
+
+    fun analyzeCustomFormula(
+        equation: String,
+        cancelToken: CancelToken,
+    ): CustomFormulaAnalysis = CustomFormulaAnalysis(ok = false)
+
+    fun isolateCustomFormulaVariable(
+        equation: String,
+        targetVar: String,
+    ): IsolatedFormula = IsolatedFormula(ok = false)
+
+    fun evaluateCustomFormula(
+        equation: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): FormulaEvalResult = FormulaEvalResult(ok = false)
+
+    fun explainCustomFormula(
+        equation: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): StepTraceResult = StepTraceResult(ok = false)
 }

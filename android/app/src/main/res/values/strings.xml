@@ -1243,4 +1243,30 @@
     <string name="step_rule_convert_units">Convert units to SI</string>
     <string name="step_rule_substitute">Substitute known values</string>
     <string name="step_rule_final">Final result</string>
+    <!-- Custom Formulas -->
+    <string name="action_cancel">Cancel</string>
+    <string name="formulas_cat_custom">My Formulas</string>
+    <string name="formulas_custom_badge">Custom</string>
+    <string name="custom_formula_add_action">Add formula</string>
+    <string name="custom_formula_new_title">New formula</string>
+    <string name="custom_formula_edit_title">Edit formula</string>
+    <string name="custom_formula_name_label">Formula name</string>
+    <string name="custom_formula_name_placeholder">e.g. Mass–Energy Equivalence</string>
+    <string name="custom_formula_expr_label">Equation (lhs = rhs)</string>
+    <string name="custom_formula_expr_placeholder">e.g. E = m * c^2</string>
+    <string name="custom_formula_expr_hint">Enter an equation with "=" and at least one variable (e.g. A = pi * r^2)</string>
+    <string name="custom_formula_preview_label">Preview</string>
+    <string name="custom_formula_vars_label">Variables</string>
+    <string name="custom_formula_vars_subtitle">Detected automatically. Optionally add a name for each variable.</string>
+    <string name="custom_formula_var_name_hint">Optional label…</string>
+    <string name="custom_formula_var_solvable">Solvable</string>
+    <string name="custom_formula_var_readonly">Input only</string>
+    <string name="custom_formula_category_section">Discipline &amp; Topic</string>
+    <string name="custom_formula_discipline_none">None</string>
+    <string name="custom_formula_topic_optional">Optional topic (at most one)</string>
+    <string name="custom_formula_topic_none">No specific topic</string>
+    <string name="custom_formula_save">Save formula</string>
+    <string name="custom_formula_delete_title">Delete formula?</string>
+    <string name="custom_formula_delete_message">This custom formula will be permanently removed.</string>
+    <string name="custom_formula_delete_confirm">Delete</string>
 </resources>

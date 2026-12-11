@@ -1243,4 +1243,30 @@
     <string name="step_rule_convert_units">Einheiten in SI umrechnen</string>
     <string name="step_rule_substitute">Bekannte Werte einsetzen</string>
     <string name="step_rule_final">Endergebnis</string>
+    <!-- Eigene Formeln -->
+    <string name="action_cancel">Abbrechen</string>
+    <string name="formulas_cat_custom">Meine Formeln</string>
+    <string name="formulas_custom_badge">Eigene</string>
+    <string name="custom_formula_add_action">Formel hinzufügen</string>
+    <string name="custom_formula_new_title">Neue Formel</string>
+    <string name="custom_formula_edit_title">Formel bearbeiten</string>
+    <string name="custom_formula_name_label">Formelname</string>
+    <string name="custom_formula_name_placeholder">z. B. Masse-Energie-Äquivalenz</string>
+    <string name="custom_formula_expr_label">Gleichung (links = rechts)</string>
+    <string name="custom_formula_expr_placeholder">z. B. E = m * c^2</string>
+    <string name="custom_formula_expr_hint">Gleichung mit „=“ und mindestens einer Variable eingeben (z. B. A = pi * r^2)</string>
+    <string name="custom_formula_preview_label">Vorschau</string>
+    <string name="custom_formula_vars_label">Variablen</string>
+    <string name="custom_formula_vars_subtitle">Automatisch erkannt. Optional jeder Variable eine Bezeichnung geben.</string>
+    <string name="custom_formula_var_name_hint">Optionale Bezeichnung…</string>
+    <string name="custom_formula_var_solvable">Auflösbar</string>
+    <string name="custom_formula_var_readonly">Nur Eingabe</string>
+    <string name="custom_formula_category_section">Fachgebiet &amp; Thema</string>
+    <string name="custom_formula_discipline_none">Keines</string>
+    <string name="custom_formula_topic_optional">Optionales Thema (höchstens eines)</string>
+    <string name="custom_formula_topic_none">Kein bestimmtes Thema</string>
+    <string name="custom_formula_save">Formel speichern</string>
+    <string name="custom_formula_delete_title">Formel löschen?</string>
+    <string name="custom_formula_delete_message">Diese eigene Formel wird dauerhaft entfernt.</string>
+    <string name="custom_formula_delete_confirm">Löschen</string>
 </resources>

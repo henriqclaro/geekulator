@@ -2221,13 +2221,6 @@ private fun ProgressiveDisclosureBar(
                 ) {
                     if (onShowSteps != null) {
                         DropdownMenuItem(
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = GeekulatorIcons.Steps,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
                             text = { Text(text = stringResource(R.string.action_show_steps)) },
                             onClick = {
                                 triggerMenuHaptic()
@@ -2350,13 +2343,6 @@ private fun ProgressiveDisclosureBar(
                 ) {
                     if (onShowSteps != null) {
                         DropdownMenuItem(
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = GeekulatorIcons.Steps,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
                             text = { Text(text = stringResource(R.string.action_show_steps)) },
                             onClick = {
                                 triggerMenuHaptic()
@@ -2513,13 +2499,6 @@ private fun ProgressiveDisclosureBar(
             ) {
                 if (onShowSteps != null) {
                     DropdownMenuItem(
-                        leadingIcon = {
-                            Icon(
-                                imageVector = GeekulatorIcons.Steps,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
                         text = { Text(text = stringResource(R.string.action_show_steps)) },
                         onClick = {
                             triggerMenuHaptic()

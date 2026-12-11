@@ -1427,11 +1427,310 @@ class CalculatorViewModel(
     // Math & Physics Formulas Workspace + Interactive Variable Isolation
     // =========================================================================
 
+    private var customFormulaAnalyzeJob: Job? = null
+    private var activeCustomFormulaCancelToken: CancelToken? = null
+    private val customFormulaAnalyzeGeneration = AtomicLong(0L)
+
+    private fun buildCustomFormulaSummary(
+        record: com.geekulator.app.domain.model.CustomFormulaRecord,
+    ): com.geekulator.app.domain.model.FormulaSummary {
+        val token = engine.createCancelToken()
+        val analysis = engine.analyzeCustomFormula(record.expression, token)
+        val vars = if (analysis.ok && analysis.variables.isNotEmpty()) {
+            analysis.variables.map { v ->
+                com.geekulator.app.domain.model.FormulaVarSpec(
+                    symbol = v.symbol,
+                    displaySymbol = v.symbol,
+                    labelKey = record.varLabels[v.symbol].orEmpty(),
+                    solvable = v.solvable,
+                )
+            }
+        } else {
+            emptyList()
+        }
+        return com.geekulator.app.domain.model.FormulaSummary(
+            id = record.id,
+            category = record.category,
+            canonicalPretty = if (analysis.ok && analysis.canonicalPretty.isNotBlank()) {
+                analysis.canonicalPretty
+            } else {
+                record.expression
+            },
+            canonicalAscii = if (analysis.ok && analysis.canonicalAscii.isNotBlank()) {
+                analysis.canonicalAscii
+            } else {
+                record.expression
+            },
+            canonicalLatex = if (analysis.ok) analysis.canonicalLatex else record.expression,
+            canonicalVisual = if (analysis.ok) analysis.canonicalVisual else com.geekulator.app.domain.model.MathVisualTree(),
+            hasStandardForm = analysis.ok && analysis.hasStandardForm,
+            variables = vars,
+            customTitle = record.name,
+            isCustom = true,
+            customExpression = record.expression,
+            customDiscipline = record.discipline,
+            customVarLabels = record.varLabels,
+        )
+    }
+
     private fun loadFormulaCatalog() {
         viewModelScope.launch {
-            val catalog = withContext(evalDispatcher) { engine.listFormulas() }
+            val all = withContext(evalDispatcher) {
+                val builtIn = engine.listFormulas()
+                val customRecords = sessionPersistenceRepository.getCustomFormulas()
+                val customSummaries = customRecords.map { buildCustomFormulaSummary(it) }
+                customSummaries + builtIn
+            }
             _uiState.update { state ->
-                state.copy(formulas = state.formulas.copy(allFormulas = catalog))
+                state.copy(formulas = state.formulas.copy(allFormulas = all))
+            }
+        }
+    }
+
+    fun onOpenCreateCustomFormula(
+        prefillDiscipline: com.geekulator.app.domain.model.CustomFormulaDiscipline =
+            com.geekulator.app.domain.model.CustomFormulaDiscipline.NONE,
+        prefillCategory: FormulaCategory? = null,
+    ) {
+        val resolvedDiscipline = when {
+            prefillCategory != null && prefillCategory.isPhysics ->
+                com.geekulator.app.domain.model.CustomFormulaDiscipline.PHYSICS
+            prefillCategory != null ->
+                com.geekulator.app.domain.model.CustomFormulaDiscipline.MATHEMATICS
+            else -> prefillDiscipline
+        }
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = CustomFormulaEditorState(
+                        editingId = null,
+                        name = "",
+                        expression = "",
+                        discipline = resolvedDiscipline,
+                        category = prefillCategory,
+                        varLabels = emptyMap(),
+                        analysis = null,
+                        isAnalyzing = false,
+                    ),
+                ),
+            )
+        }
+    }
+
+    fun onOpenEditCustomFormula(formulaId: String) {
+        val summary = _uiState.value.formulas.allFormulas.find { it.id == formulaId && it.isCustom } ?: return
+        val expr = summary.customExpression ?: summary.canonicalAscii
+        val disc = summary.customDiscipline ?: when {
+            summary.category == null -> com.geekulator.app.domain.model.CustomFormulaDiscipline.NONE
+            summary.category.isPhysics -> com.geekulator.app.domain.model.CustomFormulaDiscipline.PHYSICS
+            else -> com.geekulator.app.domain.model.CustomFormulaDiscipline.MATHEMATICS
+        }
+        _uiState.update { state ->
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = CustomFormulaEditorState(
+                        editingId = summary.id,
+                        name = summary.customTitle.orEmpty(),
+                        expression = expr,
+                        discipline = disc,
+                        category = summary.category,
+                        varLabels = summary.customVarLabels,
+                        analysis = null,
+                        isAnalyzing = expr.isNotBlank(),
+                    ),
+                ),
+            )
+        }
+        analyzeCustomFormulaEditorExpression(expr)
+    }
+
+    fun onCloseCustomFormulaEditor() {
+        activeCustomFormulaCancelToken?.cancel()
+        activeCustomFormulaCancelToken = null
+        customFormulaAnalyzeJob?.cancel()
+        _uiState.update { state ->
+            state.copy(formulas = state.formulas.copy(editorState = null))
+        }
+    }
+
+    fun onCustomFormulaNameChanged(name: String) {
+        _uiState.update { state ->
+            val ed = state.formulas.editorState ?: return@update state
+            state.copy(formulas = state.formulas.copy(editorState = ed.copy(name = name)))
+        }
+    }
+
+    fun onCustomFormulaExpressionChanged(expression: String) {
+        _uiState.update { state ->
+            val ed = state.formulas.editorState ?: return@update state
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = ed.copy(
+                        expression = expression,
+                        isAnalyzing = expression.isNotBlank(),
+                        analysis = if (expression.isBlank()) null else ed.analysis,
+                    ),
+                ),
+            )
+        }
+        analyzeCustomFormulaEditorExpression(expression)
+    }
+
+    fun onCustomFormulaDisciplineSelected(
+        discipline: com.geekulator.app.domain.model.CustomFormulaDiscipline,
+    ) {
+        _uiState.update { state ->
+            val ed = state.formulas.editorState ?: return@update state
+            val validCategory = ed.category?.takeIf { cat ->
+                when (discipline) {
+                    com.geekulator.app.domain.model.CustomFormulaDiscipline.NONE -> false
+                    com.geekulator.app.domain.model.CustomFormulaDiscipline.PHYSICS -> cat.isPhysics
+                    com.geekulator.app.domain.model.CustomFormulaDiscipline.MATHEMATICS -> !cat.isPhysics
+                }
+            }
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = ed.copy(
+                        discipline = discipline,
+                        category = validCategory,
+                    ),
+                ),
+            )
+        }
+    }
+
+    fun onCustomFormulaCategorySelected(category: FormulaCategory?) {
+        _uiState.update { state ->
+            val ed = state.formulas.editorState ?: return@update state
+            val nextDiscipline = when {
+                category == null -> ed.discipline
+                category.isPhysics -> com.geekulator.app.domain.model.CustomFormulaDiscipline.PHYSICS
+                else -> com.geekulator.app.domain.model.CustomFormulaDiscipline.MATHEMATICS
+            }
+            state.copy(
+                formulas = state.formulas.copy(
+                    editorState = ed.copy(
+                        discipline = nextDiscipline,
+                        category = category,
+                    ),
+                ),
+            )
+        }
+    }
+
+    fun onCustomFormulaVarLabelChanged(symbol: String, label: String) {
+        _uiState.update { state ->
+            val ed = state.formulas.editorState ?: return@update state
+            val updated = if (label.isBlank()) {
+                ed.varLabels - symbol
+            } else {
+                ed.varLabels + (symbol to label)
+            }
+            state.copy(formulas = state.formulas.copy(editorState = ed.copy(varLabels = updated)))
+        }
+    }
+
+    private fun analyzeCustomFormulaEditorExpression(expression: String) {
+        activeCustomFormulaCancelToken?.cancel()
+        activeCustomFormulaCancelToken = null
+        customFormulaAnalyzeJob?.cancel()
+        val gen = customFormulaAnalyzeGeneration.incrementAndGet()
+        val trimmed = expression.trim()
+        if (trimmed.isEmpty()) {
+            _uiState.update { state ->
+                val ed = state.formulas.editorState ?: return@update state
+                state.copy(
+                    formulas = state.formulas.copy(
+                        editorState = ed.copy(analysis = null, isAnalyzing = false),
+                    ),
+                )
+            }
+            return
+        }
+        val token = engine.createCancelToken()
+        activeCustomFormulaCancelToken = token
+        customFormulaAnalyzeJob = viewModelScope.launch {
+            val res = withContext(evalDispatcher) {
+                engine.analyzeCustomFormula(trimmed, token)
+            }
+            if (!isActive || gen != customFormulaAnalyzeGeneration.get()) return@launch
+            if (activeCustomFormulaCancelToken === token) {
+                activeCustomFormulaCancelToken = null
+            }
+            _uiState.update { state ->
+                val ed = state.formulas.editorState ?: return@update state
+                state.copy(
+                    formulas = state.formulas.copy(
+                        editorState = ed.copy(analysis = res, isAnalyzing = false),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun onSaveCustomFormula() {
+        val ed = _uiState.value.formulas.editorState ?: return
+        val cleanName = ed.name.trim()
+        val cleanExpr = ed.expression.trim()
+        val analysis = ed.analysis
+        if (cleanName.isEmpty() || cleanExpr.isEmpty() || analysis == null || !analysis.ok || analysis.variables.isEmpty()) {
+            return
+        }
+        val validSymbols = analysis.variables.map { it.symbol }.toSet()
+        val cleanedLabels = ed.varLabels
+            .filterKeys { it in validSymbols }
+            .mapValues { it.value.trim() }
+            .filterValues { it.isNotEmpty() }
+        val recordId = ed.editingId ?: "custom_${java.util.UUID.randomUUID()}"
+        val record = com.geekulator.app.domain.model.CustomFormulaRecord(
+            id = recordId,
+            name = cleanName,
+            expression = cleanExpr,
+            discipline = ed.discipline,
+            category = if (ed.discipline == com.geekulator.app.domain.model.CustomFormulaDiscipline.NONE) null else ed.category,
+            varLabels = cleanedLabels,
+        )
+        viewModelScope.launch {
+            val updatedAll = withContext(evalDispatcher) {
+                val savedRecords = sessionPersistenceRepository.upsertCustomFormula(record)
+                val builtIn = engine.listFormulas()
+                savedRecords.map { buildCustomFormulaSummary(it) } + builtIn
+            }
+            val wasEditingActive = _uiState.value.formulas.activeFormulaId == recordId
+            _uiState.update { state ->
+                state.copy(
+                    formulas = state.formulas.copy(
+                        allFormulas = updatedAll,
+                        editorState = null,
+                    ),
+                )
+            }
+            if (wasEditingActive) {
+                onOpenFormula(recordId)
+            }
+        }
+    }
+
+    fun onDeleteCustomFormula(formulaId: String) {
+        viewModelScope.launch {
+            val updatedAll = withContext(evalDispatcher) {
+                val remainingRecords = sessionPersistenceRepository.deleteCustomFormula(formulaId)
+                val builtIn = engine.listFormulas()
+                remainingRecords.map { buildCustomFormulaSummary(it) } + builtIn
+            }
+            _uiState.update { state ->
+                val closingActive = state.formulas.activeFormulaId == formulaId
+                state.copy(
+                    formulas = state.formulas.copy(
+                        allFormulas = updatedAll,
+                        editorState = null,
+                        activeFormulaId = if (closingActive) null else state.formulas.activeFormulaId,
+                        targetVar = if (closingActive) null else state.formulas.targetVar,
+                        isolatedFormula = if (closingActive) null else state.formulas.isolatedFormula,
+                        evalResult = if (closingActive) null else state.formulas.evalResult,
+                        focusedVar = if (closingActive) null else state.formulas.focusedVar,
+                    ),
+                )
             }
         }
     }
@@ -1702,7 +2001,11 @@ class CalculatorViewModel(
         viewModelScope.launch {
             val token = engine.createCancelToken()
             val res = withContext(evalDispatcher) {
-                engine.explainFormula(formulaId, targetVar, knownInputs, token)
+                if (summary.isCustom && !summary.customExpression.isNullOrBlank()) {
+                    engine.explainCustomFormula(summary.customExpression, targetVar, knownInputs, token)
+                } else {
+                    engine.explainFormula(formulaId, targetVar, knownInputs, token)
+                }
             }
             onResult(res)
         }
@@ -1751,9 +2054,17 @@ class CalculatorViewModel(
 
         formulaEvalJob = viewModelScope.launch {
             val (isolated, evalRes) = withContext(evalDispatcher) {
-                val iso = engine.isolateFormulaVariable(formulaId, targetVar)
+                val iso = if (summary.isCustom && !summary.customExpression.isNullOrBlank()) {
+                    engine.isolateCustomFormulaVariable(summary.customExpression, targetVar)
+                } else {
+                    engine.isolateFormulaVariable(formulaId, targetVar)
+                }
                 val res = if (iso.ok && allKnownFilled) {
-                    engine.evaluateFormula(formulaId, targetVar, knownInputs, token)
+                    if (summary.isCustom && !summary.customExpression.isNullOrBlank()) {
+                        engine.evaluateCustomFormula(summary.customExpression, targetVar, knownInputs, token)
+                    } else {
+                        engine.evaluateFormula(formulaId, targetVar, knownInputs, token)
+                    }
                 } else {
                     null
                 }
@@ -3288,6 +3599,9 @@ class CalculatorViewModel(
         activeStatsCancelToken?.cancel()
         activeStatsCancelToken = null
         statsJob?.cancel()
+        activeCustomFormulaCancelToken?.cancel()
+        activeCustomFormulaCancelToken = null
+        customFormulaAnalyzeJob?.cancel()
         super.onCleared()
     }
 

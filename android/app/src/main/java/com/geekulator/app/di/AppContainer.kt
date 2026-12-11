@@ -69,6 +69,7 @@ class DefaultAppContainer(
                 historyDao = db.calculationHistoryDao(),
                 scopeDao = db.sessionScopeDao(),
                 workspaceDao = db.workspaceDataDao(),
+                customFormulaDao = db.customFormulaDao(),
             )
         } else {
             InMemorySessionPersistenceRepository()

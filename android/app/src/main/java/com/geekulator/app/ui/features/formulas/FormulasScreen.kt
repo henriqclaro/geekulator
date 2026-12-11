@@ -67,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -92,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.geekulator.app.R
 import com.geekulator.app.domain.model.CalcValue
+import com.geekulator.app.domain.model.CustomFormulaDiscipline
 import com.geekulator.app.domain.model.FormulaCategory
 import com.geekulator.app.domain.model.FormulaDomainFilter
 import com.geekulator.app.domain.model.FormulaSummary
@@ -139,7 +141,23 @@ data class FormulasCallbacks(
     val onSendToExpression: (String) -> Unit = {},
     val onToggleFavoriteFormula: (String) -> Unit = {},
     val onExplainFormula: () -> Unit = {},
+    val onOpenCreateCustomFormula: (CustomFormulaDiscipline, FormulaCategory?) -> Unit = { _, _ -> },
+    val onOpenEditCustomFormula: (String) -> Unit = {},
+    val onCloseCustomFormulaEditor: () -> Unit = {},
+    val onCustomFormulaNameChanged: (String) -> Unit = {},
+    val onCustomFormulaExpressionChanged: (String) -> Unit = {},
+    val onCustomFormulaDisciplineSelected: (CustomFormulaDiscipline) -> Unit = {},
+    val onCustomFormulaCategorySelected: (FormulaCategory?) -> Unit = {},
+    val onCustomFormulaVarLabelChanged: (String, String) -> Unit = { _, _ -> },
+    val onSaveCustomFormula: () -> Unit = {},
+    val onDeleteCustomFormula: (String) -> Unit = {},
 )
+
+private enum class FormulasRouteMode {
+    CATALOG,
+    SOLVER,
+    EDITOR,
+}
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -162,22 +180,52 @@ fun FormulasScreen(
     onSelectStandardForm: () -> Unit = {},
     onToggleFavoriteFormula: (String) -> Unit = {},
     onExplainFormula: () -> Unit = {},
+    onOpenCreateCustomFormula: (CustomFormulaDiscipline, FormulaCategory?) -> Unit = { _, _ -> },
+    onOpenEditCustomFormula: (String) -> Unit = {},
+    onCloseCustomFormulaEditor: () -> Unit = {},
+    onCustomFormulaNameChanged: (String) -> Unit = {},
+    onCustomFormulaExpressionChanged: (String) -> Unit = {},
+    onCustomFormulaDisciplineSelected: (CustomFormulaDiscipline) -> Unit = {},
+    onCustomFormulaCategorySelected: (FormulaCategory?) -> Unit = {},
+    onCustomFormulaVarLabelChanged: (String, String) -> Unit = { _, _ -> },
+    onSaveCustomFormula: () -> Unit = {},
+    onDeleteCustomFormula: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
         state.allFormulas.find { it.id == state.activeFormulaId }
     }
 
-    // Hoisted catalog state so returning from a formula preserves domain, favorites, filter scroll, and list position
+    // Hoisted catalog state so returning from a formula preserves domain, favorites, custom filter, and list position
     var selectedDomain by rememberSaveable { mutableStateOf(FormulaDomainFilter.ALL) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var customOnly by rememberSaveable { mutableStateOf(false) }
+    val hasCustomFormulas = remember(state.allFormulas) {
+        state.allFormulas.any { it.isCustom }
+    }
+    LaunchedEffect(hasCustomFormulas) {
+        if (!hasCustomFormulas && customOnly) {
+            customOnly = false
+        }
+    }
+
     val catalogListState = rememberLazyListState()
     val categoryScrollState = rememberScrollState()
     val categoryCarousel = rememberCarouselViewportState()
 
-    // Intercept system Back while inside a specific formula solver to return to the catalog
-    BackHandler(enabled = activeFormula != null) {
-        onCloseFormula()
+    val routeMode = when {
+        state.editorState != null -> FormulasRouteMode.EDITOR
+        activeFormula != null -> FormulasRouteMode.SOLVER
+        else -> FormulasRouteMode.CATALOG
+    }
+
+    // Intercept system Back while inside editor or formula solver
+    BackHandler(enabled = routeMode != FormulasRouteMode.CATALOG) {
+        if (routeMode == FormulasRouteMode.EDITOR) {
+            onCloseCustomFormulaEditor()
+        } else {
+            onCloseFormula()
+        }
     }
 
     SharedTransitionLayout(
@@ -187,51 +235,80 @@ fun FormulasScreen(
             .clipToBounds(),
     ) {
         AnimatedContent(
-            targetState = activeFormula,
+            targetState = routeMode,
             transitionSpec = {
                 fadeIn(tween(210, easing = FastOutSlowInEasing)) togetherWith
                     fadeOut(tween(150, easing = FastOutSlowInEasing))
             },
-            label = "formulas_catalog_vs_solver",
+            label = "formulas_route_transition",
             modifier = Modifier.fillMaxSize(),
-        ) { formula ->
-            if (formula == null) {
-                FormulasCatalogView(
-                    state = state,
-                    selectedDomain = selectedDomain,
-                    onSelectDomain = { selectedDomain = it },
-                    favoritesOnly = favoritesOnly,
-                    onSetFavoritesOnly = { favoritesOnly = it },
-                    catalogListState = catalogListState,
-                    categoryScrollState = categoryScrollState,
-                    categoryCarousel = categoryCarousel,
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedVisibilityScope = this@AnimatedContent,
-                    onSelectCategory = onSelectCategory,
-                    onSearchQueryChanged = onSearchQueryChanged,
-                    onOpenFormula = onOpenFormula,
-                    onToggleFavoriteFormula = onToggleFavoriteFormula,
-                    onOpenSettings = onOpenSettings,
-                )
-            } else {
-                FormulaSolverView(
-                    formula = formula,
-                    state = state,
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedVisibilityScope = this@AnimatedContent,
-                    onBack = onCloseFormula,
-                    onSelectTargetVar = onSelectTargetVar,
-                    onSelectStandardForm = onSelectStandardForm,
-                    onFocusVar = onFocusVar,
-                    onCursorChanged = onCursorChanged,
-                    onKeypadToken = onKeypadToken,
-                    onKeypadBackspace = onKeypadBackspace,
-                    onKeypadClear = onKeypadClear,
-                    onToggleSign = onToggleSign,
-                    onUnitSelected = onUnitSelected,
-                    onSendToExpression = onSendToExpression,
-                    onExplainFormula = onExplainFormula,
-                )
+        ) { mode ->
+            when (mode) {
+                FormulasRouteMode.EDITOR -> {
+                    val ed = state.editorState
+                    if (ed != null) {
+                        CustomFormulaEditorView(
+                            editorState = ed,
+                            onBack = onCloseCustomFormulaEditor,
+                            onNameChanged = onCustomFormulaNameChanged,
+                            onExpressionChanged = onCustomFormulaExpressionChanged,
+                            onSelectDiscipline = onCustomFormulaDisciplineSelected,
+                            onSelectCategory = onCustomFormulaCategorySelected,
+                            onVarLabelChanged = onCustomFormulaVarLabelChanged,
+                            onSave = onSaveCustomFormula,
+                            onDelete = onDeleteCustomFormula,
+                        )
+                    }
+                }
+
+                FormulasRouteMode.SOLVER -> {
+                    val formula = activeFormula
+                    if (formula != null) {
+                        FormulaSolverView(
+                            formula = formula,
+                            state = state,
+                            sharedTransitionScope = this@SharedTransitionLayout,
+                            animatedVisibilityScope = this@AnimatedContent,
+                            onBack = onCloseFormula,
+                            onSelectTargetVar = onSelectTargetVar,
+                            onSelectStandardForm = onSelectStandardForm,
+                            onFocusVar = onFocusVar,
+                            onCursorChanged = onCursorChanged,
+                            onKeypadToken = onKeypadToken,
+                            onKeypadBackspace = onKeypadBackspace,
+                            onKeypadClear = onKeypadClear,
+                            onToggleSign = onToggleSign,
+                            onUnitSelected = onUnitSelected,
+                            onSendToExpression = onSendToExpression,
+                            onExplainFormula = onExplainFormula,
+                            onEditCustomFormula = { onOpenEditCustomFormula(formula.id) },
+                        )
+                    }
+                }
+
+                FormulasRouteMode.CATALOG -> {
+                    FormulasCatalogView(
+                        state = state,
+                        selectedDomain = selectedDomain,
+                        onSelectDomain = { selectedDomain = it },
+                        favoritesOnly = favoritesOnly,
+                        onSetFavoritesOnly = { favoritesOnly = it },
+                        customOnly = customOnly,
+                        onSetCustomOnly = { customOnly = it },
+                        hasCustomFormulas = hasCustomFormulas,
+                        catalogListState = catalogListState,
+                        categoryScrollState = categoryScrollState,
+                        categoryCarousel = categoryCarousel,
+                        sharedTransitionScope = this@SharedTransitionLayout,
+                        animatedVisibilityScope = this@AnimatedContent,
+                        onSelectCategory = onSelectCategory,
+                        onSearchQueryChanged = onSearchQueryChanged,
+                        onOpenFormula = onOpenFormula,
+                        onToggleFavoriteFormula = onToggleFavoriteFormula,
+                        onOpenCreateCustomFormula = onOpenCreateCustomFormula,
+                        onOpenSettings = onOpenSettings,
+                    )
+                }
             }
         }
     }
@@ -269,6 +346,9 @@ private fun FormulasCatalogView(
     onSelectDomain: (FormulaDomainFilter) -> Unit,
     favoritesOnly: Boolean,
     onSetFavoritesOnly: (Boolean) -> Unit,
+    customOnly: Boolean,
+    onSetCustomOnly: (Boolean) -> Unit,
+    hasCustomFormulas: Boolean,
     catalogListState: LazyListState,
     categoryScrollState: ScrollState,
     categoryCarousel: CarouselViewportState,
@@ -278,12 +358,24 @@ private fun FormulasCatalogView(
     onSearchQueryChanged: (String) -> Unit,
     onOpenFormula: (String) -> Unit,
     onToggleFavoriteFormula: (String) -> Unit,
+    onOpenCreateCustomFormula: (CustomFormulaDiscipline, FormulaCategory?) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+
+    val prefillDiscipline = remember(selectedDomain, state.selectedCategory) {
+        val cat = state.selectedCategory
+        when {
+            cat != null && cat.isPhysics -> CustomFormulaDiscipline.PHYSICS
+            cat != null -> CustomFormulaDiscipline.MATHEMATICS
+            selectedDomain == FormulaDomainFilter.PHYSICS -> CustomFormulaDiscipline.PHYSICS
+            selectedDomain == FormulaDomainFilter.MATHEMATICS -> CustomFormulaDiscipline.MATHEMATICS
+            else -> CustomFormulaDiscipline.NONE
+        }
+    }
 
     val availableCategories = remember(selectedDomain) {
         when (selectedDomain) {
@@ -294,11 +386,15 @@ private fun FormulasCatalogView(
     }
 
     val localizedTitles = state.allFormulas.associate { f ->
-        f.id to stringResource(FormulaLocalization.titleResFor(f.id))
+        f.id to (f.customTitle ?: stringResource(FormulaLocalization.titleResFor(f.id)))
     }
     val localizedTags = state.allFormulas.associate { f ->
-        val tagRes = FormulaLocalization.tagsResFor(f.id)
-        f.id to if (tagRes != null) stringResource(tagRes) else ""
+        if (f.isCustom) {
+            f.id to ""
+        } else {
+            val tagRes = FormulaLocalization.tagsResFor(f.id)
+            f.id to if (tagRes != null) stringResource(tagRes) else ""
+        }
     }
 
     val recentFormulas = remember(state.allFormulas, prefs.recentFormulaIds) {
@@ -310,6 +406,7 @@ private fun FormulasCatalogView(
         state.allFormulas,
         selectedDomain,
         favoritesOnly,
+        customOnly,
         prefs.favoriteFormulaIds,
         state.selectedCategory,
         state.searchQuery,
@@ -319,10 +416,11 @@ private fun FormulasCatalogView(
         val q = normalizeSearchText(state.searchQuery)
         val matched = state.allFormulas.filter { f ->
             if (favoritesOnly && f.id !in prefs.favoriteFormulaIds) return@filter false
+            if (customOnly && !f.isCustom) return@filter false
             val domainOk = when (selectedDomain) {
                 FormulaDomainFilter.ALL -> true
-                FormulaDomainFilter.PHYSICS -> f.category.isPhysics
-                FormulaDomainFilter.MATHEMATICS -> !f.category.isPhysics
+                FormulaDomainFilter.PHYSICS -> f.isPhysics
+                FormulaDomainFilter.MATHEMATICS -> f.isMathematics
             }
             if (!domainOk) return@filter false
             val catOk = state.selectedCategory == null || f.category == state.selectedCategory
@@ -340,11 +438,11 @@ private fun FormulasCatalogView(
         }
         // When browsing "All" categories, surface everyday essential formulas first and then group
         // cleanly by natural category order + localized title instead of raw catalog append order.
-        if (state.selectedCategory == null && q.isEmpty()) {
+        if (state.selectedCategory == null && q.isEmpty() && !customOnly) {
             matched.sortedWith(
                 compareBy<FormulaSummary>(
-                    { EVERYDAY_FORMULA_PRIORITY[it.id] ?: Int.MAX_VALUE },
-                    { it.category.ordinal },
+                    { if (it.isCustom) -1 else EVERYDAY_FORMULA_PRIORITY[it.id] ?: Int.MAX_VALUE },
+                    { it.category?.ordinal ?: Int.MAX_VALUE },
                     { localizedTitles[it.id].orEmpty().lowercase() },
                 ),
             )
@@ -359,7 +457,7 @@ private fun FormulasCatalogView(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Workspace title + Settings button (catalog root only)
+        // Workspace title + Add Custom Formula button + Settings button (catalog root only)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -370,7 +468,51 @@ private fun FormulasCatalogView(
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.onSurface,
             )
-            WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val addInteraction = remember { MutableInteractionSource() }
+                val addPressed by addInteraction.collectIsPressedAsState()
+                val bounce = prefs.motionBounceMode
+                val addDesc = stringResource(R.string.custom_formula_add_action)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .expressivePressScale(
+                            isPressed = addPressed,
+                            pressedScale = bounce.pressedScale,
+                            dampingRatio = bounce.dampingRatio,
+                            stiffness = bounce.stiffness,
+                        )
+                        .clip(CircleShape)
+                        .background(colors.primaryContainer)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = addDesc
+                        }
+                        .clickable(
+                            interactionSource = addInteraction,
+                            indication = null,
+                        ) {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 24.sp,
+                        ),
+                        color = colors.onPrimaryContainer,
+                    )
+                }
+                WorkspaceSettingsButton(onOpenSettings = onOpenSettings)
+            }
         }
 
         // Instant Search Bar
@@ -486,12 +628,13 @@ private fun FormulasCatalogView(
         ) {
             CategoryPillChip(
                 label = stringResource(R.string.formulas_cat_all),
-                selected = state.selectedCategory == null && !favoritesOnly,
+                selected = state.selectedCategory == null && !favoritesOnly && !customOnly,
                 onClick = {
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     onSetFavoritesOnly(false)
+                    onSetCustomOnly(false)
                     onSelectCategory(null)
                     scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_all") }
                 },
@@ -504,24 +647,50 @@ private fun FormulasCatalogView(
                     if (prefs.hapticsEnabled) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
-                    onSetFavoritesOnly(!favoritesOnly)
-                    if (!favoritesOnly) {
+                    val next = !favoritesOnly
+                    onSetFavoritesOnly(next)
+                    if (next) {
+                        onSetCustomOnly(false)
                         onSelectCategory(null)
                     }
                     scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_favorites") }
                 },
                 modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_favorites"),
             )
+            AnimatedVisibility(
+                visible = hasCustomFormulas,
+                enter = fadeIn(tween(180)) + expandHorizontally(tween(200, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(130)) + shrinkHorizontally(tween(180, easing = FastOutSlowInEasing)),
+            ) {
+                CustomFormulasPillChip(
+                    selected = customOnly,
+                    contentDescription = stringResource(R.string.formulas_cat_custom),
+                    onClick = {
+                        if (prefs.hapticsEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        val next = !customOnly
+                        onSetCustomOnly(next)
+                        if (next) {
+                            onSetFavoritesOnly(false)
+                            onSelectCategory(null)
+                        }
+                        scope.launch { categoryCarousel.centerItem(categoryScrollState, "cat_custom") }
+                    },
+                    modifier = Modifier.carouselEdgeItem(categoryScrollState, categoryCarousel, "cat_custom"),
+                )
+            }
             availableCategories.forEach { cat ->
                 val itemKey = "cat_${cat.name}"
                 CategoryPillChip(
                     label = stringResource(cat.titleRes),
-                    selected = !favoritesOnly && state.selectedCategory == cat,
+                    selected = !favoritesOnly && !customOnly && state.selectedCategory == cat,
                     onClick = {
                         if (prefs.hapticsEnabled) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         onSetFavoritesOnly(false)
+                        onSetCustomOnly(false)
                         onSelectCategory(cat)
                         scope.launch { categoryCarousel.centerItem(categoryScrollState, itemKey) }
                     },
@@ -534,6 +703,7 @@ private fun FormulasCatalogView(
         AnimatedVisibility(
             visible = recentFormulas.isNotEmpty() &&
                 !favoritesOnly &&
+                !customOnly &&
                 state.selectedCategory == null &&
                 state.searchQuery.isBlank(),
             enter = fadeIn(tween(180)) + expandVertically(),
@@ -606,9 +776,12 @@ private fun FormulasCatalogView(
                 .weight(1f),
         ) { isEmpty ->
             if (isEmpty) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = 76.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = stringResource(
@@ -620,6 +793,14 @@ private fun FormulasCatalogView(
                         ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.onSurfaceVariant,
+                    )
+                    AddFormulaFooterButton(
+                        onClick = {
+                            if (prefs.hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
+                        },
                     )
                 }
             } else {
@@ -687,6 +868,23 @@ private fun FormulasCatalogView(
                                 )
                                 .verticalCarouselEdgeItem(catalogListState, index),
                         )
+                    }
+                    item(key = "add_formula_footer") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AddFormulaFooterButton(
+                                onClick = {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onOpenCreateCustomFormula(prefillDiscipline, state.selectedCategory)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -757,7 +955,7 @@ private fun FormulaCatalogCard(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = stringResource(formula.category.titleRes),
+                text = formulaCategoryBadgeLabel(formula),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.primary,
                 maxLines = 1,
@@ -846,6 +1044,7 @@ private fun FormulaSolverView(
     onUnitSelected: (String, String) -> Unit,
     onSendToExpression: (String) -> Unit,
     onExplainFormula: () -> Unit = {},
+    onEditCustomFormula: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -854,7 +1053,7 @@ private fun FormulaSolverView(
     val targetVarScroll = rememberScrollState()
     val targetVarCarousel = rememberCarouselViewportState()
 
-    val formulaTitle = stringResource(FormulaLocalization.titleResFor(formula.id))
+    val formulaTitle = formula.customTitle ?: stringResource(FormulaLocalization.titleResFor(formula.id))
     val activeTarget = state.targetVar ?: formula.variables.first().symbol
     val knownSpecs = remember(formula, activeTarget) {
         formula.variables.filter { it.symbol != activeTarget }
@@ -917,16 +1116,59 @@ private fun FormulaSolverView(
                 )
             }
 
-            Surface(
-                shape = PillShape,
-                color = colors.secondaryContainer,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(formula.category.titleRes),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = colors.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                )
+                if (formula.isCustom) {
+                    val editInteraction = remember { MutableInteractionSource() }
+                    val editPressed by editInteraction.collectIsPressedAsState()
+                    val editDesc = stringResource(R.string.custom_formula_edit_title)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .expressivePressScale(
+                                isPressed = editPressed,
+                                pressedScale = bounce.pressedScale,
+                                dampingRatio = bounce.dampingRatio,
+                                stiffness = bounce.stiffness,
+                            )
+                            .clip(CircleShape)
+                            .background(colors.primaryContainer)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = editDesc
+                            }
+                            .clickable(
+                                interactionSource = editInteraction,
+                                indication = null,
+                            ) {
+                                if (prefs.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onEditCustomFormula()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = GeekulatorIcons.Edit,
+                            contentDescription = null,
+                            tint = colors.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Surface(
+                    shape = PillShape,
+                    color = colors.secondaryContainer,
+                ) {
+                    Text(
+                        text = formulaCategoryBadgeLabel(formula),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = colors.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
 
@@ -1110,6 +1352,8 @@ private fun FormulaSolverView(
 
                         FormulaParameterCard(
                             spec = spec,
+                            isCustom = formula.isCustom,
+                            customLabel = formula.customVarLabels[spec.symbol],
                             value = currentValue,
                             cursor = if (isFocused) state.focusedCursor else currentValue.length,
                             selectedUnit = currentUnit,
@@ -1412,8 +1656,14 @@ private fun SolvedOutputCard(
                 label = "formula_solved_header_anim",
                 modifier = Modifier.weight(1f),
             ) { spec ->
+                val activeFormula = state.allFormulas.find { it.id == state.activeFormulaId }
                 val labelText = if (spec != null) {
-                    "${spec.displaySymbol} · ${stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))}"
+                    if (activeFormula?.isCustom == true) {
+                        val custom = activeFormula.customVarLabels[spec.symbol]?.takeIf { it.isNotBlank() }
+                        if (custom != null) "${spec.displaySymbol} · $custom" else spec.displaySymbol
+                    } else {
+                        "${spec.displaySymbol} · ${stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))}"
+                    }
                 } else {
                     stringResource(R.string.formulas_result_label)
                 }
@@ -1663,13 +1913,19 @@ private fun FormulaParameterCard(
     onCursorChanged: (Int) -> Unit,
     onToggleUnitPicker: () -> Unit,
     onSelectUnit: (String) -> Unit,
+    isCustom: Boolean = false,
+    customLabel: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
     val haptic = LocalHapticFeedback.current
     val bounce = prefs.motionBounceMode
     val scope = rememberCoroutineScope()
-    val varLabel = stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))
+    val varLabel = if (isCustom) {
+        customLabel?.takeIf { it.isNotBlank() } ?: spec.displaySymbol
+    } else {
+        stringResource(FormulaLocalization.varLabelResFor(spec.labelKey))
+    }
     val unitChevronRotation by animateFloatAsState(
         targetValue = if (unitPickerExpanded) 180f else 0f,
         animationSpec = spring(
@@ -2265,4 +2521,123 @@ private fun FavoritesStarPillChip(
                 },
         )
     }
+}
+
+@Composable
+private fun CustomFormulasPillChip(
+    selected: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        animationSpec = tween(160),
+        label = "custom_chip_bg",
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
+        animationSpec = tween(160),
+        label = "custom_chip_icon",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "custom_chip_scale",
+    )
+
+    Box(
+        modifier = modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(bgColor)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = GeekulatorIcons.CustomFormulas,
+            contentDescription = null,
+            tint = iconColor,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                },
+        )
+    }
+}
+
+@Composable
+private fun AddFormulaFooterButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val bounce = LocalUserThemePreferences.current.motionBounceMode
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+
+    Row(
+        modifier = modifier
+            .expressivePressScale(
+                isPressed = pressed,
+                pressedScale = bounce.pressedScale,
+                dampingRatio = bounce.dampingRatio,
+                stiffness = bounce.stiffness,
+            )
+            .clip(PillShape)
+            .background(colors.secondaryContainer)
+            .semantics { role = Role.Button }
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "+",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = colors.onSecondaryContainer,
+        )
+        Text(
+            text = stringResource(R.string.custom_formula_add_action),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.onSecondaryContainer,
+        )
+    }
+}
+
+@Composable
+private fun formulaCategoryBadgeLabel(formula: FormulaSummary): String = when {
+    formula.category != null -> stringResource(formula.category.titleRes)
+    formula.customDiscipline == CustomFormulaDiscipline.PHYSICS ->
+        stringResource(R.string.formulas_domain_physics)
+    formula.customDiscipline == CustomFormulaDiscipline.MATHEMATICS ->
+        stringResource(R.string.formulas_domain_math)
+    else -> stringResource(R.string.formulas_custom_badge)
 }
