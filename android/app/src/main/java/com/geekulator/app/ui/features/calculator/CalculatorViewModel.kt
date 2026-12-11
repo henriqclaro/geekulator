@@ -1666,6 +1666,48 @@ class CalculatorViewModel(
         )
     }
 
+    fun onExplainCommittedExpression(
+        onResult: (com.geekulator.app.domain.model.StepTraceResult) -> Unit,
+    ) {
+        val raw = _uiState.value.expression.trim()
+        if (raw.isEmpty()) {
+            onResult(com.geekulator.app.domain.model.StepTraceResult(ok = false))
+            return
+        }
+        viewModelScope.launch {
+            val token = engine.createCancelToken()
+            val res = withContext(evalDispatcher) {
+                engine.explainExpression(raw, token)
+            }
+            onResult(res)
+        }
+    }
+
+    fun onExplainActiveFormula(
+        onResult: (com.geekulator.app.domain.model.StepTraceResult) -> Unit,
+    ) {
+        val snap = _uiState.value.formulas
+        val formulaId = snap.activeFormulaId ?: return
+        val targetVar = snap.targetVar ?: return
+        val summary = snap.allFormulas.find { it.id == formulaId } ?: return
+        val knownInputs = summary.variables
+            .filter { it.symbol != targetVar }
+            .map { spec ->
+                FormulaVarInput(
+                    symbol = spec.symbol,
+                    valueExpr = snap.knownValues[spec.symbol].orEmpty(),
+                    unitId = snap.knownUnits[spec.symbol] ?: spec.defaultUnit,
+                )
+            }
+        viewModelScope.launch {
+            val token = engine.createCancelToken()
+            val res = withContext(evalDispatcher) {
+                engine.explainFormula(formulaId, targetVar, knownInputs, token)
+            }
+            onResult(res)
+        }
+    }
+
     private fun updateFormulaKnownValue(symbol: String, value: String, cursor: Int) {
         _uiState.update { state ->
             state.copy(

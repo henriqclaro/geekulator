@@ -183,6 +183,7 @@ fun RichMathEditor(
     onSymbolicAction: (SymbolicAction) -> Unit = {},
     onSendCommittedResultToInput: () -> Unit = {},
     onCopyCommittedResultAsLatex: () -> Unit = {},
+    onShowSteps: (() -> Unit)? = null,
     onCycleAngleUnit: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenVariables: () -> Unit,
@@ -704,6 +705,7 @@ fun RichMathEditor(
                 onSymbolicAction = onSymbolicAction,
                 onSendCommittedResultToInput = onSendCommittedResultToInput,
                 onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                onShowSteps = onShowSteps,
             )
                 }
             }
@@ -1147,6 +1149,7 @@ private fun ReadoutFooter(
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit = {},
     onCopyCommittedResultAsLatex: () -> Unit = {},
+    onShowSteps: (() -> Unit)? = null,
 ) {
     val prefs = LocalUserThemePreferences.current
     val numberStyle = prefs.numberFormatStyle
@@ -1456,6 +1459,7 @@ private fun ReadoutFooter(
                                         onSymbolicAction = onSymbolicAction,
                                         onSendCommittedResultToInput = onSendCommittedResultToInput,
                 onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                                        onShowSteps = onShowSteps,
                                     )
                                 }
                             }
@@ -2115,6 +2119,7 @@ private fun ProgressiveDisclosureBar(
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit = {},
     onCopyCommittedResultAsLatex: () -> Unit = {},
+    onShowSteps: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -2146,6 +2151,28 @@ private fun ProgressiveDisclosureBar(
         ) {
             Box(modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport)) {
                 SendResultToInputButton(onClick = onSendCommittedResultToInput)
+            }
+
+            if (onShowSteps != null) {
+                AssistChip(
+                    onClick = {
+                        triggerMenuHaptic()
+                        onShowSteps()
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.action_show_steps),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                    shape = PillShape,
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+                    border = null,
+                    modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport),
+                )
             }
 
             AssistChip(
@@ -2270,6 +2297,28 @@ private fun ProgressiveDisclosureBar(
         ) {
             Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
                 SendResultToInputButton(onClick = onSendCommittedResultToInput)
+            }
+
+            if (onShowSteps != null) {
+                AssistChip(
+                    onClick = {
+                        triggerMenuHaptic()
+                        onShowSteps()
+                    },
+                    label = {
+                        Text(
+                            text = stringResource(R.string.action_show_steps),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                    shape = PillShape,
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    border = null,
+                    modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport),
+                )
             }
 
             Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
@@ -2400,6 +2449,28 @@ private fun ProgressiveDisclosureBar(
     ) {
         Box(modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport)) {
             SendResultToInputButton(onClick = onSendCommittedResultToInput)
+        }
+
+        if (onShowSteps != null) {
+            AssistChip(
+                onClick = {
+                    triggerMenuHaptic()
+                    onShowSteps()
+                },
+                label = {
+                    Text(
+                        text = stringResource(R.string.action_show_steps),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
+                shape = PillShape,
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                border = null,
+                modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport),
+            )
         }
 
         if (committedExactRational != null && committedExactRational != committedDisplay) {

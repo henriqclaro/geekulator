@@ -23,6 +23,7 @@ import com.geekulator.app.domain.model.RegressionKind
 import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.StepTraceResult
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.Viewport2D
 
@@ -160,6 +161,18 @@ interface CalcEngineGateway {
 
     fun isolateFormulaVariable(formulaId: String, targetVar: String): IsolatedFormula =
         IsolatedFormula(ok = false)
+
+    fun explainExpression(
+        input: String,
+        cancelToken: CancelToken,
+    ): StepTraceResult = StepTraceResult(ok = false)
+
+    fun explainFormula(
+        formulaId: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): StepTraceResult = StepTraceResult(ok = false)
 
     fun evaluateFormula(
         formulaId: String,

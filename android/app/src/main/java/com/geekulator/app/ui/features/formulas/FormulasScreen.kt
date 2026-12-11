@@ -138,6 +138,7 @@ data class FormulasCallbacks(
     val onUnitSelected: (String, String) -> Unit = { _, _ -> },
     val onSendToExpression: (String) -> Unit = {},
     val onToggleFavoriteFormula: (String) -> Unit = {},
+    val onExplainFormula: () -> Unit = {},
 )
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -160,6 +161,7 @@ fun FormulasScreen(
     modifier: Modifier = Modifier,
     onSelectStandardForm: () -> Unit = {},
     onToggleFavoriteFormula: (String) -> Unit = {},
+    onExplainFormula: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val activeFormula = remember(state.allFormulas, state.activeFormulaId) {
@@ -228,6 +230,7 @@ fun FormulasScreen(
                     onToggleSign = onToggleSign,
                     onUnitSelected = onUnitSelected,
                     onSendToExpression = onSendToExpression,
+                    onExplainFormula = onExplainFormula,
                 )
             }
         }
@@ -842,6 +845,7 @@ private fun FormulaSolverView(
     onToggleSign: () -> Unit,
     onUnitSelected: (String, String) -> Unit,
     onSendToExpression: (String) -> Unit,
+    onExplainFormula: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -1065,6 +1069,7 @@ private fun FormulaSolverView(
                             targetSpec = targetSpec,
                             state = state,
                             onSendToExpression = onSendToExpression,
+                    onExplainFormula = onExplainFormula,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
@@ -1365,6 +1370,7 @@ private fun SolvedOutputCard(
     targetSpec: FormulaVarSpec?,
     state: FormulasUiState,
     onSendToExpression: (String) -> Unit,
+    onExplainFormula: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val prefs = LocalUserThemePreferences.current
@@ -1505,6 +1511,39 @@ private fun SolvedOutputCard(
                                 contentDescription = null,
                                 tint = copyFg,
                                 modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+
+                    if (primaryDisplay != null) {
+                        val stepsInteraction = remember { MutableInteractionSource() }
+                        val stepsPressed by stepsInteraction.collectIsPressedAsState()
+                        Row(
+                            modifier = Modifier
+                                .expressivePressScale(
+                                    isPressed = stepsPressed,
+                                    pressedScale = bounce.pressedScale,
+                                    dampingRatio = bounce.dampingRatio,
+                                    stiffness = bounce.stiffness,
+                                )
+                                .clip(PillShape)
+                                .background(colors.secondaryContainer)
+                                .clickable(
+                                    interactionSource = stepsInteraction,
+                                    indication = null,
+                                ) {
+                                    if (prefs.hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onExplainFormula()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_show_steps),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.onSecondaryContainer,
                             )
                         }
                     }

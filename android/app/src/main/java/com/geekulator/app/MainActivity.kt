@@ -463,6 +463,8 @@ class MainActivity : AppCompatActivity() {
                     onConvertUnit = calculatorViewModel::onConvertCommittedUnit,
                     onSymbolicAction = calculatorViewModel::onSymbolicAction,
                     onSendCommittedResultToInput = calculatorViewModel::onSendCommittedResultToInput,
+                    onExplainCommittedExpression = calculatorViewModel::onExplainCommittedExpression,
+                    onExplainActiveFormula = calculatorViewModel::onExplainActiveFormula,
                     onCopyCommittedResultAsLatex = {
                         calculatorViewModel.formatCommittedResultAsLatex { latex ->
                             val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE)

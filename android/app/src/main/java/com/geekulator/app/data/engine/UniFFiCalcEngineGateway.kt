@@ -882,6 +882,106 @@ class UniFFiCalcEngineGateway(
         }
     }
 
+    override fun explainExpression(
+        input: String,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.StepTraceResult {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val res = engineLazy.value.explainExpression(input, ffiHandle)
+            mapStepTraceResult(res)
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    override fun explainFormula(
+        formulaId: String,
+        targetVar: String,
+        knownInputs: List<FormulaVarInput>,
+        cancelToken: CancelToken,
+    ): com.geekulator.app.domain.model.StepTraceResult {
+        if (cancelToken.isCancelled()) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        val ffiHandle = try {
+            CancelHandle()
+        } catch (_: InternalException) {
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        }
+        if (cancelToken is UniFFiCancelToken && !cancelToken.attach(ffiHandle)) {
+            ffiHandle.close()
+            return com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.Cancelled)
+        }
+        return try {
+            val ffiInputs = knownInputs.map { inp ->
+                FfiFormulaVarInput(
+                    symbol = inp.symbol,
+                    valueExpr = inp.valueExpr,
+                    unitId = inp.unitId,
+                )
+            }
+            val res = engineLazy.value.explainFormula(formulaId, targetVar, ffiInputs, ffiHandle)
+            mapStepTraceResult(res)
+        } catch (_: InternalException) {
+            com.geekulator.app.domain.model.StepTraceResult(ok = false, error = CalcError.InternalError)
+        } finally {
+            if (cancelToken is UniFFiCancelToken) cancelToken.detach()
+            ffiHandle.close()
+        }
+    }
+
+    private fun mapStepTraceResult(
+        res: com.geekulator.app.ffi.FfiStepTraceResult,
+    ): com.geekulator.app.domain.model.StepTraceResult =
+        com.geekulator.app.domain.model.StepTraceResult(
+            ok = res.ok,
+            steps = res.steps.map { step ->
+                com.geekulator.app.domain.model.SolutionStep(
+                    rule = when (step.rule) {
+                        com.geekulator.app.ffi.FfiStepRuleCode.ORIGINAL_EXPRESSION -> com.geekulator.app.domain.model.StepRuleCode.ORIGINAL_EXPRESSION
+                        com.geekulator.app.ffi.FfiStepRuleCode.EVALUATE_PARENTHESES -> com.geekulator.app.domain.model.StepRuleCode.EVALUATE_PARENTHESES
+                        com.geekulator.app.ffi.FfiStepRuleCode.APPLY_FUNCTION -> com.geekulator.app.domain.model.StepRuleCode.APPLY_FUNCTION
+                        com.geekulator.app.ffi.FfiStepRuleCode.APPLY_POWER -> com.geekulator.app.domain.model.StepRuleCode.APPLY_POWER
+                        com.geekulator.app.ffi.FfiStepRuleCode.MULTIPLY_DIVIDE -> com.geekulator.app.domain.model.StepRuleCode.MULTIPLY_DIVIDE
+                        com.geekulator.app.ffi.FfiStepRuleCode.ADD_SUBTRACT -> com.geekulator.app.domain.model.StepRuleCode.ADD_SUBTRACT
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_CONSTANT_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_CONSTANT_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_SUM_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_SUM_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_POWER_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_POWER_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_PRODUCT_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_PRODUCT_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_QUOTIENT_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_QUOTIENT_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.DERIVATIVE_CHAIN_RULE -> com.geekulator.app.domain.model.StepRuleCode.DERIVATIVE_CHAIN_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.INTEGRAL_LINEARITY -> com.geekulator.app.domain.model.StepRuleCode.INTEGRAL_LINEARITY
+                        com.geekulator.app.ffi.FfiStepRuleCode.INTEGRAL_TABLE_RULE -> com.geekulator.app.domain.model.StepRuleCode.INTEGRAL_TABLE_RULE
+                        com.geekulator.app.ffi.FfiStepRuleCode.ADD_INTEGRATION_CONSTANT -> com.geekulator.app.domain.model.StepRuleCode.ADD_INTEGRATION_CONSTANT
+                        com.geekulator.app.ffi.FfiStepRuleCode.SIMPLIFY -> com.geekulator.app.domain.model.StepRuleCode.SIMPLIFY
+                        com.geekulator.app.ffi.FfiStepRuleCode.ISOLATE_VARIABLE -> com.geekulator.app.domain.model.StepRuleCode.ISOLATE_VARIABLE
+                        com.geekulator.app.ffi.FfiStepRuleCode.CONVERT_UNITS -> com.geekulator.app.domain.model.StepRuleCode.CONVERT_UNITS
+                        com.geekulator.app.ffi.FfiStepRuleCode.SUBSTITUTE_VALUES -> com.geekulator.app.domain.model.StepRuleCode.SUBSTITUTE_VALUES
+                        com.geekulator.app.ffi.FfiStepRuleCode.FINAL_RESULT -> com.geekulator.app.domain.model.StepRuleCode.FINAL_RESULT
+                    },
+                    expression = step.expression,
+                    detail = step.detail,
+                    visual = step.visual?.let(::mapMathVisualTree),
+                )
+            },
+            error = res.error?.let(::mapError),
+        )
+
     private fun mapFormulaCategory(cat: FfiFormulaCategory): FormulaCategory = when (cat) {
         FfiFormulaCategory.KINEMATICS -> FormulaCategory.KINEMATICS
         FfiFormulaCategory.DYNAMICS -> FormulaCategory.DYNAMICS

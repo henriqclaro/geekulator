@@ -220,6 +220,8 @@ fun CalculatorScreen(
     onSymbolicAction: (SymbolicAction) -> Unit = {},
     onSendCommittedResultToInput: () -> Unit = {},
     onCopyCommittedResultAsLatex: () -> Unit = {},
+    onExplainCommittedExpression: ((com.geekulator.app.domain.model.StepTraceResult) -> Unit) -> Unit = {},
+    onExplainActiveFormula: ((com.geekulator.app.domain.model.StepTraceResult) -> Unit) -> Unit = {},
     onExecuteDirectExpression: (String) -> Unit = {},
     onPlotViewportChanged: (Viewport2D, Long) -> Unit = { _, _ -> },
     onPlotFunctionsChanged: (List<String>) -> Unit = {},
@@ -299,6 +301,40 @@ fun CalculatorScreen(
 
     val argumentSlots = remember(uiState.expression) {
         MathSymbolCatalog.findArgumentSlots(uiState.expression)
+    }
+    var activeStepTrace by remember {
+        mutableStateOf<Triple<String, List<com.geekulator.app.domain.model.SolutionStep>, Boolean>?>(null)
+    }
+    val hasExplainableExpr = remember(uiState.expression) {
+        val e = uiState.expression.trim()
+        e.length >= 2 && e.any { it in "+-*/^()∫×÷−" || it.isLetter() }
+    }
+    val triggerExpressionSteps: (() -> Unit)? = if (hasExplainableExpr) {
+        {
+            val exprSnapshot = uiState.expression.trim()
+            onExplainCommittedExpression { res ->
+                if (res.ok && res.steps.isNotEmpty()) {
+                    activeStepTrace = Triple(exprSnapshot, res.steps, true)
+                }
+            }
+        }
+    } else {
+        null
+    }
+    val wiredFormulasCallbacks = remember(formulasCallbacks, uiState.formulas.activeFormulaId) {
+        formulasCallbacks.copy(
+            onExplainFormula = {
+                val activeFormula = uiState.formulas.allFormulas.find {
+                    it.id == uiState.formulas.activeFormulaId
+                }
+                val subtitle = activeFormula?.canonicalPretty.orEmpty()
+                onExplainActiveFormula { res ->
+                    if (res.ok && res.steps.isNotEmpty()) {
+                        activeStepTrace = Triple(subtitle, res.steps, false)
+                    }
+                }
+            },
+        )
     }
     val autocompleteSuggestions = remember(uiState.expression, uiState.cursorPosition) {
         MathSymbolCatalog.matchingAutocomplete(uiState.expression, uiState.cursorPosition)
@@ -411,6 +447,7 @@ fun CalculatorScreen(
                     onSymbolicAction = onSymbolicAction,
                     onSendCommittedResultToInput = onSendCommittedResultToInput,
                     onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                    onShowSteps = triggerExpressionSteps,
                     onExecuteDirectExpression = onExecuteDirectExpression,
                     onPlotViewportChanged = onPlotViewportChanged,
                     onPlotFunctionsChanged = onPlotFunctionsChanged,
@@ -449,7 +486,7 @@ fun CalculatorScreen(
                     onSendConvertedToExpression = onSendConvertedToExpression,
                     onConverterToggleFavorite = onConverterToggleFavorite,
                     onConverterApplyFavorite = onConverterApplyFavorite,
-                    formulasCallbacks = formulasCallbacks,
+                    formulasCallbacks = wiredFormulasCallbacks,
                     registeredFeatures = visibleFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
@@ -488,6 +525,7 @@ fun CalculatorScreen(
                     onSymbolicAction = onSymbolicAction,
                     onSendCommittedResultToInput = onSendCommittedResultToInput,
                     onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                    onShowSteps = triggerExpressionSteps,
                     onExecuteDirectExpression = onExecuteDirectExpression,
                     onPlotViewportChanged = onPlotViewportChanged,
                     onPlotFunctionsChanged = onPlotFunctionsChanged,
@@ -526,7 +564,7 @@ fun CalculatorScreen(
                     onSendConvertedToExpression = onSendConvertedToExpression,
                     onConverterToggleFavorite = onConverterToggleFavorite,
                     onConverterApplyFavorite = onConverterApplyFavorite,
-                    formulasCallbacks = formulasCallbacks,
+                    formulasCallbacks = wiredFormulasCallbacks,
                     registeredFeatures = visibleFeatures,
                     onOpenMoreSheet = { showMoreSheet = true },
                     onOpenHistory = { showHistorySheet = true },
@@ -556,6 +594,15 @@ fun CalculatorScreen(
         MoreSymbolsBottomSheet(
             onInsertSymbol = { token -> handleInsertToken(token, false) },
             onDismiss = { showMoreSheet = false },
+        )
+    }
+
+    activeStepTrace?.let { (subtitle, steps, allowSend) ->
+        com.geekulator.app.ui.components.StepByStepBottomSheet(
+            steps = steps,
+            subtitle = subtitle,
+            onSendStepToInput = if (allowSend) onReplaceExpression else null,
+            onDismiss = { activeStepTrace = null },
         )
     }
 
@@ -647,6 +694,7 @@ private fun CompactPortraitCalculatorLayout(
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit,
     onCopyCommittedResultAsLatex: () -> Unit,
+    onShowSteps: (() -> Unit)? = null,
     onExecuteDirectExpression: (String) -> Unit,
     onPlotViewportChanged: (Viewport2D, Long) -> Unit,
     onPlotFunctionsChanged: (List<String>) -> Unit,
@@ -834,6 +882,7 @@ private fun CompactPortraitCalculatorLayout(
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
                         onToggleFavoriteFormula = formulasCallbacks.onToggleFavoriteFormula,
+                        onExplainFormula = formulasCallbacks.onExplainFormula,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1025,6 +1074,7 @@ private fun CompactPortraitCalculatorLayout(
                             onSymbolicAction = onSymbolicAction,
                             onSendCommittedResultToInput = onSendCommittedResultToInput,
                     onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                            onShowSteps = onShowSteps,
                             onCycleAngleUnit = onCycleAngleUnit,
                             onOpenHistory = {
                                 coroutineScope.launch {
@@ -1207,6 +1257,7 @@ private fun ExpandedLandscapeCalculatorLayout(
     onSymbolicAction: (SymbolicAction) -> Unit,
     onSendCommittedResultToInput: () -> Unit,
     onCopyCommittedResultAsLatex: () -> Unit,
+    onShowSteps: (() -> Unit)? = null,
     onExecuteDirectExpression: (String) -> Unit,
     onPlotViewportChanged: (Viewport2D, Long) -> Unit,
     onPlotFunctionsChanged: (List<String>) -> Unit,
@@ -1432,6 +1483,7 @@ private fun ExpandedLandscapeCalculatorLayout(
                         onUnitSelected = formulasCallbacks.onUnitSelected,
                         onSendToExpression = formulasCallbacks.onSendToExpression,
                         onToggleFavoriteFormula = formulasCallbacks.onToggleFavoriteFormula,
+                        onExplainFormula = formulasCallbacks.onExplainFormula,
                         onOpenSettings = onOpenSettings,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1470,6 +1522,8 @@ private fun ExpandedLandscapeCalculatorLayout(
                 onConvertUnit = onConvertUnit,
                 onSymbolicAction = onSymbolicAction,
                 onSendCommittedResultToInput = onSendCommittedResultToInput,
+                onCopyCommittedResultAsLatex = onCopyCommittedResultAsLatex,
+                onShowSteps = onShowSteps,
                 onCycleAngleUnit = onCycleAngleUnit,
                 onOpenHistory = onOpenHistory,
                 onOpenVariables = onOpenVariables,
