@@ -344,6 +344,272 @@ fn convert_input_to_canonical_unit(
     }
 }
 
+/// Variable descriptor extracted from a user-defined custom formula equation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomFormulaVarInfo {
+    pub symbol: String,
+    pub solvable: bool,
+}
+
+/// Complete symbolic analysis of a user-defined custom formula (`lhs = rhs`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomFormulaAnalysis {
+    pub lhs: String,
+    pub rhs: String,
+    pub canonical_pretty: String,
+    pub canonical_ascii: String,
+    pub canonical_latex: String,
+    pub canonical_visual: MathVisualTree,
+    pub has_standard_form: bool,
+    pub variables: Vec<CustomFormulaVarInfo>,
+}
+
+fn is_builtin_formula_constant(name: &str) -> bool {
+    matches!(
+        name,
+        "pi" | "π" | "e" | "i" | "tau" | "τ" | "phi" | "φ" | "inf" | "infinity"
+    )
+}
+
+fn collect_sym_vars(sym: &SymExpr, out: &mut Vec<String>) {
+    match sym {
+        SymExpr::Const(_) => {}
+        SymExpr::Var(name) => {
+            if !is_builtin_formula_constant(name) && !out.iter().any(|v| v == name) {
+                out.push(name.clone());
+            }
+        }
+        SymExpr::Neg(inner) => collect_sym_vars(inner, out),
+        SymExpr::Add(terms) | SymExpr::Mul(terms) => {
+            for t in terms {
+                collect_sym_vars(t, out);
+            }
+        }
+        SymExpr::Pow(base, exp) => {
+            collect_sym_vars(base, out);
+            collect_sym_vars(exp, out);
+        }
+        SymExpr::Call(_, args) => {
+            for a in args {
+                collect_sym_vars(a, out);
+            }
+        }
+    }
+}
+
+fn prettify_custom_sym(sym: &SymExpr) -> String {
+    let mut out = sym.format_pretty();
+    out = out.replace("sqrt(", "√(");
+    out = out.replace("cbrt(", "∛(");
+    out = replace_identifier_token(&out, "pi", "π");
+    out
+}
+
+fn split_custom_equation(equation: &str) -> Result<(&str, &str), CalcError> {
+    let trimmed = equation.trim();
+    if trimmed.is_empty() {
+        return Err(CalcError::EmptyInput);
+    }
+    if trimmed.contains("==")
+        || trimmed.contains("!=")
+        || trimmed.contains("<=")
+        || trimmed.contains(">=")
+    {
+        return Err(CalcError::Syntax {
+            kind: crate::error::SyntaxErrorKind::UnexpectedToken,
+            position: 0,
+            length: trimmed.len(),
+        });
+    }
+    let mut parts = trimmed.split('=');
+    let lhs = parts.next().unwrap_or("").trim();
+    let rhs = match parts.next() {
+        Some(r) => r.trim(),
+        None => {
+            return Err(CalcError::Syntax {
+                kind: crate::error::SyntaxErrorKind::UnexpectedToken,
+                position: 0,
+                length: trimmed.len(),
+            });
+        }
+    };
+    if parts.next().is_some() || lhs.is_empty() || rhs.is_empty() {
+        return Err(CalcError::Syntax {
+            kind: crate::error::SyntaxErrorKind::UnexpectedToken,
+            position: 0,
+            length: trimmed.len(),
+        });
+    }
+    Ok((lhs, rhs))
+}
+
+/// Parses and symbolically analyzes a user-defined custom formula (`lhs = rhs`),
+/// extracting free variables, 2D visual/LaTeX representations, and symbolic solvability.
+pub fn analyze_custom_formula(
+    equation: &str,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<CustomFormulaAnalysis, CalcError> {
+    cancel.check()?;
+    let (lhs, rhs) = split_custom_equation(equation)?;
+    let lhs_sym = parse_sym_expr(lhs, limits, cancel)?;
+    let rhs_sym = parse_sym_expr(rhs, limits, cancel)?;
+
+    let mut vars = Vec::new();
+    collect_sym_vars(&lhs_sym, &mut vars);
+    collect_sym_vars(&rhs_sym, &mut vars);
+    if vars.is_empty() {
+        return Err(CalcError::DomainError);
+    }
+    if vars.len() > 16 {
+        return Err(CalcError::ResourceLimitExceeded {
+            kind: crate::error::ResourceLimitKind::StepBudget,
+        });
+    }
+
+    let mut var_infos = Vec::with_capacity(vars.len());
+    for v in &vars {
+        cancel.check()?;
+        let solvable = isolate_variable(&lhs_sym, &rhs_sym, v, &[], limits, cancel).is_ok();
+        var_infos.push(CustomFormulaVarInfo {
+            symbol: v.clone(),
+            solvable,
+        });
+    }
+
+    let empty_map = BTreeMap::new();
+    let canonical_visual = sym_equation_to_visual(&lhs_sym, &rhs_sym, &empty_map);
+    let canonical_latex = sym_equation_to_latex(&lhs_sym, &rhs_sym, &empty_map);
+    let canonical_pretty = format!(
+        "{} = {}",
+        prettify_custom_sym(&lhs_sym),
+        prettify_custom_sym(&rhs_sym)
+    );
+    let canonical_ascii = format!("{lhs} = {rhs}");
+    let has_standard_form = !vars.iter().any(|v| v == lhs);
+
+    Ok(CustomFormulaAnalysis {
+        lhs: lhs.to_string(),
+        rhs: rhs.to_string(),
+        canonical_pretty,
+        canonical_ascii,
+        canonical_latex,
+        canonical_visual,
+        has_standard_form,
+        variables: var_infos,
+    })
+}
+
+/// Symbolically isolates `target_var` in a user-defined custom formula (`lhs = rhs`).
+pub fn isolate_custom_formula_variable(
+    equation: &str,
+    target_var: &str,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<IsolatedFormula, CalcError> {
+    cancel.check()?;
+    let (lhs, rhs) = split_custom_equation(equation)?;
+    let lhs_sym = parse_sym_expr(lhs, limits, cancel)?;
+    let rhs_sym = parse_sym_expr(rhs, limits, cancel)?;
+
+    let mut vars = Vec::new();
+    collect_sym_vars(&lhs_sym, &mut vars);
+    collect_sym_vars(&rhs_sym, &mut vars);
+    if !vars.iter().any(|v| v == target_var) {
+        return Err(CalcError::UndefinedIdentifier {
+            name: target_var.to_string(),
+        });
+    }
+
+    let sol = isolate_variable(&lhs_sym, &rhs_sym, target_var, &[], limits, cancel)?;
+    let primary_plain = sol.primary.format_plain();
+    let primary_pretty = format!("{} = {}", target_var, prettify_custom_sym(&sol.primary));
+    let empty_map = BTreeMap::new();
+    let target_lhs_sym = SymExpr::Var(target_var.to_string());
+    let isolated_ascii = format!("{target_var} = {primary_plain}");
+    let isolated_latex = sym_equation_to_latex(&target_lhs_sym, &sol.primary, &empty_map);
+    let isolated_visual = sym_equation_to_visual(&target_lhs_sym, &sol.primary, &empty_map);
+    let secondary_plain = sol.secondary.as_ref().map(SymExpr::format_plain);
+    let secondary_pretty = sol
+        .secondary
+        .as_ref()
+        .map(|sec| format!("{} = {}", target_var, prettify_custom_sym(sec)));
+
+    Ok(IsolatedFormula {
+        formula_id: String::new(),
+        target_var: target_var.to_string(),
+        target_display_symbol: target_var.to_string(),
+        target_unit: None,
+        isolated_plain: primary_plain,
+        isolated_pretty: primary_pretty,
+        isolated_ascii,
+        isolated_latex,
+        isolated_visual,
+        secondary_plain,
+        secondary_pretty,
+    })
+}
+
+/// Evaluates `target_var` in a user-defined custom formula (`lhs = rhs`) given `known_inputs`.
+pub fn evaluate_custom_formula(
+    equation: &str,
+    target_var: &str,
+    known_inputs: &[FormulaVarInput],
+    angle_mode: AngleMode,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<FormulaEvalOutput, CalcError> {
+    cancel.check()?;
+    let analysis = analyze_custom_formula(equation, limits, cancel)?;
+    let isolated = isolate_custom_formula_variable(equation, target_var, limits, cancel)?;
+
+    let mut session = CalcSession::with_limits(*limits);
+    session.set_angle_mode(angle_mode);
+
+    let input_map: BTreeMap<&str, &FormulaVarInput> = known_inputs
+        .iter()
+        .map(|inp| (inp.symbol.as_str(), inp))
+        .collect();
+
+    for var in &analysis.variables {
+        cancel.check()?;
+        if var.symbol == target_var {
+            continue;
+        }
+        let raw_expr = match input_map.get(var.symbol.as_str()) {
+            Some(inp) => {
+                let t = inp.value_expr.trim();
+                if t.is_empty() {
+                    return Err(CalcError::EmptyInput);
+                }
+                t
+            }
+            None => {
+                return Err(CalcError::UndefinedIdentifier {
+                    name: var.symbol.clone(),
+                });
+            }
+        };
+        let assign_stmt = format!("{} = ({})", var.symbol, raw_expr);
+        session.commit_expression(&assign_stmt)?;
+    }
+
+    let primary_val = session.evaluate_preview(&isolated.isolated_plain, cancel)?;
+    let secondary_val = if let Some(sec_plain) = &isolated.secondary_plain {
+        session.evaluate_preview(sec_plain, cancel).ok()
+    } else {
+        None
+    };
+
+    Ok(FormulaEvalOutput {
+        value: primary_val,
+        target_unit: None,
+        isolated_pretty: isolated.isolated_pretty,
+        isolated_plain: isolated.isolated_plain,
+        secondary_value: secondary_val,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -587,5 +853,59 @@ mod tests {
             other => panic!("expected scalar, got {other:?}"),
         };
         assert!((t_val - 100.0).abs() < 1e-4, "expected 100.0, got {t_val}");
+    }
+
+    #[test]
+    fn custom_formula_analyzes_isolates_and_evaluates_any_solvable_variable() {
+        let limits = EvalLimits::default();
+        let cancel = CancellationToken::new();
+
+        // Analyze E = m * c^2
+        let analysis = analyze_custom_formula("E = m * c^2", &limits, &cancel)
+            .expect("custom formula should analyze cleanly");
+        let symbols: Vec<&str> = analysis
+            .variables
+            .iter()
+            .map(|v| v.symbol.as_str())
+            .collect();
+        assert_eq!(symbols, vec!["E", "m", "c"]);
+        assert!(analysis.variables.iter().all(|v| v.solvable));
+        assert!(!analysis.canonical_visual.nodes.is_empty());
+        assert!(!analysis.has_standard_form);
+
+        // Isolate and evaluate `c` given E = 36 and m = 4 -> c = 3 (and secondary -3)
+        let iso_c = isolate_custom_formula_variable("E = m * c^2", "c", &limits, &cancel)
+            .expect("should isolate c");
+        assert!(iso_c.isolated_plain.contains("sqrt"));
+
+        let eval_c = evaluate_custom_formula(
+            "E = m * c^2",
+            "c",
+            &[
+                FormulaVarInput {
+                    symbol: "E".into(),
+                    value_expr: "36".into(),
+                    unit_id: None,
+                },
+                FormulaVarInput {
+                    symbol: "m".into(),
+                    value_expr: "4".into(),
+                    unit_id: None,
+                },
+            ],
+            AngleMode::Radians,
+            &limits,
+            &cancel,
+        )
+        .expect("should evaluate c");
+        let c_val: f64 = match eval_c.value {
+            EvalValue::Scalar { formatted, .. } => formatted.parse().unwrap(),
+            other => panic!("expected scalar, got {other:?}"),
+        };
+        assert!((c_val - 3.0).abs() < 1e-9, "expected 3.0, got {c_val}");
+
+        // Reject equations without `=` or without free variables
+        assert!(analyze_custom_formula("2 + 2", &limits, &cancel).is_err());
+        assert!(analyze_custom_formula("2 = 1 + 1", &limits, &cancel).is_err());
     }
 }

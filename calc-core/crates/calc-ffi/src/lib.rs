@@ -2,17 +2,18 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    build_formula_canonical_representations, convert_unit_batch, evaluate_formula, explain_formula,
+    analyze_custom_formula, build_formula_canonical_representations, convert_unit_batch,
+    evaluate_custom_formula, evaluate_formula, explain_custom_formula, explain_formula,
     format_engineering_str, format_expression_latex, format_scientific_str,
-    formula_has_standard_form, isolate_formula_variable, list_formulas, lu_decompose_grid,
-    prime_factorize_str, qr_decompose_grid, svd_and_norms_grid, AngleMode, CalcError, CalcSession,
-    CancellationToken, ConversionBatchResult, ConvertedUnitItem, DescriptiveStats,
-    DistributionKind, EvalValue, FeaturePointKind, FormulaCategory, FormulaDefinition,
-    FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, MathVisualNode,
-    MathVisualTree, MatrixGrid, PercentageMode, PlotBatch, PlotCurveKind, PlotDomainOverride,
-    PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind,
-    RegressionResult, ResourceLimitKind, SolutionStep, StepRuleCode, SyntaxErrorKind, UnitCategory,
-    Viewport2D,
+    formula_has_standard_form, isolate_custom_formula_variable, isolate_formula_variable,
+    list_formulas, lu_decompose_grid, prime_factorize_str, qr_decompose_grid, svd_and_norms_grid,
+    AngleMode, CalcError, CalcSession, CancellationToken, ConversionBatchResult, ConvertedUnitItem,
+    CustomFormulaAnalysis, CustomFormulaVarInfo, DescriptiveStats, DistributionKind, EvalValue,
+    FeaturePointKind, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
+    FormulaVarSpec, IsolatedFormula, MathVisualNode, MathVisualTree, MatrixGrid, PercentageMode,
+    PlotBatch, PlotCurveKind, PlotDomainOverride, PlotFeaturePoint, PlotInequalityKind, PlotPoint,
+    PlotPolyline, PlottedCurve, RegressionKind, RegressionResult, ResourceLimitKind, SolutionStep,
+    StepRuleCode, SyntaxErrorKind, UnitCategory, Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -1483,6 +1484,142 @@ impl CalcEngine {
             &cancel.token,
         )
         .into()
+    }
+
+    pub fn analyze_custom_formula(
+        &self,
+        equation: String,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiCustomFormulaAnalysis {
+        let Ok(session) = self.session.read() else {
+            return FfiCustomFormulaAnalysis::err(FfiCalcError::InternalError);
+        };
+        analyze_custom_formula(&equation, session.limits(), &cancel.token).into()
+    }
+
+    pub fn isolate_custom_formula_variable(
+        &self,
+        equation: String,
+        target_var: String,
+    ) -> FfiIsolatedFormula {
+        let Ok(session) = self.session.read() else {
+            return FfiIsolatedFormula::err(FfiCalcError::InternalError);
+        };
+        let cancel = CancellationToken::new();
+        isolate_custom_formula_variable(&equation, &target_var, session.limits(), &cancel).into()
+    }
+
+    pub fn evaluate_custom_formula(
+        &self,
+        equation: String,
+        target_var: String,
+        known_inputs: Vec<FfiFormulaVarInput>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiFormulaEvalResult {
+        let Ok(session) = self.session.read() else {
+            return FfiFormulaEvalResult::err(FfiCalcError::InternalError);
+        };
+        let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        evaluate_custom_formula(
+            &equation,
+            &target_var,
+            &mapped,
+            session.angle_mode(),
+            session.limits(),
+            &cancel.token,
+        )
+        .into()
+    }
+
+    pub fn explain_custom_formula(
+        &self,
+        equation: String,
+        target_var: String,
+        known_inputs: Vec<FfiFormulaVarInput>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiStepTraceResult {
+        let Ok(session) = self.session.read() else {
+            return FfiStepTraceResult::err(FfiCalcError::InternalError);
+        };
+        let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        explain_custom_formula(
+            &equation,
+            &target_var,
+            &mapped,
+            session.angle_mode(),
+            session.limits(),
+            &cancel.token,
+        )
+        .into()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiCustomFormulaVarInfo {
+    pub symbol: String,
+    pub solvable: bool,
+}
+
+impl From<CustomFormulaVarInfo> for FfiCustomFormulaVarInfo {
+    fn from(v: CustomFormulaVarInfo) -> Self {
+        Self {
+            symbol: v.symbol,
+            solvable: v.solvable,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiCustomFormulaAnalysis {
+    pub ok: bool,
+    pub lhs: String,
+    pub rhs: String,
+    pub canonical_pretty: String,
+    pub canonical_ascii: String,
+    pub canonical_latex: String,
+    pub canonical_visual: FfiMathVisualTree,
+    pub has_standard_form: bool,
+    pub variables: Vec<FfiCustomFormulaVarInfo>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl FfiCustomFormulaAnalysis {
+    fn err(error: FfiCalcError) -> Self {
+        Self {
+            ok: false,
+            lhs: String::new(),
+            rhs: String::new(),
+            canonical_pretty: String::new(),
+            canonical_ascii: String::new(),
+            canonical_latex: String::new(),
+            canonical_visual: FfiMathVisualTree {
+                nodes: Vec::new(),
+                root: 0,
+            },
+            has_standard_form: false,
+            variables: Vec::new(),
+            error: Some(error),
+        }
+    }
+}
+
+impl From<Result<CustomFormulaAnalysis, CalcError>> for FfiCustomFormulaAnalysis {
+    fn from(result: Result<CustomFormulaAnalysis, CalcError>) -> Self {
+        match result {
+            Ok(a) => Self {
+                ok: true,
+                lhs: a.lhs,
+                rhs: a.rhs,
+                canonical_pretty: a.canonical_pretty,
+                canonical_ascii: a.canonical_ascii,
+                canonical_latex: a.canonical_latex,
+                canonical_visual: a.canonical_visual.into(),
+                has_standard_form: a.has_standard_form,
+                variables: a.variables.into_iter().map(Into::into).collect(),
+                error: None,
+            },
+            Err(err) => Self::err(err.into()),
+        }
     }
 }
 

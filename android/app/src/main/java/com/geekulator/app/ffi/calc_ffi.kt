@@ -677,6 +677,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_calc_ffi_checksum_method_calcengine_analyze_custom_formula(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_commit_expression(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_compute_descriptive_stats(
@@ -701,11 +703,15 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_detect_plot_parameters(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_custom_formula(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_function_table(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_explain_custom_formula(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_explain_expression(
     ): Int
@@ -728,6 +734,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_calc_ffi_checksum_method_calcengine_import_session_json(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_integrate_plot_curve(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_isolate_custom_formula_variable(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable(
     ): Int
@@ -789,6 +797,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_calc_ffi_fn_constructor_calcengine_new(uniffi_out_err: UniffiRustCallStatus, 
     ): Long
+    external fun uniffi_calc_ffi_fn_method_calcengine_analyze_custom_formula(`ptr`: Long,`equation`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_commit_expression(`ptr`: Long,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_compute_descriptive_stats(`ptr`: Long,`data`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -813,11 +823,15 @@ internal object UniffiLib {
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_detect_plot_parameters(`ptr`: Long,`functions`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_custom_formula(`ptr`: Long,`equation`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_formula(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_function_table(`ptr`: Long,`expression`: RustBuffer.ByValue,`xStart`: Double,`xStep`: Double,`count`: Int,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_explain_custom_formula(`ptr`: Long,`equation`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_explain_expression(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -840,6 +854,8 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_import_session_json(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_calc_ffi_fn_method_calcengine_integrate_plot_curve(`ptr`: Long,`expression`: RustBuffer.ByValue,`a`: Double,`b`: Double,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_isolate_custom_formula_variable(`ptr`: Long,`equation`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_isolate_formula_variable(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -996,6 +1012,9 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_analyze_custom_formula() and 0xFFFF) != 4736) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_commit_expression() and 0xFFFF) != 21410) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1032,6 +1051,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_detect_plot_parameters() and 0xFFFF) != 9187) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_custom_formula() and 0xFFFF) != 1729) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_formula() and 0xFFFF) != 63764) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1039,6 +1061,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview() and 0xFFFF) != 2120) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_explain_custom_formula() and 0xFFFF) != 5124) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_explain_expression() and 0xFFFF) != 45725) {
@@ -1072,6 +1097,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_integrate_plot_curve() and 0xFFFF) != 44516) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_isolate_custom_formula_variable() and 0xFFFF) != 48581) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_isolate_formula_variable() and 0xFFFF) != 49790) {
@@ -1506,6 +1534,8 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
 
 public interface CalcEngineInterface {
     
+    fun `analyzeCustomFormula`(`equation`: kotlin.String, `cancel`: CancelHandle): FfiCustomFormulaAnalysis
+    
     fun `commitExpression`(`input`: kotlin.String): EvalResult
     
     fun `computeDescriptiveStats`(`data`: List<kotlin.Double>, `cancel`: CancelHandle): FfiDescriptiveStatsResult
@@ -1530,11 +1560,15 @@ public interface CalcEngineInterface {
     
     fun `detectPlotParameters`(`functions`: List<kotlin.String>): List<kotlin.String>
     
+    fun `evaluateCustomFormula`(`equation`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult
+    
     fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult
     
     fun `evaluateFunctionTable`(`expression`: kotlin.String, `xStart`: kotlin.Double, `xStep`: kotlin.Double, `count`: kotlin.UInt, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiFunctionTableResult
     
     fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult
+    
+    fun `explainCustomFormula`(`equation`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiStepTraceResult
     
     fun `explainExpression`(`input`: kotlin.String, `cancel`: CancelHandle): FfiStepTraceResult
     
@@ -1557,6 +1591,8 @@ public interface CalcEngineInterface {
     fun `importSessionJson`(`json`: kotlin.String): kotlin.Boolean
     
     fun `integratePlotCurve`(`expression`: kotlin.String, `a`: kotlin.Double, `b`: kotlin.Double, `params`: List<FfiPlotParam>, `cancel`: CancelHandle): FfiPlotIntegralResult
+    
+    fun `isolateCustomFormulaVariable`(`equation`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula
     
     fun `isolateFormulaVariable`(`formulaId`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula
     
@@ -1695,6 +1731,21 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
             UniffiLib.uniffi_calc_ffi_fn_clone_calcengine(handle, status)
         }
     }
+
+    override fun `analyzeCustomFormula`(`equation`: kotlin.String, `cancel`: CancelHandle): FfiCustomFormulaAnalysis {
+            return FfiConverterTypeFfiCustomFormulaAnalysis.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_analyze_custom_formula(
+        it,
+        
+        FfiConverterString.lower(`equation`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
 
     override fun `commitExpression`(`input`: kotlin.String): EvalResult {
             return FfiConverterTypeEvalResult.lift(
@@ -1885,6 +1936,23 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
     }
     
 
+    override fun `evaluateCustomFormula`(`equation`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult {
+            return FfiConverterTypeFfiFormulaEvalResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_evaluate_custom_formula(
+        it,
+        
+        FfiConverterString.lower(`equation`),
+        FfiConverterString.lower(`targetVar`),
+        FfiConverterSequenceTypeFfiFormulaVarInput.lower(`knownInputs`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `evaluateFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiFormulaEvalResult {
             return FfiConverterTypeFfiFormulaEvalResult.lift(
     callWithHandle {
@@ -1929,6 +1997,23 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`input`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `explainCustomFormula`(`equation`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiStepTraceResult {
+            return FfiConverterTypeFfiStepTraceResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_explain_custom_formula(
+        it,
+        
+        FfiConverterString.lower(`equation`),
+        FfiConverterString.lower(`targetVar`),
+        FfiConverterSequenceTypeFfiFormulaVarInput.lower(`knownInputs`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
@@ -2088,6 +2173,21 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         FfiConverterDouble.lower(`b`),
         FfiConverterSequenceTypeFfiPlotParam.lower(`params`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `isolateCustomFormulaVariable`(`equation`: kotlin.String, `targetVar`: kotlin.String): FfiIsolatedFormula {
+            return FfiConverterTypeFfiIsolatedFormula.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_isolate_custom_formula_variable(
+        it,
+        
+        FfiConverterString.lower(`equation`),
+        FfiConverterString.lower(`targetVar`),_status)
 }
     }
     )
@@ -2732,6 +2832,122 @@ public object FfiConverterTypeFfiConvertedUnitItem: FfiConverterRustBuffer<FfiCo
             FfiConverterString.write(value.`symbol`, buf)
             FfiConverterString.write(value.`exprToken`, buf)
             FfiConverterString.write(value.`formattedValue`, buf)
+    }
+}
+
+
+
+data class FfiCustomFormulaAnalysis (
+    val `ok`: kotlin.Boolean
+    , 
+    val `lhs`: kotlin.String
+    , 
+    val `rhs`: kotlin.String
+    , 
+    val `canonicalPretty`: kotlin.String
+    , 
+    val `canonicalAscii`: kotlin.String
+    , 
+    val `canonicalLatex`: kotlin.String
+    , 
+    val `canonicalVisual`: FfiMathVisualTree
+    , 
+    val `hasStandardForm`: kotlin.Boolean
+    , 
+    val `variables`: List<FfiCustomFormulaVarInfo>
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCustomFormulaAnalysis: FfiConverterRustBuffer<FfiCustomFormulaAnalysis> {
+    override fun read(buf: ByteBuffer): FfiCustomFormulaAnalysis {
+        return FfiCustomFormulaAnalysis(
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeFfiMathVisualTree.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiCustomFormulaVarInfo.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiCustomFormulaAnalysis) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterString.allocationSize(value.`lhs`) +
+            FfiConverterString.allocationSize(value.`rhs`) +
+            FfiConverterString.allocationSize(value.`canonicalPretty`) +
+            FfiConverterString.allocationSize(value.`canonicalAscii`) +
+            FfiConverterString.allocationSize(value.`canonicalLatex`) +
+            FfiConverterTypeFfiMathVisualTree.allocationSize(value.`canonicalVisual`) +
+            FfiConverterBoolean.allocationSize(value.`hasStandardForm`) +
+            FfiConverterSequenceTypeFfiCustomFormulaVarInfo.allocationSize(value.`variables`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiCustomFormulaAnalysis, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterString.write(value.`lhs`, buf)
+            FfiConverterString.write(value.`rhs`, buf)
+            FfiConverterString.write(value.`canonicalPretty`, buf)
+            FfiConverterString.write(value.`canonicalAscii`, buf)
+            FfiConverterString.write(value.`canonicalLatex`, buf)
+            FfiConverterTypeFfiMathVisualTree.write(value.`canonicalVisual`, buf)
+            FfiConverterBoolean.write(value.`hasStandardForm`, buf)
+            FfiConverterSequenceTypeFfiCustomFormulaVarInfo.write(value.`variables`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
+data class FfiCustomFormulaVarInfo (
+    val `symbol`: kotlin.String
+    , 
+    val `solvable`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiCustomFormulaVarInfo: FfiConverterRustBuffer<FfiCustomFormulaVarInfo> {
+    override fun read(buf: ByteBuffer): FfiCustomFormulaVarInfo {
+        return FfiCustomFormulaVarInfo(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiCustomFormulaVarInfo) = (
+            FfiConverterString.allocationSize(value.`symbol`) +
+            FfiConverterBoolean.allocationSize(value.`solvable`)
+    )
+
+    override fun write(value: FfiCustomFormulaVarInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`symbol`, buf)
+            FfiConverterBoolean.write(value.`solvable`, buf)
     }
 }
 
@@ -5957,6 +6173,34 @@ public object FfiConverterSequenceTypeFfiConvertedUnitItem: FfiConverterRustBuff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiConvertedUnitItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiCustomFormulaVarInfo: FfiConverterRustBuffer<List<FfiCustomFormulaVarInfo>> {
+    override fun read(buf: ByteBuffer): List<FfiCustomFormulaVarInfo> {
+        val len = buf.getInt()
+        return List<FfiCustomFormulaVarInfo>(len) {
+            FfiConverterTypeFfiCustomFormulaVarInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiCustomFormulaVarInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiCustomFormulaVarInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiCustomFormulaVarInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiCustomFormulaVarInfo.write(it, buf)
         }
     }
 }

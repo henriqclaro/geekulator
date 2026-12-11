@@ -4,8 +4,9 @@ use crate::cas::{self, SymExpr};
 use crate::error::CalcError;
 use crate::eval::{self, EvalContext, NumericValue, UserFunction};
 use crate::formulas::{
-    build_formula_canonical_representations, evaluate_formula, find_formula,
-    isolate_formula_variable, FormulaVarInput,
+    analyze_custom_formula, build_formula_canonical_representations, evaluate_custom_formula,
+    evaluate_formula, find_formula, isolate_custom_formula_variable, isolate_formula_variable,
+    FormulaVarInput,
 };
 use crate::lexer;
 use crate::limits::{CancellationToken, EvalLimits};
@@ -1046,6 +1047,85 @@ pub fn explain_formula(
         .secondary_value
         .as_ref()
         .map(|sv| format!("{target_display}₂ = {}{unit_suffix}", format_eval_value(sv)));
+
+    steps_out.push(SolutionStep {
+        rule: StepRuleCode::FinalResult,
+        expression: final_expr,
+        detail: secondary_detail,
+        visual: None,
+    });
+
+    Ok(steps_out)
+}
+
+/// Generates a step-by-step trace for a user-defined custom formula (`lhs = rhs`).
+pub fn explain_custom_formula(
+    equation: &str,
+    target_var: &str,
+    known_inputs: &[FormulaVarInput],
+    angle_mode: AngleMode,
+    limits: &EvalLimits,
+    cancel: &CancellationToken,
+) -> Result<Vec<SolutionStep>, CalcError> {
+    cancel.check()?;
+    let analysis = analyze_custom_formula(equation, limits, cancel)?;
+    let isolated = isolate_custom_formula_variable(equation, target_var, limits, cancel)?;
+    let eval_out = evaluate_custom_formula(
+        equation,
+        target_var,
+        known_inputs,
+        angle_mode,
+        limits,
+        cancel,
+    )?;
+
+    let mut steps_out = Vec::new();
+    steps_out.push(SolutionStep {
+        rule: StepRuleCode::OriginalExpression,
+        expression: analysis.canonical_pretty.clone(),
+        detail: None,
+        visual: if analysis.canonical_visual.nodes.is_empty() {
+            None
+        } else {
+            Some(analysis.canonical_visual)
+        },
+    });
+
+    if normalize_for_equiv(&isolated.isolated_pretty)
+        != normalize_for_equiv(&analysis.canonical_pretty)
+    {
+        steps_out.push(SolutionStep {
+            rule: StepRuleCode::IsolateVariable,
+            expression: isolated.isolated_pretty.clone(),
+            detail: None,
+            visual: if isolated.isolated_visual.nodes.is_empty() {
+                None
+            } else {
+                Some(isolated.isolated_visual.clone())
+            },
+        });
+    }
+
+    let sub_notes: Vec<String> = known_inputs
+        .iter()
+        .filter(|inp| !inp.value_expr.trim().is_empty())
+        .map(|inp| format!("{} = {}", inp.symbol, inp.value_expr.trim()))
+        .collect();
+    if !sub_notes.is_empty() {
+        steps_out.push(SolutionStep {
+            rule: StepRuleCode::SubstituteValues,
+            expression: sub_notes.join(",  "),
+            detail: Some(isolated.isolated_pretty.clone()),
+            visual: None,
+        });
+    }
+
+    let primary_str = format_eval_value(&eval_out.value);
+    let final_expr = format!("{target_var} = {primary_str}");
+    let secondary_detail = eval_out
+        .secondary_value
+        .as_ref()
+        .map(|sv| format!("{target_var}₂ = {}", format_eval_value(sv)));
 
     steps_out.push(SolutionStep {
         rule: StepRuleCode::FinalResult,

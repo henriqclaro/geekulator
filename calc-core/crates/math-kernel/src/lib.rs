@@ -27,10 +27,11 @@ pub use error::{CalcError, ResourceLimitKind, SyntaxErrorKind};
 pub use eval::{SerializedValue, StoredVariable, UserFunction};
 pub use extensions::{ExtensionDomain, ExtensionRegistry, StandardDomain};
 pub use formulas::{
-    build_formula_canonical_representations, evaluate_formula, find_formula,
-    formula_has_standard_form, is_formula_variable_solvable, isolate_formula_variable,
-    list_formulas, FormulaCategory, FormulaDefinition, FormulaEvalOutput, FormulaVarInput,
-    FormulaVarSpec, IsolatedFormula,
+    analyze_custom_formula, build_formula_canonical_representations, evaluate_custom_formula,
+    evaluate_formula, find_formula, formula_has_standard_form, is_formula_variable_solvable,
+    isolate_custom_formula_variable, isolate_formula_variable, list_formulas,
+    CustomFormulaAnalysis, CustomFormulaVarInfo, FormulaCategory, FormulaDefinition,
+    FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula,
 };
 pub use limits::{CancellationToken, EvalLimits};
 pub use linalg::{
@@ -46,7 +47,7 @@ pub use plot::{
     PlottedCurve, Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
-pub use steps::{explain_formula, SolutionStep, StepRuleCode};
+pub use steps::{explain_custom_formula, explain_formula, SolutionStep, StepRuleCode};
 pub use units::{
     convert_unit_batch, ConversionBatchResult, ConvertedUnitItem, Dimension, UnitCategory,
 };
