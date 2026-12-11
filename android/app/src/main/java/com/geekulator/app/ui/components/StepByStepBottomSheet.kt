@@ -336,7 +336,7 @@ fun StepByStepBottomSheet(
                                             interactionSource = stepInteraction,
                                             indication = null,
                                         ) {
-                                            if (canSend && onSendStepToInput != null) {
+                                            if (onSendStepToInput != null) {
                                                 if (prefs.hapticsEnabled) {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }

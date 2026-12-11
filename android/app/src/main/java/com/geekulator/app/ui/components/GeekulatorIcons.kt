@@ -1062,6 +1062,40 @@ object GeekulatorIcons {
             }
         }.build()
     }
+
+    val Steps: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Steps",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                // Three stepped lines with subtle progression dots on the left
+                moveTo(4.5f, 6.5f)
+                lineTo(5.5f, 6.5f)
+                moveTo(9.5f, 6.5f)
+                lineTo(19.5f, 6.5f)
+
+                moveTo(4.5f, 12f)
+                lineTo(5.5f, 12f)
+                moveTo(9.5f, 12f)
+                lineTo(17.5f, 12f)
+
+                moveTo(4.5f, 17.5f)
+                lineTo(5.5f, 17.5f)
+                moveTo(9.5f, 17.5f)
+                lineTo(15.5f, 17.5f)
+            }
+        }.build()
+    }
 }
 
 /**

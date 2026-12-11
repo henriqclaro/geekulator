@@ -305,18 +305,9 @@ fun CalculatorScreen(
     var activeStepTrace by remember {
         mutableStateOf<Triple<String, List<com.geekulator.app.domain.model.SolutionStep>, Boolean>?>(null)
     }
-    val hasExplainableExpr = remember(uiState.expression) {
-        val e = uiState.expression.trim()
-        e.length >= 2 && e.any { it in "+-*/^()∫×÷−" || it.isLetter() }
-    }
-    val triggerExpressionSteps: (() -> Unit)? = if (hasExplainableExpr) {
+    val triggerExpressionSteps: (() -> Unit)? = if (uiState.committedSteps.isNotEmpty()) {
         {
-            val exprSnapshot = uiState.expression.trim()
-            onExplainCommittedExpression { res ->
-                if (res.ok && res.steps.isNotEmpty()) {
-                    activeStepTrace = Triple(exprSnapshot, res.steps, true)
-                }
-            }
+            activeStepTrace = Triple(uiState.expression.trim(), uiState.committedSteps, true)
         }
     } else {
         null

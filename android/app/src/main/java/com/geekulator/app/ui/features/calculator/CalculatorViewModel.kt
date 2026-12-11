@@ -2965,6 +2965,7 @@ class CalculatorViewModel(
                     committedExactRational = null,
                     committedAlternateDisplay = null,
                     committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                    committedSteps = emptyList(),
                     error = null,
                     errorSpan = null,
                     isEvaluating = false,
@@ -2988,6 +2989,7 @@ class CalculatorViewModel(
                 committedExactRational = null,
                 committedAlternateDisplay = null,
                 committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                committedSteps = emptyList(),
                 error = null,
                 errorSpan = null,
                 isEvaluating = true,
@@ -3173,14 +3175,24 @@ class CalculatorViewModel(
                     }
                     val exactRational = (value as? CalcValue.Scalar)?.exactRational
 
-                    val (persistedHistory, vars, funcs) = withContext(evalDispatcher) {
+                    val stepsToken = engine.createCancelToken()
+                    val (persistedHistory, vars, funcs, computedSteps) = withContext(evalDispatcher) {
                         val hist = if (expression.isNotBlank()) {
                             sessionPersistenceRepository.recordHistory(expression, displayStr)
                         } else {
                             emptyList()
                         }
                         sessionPersistenceRepository.persistEngineScope(engine)
-                        Triple(hist, engine.listVariables(), engine.listFunctions())
+                        val stepTrace = if (expression.isNotBlank()) {
+                            runCatching { engine.explainExpression(expression, stepsToken) }
+                                .getOrNull()
+                                ?.takeIf { it.ok && it.steps.size >= 2 }
+                                ?.steps
+                                .orEmpty()
+                        } else {
+                            emptyList()
+                        }
+                        CommitSideEffects(hist, engine.listVariables(), engine.listFunctions(), stepTrace)
                     }
 
                     if (!isActive || generation != requestGeneration.get()) {
@@ -3208,6 +3220,7 @@ class CalculatorViewModel(
                             committedExactRational = exactRational,
                             committedAlternateDisplay = null,
                             committedDisclosureMode = ResultDisclosureMode.DEFAULT,
+                            committedSteps = computedSteps,
                             error = null,
                             errorSpan = null,
                             isEvaluating = false,
@@ -3224,6 +3237,7 @@ class CalculatorViewModel(
                         it.copy(
                             previewDisplay = null,
                             previewExactRational = null,
+                            committedSteps = emptyList(),
                             error = errorMapper.mapCommit(outcome.error),
                             errorSpan = spanOrNull(outcome.error),
                             isEvaluating = false,
@@ -3299,6 +3313,13 @@ class CalculatorViewModel(
             null
         }
     }
+
+    private data class CommitSideEffects(
+        val history: List<com.geekulator.app.domain.model.HistoryRecord>,
+        val variables: List<com.geekulator.app.domain.model.SessionVariable>,
+        val functions: List<com.geekulator.app.domain.model.SessionFunction>,
+        val steps: List<com.geekulator.app.domain.model.SolutionStep>,
+    )
 
     private companion object {
         const val MAX_UNDO_HISTORY = 50

@@ -21,6 +21,7 @@ import com.geekulator.app.domain.model.RegressionResult
 import com.geekulator.app.domain.model.ResultDisclosureMode
 import com.geekulator.app.domain.model.SessionFunction
 import com.geekulator.app.domain.model.SessionVariable
+import com.geekulator.app.domain.model.SolutionStep
 import com.geekulator.app.domain.model.UnitCategory
 import com.geekulator.app.domain.model.Viewport2D
 
@@ -121,6 +122,7 @@ data class CalculatorUiState(
     val committedExactRational: String? = null,
     val committedAlternateDisplay: String? = null,
     val committedDisclosureMode: ResultDisclosureMode = ResultDisclosureMode.DEFAULT,
+    val committedSteps: List<SolutionStep> = emptyList(),
     val error: LocalizedError? = null,
     val errorSpan: IntRange? = null,
     val isEvaluating: Boolean = false,

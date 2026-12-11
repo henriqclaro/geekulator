@@ -2153,28 +2153,6 @@ private fun ProgressiveDisclosureBar(
                 SendResultToInputButton(onClick = onSendCommittedResultToInput)
             }
 
-            if (onShowSteps != null) {
-                AssistChip(
-                    onClick = {
-                        triggerMenuHaptic()
-                        onShowSteps()
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.action_show_steps),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    shape = PillShape,
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    ),
-                    border = null,
-                    modifier = Modifier.carouselEdgeItem(symScrollState, symCarouselViewport),
-                )
-            }
-
             AssistChip(
                 onClick = {
                     triggerMenuHaptic()
@@ -2241,6 +2219,23 @@ private fun ProgressiveDisclosureBar(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
+                    if (onShowSteps != null) {
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = GeekulatorIcons.Steps,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            text = { Text(text = stringResource(R.string.action_show_steps)) },
+                            onClick = {
+                                triggerMenuHaptic()
+                                menuExpanded = false
+                                onShowSteps()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(text = diffLabel) },
                         onClick = {
@@ -2299,28 +2294,6 @@ private fun ProgressiveDisclosureBar(
                 SendResultToInputButton(onClick = onSendCommittedResultToInput)
             }
 
-            if (onShowSteps != null) {
-                AssistChip(
-                    onClick = {
-                        triggerMenuHaptic()
-                        onShowSteps()
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(R.string.action_show_steps),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    shape = PillShape,
-                    colors = AssistChipDefaults.assistChipColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    border = null,
-                    modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport),
-                )
-            }
-
             Box(modifier = Modifier.carouselEdgeItem(qtyScrollState, qtyCarouselViewport)) {
                 SplitButtonLayout(
                     leadingButton = {
@@ -2375,6 +2348,23 @@ private fun ProgressiveDisclosureBar(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
+                    if (onShowSteps != null) {
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = GeekulatorIcons.Steps,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            text = { Text(text = stringResource(R.string.action_show_steps)) },
+                            onClick = {
+                                triggerMenuHaptic()
+                                menuExpanded = false
+                                onShowSteps()
+                            },
+                        )
+                    }
                     committedValue.compatibleUnits.forEach { targetUnit ->
                         val unitText = targetUnit
                         DropdownMenuItem(
@@ -2451,28 +2441,6 @@ private fun ProgressiveDisclosureBar(
             SendResultToInputButton(onClick = onSendCommittedResultToInput)
         }
 
-        if (onShowSteps != null) {
-            AssistChip(
-                onClick = {
-                    triggerMenuHaptic()
-                    onShowSteps()
-                },
-                label = {
-                    Text(
-                        text = stringResource(R.string.action_show_steps),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                },
-                shape = PillShape,
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-                border = null,
-                modifier = Modifier.carouselEdgeItem(resScrollState, resCarouselViewport),
-            )
-        }
-
         if (committedExactRational != null && committedExactRational != committedDisplay) {
             val exactChipText = stringResource(
                 R.string.action_exact_fraction,
@@ -2543,6 +2511,23 @@ private fun ProgressiveDisclosureBar(
                 expanded = menuExpanded,
                 onDismissRequest = { menuExpanded = false },
             ) {
+                if (onShowSteps != null) {
+                    DropdownMenuItem(
+                        leadingIcon = {
+                            Icon(
+                                imageVector = GeekulatorIcons.Steps,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        text = { Text(text = stringResource(R.string.action_show_steps)) },
+                        onClick = {
+                            triggerMenuHaptic()
+                            menuExpanded = false
+                            onShowSteps()
+                        },
+                    )
+                }
                 if (isComplex) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_rectangular_form)) },
