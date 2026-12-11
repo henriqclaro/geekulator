@@ -483,6 +483,16 @@ fn decode_unicode_subscript(ch: char) -> Option<char> {
     }
 }
 
+/// Builds a native 2D [MathVisualTree] for a single symbolic expression.
+pub fn sym_expr_to_visual(expr: &SymExpr, symbol_map: &BTreeMap<String, String>) -> MathVisualTree {
+    let mut builder = TreeBuilder::new(symbol_map);
+    let root = builder.build_expr(expr);
+    MathVisualTree {
+        nodes: builder.nodes,
+        root,
+    }
+}
+
 /// Builds a native 2D [MathVisualTree] for an equation `lhs = rhs`.
 pub fn sym_equation_to_visual(
     lhs: &SymExpr,

@@ -707,6 +707,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview(
     ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_explain_expression(
+    ): Int
+    external fun uniffi_calc_ffi_checksum_method_calcengine_explain_formula(
+    ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_export_session_json(
     ): Int
     external fun uniffi_calc_ffi_checksum_method_calcengine_format_engineering(
@@ -814,6 +818,10 @@ internal object UniffiLib {
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_function_table(`ptr`: Long,`expression`: RustBuffer.ByValue,`xStart`: Double,`xStep`: Double,`count`: Int,`params`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_evaluate_preview(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_explain_expression(`ptr`: Long,`input`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_calc_ffi_fn_method_calcengine_explain_formula(`ptr`: Long,`formulaId`: RustBuffer.ByValue,`targetVar`: RustBuffer.ByValue,`knownInputs`: RustBuffer.ByValue,`cancel`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     external fun uniffi_calc_ffi_fn_method_calcengine_export_session_json(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1031,6 +1039,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_evaluate_preview() and 0xFFFF) != 2120) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_explain_expression() and 0xFFFF) != 45725) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_calc_ffi_checksum_method_calcengine_explain_formula() and 0xFFFF) != 14377) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_calc_ffi_checksum_method_calcengine_export_session_json() and 0xFFFF) != 3226) {
@@ -1522,6 +1536,10 @@ public interface CalcEngineInterface {
     
     fun `evaluatePreview`(`input`: kotlin.String, `cancel`: CancelHandle): EvalResult
     
+    fun `explainExpression`(`input`: kotlin.String, `cancel`: CancelHandle): FfiStepTraceResult
+    
+    fun `explainFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiStepTraceResult
+    
     fun `exportSessionJson`(): kotlin.String?
     
     fun `formatEngineering`(`input`: kotlin.String): kotlin.String?
@@ -1911,6 +1929,38 @@ open class CalcEngine: Disposable, AutoCloseable, CalcEngineInterface
         it,
         
         FfiConverterString.lower(`input`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `explainExpression`(`input`: kotlin.String, `cancel`: CancelHandle): FfiStepTraceResult {
+            return FfiConverterTypeFfiStepTraceResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_explain_expression(
+        it,
+        
+        FfiConverterString.lower(`input`),
+        FfiConverterTypeCancelHandle.lower(`cancel`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `explainFormula`(`formulaId`: kotlin.String, `targetVar`: kotlin.String, `knownInputs`: List<FfiFormulaVarInput>, `cancel`: CancelHandle): FfiStepTraceResult {
+            return FfiConverterTypeFfiStepTraceResult.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_calc_ffi_fn_method_calcengine_explain_formula(
+        it,
+        
+        FfiConverterString.lower(`formulaId`),
+        FfiConverterString.lower(`targetVar`),
+        FfiConverterSequenceTypeFfiFormulaVarInput.lower(`knownInputs`),
         FfiConverterTypeCancelHandle.lower(`cancel`),_status)
 }
     }
@@ -4035,6 +4085,97 @@ public object FfiConverterTypeFfiSessionVariable: FfiConverterRustBuffer<FfiSess
 
 
 
+data class FfiSolutionStep (
+    val `rule`: FfiStepRuleCode
+    , 
+    val `expression`: kotlin.String
+    , 
+    val `detail`: kotlin.String?
+    , 
+    val `visual`: FfiMathVisualTree?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiSolutionStep: FfiConverterRustBuffer<FfiSolutionStep> {
+    override fun read(buf: ByteBuffer): FfiSolutionStep {
+        return FfiSolutionStep(
+            FfiConverterTypeFfiStepRuleCode.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeFfiMathVisualTree.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiSolutionStep) = (
+            FfiConverterTypeFfiStepRuleCode.allocationSize(value.`rule`) +
+            FfiConverterString.allocationSize(value.`expression`) +
+            FfiConverterOptionalString.allocationSize(value.`detail`) +
+            FfiConverterOptionalTypeFfiMathVisualTree.allocationSize(value.`visual`)
+    )
+
+    override fun write(value: FfiSolutionStep, buf: ByteBuffer) {
+            FfiConverterTypeFfiStepRuleCode.write(value.`rule`, buf)
+            FfiConverterString.write(value.`expression`, buf)
+            FfiConverterOptionalString.write(value.`detail`, buf)
+            FfiConverterOptionalTypeFfiMathVisualTree.write(value.`visual`, buf)
+    }
+}
+
+
+
+data class FfiStepTraceResult (
+    val `ok`: kotlin.Boolean
+    , 
+    val `steps`: List<FfiSolutionStep>
+    , 
+    val `error`: FfiCalcError?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiStepTraceResult: FfiConverterRustBuffer<FfiStepTraceResult> {
+    override fun read(buf: ByteBuffer): FfiStepTraceResult {
+        return FfiStepTraceResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeFfiSolutionStep.read(buf),
+            FfiConverterOptionalTypeFfiCalcError.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiStepTraceResult) = (
+            FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterSequenceTypeFfiSolutionStep.allocationSize(value.`steps`) +
+            FfiConverterOptionalTypeFfiCalcError.allocationSize(value.`error`)
+    )
+
+    override fun write(value: FfiStepTraceResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterSequenceTypeFfiSolutionStep.write(value.`steps`, buf)
+            FfiConverterOptionalTypeFfiCalcError.write(value.`error`, buf)
+    }
+}
+
+
+
 data class FfiViewport2D (
     val `xMin`: kotlin.Double
     , 
@@ -5311,6 +5452,60 @@ public object FfiConverterTypeFfiResourceLimitKind: FfiConverterRustBuffer<FfiRe
 
 
 
+enum class FfiStepRuleCode {
+    
+    ORIGINAL_EXPRESSION,
+    EVALUATE_PARENTHESES,
+    APPLY_FUNCTION,
+    APPLY_POWER,
+    MULTIPLY_DIVIDE,
+    ADD_SUBTRACT,
+    DERIVATIVE_CONSTANT_RULE,
+    DERIVATIVE_SUM_RULE,
+    DERIVATIVE_POWER_RULE,
+    DERIVATIVE_PRODUCT_RULE,
+    DERIVATIVE_QUOTIENT_RULE,
+    DERIVATIVE_CHAIN_RULE,
+    INTEGRAL_LINEARITY,
+    INTEGRAL_TABLE_RULE,
+    ADD_INTEGRATION_CONSTANT,
+    SIMPLIFY,
+    ISOLATE_VARIABLE,
+    CONVERT_UNITS,
+    SUBSTITUTE_VALUES,
+    FINAL_RESULT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiStepRuleCode: FfiConverterRustBuffer<FfiStepRuleCode> {
+    override fun read(buf: ByteBuffer) = try {
+        
+        FfiStepRuleCode.entries[buf.getInt() - 1]
+        
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiStepRuleCode) = 4UL
+
+    override fun write(value: FfiStepRuleCode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 enum class FfiSyntaxErrorKind {
     
     UNEXPECTED_TOKEN,
@@ -5522,6 +5717,38 @@ public object FfiConverterOptionalTypeFfiDescriptiveStats: FfiConverterRustBuffe
         } else {
             buf.put(1)
             FfiConverterTypeFfiDescriptiveStats.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeFfiMathVisualTree: FfiConverterRustBuffer<FfiMathVisualTree?> {
+    override fun read(buf: ByteBuffer): FfiMathVisualTree? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFfiMathVisualTree.read(buf)
+    }
+
+    override fun allocationSize(value: FfiMathVisualTree?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFfiMathVisualTree.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FfiMathVisualTree?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFfiMathVisualTree.write(value, buf)
         }
     }
 }
@@ -6066,6 +6293,34 @@ public object FfiConverterSequenceTypeFfiSessionVariable: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiSessionVariable.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiSolutionStep: FfiConverterRustBuffer<List<FfiSolutionStep>> {
+    override fun read(buf: ByteBuffer): List<FfiSolutionStep> {
+        val len = buf.getInt()
+        return List<FfiSolutionStep>(len) {
+            FfiConverterTypeFfiSolutionStep.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiSolutionStep>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiSolutionStep.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiSolutionStep>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiSolutionStep.write(it, buf)
         }
     }
 }

@@ -13,6 +13,7 @@ pub mod number_theory;
 pub mod parser;
 pub mod plot;
 pub mod stats;
+pub mod steps;
 pub mod transcendental;
 pub mod units;
 pub mod value;
@@ -45,6 +46,7 @@ pub use plot::{
     PlottedCurve, Viewport2D,
 };
 pub use stats::{DescriptiveStats, DistributionKind, RegressionKind, RegressionResult};
+pub use steps::{explain_formula, SolutionStep, StepRuleCode};
 pub use units::{
     convert_unit_batch, ConversionBatchResult, ConvertedUnitItem, Dimension, UnitCategory,
 };
@@ -349,6 +351,23 @@ impl CalcSession {
         param2: f64,
     ) -> Result<f64, CalcError> {
         stats::compute_distribution(kind, x, param1, param2)
+    }
+
+    pub fn explain_expression(
+        &self,
+        input: &str,
+        cancel: &CancellationToken,
+    ) -> Result<Vec<SolutionStep>, CalcError> {
+        steps::explain_expression(
+            input,
+            self.angle_mode,
+            self.percentage_mode,
+            &self.variables,
+            &self.functions,
+            self.last_value.as_ref(),
+            &self.limits,
+            cancel,
+        )
     }
 
     pub fn list_variables(&self) -> Vec<(String, String)> {

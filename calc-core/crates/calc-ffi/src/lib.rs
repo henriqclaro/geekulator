@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
 use math_kernel::{
-    build_formula_canonical_representations, convert_unit_batch, evaluate_formula,
+    build_formula_canonical_representations, convert_unit_batch, evaluate_formula, explain_formula,
     format_engineering_str, format_expression_latex, format_scientific_str,
     formula_has_standard_form, isolate_formula_variable, list_formulas, lu_decompose_grid,
     prime_factorize_str, qr_decompose_grid, svd_and_norms_grid, AngleMode, CalcError, CalcSession,
@@ -11,7 +11,8 @@ use math_kernel::{
     FormulaEvalOutput, FormulaVarInput, FormulaVarSpec, IsolatedFormula, MathVisualNode,
     MathVisualTree, MatrixGrid, PercentageMode, PlotBatch, PlotCurveKind, PlotDomainOverride,
     PlotFeaturePoint, PlotInequalityKind, PlotPoint, PlotPolyline, PlottedCurve, RegressionKind,
-    RegressionResult, ResourceLimitKind, SyntaxErrorKind, UnitCategory, Viewport2D,
+    RegressionResult, ResourceLimitKind, SolutionStep, StepRuleCode, SyntaxErrorKind, UnitCategory,
+    Viewport2D,
 };
 
 uniffi::setup_scaffolding!();
@@ -1450,6 +1451,138 @@ impl CalcEngine {
             &cancel.token,
         )
         .into()
+    }
+
+    pub fn explain_expression(
+        &self,
+        input: String,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiStepTraceResult {
+        let Ok(session) = self.session.read() else {
+            return FfiStepTraceResult::err(FfiCalcError::InternalError);
+        };
+        session.explain_expression(&input, &cancel.token).into()
+    }
+
+    pub fn explain_formula(
+        &self,
+        formula_id: String,
+        target_var: String,
+        known_inputs: Vec<FfiFormulaVarInput>,
+        cancel: Arc<CancelHandle>,
+    ) -> FfiStepTraceResult {
+        let Ok(session) = self.session.read() else {
+            return FfiStepTraceResult::err(FfiCalcError::InternalError);
+        };
+        let mapped: Vec<FormulaVarInput> = known_inputs.into_iter().map(Into::into).collect();
+        explain_formula(
+            &formula_id,
+            &target_var,
+            &mapped,
+            session.limits(),
+            &cancel.token,
+        )
+        .into()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiStepRuleCode {
+    OriginalExpression,
+    EvaluateParentheses,
+    ApplyFunction,
+    ApplyPower,
+    MultiplyDivide,
+    AddSubtract,
+    DerivativeConstantRule,
+    DerivativeSumRule,
+    DerivativePowerRule,
+    DerivativeProductRule,
+    DerivativeQuotientRule,
+    DerivativeChainRule,
+    IntegralLinearity,
+    IntegralTableRule,
+    AddIntegrationConstant,
+    Simplify,
+    IsolateVariable,
+    ConvertUnits,
+    SubstituteValues,
+    FinalResult,
+}
+
+impl From<StepRuleCode> for FfiStepRuleCode {
+    fn from(r: StepRuleCode) -> Self {
+        match r {
+            StepRuleCode::OriginalExpression => Self::OriginalExpression,
+            StepRuleCode::EvaluateParentheses => Self::EvaluateParentheses,
+            StepRuleCode::ApplyFunction => Self::ApplyFunction,
+            StepRuleCode::ApplyPower => Self::ApplyPower,
+            StepRuleCode::MultiplyDivide => Self::MultiplyDivide,
+            StepRuleCode::AddSubtract => Self::AddSubtract,
+            StepRuleCode::DerivativeConstantRule => Self::DerivativeConstantRule,
+            StepRuleCode::DerivativeSumRule => Self::DerivativeSumRule,
+            StepRuleCode::DerivativePowerRule => Self::DerivativePowerRule,
+            StepRuleCode::DerivativeProductRule => Self::DerivativeProductRule,
+            StepRuleCode::DerivativeQuotientRule => Self::DerivativeQuotientRule,
+            StepRuleCode::DerivativeChainRule => Self::DerivativeChainRule,
+            StepRuleCode::IntegralLinearity => Self::IntegralLinearity,
+            StepRuleCode::IntegralTableRule => Self::IntegralTableRule,
+            StepRuleCode::AddIntegrationConstant => Self::AddIntegrationConstant,
+            StepRuleCode::Simplify => Self::Simplify,
+            StepRuleCode::IsolateVariable => Self::IsolateVariable,
+            StepRuleCode::ConvertUnits => Self::ConvertUnits,
+            StepRuleCode::SubstituteValues => Self::SubstituteValues,
+            StepRuleCode::FinalResult => Self::FinalResult,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiSolutionStep {
+    pub rule: FfiStepRuleCode,
+    pub expression: String,
+    pub detail: Option<String>,
+    pub visual: Option<FfiMathVisualTree>,
+}
+
+impl From<SolutionStep> for FfiSolutionStep {
+    fn from(s: SolutionStep) -> Self {
+        Self {
+            rule: s.rule.into(),
+            expression: s.expression,
+            detail: s.detail,
+            visual: s.visual.map(Into::into),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiStepTraceResult {
+    pub ok: bool,
+    pub steps: Vec<FfiSolutionStep>,
+    pub error: Option<FfiCalcError>,
+}
+
+impl FfiStepTraceResult {
+    fn err(e: FfiCalcError) -> Self {
+        Self {
+            ok: false,
+            steps: Vec::new(),
+            error: Some(e),
+        }
+    }
+}
+
+impl From<Result<Vec<SolutionStep>, CalcError>> for FfiStepTraceResult {
+    fn from(res: Result<Vec<SolutionStep>, CalcError>) -> Self {
+        match res {
+            Ok(steps) => Self {
+                ok: true,
+                steps: steps.into_iter().map(Into::into).collect(),
+                error: None,
+            },
+            Err(err) => Self::err(err.into()),
+        }
     }
 }
 
